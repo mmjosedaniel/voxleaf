@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Final, Literal, cast
@@ -50,6 +51,9 @@ MODEL_CARD_SOURCE: Final = (
 PERTH_SOURCE: Final = (
     "https://github.com/resemble-ai/perth/tree/ce86c2b567491eef3108ed3c137bd7bf1ddda52e"
 )
+_V9_PERTH_REPOSITORY: Final = "https://github.com/resemble-ai/Perth"
+_V9_PERTH_REVISION: Final = "ce86c49d029f42272c1902eccb675556b9ed2330"
+_V9_PERTH_SOURCE: Final = f"{_V9_PERTH_REPOSITORY}/tree/{_V9_PERTH_REVISION}"
 SUCCESSOR_FIRST_RUNTIME_PART_URL: Final = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v3/voxleaf-chatterbox-runtime-v3.zip.part-001"
 SUCCESSOR_BUILD_COMMIT: Final = "998c7b24cda7e969e9ed0344f348506bf38af3b0"
 SUCCESSOR_ARCHIVE_SHA256: Final = "87bfb2baae44cf13daae15328f8287cbee60e6782f04735d814d2ed849e8c45c"
@@ -137,7 +141,7 @@ def load_source_manifest(
     if provenance != {
         "chatterboxSource": CHATTERBOX_SOURCE,
         "modelCard": MODEL_CARD_SOURCE,
-        "perthSource": PERTH_SOURCE,
+        "perthSource": _V9_PERTH_SOURCE if package_version == "9" else PERTH_SOURCE,
     }:
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
     modules = _array(manifest["runtimeModules"], "chatterbox-package-source-manifest-invalid")
@@ -154,7 +158,7 @@ def load_source_manifest(
         ).partition("/releases/download/")[0],
         "tag": f"chatterbox-runtime-v{layout.version}",
     }
-    if package_version in {"4", "8"}:
+    if package_version in {"4", "8", "9"}:
         expected_release = _local_release()
     if release != expected_release:
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
@@ -164,7 +168,7 @@ def load_source_manifest(
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
     if package_version == "8" and manifest != provider_loss_source_manifest(base):
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
-    if package_version in {"5", "6", "7"} and manifest != security_source_manifest(
+    if package_version in {"5", "6", "7", "9"} and manifest != security_source_manifest(
         base, package_version=package_version
     ):
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
@@ -200,18 +204,30 @@ def write_successor_source_manifest(root: Path | None = None) -> Path:
     return target
 
 
+def _check_v9_perth_archive(lock: Path) -> None:
+    """Bind the v9 tree to the one approved direct archive in the generated lock."""
+
+    try:
+        lines = lock.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid") from None
+    entries = [line for line in lines if re.match(r"\s*resemble[-_.]+perth\b", line, re.IGNORECASE)]
+    archive = f"{_V9_PERTH_REPOSITORY}/archive/{_V9_PERTH_REVISION}.zip"
+    if entries != [f"resemble-perth @ {archive} \\"]:
+        raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
+
+
 def security_source_manifest(
-    root: Path | None = None, *, package_version: Literal["5", "6", "7"] = "5"
+    root: Path | None = None, *, package_version: Literal["5", "6", "7", "9"] = "5"
 ) -> dict[str, object]:
     """Keep the frozen runtime/model closure with an independent security lock."""
 
     base = root or repository_root()
-    if package_version not in {"5", "6", "7"}:
+    predecessors: dict[str, PackageVersion] = {"5": "3", "6": "5", "7": "6", "9": "7"}
+    if package_version not in predecessors:
         raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     layout = PackageLayout(package_version)
-    previous_version: PackageVersion = (
-        "6" if package_version == "7" else "3" if package_version == "5" else "5"
-    )
+    previous_version = predecessors[package_version]
     manifest = copy.deepcopy(load_source_manifest(base, package_version=previous_version))
     manifest["packageId"] = layout.directory
     manifest["packageVersion"] = layout.version
@@ -219,14 +235,19 @@ def security_source_manifest(
         "path": layout.lock_path,
         "sha256": sha256_file(base / layout.lock_path),
     }
-    cast(dict[str, object], manifest["runtimeRelease"])["tag"] = (
-        f"chatterbox-runtime-v{package_version}"
-    )
+    if package_version == "9":
+        _check_v9_perth_archive(base / layout.lock_path)
+        cast(dict[str, object], manifest["provenance"])["perthSource"] = _V9_PERTH_SOURCE
+        manifest["runtimeRelease"] = _local_release()
+    else:
+        cast(dict[str, object], manifest["runtimeRelease"])["tag"] = (
+            f"chatterbox-runtime-v{package_version}"
+        )
     return manifest
 
 
 def write_security_source_manifest(
-    root: Path | None = None, *, package_version: Literal["5", "6", "7"] = "5"
+    root: Path | None = None, *, package_version: Literal["5", "6", "7", "9"] = "5"
 ) -> Path:
     base = root or repository_root()
     manifest = security_source_manifest(base, package_version=package_version)

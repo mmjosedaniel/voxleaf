@@ -28,7 +28,8 @@ invalid arguments and propagated checker failures. Root aliases are checked
 against that same entry point. These tests perform no runtime build or download
 and run in the configured `pnpm.cmd test:python` suite outside the sandbox.
 Source/acquisition checks establish authority consistency, not installed runtime
-health. CCF-C05 remains a separate packaged-decoder criterion.
+health. Use the [local v9 decoder check](#local-chatterbox-v9-validation)
+to exercise CCF-C05 on an actual candidate.
 
 ## Findings-based regression coverage
 
@@ -438,6 +439,46 @@ execution and CI. Earlier v6 full HTTP downloads timed out twice. Complete v7
 live delivery remains unverified. Use the
 [Windows packaging and lifecycle commands](#m011-packaging-and-release-validation)
 when the change calls for artifact validation or a representative installed journey.
+
+### Local Chatterbox v9 validation
+
+For [local v9 preparation](dependencies.md#local-chatterbox-v9-preparation)
+run `pnpm.cmd package:chatterbox-optional:v9:lock` and `pnpm.cmd audit:chatterbox:v9`.
+Only filelock and its hashes may change from v7. Confirm that the same four
+URL requirements remain outside scanner coverage. Run
+`pnpm.cmd test:chatterbox:v9:preparation` for the locked source, local
+assembly, receipt integrity, historical isolation and invalid command cases.
+
+Use the assembled v9 interpreter and
+[isolated offline probe environment](dependencies.md#shared-chatterbox-runtime-probes)
+for the commands below. Supply a private scratch directory and separate
+copies of the six verified models. The v9 security mode checks real lock
+contention, reacquisition, read and write locks and the original wheel controls.
+It rejects the historical baseline switch.
+
+```powershell
+pnpm.cmd test:chatterbox:v9:identifiers
+pnpm.cmd test:chatterbox:v9:security --temporary-root $scratch
+pnpm.cmd test:chatterbox:dependency-security
+pnpm.cmd test:chatterbox:runtime-security
+pnpm.cmd test:chatterbox:v7:security
+pnpm.cmd test:chatterbox:runtime-smoke --package-version 9 --models $models --language es
+pnpm.cmd test:chatterbox:runtime-smoke --package-version 9 --models $models --language en
+pnpm.cmd package:chatterbox-optional:v9:check-local --output-root $root
+```
+
+The identifier probe checks the isolated interpreter and the origins and
+manifest hashes of the decoder and generated schema. It exercises all 26
+shared CCF-C05 vectors independently at `requestId` and `segment.sessionId`,
+including a normal ASCII control after rejection. Require exact accepted
+values, `invalid-message` on invalid inputs and no disagreements. An earlier
+v9 build with the original v3 registry fails these checks even though its
+dependencies match. Rebuild and verify the complete package after a source change.
+
+The v7 security probe targets msgpack 1.2.3, which v9 retains. Both language
+probes require bounded finite PCM, cancellation and no observed network calls
+or audio writes. Keep release audit, actual delivery and installed application
+acceptance separate.
 
 ### Historical Chatterbox v6 validation
 

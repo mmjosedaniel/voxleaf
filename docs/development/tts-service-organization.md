@@ -67,6 +67,12 @@ these commits in local full history. They do not fetch automatically or fall
 back to current source. Packaged inference does not require Git. V2's original
 archive and later generated-module correction remain separate authorities.
 
+The [local v9 candidate](dependencies.md#local-chatterbox-v9-preparation)
+preserves eight of those v3 modules and the protocol v1 entry point. It
+uses a separate lock and the [corrected generated schema](#pending-runtime-maintenance).
+It has no acquisition authority. The local v8 provider-loss service stays
+independent.
+
 Local v4 uses ten current modules, the unchanged v3 hashed dependency lock and
 model revision, the safe loader and exact licence closure. Its environment,
 staging, runtime, archive and parts live under isolated `dist/v4`. Neither v4
@@ -232,15 +238,18 @@ events. Exact interpreter firewall blocks remain an independent prerequisite.
 
 ## Pending runtime maintenance
 
-CCF-C05 remains deferred: current mutable consumers and Piper use the corrected
-identifier whitespace validation, while Chatterbox v7 packages historical v3
-protocol/schema modules. Ordinary application-produced ASCII identities remain
-within the preserved boundary; universal Unicode parity is not claimed.
+CCF-C05 remains open for the published Chatterbox v7 runtime. Current mutable
+consumers and Piper use the corrected identifier whitespace validation.
+Chatterbox v7 retains its original protocol and schema modules. Ordinary
+application-produced ASCII identifiers remain compatible.
 See [ADR-0006](../architecture/decisions/ADR-0006-json-schema-contract-authority.md)
 and the [original C05 handoff](../plans/completed/epub-budget-cancellation-and-reflow-follow-up.md#scope-and-non-goals).
 
-The next separately versioned Chatterbox runtime must carry the required
-identifier correction and exercise the existing valid/invalid Unicode and ASCII
-vectors against its actual packaged decoder, alongside that successor's normal
-acceptance. Passing current-checkout Python tests does not close C05. No release
-date, new admission or implementation is implied by this maintenance entry.
+Only the local v9 build sources `generated/protocol_schemas.py` from
+`426ec7df2aa5d67d0aacfd2654035547985cdccd`. The resolver checks the raw
+blob length and SHA-256 and fails before synchronization if that exact input
+is unavailable. The primitive identifier is the sole change reachable from
+the v1 control schema. The same registry also carries a host-profile field
+outside that reference graph. Run the [packaged decoder check](testing.md#local-chatterbox-v9-validation)
+on the assembled interpreter. Any distributable successor still needs the
+correction, actual packaged vector results and its normal release acceptance.

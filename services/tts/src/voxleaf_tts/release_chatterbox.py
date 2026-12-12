@@ -102,6 +102,7 @@ from .packaging.chatterbox_sources import resolve_runtime_sources
 
 DOWNLOAD_TIMEOUT_SECONDS: Final = 120
 FIXED_ZIP_TIMESTAMP: Final = (1980, 1, 1, 0, 0, 0)
+LOCAL_RECEIPT_VERSIONS: Final = frozenset({"4", "5", "6", "7", "8", "9"})
 
 # The 0.23.1 wheel omits its Apache-2.0 text. This immutable upstream blob
 # (261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64) supplies that text for v3 only.
@@ -321,7 +322,7 @@ def _copy_notices(
 ) -> None:
     layout = PackageLayout(package_version)
     notices = staging / "notices"
-    if package_version in {"3", "4", "5", "6", "7", "8"}:
+    if package_version in {"3", "4", "5", "6", "7", "8", "9"}:
         _copy_successor_license(root, notices, environment)
     _copy_file(root / "LICENSE", notices / "VOXLEAF-MIT.txt")
     _copy_file(
@@ -574,7 +575,7 @@ def _synchronise_environment(
         str(environment / "Scripts/python.exe"),
         str(lock),
     ]
-    if package_version in {"3", "4", "5", "6", "7", "8"}:
+    if package_version in {"3", "4", "5", "6", "7", "8", "9"}:
         sync_command.append("--require-hashes")
     try:
         subprocess.run(["uv", "venv", "--python", "3.12", str(environment)], check=True, cwd=root)
@@ -593,7 +594,7 @@ def build_package(
     package_version: PackageVersion = "2",
     output_root: Path | None = None,
 ) -> PackageMeasurement:
-    if package_version in {"5", "6", "7", "8"} and not synchronise:
+    if package_version in {"5", "6", "7", "8", "9"} and not synchronise:
         raise ReleaseChatterboxError("chatterbox-package-security-sync-required")
     root = repository_root()
     layout = PackageLayout(package_version)
@@ -613,7 +614,7 @@ def build_package(
     # Recover the closed prior output set, including a sole missing part backup.
     previous_outputs = [dist / layout.directory, dist / layout.archive]
     previous_outputs.extend(dist / f"{layout.archive}.part-{index:03d}" for index in range(1, 5))
-    if package_version in {"4", "5", "6", "7", "8"}:
+    if package_version in LOCAL_RECEIPT_VERSIONS:
         previous_outputs.append(dist / f"local-build-evidence-v{package_version}.json")
     _recover_outputs(previous_outputs)
     environment = dist / "environment"
@@ -665,7 +666,7 @@ def build_package(
             for stale in sorted(dist.glob(f"{layout.archive}.part-*"))
             if stale.name not in names
         )
-        if package_version in {"4", "5", "6", "7", "8"}:
+        if package_version in LOCAL_RECEIPT_VERSIONS:
             receipt = staging_parent / f"local-build-evidence-v{package_version}.json"
             receipt.write_bytes(
                 render_manifest(
@@ -744,7 +745,7 @@ def _local_package_receipt(
 ) -> dict[str, object]:
     """Measure local versioned outputs without publication/execution claims."""
 
-    if package_version not in {"4", "5", "6", "7", "8"}:
+    if package_version not in LOCAL_RECEIPT_VERSIONS:
         raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     layout = PackageLayout(package_version)
     dist = candidate_dist or layout.dist(root, output_root)
@@ -869,20 +870,20 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--publication", type=Path)
     parser.add_argument("--output-root", type=Path)
     parser.add_argument(
-        "--package-version", choices=("2", "3", "4", "5", "6", "7", "8"), default="2"
+        "--package-version", choices=("2", "3", "4", "5", "6", "7", "8", "9"), default="2"
     )
     args = parser.parse_args(sys.argv[1:] if arguments is None else arguments)
     version = cast(PackageVersion, args.package_version)
     if args.output_root is not None and args.command not in {"build", "check-local"}:
         parser.error("--output-root requires build or check-local")
     if args.command == "check-local":
-        if version not in {"4", "5", "6", "7", "8"}:
-            parser.error("check-local requires --package-version 4 through 8")
+        if version not in LOCAL_RECEIPT_VERSIONS:
+            parser.error("check-local requires --package-version 4 through 9")
         check_local_package(package_version=version, output_root=args.output_root)
         status = "current" if version in {"6", "7"} else "current-unpublished-unadmitted"
         print(f"chatterbox-optional-v{version}-local:{status}")
         return 0
-    if version in {"4", "8"} and args.command in {
+    if version in {"4", "8", "9"} and args.command in {
         "check-acquisition",
         "write-acquisition",
         "reconcile-evidence",
@@ -922,9 +923,9 @@ def main(arguments: list[str] | None = None) -> int:
     if version in {"3", "5", "6", "7"} and args.command == "reconcile-evidence":
         parser.error("historical evidence reconciliation requires version 2")
     if args.command == "write-source":
-        if version not in {"3", "4", "5", "6", "7", "8"}:
-            parser.error("write-source requires --package-version 3 through 8")
-        if version in {"5", "6", "7"}:
+        if version not in {"3", "4", "5", "6", "7", "8", "9"}:
+            parser.error("write-source requires --package-version 3 through 9")
+        if version in {"5", "6", "7", "9"}:
             write_security_source_manifest(package_version=version)
         elif version == "4":
             write_local_source_manifest()
