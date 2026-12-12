@@ -1,0 +1,311 @@
+name: Foundation checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - "agent/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-native:
+    name: Windows native foundation
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Enable pinned pnpm
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+
+      - name: Set up pinned uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: 0.11.29
+          enable-cache: true
+          cache-dependency-glob: services/tts/uv.lock
+          cache-suffix: ${{ runner.os }}-python-3.12.10
+
+      - name: Set up pinned Rust
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
+          rustup show active-toolchain
+
+      - name: Verify committed Cargo resolution
+        run: cargo tree --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --depth 0
+
+      - name: Install locked dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd install --frozen-lockfile
+          uv sync --project services/tts --locked
+
+      - name: Prepare pinned NSIS for compiled regression tests
+        run: |
+          $nsisArchive = Join-Path $env:RUNNER_TEMP "voxleaf-nsis-3.13.zip"
+          $nsisCache = Join-Path $env:LOCALAPPDATA "tauri"
+          $nsisExtracted = Join-Path $nsisCache "nsis-3.13"
+          $nsisTarget = Join-Path $nsisCache "NSIS"
+          if ((Test-Path -LiteralPath $nsisExtracted) -or (Test-Path -LiteralPath $nsisTarget)) {
+            throw "NSIS regression setup requires an empty compiler cache."
+          }
+          Invoke-WebRequest `
+            -Uri "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip" `
+            -OutFile $nsisArchive
+          $nsisHash = (Get-FileHash -LiteralPath $nsisArchive -Algorithm SHA256).Hash
+          if ($nsisHash -ne "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8") {
+            throw "NSIS regression compiler archive hash mismatch."
+          }
+          Expand-Archive -LiteralPath $nsisArchive -DestinationPath $nsisCache
+          Rename-Item -LiteralPath $nsisExtracted -NewName "NSIS"
+          & (Join-Path $nsisTarget "makensis.exe") /VERSION
+          if ($LASTEXITCODE -ne 0) {
+            throw "NSIS regression compiler is unavailable."
+          }
+
+      - name: Run authoritative foundation checks
+        run: pnpm.cmd check
+
+      - name: Install pinned Playwright Chromium
+        run: pnpm.cmd test:browser:install
+
+      - name: Run real-browser desktop smoke
+        id: chromium
+        run: pnpm.cmd test:browser
+
+      - name: Retain failed synthetic Chromium traces and screenshots for three days
+        if: ${{ failure() && steps.chromium.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-failure
+          path: |
+            apps/desktop/test-results/browser/**/trace.zip
+            apps/desktop/test-results/browser/**/test-failed-*.png
+          retention-days: 3
+          if-no-files-found: warn
+
+      - name: Ensure WebView2 Runtime
+        run: |
+          $webView2ClientId = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          $webView2RegistryPaths = @(
+            "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$webView2ClientId",
+            "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\EdgeUpdate\Clients\$webView2ClientId",
+            "Registry::HKEY_CURRENT_USER\Software\WOW6432Node\Microsoft\EdgeUpdate\Clients\$webView2ClientId",
+            "Registry::HKEY_CURRENT_USER\Software\Microsoft\EdgeUpdate\Clients\$webView2ClientId"
+          )
+
+          function Get-WebView2RuntimeVersion {
+            foreach ($registryPath in $webView2RegistryPaths) {
+              $runtime = Get-ItemProperty -LiteralPath $registryPath -Name "pv" -ErrorAction SilentlyContinue
+              if (
+                $null -ne $runtime -and
+                -not [string]::IsNullOrWhiteSpace($runtime.pv) -and
+                $runtime.pv -ne "0.0.0.0"
+              ) {
+                return $runtime.pv
+              }
+            }
+            return $null
+          }
+
+          $runtimeVersion = Get-WebView2RuntimeVersion
+          if ($null -eq $runtimeVersion) {
+            $installerPath = Join-Path $env:RUNNER_TEMP "MicrosoftEdgeWebview2Setup.exe"
+            Invoke-WebRequest `
+              -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
+              -OutFile $installerPath
+            $signature = Get-AuthenticodeSignature -FilePath $installerPath
+            if (
+              $signature.Status -ne "Valid" -or
+              $signature.SignerCertificate.Subject -notlike "*O=Microsoft Corporation*"
+            ) {
+              throw "WebView2 Runtime installer signature validation failed."
+            }
+            $installer = Start-Process `
+              -FilePath $installerPath `
+              -ArgumentList "/silent", "/install" `
+              -Wait `
+              -PassThru
+            if ($installer.ExitCode -ne 0) {
+              throw "WebView2 Runtime installation failed with exit code $($installer.ExitCode)."
+            }
+            $runtimeVersion = Get-WebView2RuntimeVersion
+          }
+
+          if ($null -eq $runtimeVersion) {
+            throw "WebView2 Runtime is unavailable after installation."
+          }
+          Write-Output "WebView2 Runtime $runtimeVersion is available."
+
+      - name: Install pinned Tauri WebDriver tooling
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo install tauri-driver --version 2.0.6 --locked
+          cargo install `
+            --git https://github.com/chippers/msedgedriver-tool.git `
+            --rev 8c4b34f51b45f5cf08013366d703de464ab871d1 `
+            --locked
+
+          $toolDirectory = Join-Path $env:USERPROFILE ".cargo\bin"
+          $driverDirectory = Join-Path $env:RUNNER_TEMP "voxleaf-native-webdriver"
+          New-Item -ItemType Directory -Path $driverDirectory -Force | Out-Null
+          Push-Location $driverDirectory
+          try {
+            & (Join-Path $toolDirectory "msedgedriver-tool.exe")
+          } finally {
+            Pop-Location
+          }
+
+          $tauriDriverPath = Join-Path $toolDirectory "tauri-driver.exe"
+          $edgeDriverPath = Join-Path $driverDirectory "msedgedriver.exe"
+          if (
+            -not (Test-Path -LiteralPath $tauriDriverPath -PathType Leaf) -or
+            -not (Test-Path -LiteralPath $edgeDriverPath -PathType Leaf)
+          ) {
+            throw "Pinned native WebDriver tooling is unavailable."
+          }
+          $signature = Get-AuthenticodeSignature -FilePath $edgeDriverPath
+          if (
+            $signature.Status -ne "Valid" -or
+            $signature.SignerCertificate.Subject -notlike "*O=Microsoft Corporation*"
+          ) {
+            throw "Microsoft EdgeDriver signature validation failed."
+          }
+
+          Add-Content `
+            -LiteralPath $env:GITHUB_ENV `
+            -Value "VOXLEAF_TAURI_DRIVER_PATH=$tauriDriverPath"
+          Add-Content `
+            -LiteralPath $env:GITHUB_ENV `
+            -Value "VOXLEAF_EDGE_DRIVER_PATH=$edgeDriverPath"
+
+      - name: Run packaged WebView2 startup smoke
+        run: |
+          $app = (Resolve-Path apps/desktop/src-tauri/target/release/voxleaf-desktop.exe).Path
+          Write-Output "Testing executable SHA-256 $((Get-FileHash -LiteralPath $app).Hash)"
+          node apps/desktop/scripts/native-startup-smoke.mjs "--executable=$app"
+
+  ubuntu-portable:
+    name: Ubuntu portable foundation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Enable pinned pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+
+      - name: Set up pinned uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: 0.11.29
+          enable-cache: true
+          cache-dependency-glob: services/tts/uv.lock
+          cache-suffix: ${{ runner.os }}-python-3.12.10
+
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --project services/tts --locked
+
+      - name: Run portable foundation checks
+        run: pnpm check:portable
+
+  ubuntu-native:
+    name: Ubuntu Rust foundation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: "2"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install Linux native prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
+
+      - name: Set up pinned Rust
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy
+          rustup show active-toolchain
+
+      - name: Verify committed Cargo resolution
+        run: cargo tree --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --depth 0
+
+      - name: Check Rust formatting
+        run: node --run format:check:rust
+
+      - name: Lint Rust
+        run: node --run lint:rust
+
+      - name: Test Rust
+        run: node --run test:rust

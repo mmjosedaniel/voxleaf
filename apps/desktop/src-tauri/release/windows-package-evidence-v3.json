@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 2,
+  "application": {
+    "identifier": "com.voxleaf.desktop",
+    "platform": "windows-x86_64",
+    "version": "0.1.0"
+  },
+  "authority": {
+    "releaseConfigSha256": "6e9694a63e5a1d9c06379803fd5da573bb474b6beee24e48990937edb0da451d",
+    "piperRuntimeManifestSha256": "bf6d05ee74313230481c5b3ba83378946e144ef4a76a7849e8831371ce449613",
+    "optionalChatterboxManifestSha256": "b398ba1ab7144f920d9d6ddcece57afc1646280121104b7ddf509e66c2585dfd",
+    "optionalChatterboxRuntimeEvidenceSha256": "d27ad6b3dde17d6442945b2d94640787d540d510f570a359e30de0b4181576f2"
+  },
+  "package": {
+    "target": "nsis",
+    "installMode": "current-user",
+    "webview2Bootstrapper": "embedded",
+    "updaterIncluded": false,
+    "installer": {
+      "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
+      "sizeBytes": 204008841,
+      "sha256": "d7b0f32d6fa058d1fc579a0873c97b21d16e16793f700f68dfc246dc6429a39c"
+    },
+    "applicationBinary": {
+      "fileName": "voxleaf-desktop.exe",
+      "sizeBytes": 12117504,
+      "sha256": "8b57196dc440d218208bd6a3c55d6419f0dc288bd51f209cf37fa42ccb1bcef6"
+    }
+  },
+  "payload": {
+    "piperCoreBundled": true,
+    "spanishVoiceBundled": true,
+    "englishVoiceBundled": true,
+    "optionalAcquisitionAuthorityBundled": true,
+    "chatterboxRuntimeOrWeightsBundled": false,
+    "qwenBundled": false,
+    "benchmarkToolsBundled": false,
+    "generatedAudioOrBooksBundled": false
+  },
+  "optionalChatterbox": {
+    "availability": "downloadable-after-live-compatible-host-gate",
+    "packageBundled": false,
+    "releaseLockedRuntime": true,
+    "rendererCompatibilityGateRequired": true,
+    "nativePreNetworkCompatibilityGateRequired": true,
+    "downloadBytes": 8240315465,
+    "installedBytes": 8236757393,
+    "temporaryBytes": 13271679006,
+    "minimumFreeBytes": 20000000000,
+    "representativeCompatibleHostJourney": "not-run"
+  },
+  "signature": {
+    "status": "unsigned-local",
+    "executableAndInstallerVerified": false,
+    "publicPublicationAllowed": false,
+    "checksumFileName": "VoxLeaf_0.1.0_x64-setup.exe.sha256",
+    "credentialStoredInRepository": false
+  },
+  "lifecycle": {
+    "status": "not-run",
+    "representativeNormalUserHostRequired": true,
+    "localReleaseGatesPassed": false,
+    "explicitApplicationDataRemovalStructurallyVerified": true,
+    "silentUninstallPreservesApplicationData": true
+  },
+  "observations": {
+    "antivirus": "not-run",
+    "smartScreen": "not-observed",
+    "universalReputationClaimed": false
+  },
+  "limitations": [
+    "Ordinary Chatterbox acquisition is accepted only when the exact hash-bound representative compatible-host receipt is present.",
+    "This unsigned artifact is restricted to local or maintainer-operated portfolio validation.",
+    "WebView2 installation can require Microsoft network access when the Windows prerequisite is absent."
+  ]
+}

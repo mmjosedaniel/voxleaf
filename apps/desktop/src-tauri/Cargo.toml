@@ -1,0 +1,43 @@
+[package]
+name = "voxleaf-desktop"
+version = "0.1.0"
+description = "Native shell for the VoxLeaf desktop application"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+
+[features]
+default = []
+release-locked-runtime = []
+local-chatterbox-v8-candidate = ["release-locked-runtime"]
+
+[build-dependencies]
+tauri-build = { version = "=2.6.3", features = [] }
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.11.1"
+tauri = { version = "=2.11.6", features = [] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "native-tls"] }
+zip = { version = "=9.5.1", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+  "Win32_AI_MachineLearning_DirectML",
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D12",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Storage_FileSystem",
+  "Win32_System_LibraryLoader",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+windows-sys = { version = "=0.61.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }

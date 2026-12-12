@@ -1,0 +1,234 @@
+{
+  "cases": [
+    {
+      "id": "book-v1-valid",
+      "fixture": "book/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:book:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "locator-v1-valid-without-progression",
+      "fixture": "locator/v1/valid-without-progression.json",
+      "schemaId": "urn:voxleaf:schema:locator:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "locator-v1-rejects-unknown-field",
+      "fixture": "locator/v1/invalid-unknown-field.json",
+      "schemaId": "urn:voxleaf:schema:locator:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "locator-v1-rejects-numeric-string",
+      "fixture": "locator/v1/invalid-numeric-string.json",
+      "schemaId": "urn:voxleaf:schema:locator:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "locator-range-v1-valid",
+      "fixture": "locator-range/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:locator-range:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "persisted-reading-state-v1-valid-with-preferences",
+      "fixture": "persisted-reading-state/v1/valid-with-preferences.json",
+      "schemaId": "urn:voxleaf:schema:persisted-reading-state:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "persisted-reading-state-v1-rejects-nonpositive-rate",
+      "fixture": "persisted-reading-state/v1/invalid-nonpositive-rate.json",
+      "schemaId": "urn:voxleaf:schema:persisted-reading-state:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "reading-session-v1-rejects-unsupported-version",
+      "fixture": "reading-session/v1/invalid-unsupported-version.json",
+      "schemaId": "urn:voxleaf:schema:reading-session:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "narration-segment-v1-sensitive-valid",
+      "fixture": "narration-segment/v1/sensitive-valid.json",
+      "schemaId": "urn:voxleaf:schema:narration-segment:v1",
+      "expected": "valid",
+      "containsSensitiveNarrationText": true
+    },
+    {
+      "id": "operational-error-v1-valid",
+      "fixture": "operational-error/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:operational-error:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "operational-error-v1-rejects-details",
+      "fixture": "operational-error/v1/invalid-unknown-field.json",
+      "schemaId": "urn:voxleaf:schema:operational-error:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "capability-report-v1-valid",
+      "fixture": "capability-report/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:capability-report:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "capability-report-v1-rejects-unknown-status",
+      "fixture": "capability-report/v1/invalid-unknown-status.json",
+      "schemaId": "urn:voxleaf:schema:capability-report:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "host-profile-compatibility-report-v1-valid-synthetic",
+      "fixture": "host-profile-compatibility-report/v1/valid-synthetic.json",
+      "schemaId": "urn:voxleaf:schema:host-profile-compatibility-report:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "host-profile-compatibility-report-v1-valid-unknown",
+      "fixture": "host-profile-compatibility-report/v1/valid-unknown.json",
+      "schemaId": "urn:voxleaf:schema:host-profile-compatibility-report:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "host-profile-compatibility-report-v1-rejects-max-memory-plus-one",
+      "fixture": "host-profile-compatibility-report/v1/invalid-max-memory.json",
+      "schemaId": "urn:voxleaf:schema:host-profile-compatibility-report:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "audio-frame-v1-valid",
+      "fixture": "audio-frame/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:audio-frame:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "audio-frame-v1-rejects-zero-samples",
+      "fixture": "audio-frame/v1/invalid-zero-samples.json",
+      "schemaId": "urn:voxleaf:schema:audio-frame:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "buffer-status-v1-valid",
+      "fixture": "buffer-status/v1/valid.json",
+      "schemaId": "urn:voxleaf:schema:buffer-status:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "buffer-status-v1-rejects-unsupported-version",
+      "fixture": "buffer-status/v1/invalid-unsupported-version.json",
+      "schemaId": "urn:voxleaf:schema:buffer-status:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "tts-protocol-control-v1-handshake",
+      "fixture": "tts-protocol-control/v1/valid-handshake.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-load",
+      "fixture": "tts-protocol-control/v1/valid-load.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-warm",
+      "fixture": "tts-protocol-control/v1/valid-warm.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-synthesize",
+      "fixture": "tts-protocol-control/v1/valid-synthesize.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid",
+      "containsSensitiveNarrationText": true
+    },
+    {
+      "id": "tts-protocol-control-v1-cancel",
+      "fixture": "tts-protocol-control/v1/valid-cancel.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-health",
+      "fixture": "tts-protocol-control/v1/valid-health.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-shutdown",
+      "fixture": "tts-protocol-control/v1/valid-shutdown.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-handshake-accepted",
+      "fixture": "tts-protocol-control/v1/valid-handshake-accepted.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-state",
+      "fixture": "tts-protocol-control/v1/valid-state.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-capabilities",
+      "fixture": "tts-protocol-control/v1/valid-capabilities.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-audio-metadata",
+      "fixture": "tts-protocol-control/v1/valid-audio-metadata.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-completed",
+      "fixture": "tts-protocol-control/v1/valid-completed.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-cancelled",
+      "fixture": "tts-protocol-control/v1/valid-cancelled.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-error",
+      "fixture": "tts-protocol-control/v1/valid-error.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-protocol-rejected",
+      "fixture": "tts-protocol-control/v1/valid-protocol-rejected.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "valid"
+    },
+    {
+      "id": "tts-protocol-control-v1-rejects-unknown-field",
+      "fixture": "tts-protocol-control/v1/invalid-unknown-field.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "tts-protocol-control-v1-rejects-unsupported-protocol",
+      "fixture": "tts-protocol-control/v1/invalid-unsupported-protocol.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "invalid"
+    },
+    {
+      "id": "tts-protocol-control-v1-rejects-unknown-kind",
+      "fixture": "tts-protocol-control/v1/invalid-unknown-kind.json",
+      "schemaId": "urn:voxleaf:schema:tts-protocol-control:v1",
+      "expected": "invalid"
+    }
+  ]
+}

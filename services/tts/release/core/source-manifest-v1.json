@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "packageId": "voxleaf-piper-core-v1",
+  "packageVersion": "1",
+  "platform": "windows-x86_64",
+  "python": {
+    "version": "3.12.10",
+    "artifact": {
+      "filename": "python-3.12.10-embed-amd64.zip",
+      "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+      "sizeBytes": 11133606,
+      "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
+    }
+  },
+  "piper": {
+    "version": "1.8.0",
+    "wheelSha256": "5da9bfdb05dfe15da3536859d422e605483ffa6d2b3ec2c5b9593bae6b5aa6a4",
+    "sourceRevision": "639388b6317fc4731e91d53da42aea68fd4166ff",
+    "source": {
+      "filename": "piper1-gpl-639388b6317fc4731e91d53da42aea68fd4166ff.tar.gz",
+      "sha256": "a7045b7ef4268d1088047c20a69ae447b552e579dacb42d3dc18f53576aa54ce",
+      "sizeBytes": 24738952,
+      "url": "https://codeload.github.com/OHF-Voice/piper1-gpl/tar.gz/639388b6317fc4731e91d53da42aea68fd4166ff"
+    },
+    "phonemizerSourceRevision": "724808c5a83f9ef95fdd0db886ba7ba537ff224a",
+    "phonemizerSource": {
+      "filename": "espeak-ng-724808c5a83f9ef95fdd0db886ba7ba537ff224a.tar.gz",
+      "sha256": "7d8ebd78201923a443245362a928999977d1721c3eeba596eafc6ea8db7e243c",
+      "sizeBytes": 18647838,
+      "url": "https://codeload.github.com/espeak-ng/espeak-ng/tar.gz/724808c5a83f9ef95fdd0db886ba7ba537ff224a"
+    }
+  },
+  "voiceRepository": {
+    "revision": "0d907f158acc877ddeebcbf827659ee13bea8bcd",
+    "licenseDeclaration": {
+      "filename": "piper-voices-README-0d907f158acc877ddeebcbf827659ee13bea8bcd.md",
+      "sha256": "33e93643fce5180886300f9f0070eeeab8af148efb8e84361f8904def80fd9fb",
+      "sizeBytes": 497,
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/0d907f158acc877ddeebcbf827659ee13bea8bcd/README.md?download=true"
+    }
+  },
+  "voices": [
+    {
+      "language": "es",
+      "profileId": "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
+      "runtimeVoice": "davefx-es",
+      "sourceDirectory": "models/tts/piper-1.4.2-es_ES-davefx-medium-0d907f1",
+      "targetDirectory": "voices/es",
+      "artifacts": [
+        {
+          "filename": "es_ES-davefx-medium.onnx",
+          "sha256": "6658b03b1a6c316ee4c265a9896abc1393353c2d9e1bca7d66c2c442e222a917",
+          "sizeBytes": 63201294
+        },
+        {
+          "filename": "es_ES-davefx-medium.onnx.json",
+          "sha256": "0e0dda87c732f6f38771ff274a6380d9252f327dca77aa2963d5fbdf9ec54842",
+          "sizeBytes": 4817
+        },
+        {
+          "filename": "MODEL_CARD",
+          "sha256": "420703b5d8ea239b729f13d83f31eea9bae5fcb89447de23ebc94aa8a4768f95",
+          "sizeBytes": 276
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "profileId": "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
+      "runtimeVoice": "joe-en",
+      "sourceDirectory": "models/tts/piper-1.4.2-en_US-joe-medium-0d907f1",
+      "targetDirectory": "voices/en",
+      "artifacts": [
+        {
+          "filename": "en_US-joe-medium.onnx",
+          "sha256": "58afce0321b8d9c46d7cdf9c16500cc55a793b4220212dba6b70fb788b3baf06",
+          "sizeBytes": 63201294
+        },
+        {
+          "filename": "en_US-joe-medium.onnx.json",
+          "sha256": "3d6d5410b3795cb1950595247ef8f06190719e6fdbfa3a2356d8ec368e1aad33",
+          "sizeBytes": 4794
+        },
+        {
+          "filename": "MODEL_CARD",
+          "sha256": "d2caa63aca0fccb155105e959e393e5c0c0f03a1f388ef5ba217b83ef860c760",
+          "sizeBytes": 281
+        }
+      ]
+    }
+  ],
+  "coreLock": {
+    "path": "services/tts/release/core/uv.lock",
+    "sha256": "7c1440bb5bbb1c80e6fc8486ea357b5734b089f6226a8528d7582cf2ed84726b"
+  }
+}

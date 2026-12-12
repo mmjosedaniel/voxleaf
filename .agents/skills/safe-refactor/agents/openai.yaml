@@ -1,0 +1,4 @@
+interface:
+  display_name: "Safe Refactor"
+  short_description: "Improve maintainability while preserving behavior"
+  default_prompt: "Use $safe-refactor to simplify the selected code and verify that its behavior stays the same."

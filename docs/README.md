@@ -1,0 +1,32 @@
+# VoxLeaf documentation
+
+[Watch the desktop demo (1:32)](https://www.youtube.com/watch?v=4PdvfbRYiBI) · [Try the reader](portfolio/try-voxleaf.md) · [Read the case study](portfolio/case-study.md)
+
+## Task reading routes
+
+### Read and listen
+
+| I want to… | Start here |
+| --- | --- |
+| Try the reader without installing VoxLeaf | [Run the browser preview](portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample). You can read and navigate. Speech requires the Windows app. |
+| Get the Windows app | [Build the installer](development/setup.md#build-the-windows-package) or [verify and install an existing package](user/windows-release.md#install). |
+| Hear my first passage | [Choose an English or Spanish Piper voice](user/windows-release.md#listen-with-piper) and [try the bilingual sample](portfolio/try-voxleaf.md#desktop-narration-walkthrough). |
+| Change where playback starts or resumes | [Reader controls](product/reader-settings-and-playback-controls.md#playback-actions) and [how progress is saved](product/glossary.md#reading-and-position) |
+| Check Chatterbox or fix a download | [Availability and hardware requirements](user/windows-release.md#optional-chatterbox-download) and [troubleshooting](user/windows-release.md#troubleshooting) |
+
+### Develop and verify
+
+| Task | Start here | Details |
+| --- | --- | --- |
+| Understand the product | [Implemented features and limits](product/mvp.md#implementation-status) | [Acceptance criteria](product/mvp.md#target-acceptance-criteria), [terminology](product/glossary.md) |
+| Run or debug the app | [Run from source](development/setup.md#run-the-reader-from-source) | [Focused checks](development/testing.md), [troubleshooting](development/troubleshooting.md) |
+| Trace a change | [Compact diagram](architecture/system-diagram-compact.md) | [Component owners](architecture/overview.md#component-boundaries), [trust boundaries](architecture/system-diagram.md#component-and-trust-boundary-map), [current decisions](architecture/decisions/README.md#current-decisions) |
+| Work on speech | [Profiles and hardware](architecture/tts-support-matrix-v2.md) | [TTS service](development/tts-service-organization.md), [audio budget](product/mvp.md#performance) |
+| Measure performance | [Reader measurements](architecture/performance-budget.md#measuring-the-reader) | [Speech benchmarks](../benchmarks/tts/README.md), [operator procedure](development/benchmark-safety-v1.md) |
+| Review a release | [Release status and requirements](development/release-security-and-distribution.md#current-assessment) | [Dependencies](development/dependencies.md), [security](../SECURITY.md) |
+
+## Contributor workflow
+
+- [Contributing](../CONTRIBUTING.md) · [Agent instructions](../AGENTS.md) · [Execution plans](../.agents/PLANS.md)
+- [Change review](development/agentic-change-review.md) · [Refactoring](development/agentic-refactoring.md) · [Git workflow](development/git-workflow.md)
+- [Source provenance](architecture/decisions/ADR-0080-standalone-source-provenance.md)

@@ -1,0 +1,45 @@
+{
+  "authority": {
+    "runtimeManifestSha256": "bf6d05ee74313230481c5b3ba83378946e144ef4a76a7849e8831371ce449613",
+    "sourceManifestSha256": "e04b83230117a8def052053bc2a71df91fafa7a45dfe6180c184403fc1136044"
+  },
+  "distribution": {
+    "englishVoiceBundled": true,
+    "firstRunDownloadRequired": false,
+    "noticesAndModelCardsBundled": true,
+    "phonemizerSourceBundled": true,
+    "piperSourceBundled": true,
+    "pythonRuntimeBundled": true,
+    "spanishVoiceBundled": true,
+    "systemPythonRequired": false
+  },
+  "failureMatrix": {
+    "partialStagingRemoved": true,
+    "previousPackagePreservationScope": "before-complete-output-promotion",
+    "previousPackagePreservedOnFailure": true,
+    "staleArtifactRejected": true,
+    "substitutedArtifactRejected": true,
+    "truncatedArtifactRejected": true
+  },
+  "limitations": [
+    "This is the deterministic Piper core payload, not the final installer measurement.",
+    "The child runs as the ordinary user and is integrity checked but not OS sandboxed.",
+    "Final clean-host, OS-level offline, install, repair, and uninstall evidence belongs to later M011 milestones."
+  ],
+  "measurements": {
+    "archiveSha256": "23d0305d78a239e19547d0200f9d314293027d298f1274e68bb38565e461bb40",
+    "compressedBytes": 213924241,
+    "fileCount": 2024,
+    "installedBytes": 306744427
+  },
+  "offlineSmoke": {
+    "audioPersisted": false,
+    "englishPayloadBytes": 225140,
+    "networkProcessApisDenied": true,
+    "spanishPayloadBytes": 240744
+  },
+  "packageId": "voxleaf-piper-core-v1",
+  "packageVersion": "1",
+  "platform": "windows-x86_64",
+  "schemaVersion": 1
+}

@@ -1,0 +1,301 @@
+# Development setup
+
+[Build the Windows installer](#build-the-windows-package) ·
+[Run the desktop app from source](#run-the-reader-from-source) ·
+[Try the reader in a browser](../portfolio/try-voxleaf.md)
+
+## Build the Windows package
+
+Build `VoxLeaf_0.1.0_x64-setup.exe` with English and Spanish Piper voices.
+The installer is unsigned and intended for controlled local evaluation.
+Already have the installer and its `.sha256` file? Follow the
+[Windows installation guide](../user/windows-release.md#install).
+
+Use **PowerShell on Windows x64** with internet access for the first build.
+You can skip the browser preview, development voice settings, test drivers
+and Chatterbox. Piper runs on the CPU.
+
+### Prerequisite version matrix
+
+Use the Windows x64 downloads. After installing the tools, open a new
+PowerShell window so it can find them.
+
+| Tool | What to install |
+| --- | --- |
+| Windows build tools | [Visual Studio Build Tools 2022](https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history) with **Desktop development with C++** and the Windows SDK |
+| Desktop runtime | [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+| Node.js and pnpm | [Node.js 24.18.0](https://nodejs.org/en/blog/release/v24.18.0) and [pnpm 11.15.1 via Corepack](#select-the-pinned-tools) |
+| Python | [CPython 3.12.10](https://www.python.org/downloads/release/python-31210/), Windows installer (64-bit) |
+| uv | Extract `uv.exe` from the [uv 0.11.29 Windows x64 archive](https://github.com/astral-sh/uv/releases/tag/0.11.29) into a folder on your `PATH`. For dependency audits, extract `uvx.exe` from the same archive to that folder too. |
+| Rust | [rustup](https://rustup.rs/) with the MSVC toolchain. The [project configuration](../../rust-toolchain.toml) selects Rust 1.97.1, Cargo, rustfmt and Clippy. |
+
+### Prepare the workspace
+
+1. Download or clone the repository into a short local path such as
+   `C:\src\voxleaf`. Open PowerShell in the folder containing `pnpm-workspace.yaml`.
+   Run the commands there one at a time. Stop if a command fails.
+
+2. Check the tool versions against the table above.
+
+   ```powershell
+   node --version
+   pnpm.cmd --version
+   uv --version
+   rustc -vV
+   ```
+
+   If pnpm is missing or reports a different version, [select the pinned tools](#select-the-pinned-tools).
+   Rust should report `host: x86_64-pc-windows-msvc`. Leave Cargo's target
+   and output directory at their defaults.
+
+3. Install the project dependencies and build the shared packages.
+
+   ```powershell
+   pnpm.cmd install --frozen-lockfile
+   pnpm.cmd build:packages
+   uv sync --project services/tts --locked
+   ```
+
+### Download the Piper voices
+
+The voice files are separate from the repository. Open the
+[English voice (joe)](https://huggingface.co/rhasspy/piper-voices/tree/0d907f158acc877ddeebcbf827659ee13bea8bcd/en/en_US/joe/medium) and
+[Spanish voice (davefx)](https://huggingface.co/rhasspy/piper-voices/tree/0d907f158acc877ddeebcbf827659ee13bea8bcd/es/es_ES/davefx/medium)
+folders on Hugging Face. Use the linked versions even if newer ones are available.
+
+Create the two folders below inside the repository. Download each voice's
+three files into its own folder. Keep the two `MODEL_CARD` files separate
+and save each one without a `.txt` extension.
+
+```text
+models/tts/
+├── piper-1.4.2-en_US-joe-medium-0d907f1/
+│   ├── en_US-joe-medium.onnx
+│   ├── en_US-joe-medium.onnx.json
+│   └── MODEL_CARD
+└── piper-1.4.2-es_ES-davefx-medium-0d907f1/
+    ├── es_ES-davefx-medium.onnx
+    ├── es_ES-davefx-medium.onnx.json
+    └── MODEL_CARD
+```
+
+### Create and check the installer
+
+1. Build the installer. This command bundles the app and both Piper voices.
+   The first build downloads the remaining runtime and source files.
+
+   ```powershell
+   pnpm.cmd package:windows
+   ```
+
+   Wait for `windows-release:built`. The lines starting with `installer=`
+   and `checksum=` show where the build saved your files. The build also
+   updates the [Windows build record](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json)
+   tracked by Git.
+
+2. Check the Windows package configuration and the bundled Piper manifest.
+
+   ```powershell
+   pnpm.cmd package:windows:check
+   ```
+
+   A successful check prints `windows-release:current`. You still need to
+   verify the installer file before running it.
+
+3. Open `apps/desktop/src-tauri/target/release/bundle/nsis/`. Keep
+   `VoxLeaf_0.1.0_x64-setup.exe` and `VoxLeaf_0.1.0_x64-setup.exe.sha256`
+   together. In that folder, [verify the checksum](../user/windows-release.md#verify-a-release-artifact).
+   If it matches, [install VoxLeaf](../user/windows-release.md#install)
+   and [try both voices](../portfolio/try-voxleaf.md#desktop-narration-walkthrough).
+
+### If the build stops
+
+| Message | What to check |
+| --- | --- |
+| `ERR_PNPM_UNSUPPORTED_ENGINE` | [Check which Node.js and pnpm versions PowerShell is using](#select-the-pinned-tools). |
+| `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
+| `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
+
+## Select the pinned tools
+
+Check `node --version` and `pnpm.cmd --version` at the repository root.
+If pnpm is missing, use the Corepack bundled with Node.js 24.18.0 to
+enable the project version.
+
+```powershell
+corepack.cmd enable pnpm
+corepack.cmd prepare pnpm@11.15.1 --activate
+pnpm.cmd --version
+```
+
+If another pnpm takes precedence or reports `ERR_PNPM_UNSUPPORTED_ENGINE`,
+use the Corepack shim for the pinned Node version. For nvm-windows with
+that version installed, this selects both tools in the current shell only.
+
+```powershell
+$version = (Get-Content -LiteralPath .nvmrc -Raw).Trim().TrimStart('v')
+$nodeDir = Join-Path $env:NVM_HOME "v$version"
+$shims = Join-Path $nodeDir 'node_modules\corepack\shims'
+$env:Path = "$shims;$nodeDir;$env:Path"
+node --version
+pnpm.cmd --version
+```
+
+Confirm both versions against the [version table](#prerequisite-version-matrix).
+Corepack reads the pnpm version from `package.json`. Offline use requires
+that version in its cache.
+
+## Native smoke prerequisites
+
+For WebView2 smoke tests, use `tauri-driver` 2.0.6 and a Microsoft EdgeDriver
+that matches the installed WebView2 runtime. Verify `tauri-driver.exe` and
+`msedgedriver.exe` on PATH with `Get-Command`, or set
+`VOXLEAF_TAURI_DRIVER_PATH` and `VOXLEAF_EDGE_DRIVER_PATH` to the respective
+verified executables. Check the [driver versions](dependencies.md) and
+[CI setup](../../.github/workflows/foundation-checks.yml) for installation,
+WebView2 matching and signature verification.
+
+## Run the reader from source
+
+**Browser only?** Use the [browser preview](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample).
+You only need Node.js and pnpm for visual reading and navigation.
+
+For the **Windows desktop app**, use PowerShell at the repository root.
+Keep Windows and WSL checkouts, build outputs and Python environments separate.
+
+1. [Prepare the workspace](#prepare-the-workspace) once with the
+   [Windows tools](#prerequisite-version-matrix). Skip the installer steps.
+2. To try the bilingual book, run `pnpm.cmd demo:sample`. You can skip this
+   if you have a supported EPUB.
+3. To listen, [configure a voice](#optional-local-speech-profiles) **before
+   launching**, in this same PowerShell window. For visual reading, skip
+   voice setup.
+4. Stop any browser preview you started with Ctrl+C. Tauri starts its own
+   server on port 5173. Run the following command and wait for the window.
+
+   ```powershell
+   pnpm.cmd --filter @voxleaf/desktop tauri dev
+   ```
+
+5. Choose **Open a book** and select `tmp/portfolio/voxleaf-sample.epub` or
+   your own EPUB. For speech, follow the [narration walkthrough](../portfolio/try-voxleaf.md#desktop-narration-walkthrough)
+   with the voice you configured. If **Play** stays disabled, check
+   [narration availability](troubleshooting.md#narration-controls-are-unavailable).
+
+### Development build storage
+
+No user books, weights, installed voices, build cache or native installer
+are in this checkout. Cargo and uv recreate their own local build outputs.
+For a smaller development build, a PowerShell session may set
+`$env:CARGO_INCREMENTAL = "0"` and `$env:CARGO_PROFILE_DEV_DEBUG = "0"`.
+These reduce disk use at the expense of incremental speed and debug symbols.
+
+## Optional local speech profiles
+
+Use these settings for development builds and hardware tests. Installed
+releases use private interpreters and ignore these variables. The browser
+demo needs none of them.
+
+Choose the [profile and language](../architecture/tts-support-matrix-v2.md)
+to exercise. Prepare its verified model files, locked interpreter and
+outbound firewall block for that interpreter. Set only the relevant
+groups below in the PowerShell session that launches the desktop.
+Each profile needs all three values. When ready, [launch Tauri](#run-the-reader-from-source).
+The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+checks interpreter paths and locks separately from hardware eligibility.
+
+### Piper on CPU
+
+[Download the Piper voices](#download-the-piper-voices) before setting the
+model paths. Both languages use the [release core](../../services/tts/release/core/pyproject.toml)
+interpreter. Prepare it once. The version in each model directory name
+identifies the voice artifacts. The engine version comes from the core lock.
+
+```powershell
+uv sync --project services/tts/release/core --locked --no-dev --reinstall-package voxleaf-tts
+$piperPython = (Resolve-Path "services/tts/release/core/.venv/Scripts/python.exe").Path
+```
+
+Run one or both language blocks after setting `$piperPython` above.
+For Spanish, use the davefx voice.
+
+```powershell
+$env:VOXLEAF_TTS_PIPER_ENABLED = "1"
+$env:VOXLEAF_TTS_PIPER_PYTHON = $piperPython
+$env:VOXLEAF_TTS_PIPER_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-es_ES-davefx-medium-0d907f1").Path
+```
+
+For English, use the joe voice.
+
+```powershell
+$env:VOXLEAF_TTS_PIPER_EN_ENABLED = "1"
+$env:VOXLEAF_TTS_PIPER_EN_PYTHON = $piperPython
+$env:VOXLEAF_TTS_PIPER_EN_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-en_US-joe-medium-0d907f1").Path
+```
+
+### Chatterbox on GPU
+
+The bilingual development profile uses its own candidate environment.
+The [optional distribution](#check-the-optional-chatterbox-package) has
+a separate runtime.
+
+```powershell
+$env:VOXLEAF_TTS_CHATTERBOX_ENABLED = "1"
+$env:VOXLEAF_TTS_CHATTERBOX_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/.venv/Scripts/python.exe").Path
+$env:VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT = (Resolve-Path "models/chatterbox_multilingual_v3_v2").Path
+```
+
+### Qwen for development only
+
+Serena and Aiden share this environment. The selected language and profile
+determine the voice. For model evaluations see the
+[benchmark guide](../../benchmarks/tts/README.md).
+
+```powershell
+$env:VOXLEAF_TTS_DEV_ENABLED = "1"
+$env:VOXLEAF_TTS_DEV_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/.venv/Scripts/python.exe").Path
+$env:VOXLEAF_TTS_DEV_MODEL_ROOT = (Resolve-Path "models/qwen3_1_7b_customvoice_cuda").Path
+```
+
+## Packaging for maintainers
+
+### Check the installer lifecycle
+
+Review changes to the Windows build record separately from source edits.
+
+`pnpm.cmd package:windows:lifecycle` performs a real installation, repair
+and uninstall. Use an authorized, isolated Windows environment with recovery
+available. Keep the verified lifecycle receipt and check the matching
+installer and optional-engine journey before any release.
+
+### Build the Piper core payload
+
+Use this separate step only to build the speech package on its own.
+After [preparing the workspace](#prepare-the-workspace) and
+[downloading the voices](#download-the-piper-voices), run the following
+commands from the repository root.
+
+```powershell
+pnpm.cmd package:piper-core
+pnpm.cmd package:piper-core:check
+```
+
+The output under `services/tts/release/core/dist/` includes a private
+interpreter, the production speech service, both voices, model cards,
+notices and the matching Piper and eSpeak NG sources. To package Windows
+with this verified core, use `pnpm.cmd package:windows:verified-core`
+in place of `pnpm.cmd package:windows`. Reserve
+`pnpm.cmd package:piper-core:write-manifest` for intentional changes to
+the tracked runtime manifest and package evidence.
+
+### Check the optional Chatterbox package
+
+```powershell
+pnpm.cmd package:chatterbox-optional:v9:check-source
+pnpm.cmd package:chatterbox-optional:v9:check-acquisition
+```
+
+The [frozen sources](tts-service-organization.md#distribution-inclusion-policies) ship with the checkout.
+The optional runtime parts are external. The local checks do not acquire
+those parts. Consult [distribution requirements](release-security-and-distribution.md)
+before changing the lock, source, publication records or asset host.
