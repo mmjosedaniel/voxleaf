@@ -42,8 +42,8 @@ policy for preparation and retries; do not invent an orchestration wrapper.
 Before launching or recovering a gate, consult its ledger and follow the
 policy's RUNNING execution identity and resume/observe rules. Include complete
 host fast-check receipts in the Change Packet for validator reuse review:
-command, cwd, tools, inputs/environment, before/after identities, result,
-phase timings and unique receipt reference. Receipts are not acceptance PASS.
+command, cwd, tools, inputs/environment, before/after identities, result and
+unique receipt reference. Receipts are not acceptance PASS.
 Return a Change Packet with the
 exact files and symbols changed, why each edit was required, invariants
 preserved, any deviations, and the validation commands that remain to run.

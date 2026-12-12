@@ -1,5 +1,7 @@
 # Completed plans
 
+- [Reduce routine contributor records](contributor-records.md) covers audit reporting, temporary output and recovery of retired material.
+
 - [Production dependency correction for PR 353](pr-353-production-dependencies.md) records the Rust refresh, Chatterbox runtime v9 distribution, native admission and production audit.
 
 - [Contributor workflow and Astra 6.3](agent-workflow-astra-63.md) covers role routing, regression controls and independent acceptance.
@@ -31,7 +33,7 @@ Superseded proposals are listed separately and must not be scheduled for executi
 
 ## Completed plans
 
-- [Codex contributor model rollout](codex-model-rollout.md) records the role migration and fresh-session checks. The [historical source comparison](../evidence/codex-model-rollout/historical-comparison.md) covers two VoxLeaf cases. The [contributor diagram review](../evidence/codex-model-rollout/workflow-diagram-review.md) checks the published workflow against the role settings and rules.
+- [Codex contributor model rollout](codex-model-rollout.md) records the role migration and fresh-session checks. The [historical source comparison](../evidence/codex-model-rollout/historical-comparison.md) covers two VoxLeaf cases. See the [archived diagram review](#archived-documentation-reviews).
 
 - Commit `cafb59e` closes VF-0074 with a mounted Stop, late-image and reopen
   regression, and VF-0082 with overlap rejection for sequential quality
@@ -253,6 +255,23 @@ Superseded proposals are listed separately and must not be scheduled for executi
 - [`M010-002-reader-settings-and-playback-controls.md`](M010-002-reader-settings-and-playback-controls.md): implemented bounded English-default narration preferences, the reader-first Settings shell, and six boundary-deferred repository-WSOLA playback rates; validated the six-arm packaged portfolio and maintainer all-rate journey; and passed required Ubuntu/Windows closeout for roadmap Milestone 10.2.
 - [`M011-package-validate-and-release-mvp.md`](M011-package-validate-and-release-mvp.md): completed Windows/Piper local-portfolio release validation and optional Chatterbox acquisition; records the accepted unsigned candidate and renewed Milestone 7 evidence. Public signing remains a separate external authorization.
 - [`typescript-maintainability-batch-20260803.md`](typescript-maintainability-batch-20260803.md): recovered durable scope and validation traceability for the small cross-package TypeScript/TSX maintainability batch, documented the independently found M011 cleanup correction, and closed repository plus installed-package validation.
+
+## Archived documentation reviews
+
+Some historical plans describe a separate approval without naming the file.
+From the repository root, replace `<entry>` with one table entry and run
+`git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/<entry>`.
+
+| Plan or task | Entries in review order |
+| --- | --- |
+| [App restoration](app-restoration-derivations.md) | `app-restoration-derivations/documentation-01.md`, `app-restoration-derivations/documentation-02.md` |
+| [Contributor diagram](codex-model-rollout.md) | `codex-model-rollout/workflow-diagram-review.md`, `codex-model-rollout/workflow-diagram-closeout.md` |
+| [Subscription hooks](desktop-state-subscription-hooks.md) | `desktop-state-subscription-hooks/doc-close-01.md` |
+| [Reader UI corrections](desktop-ui-logic-readability.md) | `desktop-ui-logic-readability/documentation-review.md`, `desktop-ui-logic-readability/documentation-final-03.md` |
+| Documentation status update | `documentation-status-sync/review-r01.md`, `documentation-status-sync/review-r02.md`, `documentation-status-sync/closeout-r02.md` |
+| [Findings registry](findings-registry-and-audit-workflow.md) | `findings-registry/review-closeout-r2.md`, `findings-registry/review-fit-r4.md` |
+| [November 17 findings](november-17-findings-corrections.md) | `november-17-findings/plan-closeout-r02.md` |
+| [TTS service organization](tts-service-organization.md) | `tts-service-organization/DOC-CLOSE-01.md` |
 
 ## Superseded historical plans
 

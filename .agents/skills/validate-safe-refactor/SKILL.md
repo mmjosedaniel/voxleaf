@@ -72,7 +72,7 @@ hunks are removed.
 Use package mode for the declared integration batch and final mode before
 campaign completion or a PR. Check cleanup and every pending gate. Use the
 canonical policy for aggregate deduplication, bounded retries and failure
-classification. Record phase durations without claiming unmeasured savings.
+classification. Measure performance only when a selected check requires it.
 Do not substitute a portable check for a required native Windows,
 WebView2, GPU, model, firewall, performance, or exact-host gate.
 

@@ -60,8 +60,9 @@ Every ExecPlan must include the sections below. Keep them brief: reference canon
 - Keep a descriptive filename for a plan that intentionally spans multiple roadmap milestones until it is split into milestone-specific plans; do not assign it a misleading milestone number.
 - Use repository paths and concrete commands.
 - Do not invent commands that are absent from configuration.
-- Keep the progress log current.
-- Record requirement changes and unexpected constraints.
+- Keep one current checkpoint in Progress log with status, blockers and next
+  action. Replace routine updates. Keep material decisions, changed requirements,
+  failed baselines and their resolutions in the relevant sections.
 - Separate deterministic tests from hardware-specific benchmarks.
 - Include privacy, cancellation, bounded-memory, and malformed-EPUB considerations when relevant.
 - Move the plan from `docs/plans/active/` to `docs/plans/completed/` at closure.
@@ -82,7 +83,7 @@ required merely to populate the registry.
 
 ## Suggested milestone format
 
-For each milestone state the bounded work, relevant existing commands, expected/actual results and status (Not started, In progress or Complete). Use concise checkboxes or prose rather than repeating the plan's scope and evidence.
+For each milestone state the work, expected result and current status. Link shared commands and results once. Omit step-by-step transcripts.
 
 ## Validation planning for refactors
 

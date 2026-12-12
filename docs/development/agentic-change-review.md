@@ -19,13 +19,10 @@ of Markdown and XML inputs used by builds, fixtures, or benchmarks, and follow
 their scope restrictions and acceptance gates. If the plan protects such an
 input, obtain an authorized scope change before editing it.
 
-The [ExecPlan rules](../../.agents/PLANS.md) exempt small isolated documentation
-changes and obvious one-file fixes from planning. A one-file behavioral fix
-still requires change review. A related bounded no-change audit may record its
-scope, findings, and limitations in an existing authorized task record when a
-separate plan is unnecessary. Broad or repeated logic audits follow the
-[findings workflow](findings/README.md), including coverage for zero findings
-and the limits of the requested write scope.
+The [plan rules](../../.agents/PLANS.md) exempt small isolated documentation
+changes and obvious one-file fixes from planning. Behavioral fixes still need
+review. Follow the [findings workflow](findings/README.md#respect-audit-scope-and-keep-updates-small)
+for audits, including those with no new findings.
 
 Behavior-preserving refactor campaigns continue to use their independent
 `refactor_validator`; do not add this reviewer to every refactor unit.
@@ -173,9 +170,17 @@ The coordinator supplies:
   For hosted evidence, check the run's actual revision, workflow and observed
   result. A run predating the change can establish a baseline only.
 
-For a compact request, pin a retrievable immutable manifest by path, record ID and verified SHA-256. Either list the exact inherited subset or inherit its complete closed set plus an explicit delta; do not re-enumerate unchanged paths in the latter case. Record additions/replacements/removals and both rename sides with their current identities. Include unchanged supporting inputs. Reconstruct the complete closed manifest deterministically with existing Git/hash tools (task-local scripts may help), then compare it to the actual diff, untracked contents and current path identities.
+Capture the full manifest once. For revisions, pin the retrievable immutable
+base by path, ID and verified SHA-256. Inherit its closed set or name the exact
+subset. Record only additions, replacements, deletions and both rename sides
+with current identities. Include changed supporting inputs. Reconstruct the
+complete set with Git and hash tools and compare it to the actual diff,
+untracked contents and every current identity, including unchanged support files.
 
-Missing records, cycles, duplicate or ambiguous entries and identity mismatches block inheritance. A newly captured full manifest allows a fresh review request, not renewal of an old approval or repair of invalid test evidence. Gate reuse still needs complete input/environment proof and the reviewer must issue a new verdict. Manifest composition never inherits approval.
+Reject missing bases, cycles, ambiguous entries or mismatches. Recover the
+original or submit a fresh full inventory for a new assessment. Composition
+never transfers approval. Reusing tests still requires input and environment
+equivalence.
 
 The reviewer checks that the request covers the actual task diff and snapshots
 base/HEAD and reviewed identities before and after inspection. Evidence from a
@@ -248,34 +253,24 @@ assessment.
 
 ### Compact closeout
 
-Prepare the final plan location, indexes and guide edits before freezing the
-closing candidate. Preserve separate implementation and archival approvals
-when an existing plan or the user requires them. Reserve one absent path
-and unique ID for each applicable terminal verdict and, if needed, one
-absent coordinator closeout path. Use
-neutral links to these authorities. An archival move alone grants no approval.
+Finalize the plan location, indexes and guides before the closing review.
+Preserve any required separate implementation and archival approvals. A move
+alone grants no approval. Reserve a unique ID and absent path for each required
+terminal verdict and at most one optional coordinator summary.
 
-Exclude only the exact reserved terminal records from their own candidate
-manifest. These are the authentic patch report, any required integrated report
-on the same frozen inputs, and the narrow coordinator record of post-persistence
-commands, outcomes and identity checks. Supply prior verdicts directly for
-reconciliation. Persist both reports after review so the candidate stays fixed.
-Source, tests, policies, plans and indexes remain reviewed inputs. The coordinator
-record cannot introduce decisions, expand scope, reinterpret results or change
-verdicts. Any other drift requires a new assessment under the rules above.
+Freeze all inputs except those exact reserved records. Supply earlier verdicts
+for reconciliation. Save each issued report unchanged, including failed and
+corrective reports. Confirm each matches the reviewer's output. Include prior
+reports in subsequent candidates. Follow [retention](evidence-retention.md)
+for storage. Link verdicts from the plan when one exists.
 
-Save each issued report unchanged and verify it against the reviewer output.
-Recheck affected documents, links and frozen identities. Bind the closeout to
-each applicable report ID and verdict. Check privacy, links, HEAD, worktree
-identities and index against the frozen candidate plus only the reserved
-additions. The staging-only exception still applies. Report this last check in
-the final response. Failure blocks completion. Preserve failed and corrective
-reports as immutable evidence and include them in the next candidate.
-
-Link the applicable reports from the ExecPlan. Final delivery names their IDs,
-verdicts, addressed findings, exact checks and remaining limitations. Exempt
-changes need only the exemption reason. This closeout preserves refactor
-validation, Git contracts and earlier plan requirements.
+Recheck links, privacy, HEAD, index and worktree against the frozen candidate
+plus the reserved additions. Apply the staging-only exception above. Drift
+requires reassessment and missing checks block completion. Report the final
+check in the answer with verdict IDs, outcomes and remaining limitations.
+Only write a coordinator summary when post-review results need a durable home.
+Limit it to those checks and verdict references. Never duplicate a review or
+change its decision.
 
 A Change Review Report does not grant Git permissions and cannot replace the
 POST-CHANGE Validation Report required by a refactor Git Action Order. Keep the

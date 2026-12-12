@@ -234,12 +234,12 @@ The plan maps Pause/ended tests and the real WebView2 `1.00x`/`0.75x` host check
 
 ## Validation artifact retention
 
-Follow the [evidence retention policy](evidence-retention.md): keep concise
-summaries and reviewed identities in Git, and raw logs/captures in ignored
-`tmp/evidence/<run>/` or CI artifacts with explicit retention. Run
-`pnpm check:evidence` and `pnpm test:evidence` from local PowerShell outside the
-sandbox. Both commands also start the existing `check` and `check:portable`
-CI gates. The tests use isolated temporary Git repositories.
+Follow the [evidence retention policy](evidence-retention.md). Keep reviewed
+identities and results available. Discard disposable output after use.
+From the repository root in local PowerShell outside the sandbox, run
+`pnpm.cmd check:evidence` and `pnpm.cmd test:evidence`. Both checks run at
+the start of `check` and `check:portable` in CI. The tests use isolated
+temporary Git repositories.
 
 ## Test integrity and lifecycle data ownership
 

@@ -19,7 +19,7 @@ batch boundary and a gate table in the ExecPlan or Work Order before edits:
 | Timing | Before edits, after each affected unit, or batch/final acceptance |
 | Inputs | Source and transitive dependencies, tests/fixtures, config, locks, runner and generated/build inputs |
 | Invalidation | Changes or environmental conditions requiring a new execution |
-| Evidence | Immutable report/receipt ID, result, duration and reuse decision |
+| Evidence | Immutable report/receipt ID, result, limitations and reuse decision |
 
 Inspect callers and runtime reachability; directory names, file length and a
 "refactor" label do not establish risk. The independent validator approves the
@@ -145,8 +145,8 @@ process/firewall permissions. Use existing repository preflight commands when
 they cover the gate. Preflight is readiness evidence, never a behavior PASS.
 
 Run assigned format, lint, types and deterministic tests before preparing or
-rebuilding expensive packages. Record preparation and execution as separate
-phases, with start/end times, elapsed duration and the stage that failed.
+rebuilding expensive packages. Distinguish preparation failures from execution
+failures. Keep timing evidence required by performance or timeout checks.
 
 Generated outputs may be regenerated only by existing builder commands named
 in the approved work order, with a closed output-path list and assigned
@@ -223,7 +223,6 @@ was executed. CI and protected-branch requirements are not bypassed by local
 deduplication. Documentation-only work selects documentation/configuration gates
 rather than building the application.
 
-Close with current identities, all applicable gates resolved, cleanup verified,
-exact commands actually executed, reused receipt references, and phase timings.
-Record observed costs and retry causes; do not claim a measured speedup before
-comparing real batches.
+Close with current identities, gate outcomes and limits, verified cleanup,
+commands actually executed, justified reuse and any retry causes. Link each
+result once. Retain the proof needed for acceptance or reuse.

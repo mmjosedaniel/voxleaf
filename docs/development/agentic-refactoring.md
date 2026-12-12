@@ -24,7 +24,7 @@ using existing policy; measure actual friction before changing the process.
 
 ## Evidence storage
 
-Use [evidence retention](evidence-retention.md) for concise immutable packets/reports, source identities, raw captures and archive/recovery records. Reference these from the plan; do not duplicate logs or manifests. Existing `check` and `check:portable` include the evidence guard and its tests.
+Follow [evidence retention](evidence-retention.md). Link immutable results once and keep routine output temporary.
 
 ## Why the workflow is bounded
 
@@ -73,11 +73,6 @@ role within the bounded batch, but require it to re-read current files between
 units. Supporting agents may not delegate or inherit approval from a prior unit.
 The director controls the four supporting slots and the sole active writer.
 
-Before tuning effort or concurrency, compare representative work at the same
-effort on identical inputs. Withhold historical verdicts during a replay.
-Record missed defects, false alarms, correction rounds, elapsed time and usage
-when available. [Codex subagent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
-
 ## Repository components
 
 The role configurations above define agent settings. [$orchestrate-safe-refactor](../../.agents/skills/orchestrate-safe-refactor/SKILL.md) owns inventory, delegation, orders and correction loops. [$validate-safe-refactor](../../.agents/skills/validate-safe-refactor/SKILL.md) owns acceptance, with the [validation policy](../../.agents/skills/validate-safe-refactor/references/validation-policy.md) for risk/reuse/preparation/retries and [matrix](../../.agents/skills/validate-safe-refactor/references/validation-matrix.md) for gates. [Contracts](../../.agents/skills/orchestrate-safe-refactor/references/refactor-contracts.md) own report identity and Git orders; [PLANS.md](../../.agents/PLANS.md) owns planning requirements.
@@ -111,7 +106,7 @@ Use $orchestrate-safe-refactor and $validate-safe-refactor.
 Scope: [exact paths]. Batch limit: [targets/units].
 Authorized Git actions: [none or explicitly authorized actions].
 Follow the canonical contracts, validation policy and matrix. Report actual
-commands, independently justified reuse, remaining gates and observed costs.
+commands, independently justified reuse, remaining gates and limitations.
 ```
 
 ## Native Rust navigation
