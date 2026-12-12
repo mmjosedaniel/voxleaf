@@ -250,8 +250,8 @@ expression. Add direct precedence/profile cases, preserve the component's
 render guard and its existing integration assertions, and inspect type-only
 dependency direction. Obtain the worker Change Packet and independent
 post-change acceptance. Actual result: independent baseline and post-change
-PASS; see [frozen order](../evidence/desktop-ui-logic-readability/narration-order.md)
-and [immutable acceptance](../evidence/desktop-ui-logic-readability/narration-post.md).
+PASS; see [frozen order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/narration-order.md")
+and [immutable acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/narration-post.md").
 
 ### Milestone 3: Consolidate the three selection handlers
 
@@ -285,8 +285,8 @@ reuse one unchanged predicate body and connect both memo calls. Review static
 equivalence and run browser/performance checks without changing limits.
 Actual result: independent baseline and post-change PASS, including six
 benchmark cases before and after. The 225-line patch preserves the comparator
-body exactly. See [order/baseline](../evidence/desktop-ui-logic-readability/semantic-order.md)
-and [acceptance](../evidence/desktop-ui-logic-readability/semantic-post.md).
+body exactly. See [order/baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/semantic-order.md")
+and [acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/semantic-post.md").
 
 ### Milestone 5: Name the repeated Settings condition
 
@@ -297,8 +297,8 @@ Keep existing tests unchanged; review exact expression equivalence and run
 the applicable existing checks. Do not turn the standalone-abstraction SKIP
 into a broader Settings refactor. Actual result: exact constant and two uses,
 13 changed lines, unchanged supporting test; independent baseline and post-change
-PASS. See [order/baseline](../evidence/desktop-ui-logic-readability/settings-order.md)
-and [acceptance](../evidence/desktop-ui-logic-readability/settings-post.md).
+PASS. See [order/baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/settings-order.md")
+and [acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/settings-post.md").
 
 ### Milestone 6: Complete combined acceptance and documentation
 
@@ -322,11 +322,11 @@ maintained incoming links and leave no active redirect. Preserve other
 historical plan bodies. Independently validate documentation after the move.
 Actual result: `pnpm.cmd check:portable`, `pnpm.cmd check` and
 `pnpm.cmd test:native-startup` all exit 0 on the final four-unit source.
-The [current ten-path final report](../evidence/desktop-ui-logic-readability/final-source-02.md)
+The [current ten-path final report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/final-source-02.md")
 records PASS and matching identities; the earlier three-unit BLOCKED report
 remains historical. Its identity snapshots bracket the complete sequential
 command set, not each individual command; see the
-[documentation clarification](../evidence/desktop-ui-logic-readability/documentation-corrections.md).
+[documentation clarification](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-ui-logic-readability/documentation-corrections.md").
 The testing map and maintained indexes reflect completion.
 This plan is archived without an active redirect; documentation verification
 is recorded separately in the campaign evidence. No other historical plan

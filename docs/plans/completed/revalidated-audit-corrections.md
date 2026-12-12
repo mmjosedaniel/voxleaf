@@ -119,8 +119,8 @@ Governing references:
   [TTS service ownership](../../development/tts-service-organization.md),
   [evidence retention](../../development/evidence-retention.md), and
   [independent change review](../../development/agentic-change-review.md).
-- [VCA ledger](../evidence/verified-chat-audit-corrections/execution-ledger.md),
-  [VCA R3](../evidence/verified-chat-audit-corrections/review-R3.md),
+- [VCA ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/execution-ledger.md"),
+  [VCA R3](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/review-R3.md"),
   [VAF ledger](../evidence/validated-audit-follow-up/execution-ledger.md), and
   [SAC ledger](../evidence/static-audit-corrections/M3-validation-ledger.md).
 

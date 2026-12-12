@@ -414,11 +414,11 @@ Every required implementation and host gate is complete. The original active pat
 
 Execution receipts (historical planning evidence is not runtime acceptance):
 
-- [Audit and frozen order](../evidence/app-restoration-derivations/audit-and-order.md).
-- [Independent baseline](../evidence/app-restoration-derivations/baseline-01.md).
-- [Tests-only characterization](../evidence/app-restoration-derivations/characterization-01.md).
-- [Failed first post-change check](../evidence/app-restoration-derivations/post-change-01.md).
-- [Independent post-change acceptance](../evidence/app-restoration-derivations/post-change-02.md).
+- [Audit and frozen order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/audit-and-order.md").
+- [Independent baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/baseline-01.md").
+- [Tests-only characterization](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/characterization-01.md").
+- [Failed first post-change check](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/post-change-01.md").
+- [Independent post-change acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/post-change-02.md").
 
 The baseline and post-change used local PowerShell outside the sandbox with
 repository-pinned pnpm 11.15.1 via a process-local Corepack PATH. Live EdgeDriver
@@ -427,8 +427,8 @@ change was required. Raw captures remain ignored under
 `tmp/evidence/app-restoration-derivations/`. No new model-backed TTS or benchmark
 was prescribed for this pure extraction. The existing build chunk-size warning
 is nonfatal and does not expand this work into a bundling change.
-- [Independent package acceptance](../evidence/app-restoration-derivations/package-01.md).
-- [Independent final source acceptance](../evidence/app-restoration-derivations/final-01.md).
+- [Independent package acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/package-01.md").
+- [Independent final source acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-restoration-derivations/final-01.md").
 
 At closeout, all changes remain unstaged and uncommitted on
 `codex/app-restoration-derivations`; HEAD remains

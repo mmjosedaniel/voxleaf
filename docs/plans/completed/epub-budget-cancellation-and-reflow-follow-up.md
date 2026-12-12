@@ -414,7 +414,7 @@ No C15 production correction is included. C05 remains deferred.
 
 The [execution ledger](../evidence/epub-budget-cancellation-reflow/execution-ledger.md)
 records fixture/setup failures, source restoration, review corrections and limits.
-The [command summary](../evidence/epub-budget-cancellation-reflow/validation-commands.md)
+The [command summary](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/epub-budget-cancellation-reflow/validation-commands.md")
 attributes exact commands and exit statuses. Historical PASS results are not
 reused to accept changed behavior. Existing fixtures and installed dependencies
 are reused, with current execution on pinned Node 24.18.0 / pnpm 11.15.1.

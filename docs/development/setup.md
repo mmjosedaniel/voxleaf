@@ -13,43 +13,30 @@
 
 ## Current status
 
-The workspace implements the local EPUB reader, bounded restoration and
-narration preparation, native TTS supervision, synchronized memory-only audio,
-and reader/settings/playback controls. Current product support is Piper
-Spanish/English on CPU and Chatterbox Spanish/English on compatible Windows
-hosts. Qwen remains explicitly gated development-only; its production work is
-deferred. Use the [support matrix](../architecture/tts-support-matrix-v2.md)
-and [roadmap](../plans/roadmap.md) for support and milestone decisions.
+For Windows development, follow the [foundation setup](#reproduce-the-foundation).
+See the [MVP requirements](../product/mvp.md) for playback and reader behavior,
+the [support matrix](../architecture/tts-support-matrix-v2.md) for hardware and
+the [roadmap](../plans/roadmap.md) for deferred work.
 
-Current Piper execution uses the release core with Piper 1.8.0 and ONNX Runtime
-1.31.0. The current v9 runtime replaces v7. Older v2/v3/v5/v6/v7 roots are
-cleanup-only. V4 and v8 stay local. Stable profile IDs and model-directory names may
-contain older version labels; they are not selectors for executable dependency
-versions. The [dependency inventory](dependencies.md) separates current locks
-from frozen evaluation environments. Development configuration below remains
-distinct from the ordinary release, which excludes development fallbacks.
+- **Piper** provides Spanish and English on CPU with Piper 1.8.0 and ONNX
+  Runtime 1.31.0. The unsigned Windows x64 installer includes this core.
+- **Chatterbox** uses v9 on compatible Windows hosts. Download requires both
+  live gates. V2/v3/v5/v6/v7 roots are cleanup-only. V4 and v8 remain local.
+  Use the [dependency inventory](dependencies.md) to identify executable versions,
+  since profile IDs and model folders can retain older labels.
+- **Qwen** remains development-only. Production work is deferred. For historical
+  results see [v3](../../benchmarks/tts/selection-v3.md),
+  [batch v4](../../benchmarks/tts/selection-v4.md) and
+  [dual-worker v5](../../benchmarks/tts/selection-v5.md).
+  New official batch or dual-worker runs require the
+  [safety workflow](benchmark-safety-v1.md), including original power observation,
+  one-use admission, pending raw data, manual restoration and verified derivation.
 
-The [MVP requirements](../product/mvp.md) define playback lead, prepared
-mode, supported rates, buffering and reader navigation behavior.
-
-The unsigned Windows x64 local/portfolio installer contains the verified Piper
-core; optional Chatterbox Download requires both renderer and native live gates.
-Trusted public signing remains pending external authorization. See the
-[Windows package instructions](#build-the-m011-windows-package) below and
-[release security boundary](release-security-and-distribution.md).
-
-Historical implementation results, including failed standard Qwen, batch and
-dual-worker trials, remain in the [completed-plan index](../plans/completed/README.md),
-[Qwen selection v3](../../benchmarks/tts/selection-v3.md),
-[batch selection v4](../../benchmarks/tts/selection-v4.md) and
-[dual-worker selection v5](../../benchmarks/tts/selection-v5.md).
-New official batch/dual-worker executions require the explicit
-[prospective safety workflow](benchmark-safety-v1.md): original power observation,
-one-use admission, pending raw, manual restoration and verified derivation.
-Historical summaries and their readers retain their original meaning.
-The [M010.2 plan](../plans/completed/M010-002-reader-settings-and-playback-controls.md)
-retains rejected playback v1/v2 comparisons and the accepted WSOLA v3 result.
-These are dated evidence, not current setup prerequisites or new host validation.
+The [Windows package](#build-the-m011-windows-package) excludes development
+fallbacks. Trusted public signing requires external authorization under the
+[release policy](release-security-and-distribution.md). The
+[completed plans](../plans/completed/README.md) retain historical results,
+including [playback comparisons](../plans/completed/M010-002-reader-settings-and-playback-controls.md).
 
 Use [troubleshooting](troubleshooting.md) for content-safe failure and recovery.
 Do not enable a fake child, remove required development outbound blocks, persist
@@ -58,7 +45,9 @@ around unavailable controls or buffering.
 
 ## Prerequisite version matrix
 
-The selected versions establish a reproducible foundation with the reviewed low-level EPUB ZIP/XML dependencies and the narrow official Tauri invoke API used by the model-free M007 probe, but without selecting renderer, audio-player, or TTS-model dependencies.
+Use the selected versions for reproducible installs. The reference observations
+describe one Windows host. Recheck native prerequisites and rerun validation
+after servicing updates.
 
 | Prerequisite             | Selected version or policy                                                       | Minimum supported version                                          | Reference Windows observation                  |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------- |
@@ -86,7 +75,8 @@ The Windows 10 version 1803 minimum is a development compatibility floor derived
 
 ### Installed Windows prerequisites
 
-The following commands were executed successfully from a Windows environment with the post-install user and machine `PATH`. Open a new PowerShell terminal after installing or changing these tools so it receives the updated `PATH`.
+Open fresh PowerShell after installation so the updated `PATH` is visible.
+Compare these versions with the matrix above.
 
 ```powershell
 node --version
@@ -97,27 +87,29 @@ python --version
 uv --version
 ```
 
-Expected selected versions are `v24.18.0`, `11.15.1`, `rustc 1.97.1`, `cargo 1.97.1`, `Python 3.12.10`, and `uv 0.11.29`. Rust must report the `x86_64-pc-windows-msvc` toolchain when running `rustup show active-toolchain`.
-
-Install the selected uv release with its official version-specific installer, then open a new PowerShell terminal so the updated user `PATH` is available:
+Check for `x86_64-pc-windows-msvc` with `rustup show active-toolchain`.
+If uv is missing, run the version-specific installer and reopen PowerShell.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/0.11.29/install.ps1 | iex"
 ```
 
-The repository-root `.python-version` selects CPython `3.12.10`. uv creates `services/tts/.venv` from that declaration; the environment is ignored and must not be shared with WSL. The committed `services/tts/uv.lock` is the reproducible dependency source. Do not install project tools globally or add a parallel requirements file.
+uv uses the root `.python-version` and `services/tts/uv.lock` for
+`services/tts/.venv`. Keep that environment local to Windows. Avoid global
+project tools and parallel requirements files.
 
-WebView2 Evergreen, Visual Studio Build Tools, MSVC, and the Windows SDK are native prerequisites. The matrix records a reference Windows setup. Check the versions on the host you are using because security and servicing updates can advance them. Re-run native validation after such updates.
-
-Native Rust compilation executes unsigned build scripts and procedural macro libraries generated under Cargo's target directory. An enforced Windows Application Control or Smart App Control policy may reject those intermediates with operating-system error `4551`; moving the target directory does not remove the signing requirement. Use an approved developer environment or an authorized policy configuration, and do not weaken an organization-managed policy without administrator approval.
+Windows Application Control or Smart App Control can reject Cargo's unsigned
+build scripts and procedural macros with error `4551`. Moving the target
+directory cannot satisfy a signing requirement. Use an approved environment
+or policy configuration. Changes to managed policy require administrator approval.
 
 ## Windows and WSL environment boundary
 
 ### Canonical Windows environment
 
-Windows is the canonical environment for native Tauri development and validation. Native desktop setup, development, testing, and packaging must run from Windows because the shipped application targets Windows and depends on Windows-specific tooling and runtime behavior.
-
-The pinned toolchains and installed native prerequisites are recorded above. The browser development server, focused quality commands, aggregate root checks, and native production build documented below are verified. A native hot-reload workflow is not required foundation evidence; use the browser development server for focused UI work and the authoritative native build for shell validation.
+Run native Tauri development, tests and packaging on Windows. Use the browser
+server for focused UI work and the native production build for shell validation.
+Hot reload is optional.
 
 ### Optional WSL environment
 
@@ -216,21 +208,36 @@ Cargo resolves the native shell from its committed `apps/desktop/src-tauri/Cargo
 
 ## Commands
 
-Run the following verified commands from the repository root in native Windows PowerShell. Cargo must be discoverable on `PATH`; open a fresh terminal after installing rustup if it is not.
+Choose a task after [installing the locked dependencies](#reproduce-the-foundation).
+Run commands from the repository root in native Windows PowerShell with Cargo
+on `PATH`. If rustup just installed it, reopen the terminal.
+
+### Development loops
+
+For browser-only UI work, start Vite on `http://127.0.0.1:5173` and stop
+it with `Ctrl+C`.
 
 ```powershell
-pnpm.cmd install --frozen-lockfile
-uv sync --project services/tts --locked
 pnpm.cmd --filter @voxleaf/desktop dev
+```
+
+For the native loop, build the workspace packages before starting Tauri.
+
+```powershell
 pnpm.cmd build:packages
 pnpm.cmd --filter @voxleaf/desktop tauri dev
+```
+
+Tauri and Cargo watch native files. Vite ignores `apps/desktop/src-tauri/**`
+so a locked `target/debug/deps/voxleaf_desktop.exe` cannot terminate
+`beforeDevCommand` with `EBUSY`.
+
+### Focused checks
+
+```powershell
 pnpm.cmd --filter @voxleaf/desktop typecheck
 pnpm.cmd --filter @voxleaf/desktop test
-pnpm.cmd test:browser:install
-pnpm.cmd test:browser
 pnpm.cmd test:native-startup
-pnpm.cmd benchmark:reader
-pnpm.cmd benchmark:reader:native
 pnpm.cmd --filter @voxleaf/desktop build
 cargo fmt --check --manifest-path apps/desktop/src-tauri/Cargo.toml
 cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
@@ -243,38 +250,11 @@ uv run --project services/tts --locked pytest services/tts
 uv build services/tts
 ```
 
-`pnpm.cmd --filter @voxleaf/desktop dev` starts the browser-only Vite
-development server on `http://127.0.0.1:5173`; it was verified with a
-successful local HTTP response. Stop it with `Ctrl+C`. It does not exercise the
-native Tauri runtime.
-
-For an optional native development loop, build the workspace packages and then
-start Tauri from the repository root:
-
-```powershell
-pnpm.cmd build:packages
-pnpm.cmd --filter @voxleaf/desktop tauri dev
-```
-
-Vite deliberately ignores `apps/desktop/src-tauri/**`. Tauri and Cargo retain
-ownership of the native source/build watch, while Vite watches the renderer.
-This prevents Node's Windows watcher from trying to inspect a locked
-`target/debug/deps/voxleaf_desktop.exe` and terminating `beforeDevCommand` with
-`EBUSY`. Rust changes remain handled by Tauri's native watcher.
-
-`pnpm.cmd test:native-startup` performs the authoritative packaged startup/CSP
-regression: it builds the release executable, runs the content-free supervisor
-host matrix, launches an isolated disposable WebView2 profile, verifies
-root/main mount, invokes both the low-level protocol probe and typed model-free
-service lifecycle, proves bounded binary delivery and cancellation, runs the
-disposable-file
-reselection/cancellation/replacement/exact/max-plus-one/recovery matrix, opens
-the deterministic comprehensive EPUB fixture, decodes its repository-authored
-PNG from an application-created Blob URL, proves keyboard/focus and
-restart/restoration behavior, closes the publication, observes zero
-page/console errors and external requests, and removes its temporary data. It
-requires native Windows but does not require the Playwright-managed Chromium
-download.
+`pnpm.cmd test:native-startup` builds and tests the release executable with
+an isolated WebView2 profile on Windows. It needs no Playwright browser.
+See [native startup and CSP](testing.md#native-startup-and-csp-regression)
+for the model-free supervisor, file selection, rendering, restoration,
+external request and cleanup assertions.
 
 For a content-free native diagnostic that isolates the release parent/child
 standard-stream boundary from WebDriver, build the release executable and run:
@@ -297,12 +277,11 @@ restart, shutdown, and Windows descendant cleanup, run:
 Exit code zero does not prove the Python service, Qwen, product playback, or
 general hardware support.
 
-M010 and M010.1 Milestone 6 accept the exact admitted local profiles through
-separate native-only configurations. Each interpreter must resolve to its
-ignored locked environment (the current release core for Piper, frozen candidate
-environments for the other engines), each model root must contain only the
-frozen exact artifacts, and an enabled outbound firewall rule must target
-every configured interpreter:
+### Optional local speech profiles
+
+Each enabled profile requires its exact ignored interpreter, frozen models
+and an enabled outbound firewall block for that interpreter. Use the current
+release core for Piper and locked candidate environments for the other engines.
 
 ```powershell
 $env:VOXLEAF_TTS_PIPER_ENABLED = "1"
@@ -323,28 +302,16 @@ $env:VOXLEAF_TTS_DEV_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/
 $env:VOXLEAF_TTS_DEV_MODEL_ROOT = (Resolve-Path "models/qwen3_1_7b_customvoice_cuda").Path
 ```
 
-PowerShell environment values belong to the current terminal process. Set the
-complete three-value group for every profile you enable in the same terminal
-that launches `tauri dev`, the packaged application, or an exact-host test. A
-new terminal does not inherit values set in an older terminal. VoxLeaf
-separately checks hardware fit and exact runtime configuration; hardware
-compatibility alone does not enable Play.
+Set the complete three-value group for each profile in the terminal that
+launches `tauri dev`, the development build or the exact-host test. Hardware
+fit and runtime configuration are checked separately. The supervisor checks
+repository paths and never sends these values to the renderer, protocol,
+logs or storage. Ordinary releases use private interpreters and compile out
+development fallbacks. Leave development tools installed for release checks.
 
-These variables are development inputs, not end-user prerequisites. The current
-supervisor checks explicit enablement and exact repository paths rather than an
-arbitrary Python on `PATH`; packaged runtimes use their own absolute private
-interpreter. Milestone 6B compiles these fallback branches out of the ordinary
-release, so its installed-package proof can run on this same
-computer without uninstalling Python, Rust, Cargo, Node.js, or model-development
-environments.
-
-These values remain native-only and are never returned to the renderer,
-logged, persisted, or placed in protocol frames. Both Piper voices use the
-same bounded `narration-piper-v2` segment policy; the English path composes it
-with the engine-neutral bilingual normalizer. Chatterbox and Qwen use the
-engine-neutral bilingual segments and language-bound adapters. No user-facing
-chunk setting is required, and protocol v1's 20-second unit ceiling is
-unchanged.
+Both Piper voices use `narration-piper-v2`. English also uses the bilingual
+normalizer. Chatterbox and Qwen use bilingual segments and language-bound
+adapters. Protocol v1 retains its 20-second ceiling without user chunk settings.
 
 When every exact profile and interpreter-bound outbound block is prepared,
 run the M010.1 service-only bilingual matrix:
@@ -364,18 +331,12 @@ before the existing speed/navigation/cancellation matrix. The controlled hold
 is explicitly included in its timing; it is not a model-latency benchmark.
 This command does not replace the ordinary installed acquisition journey.
 
-The broader bilingual command above includes these six arms:
-Piper davefx/Spanish, Piper joe/English, Chatterbox/Spanish,
-Chatterbox/English, Qwen Serena/Spanish, and Qwen Aiden/English. Each arm
-proves load/warmup, bounded generation, busy rejection, identity-first
-cancellation, clean reload, a second generation, shutdown, and cleanup. It
-starts only one model process at a time, retains no generated audio, emits only
-a fixed content-safe result, and is excluded from root checks and CI. It is
-service integration evidence; the separate command below is the passing
-packaged EPUB portfolio proof.
-
-After the service-only matrix passes, run the Milestone 7 packaged bilingual
-portfolio validation from the same offline PowerShell process:
+The service matrix covers Piper davefx/ES and joe/EN, Chatterbox ES/EN and
+Qwen Serena/ES and Aiden/EN sequentially. It checks warmup, bounded generation,
+busy rejection, cancellation by identity, reload, regeneration and shutdown.
+It emits a fixed content-safe result, retains no audio and runs outside CI
+and root checks. After it passes, run the packaged EPUB matrix in the same
+offline terminal.
 
 ```powershell
 $env:HF_HUB_OFFLINE = "1"
@@ -409,14 +370,10 @@ synchronization assertion. The command requires administrator-created
 outbound firewall rules for both exact interpreters and is excluded from root
 checks and CI.
 
-M007 Milestone 4 consumes the frozen native-only development keys only when
-`VOXLEAF_TTS_DEV_ENABLED` is exactly `1`. The interpreter must resolve to the
-checked-in candidate project's ignored `.venv`, the model root must be an
-absolute existing ignored directory, and the enabled outbound firewall rule
-must target that exact interpreter. Rust resolves these paths, byte-verifies
-the unchanged candidate lock, and never exposes or logs their values. With the
-candidate environment, exact local model artifacts, and firewall rule already
-prepared, run the reviewed hardware diagnostic from the repository root:
+For the M007 hardware diagnostic, enable Qwen with exactly
+`VOXLEAF_TTS_DEV_ENABLED=1`. The ignored model directory must exist and use
+an absolute path. Rust verifies the candidate lock bytes and the interpreter
+in its ignored `.venv`. Apply the interpreter-specific outbound block first.
 
 ```powershell
 $env:VOXLEAF_TTS_DEV_ENABLED = "1"
@@ -425,63 +382,67 @@ $env:VOXLEAF_TTS_DEV_MODEL_ROOT = (Resolve-Path "models/qwen3_1_7b_customvoice_c
 pnpm.cmd test:tts:exact-host
 ```
 
-The command builds the release application and emits only a fixed pass/fail
-line. A pass proves the exact constrained host's load/warm, bounded complete
-unit, busy rejection, identity-first termination, zero returned stale audio,
-clean reload, and shutdown path. It does not prove product narration,
-playback, sustainable throughput, production packaging, or general hardware
-support. Default development, portable checks, CI, and the existing visual
-reader remain model-free when the keys are absent.
+The release binary emits a fixed pass/fail result for warmup, bounded
+generation, busy rejection, identity-first termination, stale audio exclusion,
+reload and shutdown. This service check establishes no product playback,
+throughput, packaging or general hardware claim. Without these keys, development,
+the visual reader, portable checks and CI stay model-free.
 
-The maintainer handoff matrix uses the same three keys and an unrestricted
-effective firewall block for the exact interpreter. V2 preserves the frozen
-Milestone 5 cases and requires committed v2 authority in a clean exact-host
-state. This hardware command is excluded from root checks and CI:
+For the manual v2 handoff matrix, use the same three keys, an unrestricted
+outbound block on that interpreter and a clean host with committed v2 authority.
+This preserves the frozen M007 cases outside root checks and CI.
 
 ```powershell
 pnpm.cmd test:tts:handoff-host
 ```
 
-The command builds the release application and emits one schema-validated,
-content-safe JSON result. It exercises the nine frozen cold/warm, backpressure,
-invalidation, cancellation, crash, and exit cases without retries while
-sampling descendant RAM, dedicated/shared GPU memory, cleanup, listeners, and
-external connections. At each of four cleanup boundaries the native diagnostic
-waits for the observer to verify zero descendants and resources before it
-restarts or completes. The command writes no generated audio. The historical
-v1 result remains available. V2 is unmeasured on hardware.
+The [handoff matrix](testing.md#exact-m007-service-handoff-matrix) runs
+nine frozen lifecycle cases without retries. Its content-safe JSON includes
+resource and connection observations. The observer must confirm zero descendants
+and resources at four cleanup boundaries. No audio is saved. V1 retains its
+historical result. V2 is unmeasured on hardware.
 
-The M008 Milestone 5 packaged adaptive-demo matrix uses the same exact
-configuration and firewall rule:
+Use the same configuration and firewall rule for the packaged adaptive demo.
 
 ```powershell
 pnpm.cmd test:tts:adaptive-exact-host
 ```
 
-It creates a disposable synthetic Spanish EPUB, starts narration through the
-production React/coordinator/client/player path, and validates quick start,
-depletion and truthful buffering, exact audible highlighting/following,
-keyboard pause/resume, passage seek, chapter restart, stale suppression,
-active cancellation, a one-minute prepared run, acceptance of the
-1/2/5/10-minute choices, bounded RAM/VRAM and unit ownership, accessibility
-media, generated-audio cleanup, and zero external requests. It persists
-neither source text nor generated audio. The command is Windows/CUDA/WebView2
-hardware validation, excluded from root checks and CI, and is not a
-standard-profile or general-hardware test.
+The demo uses a synthetic Spanish EPUB on Windows/CUDA/WebView2. It verifies
+production playback, synchronization, navigation, cancellation, prepared
+targets, resources and cleanup without persisting text or audio or contacting
+external services. This manual exact-host result is outside CI and root checks.
+See [M008 validation](testing.md#milestone-8-deterministic-buffer-playback-and-control-validation).
 
-`pnpm.cmd test:browser:install` is the explicit networked setup step for the Chromium revision coupled to the pinned Playwright package. It installs to Playwright's per-user cache and may also acquire matching headless-shell/support binaries. `pnpm.cmd test:browser` first builds `@voxleaf/shared` and `@voxleaf/epub`, then builds the Vite application, starts a loopback-only preview server on `http://127.0.0.1:4173`, runs the fixed Chromium smoke, and shuts the server and isolated browser context down. Building the workspace packages inside this root command keeps it valid after a clean frozen install where ignored `dist` outputs do not exist. Once installation succeeds, the test command is offline and never downloads a browser. If the matching browser is absent, it fails with setup guidance rather than acquiring it implicitly. Browser reports, traces, screenshots, and test results are ignored generated artifacts and must use only repository-authored synthetic content.
+### Browser, reader and native checks
 
-`pnpm.cmd benchmark:reader` is the native-Windows, hardware-specific Chromium reader benchmark. It is offline after browser installation and uses only test-generated DOM/text/raster data. `pnpm.cmd benchmark:reader:native` builds the release executable and runs the companion packaged-WebView2 timing/resource matrix; it requires the same `tauri-driver` and matching Microsoft EdgeDriver setup as `pnpm.cmd test:native-startup`. Both commands are intentionally excluded from root checks and CI; run them manually when changing reader rendering, batching, reflow/restoration, image lifecycle, browser/WebView version, native driver behavior, or documented benchmark hardware. See [`testing.md`](testing.md#hardware-specific-visual-reader-benchmark) and the [visual-reader limits](../architecture/performance-budget.md#visual-reader-reference-limits) before interpreting their machine-specific results.
+- Run `pnpm.cmd test:browser:install` once with network access for the pinned
+  Chromium revision and support binaries. `pnpm.cmd test:browser` then builds
+  workspace packages and Vite, serves `http://127.0.0.1:4173`, runs offline
+  in an isolated context and tears it down. An absent browser fails with
+  setup guidance. Use synthetic content only in ignored test artifacts. Playwright caches Chromium per user.
+- Run `pnpm.cmd benchmark:reader` on Windows after browser installation.
+  `pnpm.cmd benchmark:reader:native` builds the WebView2 executable and needs
+  the same `tauri-driver` and matching EdgeDriver as native startup. Both
+  benchmarks are manual and hardware-specific. Run them for rendering, batching,
+  reflow, restoration, image lifecycle, browser/WebView versions, driver or hardware changes.
+  Consult [benchmark procedure](testing.md#hardware-specific-visual-reader-benchmark)
+  and [reader limits](../architecture/performance-budget.md#visual-reader-reference-limits).
+- `pnpm.cmd test:native-startup` includes the [ADR-0009 disposable file matrix](testing.md#native-local-file-open-flow)
+  and [ADR-0010 raster checks](testing.md#native-raster-decode-safety).
+  Use only synthetic fixtures. Verify resource release on replacement and close
+  and remove temporary files and profiles. This grants no new Tauri permissions
+  or dependencies. [ADR-0041](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
+  retired the manual raster probe.
 
-The ADR-0009 native file-ingress matrix is part of `pnpm.cmd test:native-startup`; its disposable synthetic-file procedure and test-controlled cancellation timing are documented in [`testing.md`](testing.md#native-local-file-open-flow). The matrix must run natively on Windows, never uses a private book, and removes its files/profile. It does not require or authorize a Tauri plugin, command, capability, path contract, permission, or additional automation dependency.
+For manual reader measurements only, run the following commands separately.
 
-For ADR-0010, use `pnpm.cmd test:native-startup` and the documented
-[native raster decode safety checks](testing.md#native-raster-decode-safety).
-The packaged smoke opens the comprehensive repository-authored synthetic EPUB,
-renders its admitted local image and verifies resource release on replacement
-and close. [ADR-0041](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
-removed the former manual raster-probe UI; the automated production-path checks
-remain the validation procedure.
+```powershell
+pnpm.cmd benchmark:reader
+pnpm.cmd benchmark:reader:native
+```
+
+### Aggregate checks
 
 After the locked JavaScript and Python environments are installed, use the verified root quality surface:
 
@@ -495,21 +456,17 @@ pnpm.cmd build
 pnpm.cmd check
 ```
 
-`format` intentionally rewrites supported TypeScript, JavaScript, JSON, CSS, YAML, Rust, and Python files. The other commands are suitable for validation: `format:check`, `lint`, `typecheck`, and `test` do not intentionally modify tracked source; `build` writes only ignored build output. `check` runs those five validation stages in order and stops on the first failure. Each aggregate command delegates to the same focused pnpm, Cargo, and uv commands documented above, so focused commands remain available for diagnosis.
+`format` rewrites supported files. For validation, `check` runs the evidence
+guard and its tests, then formatting checks, lint, types, tests and build in
+order. It stops on failure. Build output stays ignored. Start the development
+server separately with `dev`.
 
-The ordinary Tauri build produces the React frontend and a release-mode Windows
-executable without installer bundling. The separate M011 release command below
-is the only path that enables the reviewed NSIS configuration. The Python
-commands create only an isolated development environment, validate the model-
-free service package and its offline canonical schema registry, and build
-source and wheel distributions under the ignored `services/tts/dist`
-directory. `uv run --directory services/tts --locked python -m voxleaf_tts.service`
-is the internal binary standard-stream service entry point; it is not an
-interactive shell command and expects framed protocol input. None of the root
-commands starts that service, downloads models, reads books, requires GPU
-hardware, or persists generated audio.
-
-The root `check` command does not start the development server. The development server runs only when explicitly requested with the focused `dev` command above.
+The normal Tauri build produces a release executable. Only the Windows release
+command below enables NSIS. The Python build writes source and wheel packages
+under ignored `services/tts/dist`. The internal service entry point
+`uv run --directory services/tts --locked python -m voxleaf_tts.service`
+expects framed binary input. Root checks need no models, books, GPU or stored
+audio and do not start that service.
 
 ### Build the M011 Piper core payload
 
@@ -871,16 +828,10 @@ writes only its schema-valid content-safe summary below `benchmarks/tts/`, and
 deletes the complete private session. Do not commit a downloaded form,
 generated waveform, private map, raw session, model, environment, or path.
 
-For the completed `v2` cycle, the audit is complete but the one-evaluator
-quality result remains below the frozen three-person minimum, so no official
-summary or production profile was promoted. The accepted content-free outcome
-is in [`selection-v2.md`](../../benchmarks/tts/selection-v2.md).
-
-The later `v3` cycle also remains failed and non-promotable. A post-result
-maintainer decision accepts one fluent Spanish evaluator for future
-development-demo feedback, but it does not rewrite the frozen `v3` panel or
-change this command's promotion rules. ADR-0015 records the current constrained
-demo exception and supersedes ADR-0014's scheduling and buffering details.
+The [v2 quality panel](../../benchmarks/tts/selection-v2.md) had one evaluator
+against a minimum of three. Neither v2 nor v3 earned promotion. One fluent
+Spanish evaluator can provide later development-demo feedback only. ADR-0015
+supersedes ADR-0014's scheduling and buffering details.
 
 The command fails closed on a dirty or different revision, wrong platform or
 Python, missing environment, wrong artifact hash, missing offline controls,

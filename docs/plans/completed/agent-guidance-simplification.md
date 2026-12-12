@@ -1,6 +1,6 @@
 # Agent guidance simplification
 
-Status: implementation complete. Final acceptance is established only by [AGS-CR-R1-20261115](../evidence/agent-guidance-simplification/review-r1.md) and its [post-persistence closeout](../evidence/agent-guidance-simplification/closeout.md); preparing this archived candidate is not approval.
+Status: implementation complete. Final acceptance is established only by [AGS-CR-R1-20261115](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-guidance-simplification/review-r1.md") and its [post-persistence closeout](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-guidance-simplification/closeout.md"); preparing this archived candidate is not approval.
 
 ## Goal
 
@@ -113,7 +113,7 @@ Static workflow scenario matrix (policy inspection, not runtime execution):
 
 ## Final validation results
 
-Final-candidate commands, results, input identities and verdict: [AGS-CR-R1-20261115](../evidence/agent-guidance-simplification/review-r1.md). Authentic-report persistence and subsequent checks: [coordinator closeout](../evidence/agent-guidance-simplification/closeout.md). These initially absent records are the acceptance authorities; no PASS is implied before their issue and verification.
+Final-candidate commands, results, input identities and verdict: [AGS-CR-R1-20261115](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-guidance-simplification/review-r1.md"). Authentic-report persistence and subsequent checks: [coordinator closeout](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-guidance-simplification/closeout.md"). These initially absent records are the acceptance authorities; no PASS is implied before their issue and verification.
 
 The author runs `git diff --check`, Corepack-pinned `pnpm.cmd check:evidence`, `node apps/desktop/scripts/windows-release.mjs check`, and `python tmp/evidence/agent-guidance-simplification/validate.py --reserved` on the frozen candidate, with `review_snapshot.py` before/after identity verification. After terminal records exist, rerun the document inspection without `--reserved`. Scripts/raw captures stay ignored; command outcomes and synthetic/static limitations belong in the authentic report. No runtime suites, package build, model download or historical test PASS is substituted. The first missing-index-link failure remains recorded above.
 

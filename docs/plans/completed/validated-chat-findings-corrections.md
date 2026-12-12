@@ -183,7 +183,7 @@ publish assets, or add a global redistributable installation as an incidental fi
   [v6 completed plan](../completed/chatterbox-filelock-setuptools-security-refresh.md)
   and ignored `services/tts/release/optional/chatterbox/dist/v7/evidence/`;
   [narration correction evidence](../completed/narration-logic-corrections.md),
-  its [independent review](../evidence/narration-logic-corrections-review.md),
+  its [independent review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/narration-logic-corrections-review.md"),
   ignored `tmp/evidence/narration-logic-corrections/`, and the
   [earlier lifecycle/EPUB acceptance](../completed/confirmed-logic-bugfixes.md).
 

@@ -237,7 +237,7 @@ even if it ends between polls. It requires active, armed, initially-false
 instrumentation; historical or stopped evidence cannot pass. A deterministic
 regression established the old sampling defect. The 90-second deadline, 100-ms
 polling, other predicates and scenario order remain unchanged. See the
-[repair review](../evidence/apps-organization-follow-up/APPS-SEEK-RACE-review-01.md).
+[repair review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-SEEK-RACE-review-01.md").
 
 Nested modules receive resolved paths; they must not recompute `desktopRoot`
 using their deeper `import.meta.url`. Preserve `--executable` and every other
@@ -292,10 +292,10 @@ hashes. Keep progress documentation outside source validation identities.
 Validation: baseline commands from section 8, exact source/test inventory and
 immutable identity manifests. Actual result: `APPS-NATIVE-01-BASELINE-01` PASS
 on all eleven native-unit commands outside sandbox, with unchanged identities
-and empty index. See the [immutable native order and baseline receipt](../evidence/apps-organization-follow-up/APPS-NATIVE-01-order-01.md).
+and empty index. See the [immutable native order and baseline receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-NATIVE-01-order-01.md").
 Publication and images each then passed their own seven-command baselines;
-see the [publication order](../evidence/apps-organization-follow-up/APPS-PUBLICATION-02-order-01.md)
-and [image order](../evidence/apps-organization-follow-up/APPS-IMAGES-03-order-01.md).
+see the [publication order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-PUBLICATION-02-order-01.md")
+and [image order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-IMAGES-03-order-01.md").
 
 ### Milestone 2: Extract and independently accept the native harness
 
@@ -601,10 +601,10 @@ edit invalidates prior acceptance identities and requires applicable revalidatio
 - 2026-10-12: `APPS-NATIVE-01-POST-01` passed static equivalence, build,
   typecheck, all 661 Vitest / 62 Node tests and formatting, but failed lint
   because the new suite lacked an explicit `URL` import. Runtime gates were
-  not run on that failed patch. The [immutable failure and Correction Order 1](../evidence/apps-organization-follow-up/APPS-NATIVE-01-post-01.md)
+  not run on that failed patch. The [immutable failure and Correction Order 1](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-NATIVE-01-post-01.md")
   preserve this result. The same worker added only `import { URL } from "node:url";`;
   totals are now 9,862 / 698 lines. A fresh complete post-change report is required.
-- 2026-10-12: [APPS-NATIVE-01-POST-02](../evidence/apps-organization-follow-up/APPS-NATIVE-01-post-02.md)
+- 2026-10-12: [APPS-NATIVE-01-POST-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-NATIVE-01-post-02.md")
   passed all deterministic gates, native startup, reader benchmark, preflight
   and Piper Spanish, but Piper English timed out during next-segment seek after
   passing its six-rate matrix. Chatterbox was not run. Static equivalence and
@@ -612,12 +612,12 @@ edit invalidates prior acceptance identities and requires applicable revalidatio
   wait predicates. No refactor cause or pre-existing intermittency is proven.
   A single unchanged isolated rerun is authorized to check repeatability;
   it cannot replace complete acceptance. Later units remain untouched.
-- 2026-10-12: [isolated English diagnostic](../evidence/apps-organization-follow-up/APPS-NATIVE-01-diagnostic-01.md)
+- 2026-10-12: [isolated English diagnostic](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-NATIVE-01-diagnostic-01.md")
   exited zero on identical source identities, completing seek and cleanup.
   This proves an intermittent outcome on the patch, not a cause or repair.
   The director authorized one fresh complete acceptance attempt with unchanged
   criteria; another native failure stops this attempt as an unresolved blocker.
-- 2026-10-12: [APPS-NATIVE-01-POST-03](../evidence/apps-organization-follow-up/APPS-NATIVE-01-post-03.md)
+- 2026-10-12: [APPS-NATIVE-01-POST-03](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-NATIVE-01-post-03.md")
   again passed commands 1-9 and failed Piper English next-segment seek after its
   six-rate matrix. Chatterbox was not run; no further retry or speculative
   correction was attempted. Six source identities and HEAD stayed unchanged,
@@ -625,7 +625,7 @@ edit invalidates prior acceptance identities and requires applicable revalidatio
   equivalent after the approved dependency substitutions. No cause is proven.
   The campaign stops with the native candidate preserved for diagnosis; no
   later source unit, browser gate, portable/full check or archival was performed.
-  See the [evidence index](../evidence/apps-organization-follow-up/README.md).
+  See the [evidence index](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/README.md").
 - [x] Milestone 1: execution audit, clean identities and passing baselines.
 - [x] Milestone 2: native harness extraction independently accepted.
 - [x] Milestone 3: publication lifecycle move independently accepted.
@@ -675,8 +675,8 @@ must not be interpreted as runtime acceptance.
 | Portable/full and identities | Both exit 0 in FINAL-01. Shared 209, EPUB 651, desktop 661 + 70 Node, Python 485, evidence 13; Rust 87/88. Exact 32-path before/after identities and HEAD unchanged; index empty. |
 | Maintained documentation and archive | Testing map/helper ownership documented; diagram reviewed unchanged; completed path and indexes updated, no active redirect or edits to other historical plans. Separate post-move documentary report APPS-ORG-DOCS-01. |
 
-The [final combined report](../evidence/apps-organization-follow-up/APPS-ORG-FINAL-01.md)
-and [final repair review](../evidence/apps-organization-follow-up/APPS-SEEK-RACE-review-02.md)
+The [final combined report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-ORG-FINAL-01.md")
+and [final repair review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/APPS-SEEK-RACE-review-02.md")
 retain commands, UTCs, outcomes, exact identities and provenance. All acceptance
 commands ran in local PowerShell outside sandbox. Raw captures remain ignored.
 
@@ -691,7 +691,7 @@ to identical source and environment. No universal performance claim is made.
 
 Historical POST-02/03 failure causation remains unknown. The independently
 reproduced observation race is repaired and validated; earlier failed reports
-remain immutable in the [evidence collection](../evidence/apps-organization-follow-up/README.md).
+remain immutable in the [evidence collection](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/apps-organization-follow-up/README.md").
 
 Source and documentation remain unstaged/uncommitted on
 `codex/apps-organization-follow-up`, HEAD

@@ -497,12 +497,12 @@ Implementation is present in the seven authorized owners. G1/G3/G4/G5/G5R,
 G6 and G7 pass; 31 isolated evidence-guard tests also pass. G8-docs-R1 passed
 the current evidence guard, whitespace and all 131 local links; G8 is renewed
 after archival. G9 implementation acceptance is **APPROVE**, no findings, in
-[SFA-R1-20261029](../evidence/six-finding-audit-corrections/review-R1.md).
+[SFA-R1-20261029](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/six-finding-audit-corrections/review-R1.md").
 The final archived patch has a distinct
-[SFA-R2-20261029 assessment](../evidence/six-finding-audit-corrections/review-R2.md);
+[SFA-R2-20261029 assessment](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/six-finding-audit-corrections/review-R2.md");
 that report records its exact verdict and identity recheck. Full commands, failed attempts,
 input identities, result retention and limitations are in the
-[execution ledger](../evidence/six-finding-audit-corrections/execution-ledger.md).
+[execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/six-finding-audit-corrections/execution-ledger.md").
 
 G6 passed both selected Chromium scenarios. G7 rebuilt the native executable
 once with its configured frontend hook and passed the model-free WebView2

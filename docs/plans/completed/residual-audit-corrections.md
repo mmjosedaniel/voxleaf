@@ -8,15 +8,15 @@ new validation runs. Preserve the earlier corrections and product constraints.
 Do not convert static reasoning into a claim of an executed reproduction.
 
 **Completed 2026-11-03.** M0–M4 implementation and behavioral acceptance are
-complete. [RAF-R2-20261103](../evidence/residual-audit-corrections/review-r2.md)
+complete. [RAF-R2-20261103](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/residual-audit-corrections/review-r2.md")
 approves all 18 findings with no remaining issue. The separate final archival
-assessment is [RAF-R3-20261103](../evidence/residual-audit-corrections/review-r3.md).
+assessment is [RAF-R3-20261103](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/residual-audit-corrections/review-r3.md").
 The current user request supersedes the planning-only restriction and authorizes
 M0–M4 implementation and host validation. Staging, commits, push, PR, merge and
 publication remain unauthorized. Entry HEAD is
 `031581acf028b73697bfb3e12ffa96828f1553fa`; the named branch and clean index/worktree
 match the planning handoff. Current execution is recorded in the
-[execution ledger](../evidence/residual-audit-corrections/execution-ledger.md).
+[execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/residual-audit-corrections/execution-ledger.md").
 
 Planning base: `59cc2e07962eb63ec61f4535d9e9db81443d5fee` (`main`, PR #302).
 Planning branch: `codex/residual-audit-corrections-plan`.
@@ -456,9 +456,9 @@ by this planning task. No historical PASS has yet been accepted for this plan.
 
 | Evidence | Earlier result and exact receipt | Use in this plan |
 | --- | --- | --- |
-| [NSL ledger](../evidence/narration-settings-lifecycle-corrections/execution-ledger.md) | `20261102-01/G2-desktop-current`: 407 tests in eight suites; `G4-browser-eligibility`: six Chromium journeys; TS format/lint/types and build pass. Base `bfbf391d7a13e1ee6b3f704051a6596359ce5deb`. | Reuse fixtures, selected controls and receipt format. App/coordinator/UI edits invalidate these behavioral results. |
+| [NSL ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/narration-settings-lifecycle-corrections/execution-ledger.md") | `20261102-01/G2-desktop-current`: 407 tests in eight suites; `G4-browser-eligibility`: six Chromium journeys; TS format/lint/types and build pass. Base `bfbf391d7a13e1ee6b3f704051a6596359ce5deb`. | Reuse fixtures, selected controls and receipt format. App/coordinator/UI edits invalidate these behavioral results. |
 | NSL native/core | `G7-Piper`: one Piper EN arm, zero underruns/external requests/audio files, cancellation 244 ms; `G5-core-check` succeeds. `core-artifact-reuse.json` compares 2,024 payload files and 26 source/authority/lock inputs with no drift at that execution. | Candidate Piper artifact and checker-result reuse with complete current proof. Old native binary/timing cannot accept a changed app. |
-| [SPM ledger](../evidence/settings-packaging-minimal-corrections/execution-ledger.md) | `G3-packaging-final`: 136 tests across release core, release Chatterbox and source closure; Python format/lint/types pass. Final desktop F1: 355 tests, six browser cases and replacement native arm. | Reuse tiny build/fault fixtures and resource-preservation pattern. RAF-11 invalidates the combined packaging result; unchanged core-only evidence can be considered separately if independently recorded. |
+| [SPM ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/execution-ledger.md") | `G3-packaging-final`: 136 tests across release core, release Chatterbox and source closure; Python format/lint/types pass. Final desktop F1: 355 tests, six browser cases and replacement native arm. | Reuse tiny build/fault fixtures and resource-preservation pattern. RAF-11 invalidates the combined packaging result; unchanged core-only evidence can be considered separately if independently recorded. |
 | [BNC ledger](../evidence/narration-boundary-navigation-corrections/execution-ledger.md) | Final `run-02`: 265 EPUB tests, 194 desktop tests, three browser cases and renewed native integration pass. Earlier run-01 alone does not accept its later normalizer correction. | Reuse numeric/public-preparation regressions, deterministic bound checks and failed-fixture lessons. New normalizer/index/coordinator inputs require current relevant groups. |
 | [Validated-chat ledger](../evidence/validated-chat-findings-corrections.md) | `R1-D6-F08` validates real native old-start/replacement ordering; `R1-Q-desktop` records 867 tests; `R1-Q-native-final` records 132 default/131 release tests with six opt-ins ignored in each. | Reuse the real model-free child/hook harness. Ignore counts are not passes; old host/Rust results cannot close RAF-15. Earlier corrected totals in that ledger refer to earlier attempts. |
 
@@ -702,7 +702,7 @@ frozen-authority change, replan explicitly before editing it.
 
 ## Final validation results
 
-See the [execution ledger](../evidence/residual-audit-corrections/execution-ledger.md)
+See the [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/residual-audit-corrections/execution-ledger.md")
 for every finding, exact commands, failed-attempt classification and acceptance
 status. Raw immutable receipts remain ignored. No historical behavioral PASS is
 reused. The current Piper artifact comparison and checker are separate evidence;

@@ -10,7 +10,7 @@ Contributors can identify who may edit, what must be preserved and which evidenc
 
 ## Current state
 
-Started from clean main `6eca1a57cce56a8cdf5200e7fe6d4f8ecc15ef24` on `codex/agent-workflow-astra-63`. Five roles covered refactors and patch review. The [earlier comparison](../evidence/codex-model-rollout/historical-comparison.md) covers two historical cases without Astra 6.3.
+Started from clean main `6eca1a57cce56a8cdf5200e7fe6d4f8ecc15ef24` on `codex/agent-workflow-astra-63`. Five roles covered refactors and patch review. The [earlier comparison](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/codex-model-rollout/historical-comparison.md") covers two historical cases without Astra 6.3.
 
 ## Scope and non-goals
 
@@ -104,6 +104,6 @@ on real VoxLeaf tasks remains unmeasured.
 
 ### Acceptance
 
-[Reviewed inputs](../evidence/agent-workflow-astra-63/candidate-r1.md) ·
-[Independent verdict](../evidence/agent-workflow-astra-63/review-r1.md) ·
-[Final identity and evidence checks](../evidence/agent-workflow-astra-63/closeout.md)
+[Reviewed inputs](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-workflow-astra-63/candidate-r1.md") ·
+[Independent verdict](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-workflow-astra-63/review-r1.md") ·
+[Final identity and evidence checks](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/agent-workflow-astra-63/closeout.md")

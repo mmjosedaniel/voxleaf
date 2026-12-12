@@ -222,8 +222,8 @@ needed to exercise this binding.
 
 Status: complete. Accepted audit `APP-HARDWARE-READABILITY-AUDIT-01` and
 independent `APP-HARDWARE-READABILITY-01-BASELINE-02` PASS. See the
-[audit and frozen order](../evidence/app-hardware-effects-readability/audit-and-work-order-01.md)
-and [baseline reports](../evidence/app-hardware-effects-readability/baseline-reports.md).
+[audit and frozen order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/audit-and-work-order-01.md")
+and [baseline reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/baseline-reports.md").
 
 Verify branch, HEAD, index, the four source paths and the exact current behavior.
 Refresh the planning audit with the explicitly requested local type/condition
@@ -239,7 +239,7 @@ code or weaken assertions. Freeze the Approved Work Order only after PASS.
 
 Status: complete under `APP-HARDWARE-READABILITY-WORK-01`; four files and
 320 added plus deleted lines against the 350-line ceiling. See the
-[Change Packet](../evidence/app-hardware-effects-readability/change-packet-01.md).
+[Change Packet](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/change-packet-01.md").
 
 Implement only the operations in section 6. Add the focused unit cases and App
 integration coverage described in section 8. Preserve all existing assertions,
@@ -255,7 +255,7 @@ and two explanatory conditions add no runtime state or public API.
 Status: complete. Independent `APP-HARDWARE-READABILITY-01-POST-CHANGE-01`
 passed every focused and aggregate command with unchanged source identities
 and empty index. No correction loops were required. See the
-[immutable acceptance report](../evidence/app-hardware-effects-readability/post-change-01.md).
+[immutable acceptance report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/post-change-01.md").
 
 With the worker idle, the validator reviews the full source diff, binding
 semantics, test integrity and type/condition equivalence, then repeats the
@@ -443,7 +443,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tmp/evidence/app-hardwar
 All commands below ran from repository root in normal local PowerShell outside
 the sandbox. Node v24.20.0 and pinned pnpm 11.15.1 were verified. The process-local
 matching EdgeDriver override is recorded in the
-[baseline reports](../evidence/app-hardware-effects-readability/baseline-reports.md).
+[baseline reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/baseline-reports.md").
 
 | Exact command | Baseline 02 | Post-change 01 |
 | --- | --- | --- |
@@ -460,7 +460,7 @@ matching EdgeDriver override is recorded in the
 Immutable report `APP-HARDWARE-READABILITY-01-POST-CHANGE-01` binds HEAD
 `609ae1b290e1070586a9142cd0063fffd2476910` and exact four-file SHA-256,
 filter-aware blob and porcelain identities in the
-[acceptance receipt](../evidence/app-hardware-effects-readability/post-change-01.md).
+[acceptance receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-hardware-effects-readability/post-change-01.md").
 Source scope, invariants, test integrity, privacy and identity recheck all PASS.
 The initial `BASELINE-01` failure is retained separately rather than overwritten.
 

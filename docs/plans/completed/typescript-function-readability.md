@@ -223,7 +223,7 @@ Preserve method receivers and StrictMode/source-replacement behavior.
 Status: SKIP retained; scope clarified by documentary reevaluation on 2026-10-19.
 
 The original proposal below is superseded by
-[TFR-04-AUDIT-20261019-02](../evidence/typescript-function-readability/TFR-04-audit-skip-02.md).
+[TFR-04-AUDIT-20261019-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-04-audit-skip-02.md").
 A complete asynchronous phase extraction adds a Promise reaction before final
 publication/shared catch. A permitted injected client can register a competing
 reaction that observes the difference or invalidates the run before publication
@@ -417,41 +417,41 @@ execution state; section 12 is the final result.
   alternative. Original audits are preserved; this clarification changes no code.
   Implementation and initial closeout are recorded in commit `ed5227d`.
 - 2026-10-19 closeout: all three implementation units accepted independently;
-  two SKIPs retained. [Combined PACKAGE PASS](../evidence/typescript-function-readability/TFR-BATCH-PACKAGE-20261019-01.md)
+  two SKIPs retained. [Combined PACKAGE PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-PACKAGE-20261019-01.md")
   resolves the current script graphs, cross-package tests and final native smoke.
   The aggregate builder changed executable bytes, so native startup ran once more
   after all builders (38.476 s PASS); no failed-stage retry or models repeated.
-- [Independent cleanup PASS](../evidence/typescript-function-readability/TFR-CLEANUP-20261019-01.md)
+- [Independent cleanup PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-CLEANUP-20261019-01.md")
   confirms the authorized UAC removal of the exact owned rule, eight original
   rules preserved, no task processes/new profiles/listener, and unchanged tested
   executable/runtime identities. Active plan removed and incoming indexes updated;
   final source diff is five files/260 changed lines with no unrelated work.
-- TFR-05 [POST-CHANGE PASS](../evidence/typescript-function-readability/TFR-05-POST-20261019-01.md):
+- TFR-05 [POST-CHANGE PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-05-POST-20261019-01.md"):
   private navigation resolver, four public precedence cases; 655 EPUB tests,
   seven browser cases and native startup (50.501 s) passed. No correction loop
   or retry; 129 changed lines remain within the approved 180-line ceiling.
 
-- TFR-05 implemented under [TFR-05-WO-20261019-01](../evidence/typescript-function-readability/TFR-05-approved-work-order-01.md)
-  after [focused baseline PASS](../evidence/typescript-function-readability/TFR-05-BASELINE-20261019-01.md).
+- TFR-05 implemented under [TFR-05-WO-20261019-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-05-approved-work-order-01.md")
+  after [focused baseline PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-05-BASELINE-20261019-01.md").
   Same-file navigation resolver and four mixed-invalid precedence cases total
   129 changed lines. Six worker gates passed, including 655 EPUB tests; only
   three declared ignored build outputs changed and public declaration bytes
   remain identical. Director reviewed the exact diff and packet; independent
   browser/native and combined validation are next, with all source frozen.
-- TFR-02 accepted under authoritative [POST-CHANGE report 02](../evidence/typescript-function-readability/TFR-02-POST-20261019-02.md).
+- TFR-02 accepted under authoritative [POST-CHANGE report 02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-02-POST-20261019-02.md").
   Current native (39.113 s), lifecycle (14.734 s), Piper ES (174.284 s), Piper EN
   (175.606 s) and Chatterbox ES/EN (622.393 s) passed without retries. All arms
   had zero external requests/generated audio/retained audio at cleanup. Original
   report 01 is preserved; report 02 corrects the final identity-capture ordering
   with complete gate reuse proof, without repeating runtime measurements.
 
-- TFR-02 implemented under [TFR-02-WO-20261019-01](../evidence/typescript-function-readability/TFR-02-approved-work-order-01.md)
-  after [focused baseline PASS](../evidence/typescript-function-readability/TFR-02-BASELINE-20261019-01.md).
+- TFR-02 implemented under [TFR-02-WO-20261019-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-02-approved-work-order-01.md")
+  after [focused baseline PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-02-BASELINE-20261019-01.md").
   One addition/seven removals reuse the existing admission helper; tests and all
   identity/persistence guards remain unchanged. All six worker checks passed
   (730 Vitest plus 76 Node tests). Director reviewed the patch; independent
   native/lifecycle/model validation is running with source frozen.
-- TFR-01 accepted after [TFR-01-POST-20261019-01 PASS](../evidence/typescript-function-readability/TFR-01-POST-20261019-01.md).
+- TFR-01 accepted after [TFR-01-POST-20261019-01 PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-01-POST-20261019-01.md").
   User-released memory was independently confirmed at 13,591/13,598/13,493 MiB
   across three samples. The single revised recovery passed Piper ES (252.089 s),
   Piper EN (173.666 s) and Chatterbox ES/EN (624.979 s). Native/lifecycle and fast
@@ -464,12 +464,12 @@ execution state; section 12 is the final result.
   requirement is 7,042 MiB; observed post-failure capacity was about 6,420 MiB,
   with sufficient GPU memory. Native/lifecycle and independent diff/fast-gate
   review passed. No task processes/new profiles remain; source is frozen.
-  [TFR-HOST-MEMORY-20261019-01](../evidence/typescript-function-readability/TFR-host-memory-replan-01.md)
+  [TFR-HOST-MEMORY-20261019-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-host-memory-replan-01.md")
   records the explicitly revised single recovery path, conditional on user
   memory release and three stable capacity samples. No blind retry, threshold
   change or next-unit implementation is permitted while that condition is pending.
 - TFR-01 implemented under
-  [TFR-01-WO-20261019-01](../evidence/typescript-function-readability/TFR-01-approved-work-order-01.md):
+  [TFR-01-WO-20261019-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-01-approved-work-order-01.md"):
   private identity predicate at exactly five sites, three new public cases and
   stronger startup observation; 123 changed lines in two files. Worker format,
   lint, build, desktop types and 730 Vitest plus 76 Node tests passed. Complete
@@ -477,7 +477,7 @@ execution state; section 12 is the final result.
   `tmp/evidence/typescript-function-readability/TFR-01-worker-01/`.
   Director reviewed diff/scope; independent post-change native/model gates are
   in progress. Unit acceptance is not yet claimed.
-- [TFR-BATCH-BASELINE-20261019-03](../evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md)
+- [TFR-BATCH-BASELINE-20261019-03](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md")
   independently passed all declared pre-edit gates, including current native,
   lifecycle, Piper ES/EN and Chatterbox ES/EN. All twelve audited identities and
   HEAD/index stayed unchanged. It accepts both SKIP decisions and records
@@ -623,17 +623,17 @@ is removed, with this completed plan linked from the maintained indexes.
 
 | Unit | Final outcome | Independent evidence |
 | --- | --- | --- |
-| TFR-01 | Private `hasForeignServiceInstance` reused at exactly five sites; operation checks retained; three public cases and stronger startup assertion; 123 lines | [POST PASS](../evidence/typescript-function-readability/TFR-01-POST-20261019-01.md) |
-| TFR-02 | `selectProfile` reuses `admittedForLanguage`; exact identity/state/persistence guards and tests unchanged; 8 lines | [Authoritative POST PASS](../evidence/typescript-function-readability/TFR-02-POST-20261019-02.md) |
-| TFR-03 | SKIP: short effects already expose cohesive subscription/reconciliation/cleanup; extraction adds an unjustified boundary; proposed files absent | [Audit](../evidence/typescript-function-readability/TFR-03-audit-skip-01.md), [independent baseline acceptance](../evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md) |
-| TFR-04 | SKIP retained, reevaluated 2026-10-19: complete async phases add a reaction before publication/catch; injected-client semantic difference is constructible, not an executed regression/native race. Benefit/risk/scope decision; a synchronous duplicate-failure helper is distinct, unimplemented and unvalidated | [Revised audit](../evidence/typescript-function-readability/TFR-04-audit-skip-02.md), [independent acceptance](../evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md) |
-| TFR-05 | Private same-file `resolvePackageNavigation`; original EPUB 2/3 decisions and final freezing; four mixed-invalid precedence cases; 129 lines | [POST PASS](../evidence/typescript-function-readability/TFR-05-POST-20261019-01.md) |
+| TFR-01 | Private `hasForeignServiceInstance` reused at exactly five sites; operation checks retained; three public cases and stronger startup assertion; 123 lines | [POST PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-01-POST-20261019-01.md") |
+| TFR-02 | `selectProfile` reuses `admittedForLanguage`; exact identity/state/persistence guards and tests unchanged; 8 lines | [Authoritative POST PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-02-POST-20261019-02.md") |
+| TFR-03 | SKIP: short effects already expose cohesive subscription/reconciliation/cleanup; extraction adds an unjustified boundary; proposed files absent | [Audit](../evidence/typescript-function-readability/TFR-03-audit-skip-01.md), [independent baseline acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md") |
+| TFR-04 | SKIP retained, reevaluated 2026-10-19: complete async phases add a reaction before publication/catch; injected-client semantic difference is constructible, not an executed regression/native race. Benefit/risk/scope decision; a synchronous duplicate-failure helper is distinct, unimplemented and unvalidated | [Revised audit](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-04-audit-skip-02.md"), [independent acceptance](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-BASELINE-20261019-03.md") |
+| TFR-05 | Private same-file `resolvePackageNavigation`; original EPUB 2/3 decisions and final freezing; four mixed-invalid precedence cases; 129 lines | [POST PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-05-POST-20261019-01.md") |
 
-[Combined PACKAGE report](../evidence/typescript-function-readability/TFR-BATCH-PACKAGE-20261019-01.md)
+[Combined PACKAGE report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-PACKAGE-20261019-01.md")
 contains every command, UTC interval, duration, exact twelve-path manifest,
-input/artifact proof and aggregate mapping. [Cleanup report](../evidence/typescript-function-readability/TFR-CLEANUP-20261019-01.md)
+input/artifact proof and aggregate mapping. [Cleanup report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-CLEANUP-20261019-01.md")
 binds independent effective-policy/resource restoration. The final documentary
-and full-scope identity binding is [TFR-BATCH-FINAL-20261019-01](../evidence/typescript-function-readability/TFR-BATCH-FINAL-20261019-01.md).
+and full-scope identity binding is [TFR-BATCH-FINAL-20261019-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-BATCH-FINAL-20261019-01.md").
 Raw receipts remain in ignored `tmp/evidence/typescript-function-readability/`;
 concise reports are retained beside the audits/orders, outside evaluated paths.
 
@@ -693,7 +693,7 @@ Environment recovery and limitations:
   corpus and stated host, not a new performance improvement or universal guarantee.
 
 See [preparation recovery](../evidence/typescript-function-readability/TFR-preparation-recovery-01.md)
-and [memory replan](../evidence/typescript-function-readability/TFR-host-memory-replan-01.md)
+and [memory replan](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/typescript-function-readability/TFR-host-memory-replan-01.md")
 for failed-stage details, timings, receipts and exact restoration ownership.
 The system diagram and completed M005 remain accurate and unchanged: no public
 contract, component/process boundary, normalization or persistence policy changed.

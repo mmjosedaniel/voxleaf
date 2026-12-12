@@ -3,8 +3,8 @@
 Status: complete on 2026-10-12. All five deliverables implemented and independent
 baseline, characterization, post-change, portable and full acceptance passed.
 Changes remain unstaged and uncommitted at closeout. See the
-[acceptance index](../evidence/app-conditional-presentation/README.md). Preserve
-the [original failed baseline](../evidence/app-conditional-presentation/baseline-20261012-01.md)
+[acceptance index](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-conditional-presentation/README.md"). Preserve
+the [original failed baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-conditional-presentation/baseline-20261012-01.md")
 as historical evidence.
 Prepared on 2026-10-12. Branch: `codex/app-conditional-presentation`, created
 from clean, up-to-date `main` at
@@ -475,7 +475,7 @@ The documentation-only planning commit can be reverted independently.
   smoke failed during WebView session creation with
   `webdriver-session-not-created` (exit 1). Before/after source identities and
   HEAD matched, and the index and worktree remained clean. The immutable
-  [baseline receipt](../evidence/app-conditional-presentation/baseline-20261012-01.md)
+  [baseline receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-conditional-presentation/baseline-20261012-01.md")
   records every command, identity and limitation.
 - 2026-10-12: Stopped before test characterization or extraction as required by
   Milestone 1. No native workaround, unrelated repair, retry or test weakening
@@ -586,7 +586,7 @@ The documentation-only planning commit can be reverted independently.
 | Limitations | No new model-backed performance, exact-inference or installer-lifecycle claim. Existing bundle-size/color and pytest cache-write warnings were nonfatal; no unrelated repair. No staging, commits or publication authorized. |
 
 Exact host commands, source identities, results and limitations are retained in
-the [independent acceptance receipts](../evidence/app-conditional-presentation/README.md).
+the [independent acceptance receipts](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-conditional-presentation/README.md").
 Raw logs, scripts, profiles and tool backups remain in ignored local evidence.
 
 Planning checks used the one-off ignored local script

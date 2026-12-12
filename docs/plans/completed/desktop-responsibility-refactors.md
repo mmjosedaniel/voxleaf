@@ -1,6 +1,6 @@
 # Desktop responsibility refactors
 
-Completed on the `c292f5c` worktree. All five units and their combined runtime checks passed independent validation. The [package ledger](../evidence/desktop-responsibility-refactors/package-01.md) records the executed commands, reuse decisions and the original foundation wrapper's lint failure. The [final report](../evidence/desktop-responsibility-refactors/final-01.md) covers archival and final source identities.
+Completed on the `c292f5c` worktree. All five units and their combined runtime checks passed independent validation. The [package ledger](../evidence/desktop-responsibility-refactors/package-01.md) records the executed commands, reuse decisions and the original foundation wrapper's lint failure. The [final report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-responsibility-refactors/final-01.md") covers archival and final source identities.
 
 ## Goal
 
@@ -54,7 +54,7 @@ GitHub Actions push runs `45310930174` (Foundation checks) and `45310930120` (re
 | Evidence inspected | What it establishes and how to use it |
 | --- | --- |
 | [November reader execution](../evidence/november-23-findings/reader-execution.md) and [PR 332 follow-up](../evidence/november-23-findings/ci-follow-up.md) | The final reader Vitest selection passed 59 with 433 filtered out. It includes VF-0168 write serialization and VF-0150 recovery. The later hydration/order and presentation selection passed 104. VF-0136 passed in Chromium after correcting its fixture. A separate packaged run witnessed trusted PageDown movement and preservation of the exact offset after a boundary wheel. Reuse these assertions with their distinct scopes. |
-| [Native November execution](../evidence/november-23-findings/native-execution.md) and [real-child evidence](../evidence/residual-audit-corrections/execution-ledger.md) | The focused start-retirement selection passed six in each Rust configuration. One real-executable case was ignored in those commands. Independent F08 execution covered the living successor. Explicit exit fencing has its own test. CI follow-up reports full local Rust at 208/207 passed with 9/10 ignored. |
+| [Native November execution](../evidence/november-23-findings/native-execution.md) and [real-child evidence](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/residual-audit-corrections/execution-ledger.md") | The focused start-retirement selection passed six in each Rust configuration. One real-executable case was ignored in those commands. Independent F08 execution covered the living successor. Explicit exit fencing has its own test. CI follow-up reports full local Rust at 208/207 passed with 9/10 ignored. |
 | [Cleanup and single-profile results](../evidence/validated-chat-findings-corrections.md) and [November integrated gates](../evidence/november-23-findings/integrated-gates.md) | R1 verified expired-transition cleanup, observation failure and one packaged English Piper arm. November R02 measured 60,136.42 ms of fresh playback in its installed Piper run. Use that history to select the arithmetic and cleanup assertions. No new speed, quality or hardware benchmark is proposed. |
 | [Adapter-layout closeout](../evidence/tts-adapter-layout/CLOSEOUT-04.md) and [tooling checks](../completed/documentation-consistency-and-historical-tooling.md) | Four native arms ran against historical artifacts. The existing Node runner suite previously passed 19 cases on its then-current revision. Its portfolio order assertions do not exercise selection after reordering the inputs. H closes that specific gap with a deterministic fixture. |
 
@@ -136,7 +136,7 @@ M order `DRR-M-ORDER-01` covers the coordinator, its colocated test and the new 
 
 R order `DRR-R-ORDER-01` covers the native supervisor only, up to 90 changed lines. Its [baseline](../evidence/desktop-responsibility-refactors/R-baseline-01.md) checked formatting, both Clippy configurations and six specific lifecycle controls in each Rust configuration. The shared ordinary and live-child runs remain pre-edit evidence.
 
-V began on the accepted H+A tree. `DRR-V-ORDER-01` covers the two viewport source paths and 320 changed lines. The [V baseline](../evidence/desktop-responsibility-refactors/V-baseline-01.md) qualified A's typecheck, shared browser/November observations and A's packaged scrollbar result. Scoped formatting, lint and the 87 reader/tracker cases ran on V's actual starting tree.
+V began on the accepted H+A tree. `DRR-V-ORDER-01` covers the two viewport source paths and 320 changed lines. The [V baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-responsibility-refactors/V-baseline-01.md") qualified A's typecheck, shared browser/November observations and A's packaged scrollbar result. Scoped formatting, lint and the 87 reader/tracker cases ran on V's actual starting tree.
 
 Before A, the validator recorded one 13-case Chromium selection, ordinary WebView2 restart/scrolling, the separate native link/wheel observer, executed opt-in F08 and offline English Piper on the pre-edit program. The A baseline also passed nine selected App cases and all 24 position-save cases. [Shared baseline and identities](../evidence/desktop-responsibility-refactors/A-shared-baseline-01.md)
 
@@ -154,7 +154,7 @@ V passed in [DRR-V-POST-01](../evidence/desktop-responsibility-refactors/V-post-
 
 R passed in [DRR-R-POST-01](../evidence/desktop-responsibility-refactors/R-post-01.md). The validator credited the four Rust worker gates, then ran ordinary packaged startup and the explicit live-successor control on the new R executable. One F08 case actually ran and passed.
 
-The [plan review](../evidence/desktop-responsibility-refactors/plan-review.md) and [document checks](../evidence/desktop-responsibility-refactors/plan-closeout.md) cover plan authoring.
+The [plan review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-responsibility-refactors/plan-review.md") and [document checks](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/desktop-responsibility-refactors/plan-closeout.md") cover plan authoring.
 
 M passed in [DRR-M-POST-01](../evidence/desktop-responsibility-refactors/M-post-01.md). The validator credited four worker checks, including 246 coordinator cases. The new public assertion reads the same extra 100 ms after each preview, the next tick and Stop. The full Chromium run passed 115/115, including direct playback at 100% and WSOLA at 75%. The ordinary executable from the package build also passed the offline English Piper case.
 

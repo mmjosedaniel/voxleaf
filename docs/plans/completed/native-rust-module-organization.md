@@ -57,7 +57,7 @@ include comments, blank lines, and embedded tests; they do not establish defects
 | NR-AUTH | `hardware_profile_authority.rs` | 163 | Test-only schema, fixture, capability, and privacy authority checks. Preserve assertions and protected authority. |
 
 The table above retains planning provenance. Fresh execution audits are recorded
-in [the campaign audit record](../evidence/native-rust-module-organization/audits.md).
+in [the campaign audit record](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/audits.md").
 The current dispositions below supersede the initial NOT AUDITED state. Both
 source units completed independent baseline, implementation and post-change
 acceptance before their exact-path local commits.
@@ -79,7 +79,7 @@ acceptance before their exact-path local commits.
 
 ### Prior Chatterbox decision
 
-The accepted [MOD-B audit](../evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md)
+The accepted [MOD-B audit](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md")
 on 2026-10-06 concluded `SKIP`: named stages were already testable, and installed
 state intentionally shared verification/mutation locking and receipt
 invalidation. Moving private types would not have simplified ownership.
@@ -309,8 +309,8 @@ commands pass on unchanged code and the allowlist/index are clean. A historical
 test result is not a baseline. No source edits on BASELINE-FAIL.
 
 **Status:** Complete. All twelve fresh audits recorded; NR-MAIN's clean
-three-path allowlist has independent [BASELINE-03 PASS](../evidence/native-rust-module-organization/NR-MAIN-baseline-03.md)
-and an immutable [work order](../evidence/native-rust-module-organization/NR-MAIN-work-order.md).
+three-path allowlist has independent [BASELINE-03 PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-MAIN-baseline-03.md")
+and an immutable [work order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-MAIN-work-order.md").
 
 ### Milestone 2: Decide and, if justified, organize optional Chatterbox
 
@@ -411,8 +411,8 @@ accepted CHANGE remains open; an evidence-backed SKIP may close normally.
 
 **Status:** Complete. Both source units accepted/committed, all ten SKIPs recorded,
 contributor navigation updated, architecture reviewed without topology change.
-[PACKAGE](../evidence/native-rust-module-organization/NR-package-01.md) and
-[FINAL](../evidence/native-rust-module-organization/NR-final-01.md) independently
+[PACKAGE](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-package-01.md") and
+[FINAL](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-final-01.md") independently
 pass against the complete fifteen-path source inventory. The plan is archived
 with updated documentation indexes; documentation is committed separately from
 the accepted source units.
@@ -532,7 +532,7 @@ authorized Git action. No rejected patch advances to the next unit.
 - 2026-10-09 closeout: accepted immutable NR-PACKAGE-01-20261009 and
   NR-FINAL-01-20261009, both PASS at
   `719dea00f824ef6e3bf92c531f0b04d9be14ceb9`, with independent before/after
-  captures of [NR-SOURCE-MANIFEST-01](../evidence/native-rust-module-organization/NR-source-manifest-01.md).
+  captures of [NR-SOURCE-MANIFEST-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-source-manifest-01.md").
   Portable/full checks, native WebView2 and diff checks pass. All six stages are
   complete; two changes and ten SKIPs, no rejected patch or open source work.
   Archived this plan and updated contributor/index navigation. No push, PR,
@@ -552,7 +552,7 @@ authorized Git action. No rejected patch advances to the next unit.
   preserved. No remote operation. PACKAGE/FINAL validation now binds all fifteen
   current native source paths to this HEAD and compares the complete campaign
   against execution base `ed42154668bd71d500b5beab77485f9fd20ee2a2`.
-- 2026-10-09 execution: accepted [NR-SUP-POST-01](../evidence/native-rust-module-organization/NR-SUP-post-01.md),
+- 2026-10-09 execution: accepted [NR-SUP-POST-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-SUP-post-01.md"),
   PASS on `2451b3da80f3821081279e11869cb83a4ae67cd7` with exact two-path
   identities and passing before/after recheck. All five host gates pass, Rust
   counts 87/88 unchanged. Function text and fixture bytes equivalent; production
@@ -563,10 +563,10 @@ authorized Git action. No rejected patch advances to the next unit.
   necessary fixture include depth, retained its entry point by re-export and
   used explicit private-child imports. No tests or runtime methods changed.
   Director scope review passes; independent post-change validation is running.
-- 2026-10-09 execution: [NR-SUP-BASELINE-01](../evidence/native-rust-module-organization/NR-SUP-baseline-01.md)
+- 2026-10-09 execution: [NR-SUP-BASELINE-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-SUP-baseline-01.md")
   PASS on `2451b3d`, pristine two-path allowlist and empty index, all five host
   commands passed, 87/88 Rust tests and native matrix. Issued the immutable
-  [NR-SUP work order](../evidence/native-rust-module-organization/NR-SUP-work-order.md)
+  [NR-SUP work order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-SUP-work-order.md")
   for only `run_host` plus private child wiring, 280-line ceiling. Fixture bytes
   bound by SHA256; all runtime/model/lifecycle implementations remain protected.
 - 2026-10-09 execution: steward order NR-MAIN-COMMIT-01 passed report/order/live
@@ -575,13 +575,13 @@ authorized Git action. No rejected patch advances to the next unit.
   (`refactor(native): isolate diagnostic CLI dispatch`) contains only the three
   accepted source files. Index empty afterwards; plan/evidence preserved outside
   commit. No remote operation. NR-SUP fresh baseline requested on this new HEAD.
-- 2026-10-09 execution: accepted [NR-MAIN-POST-01](../evidence/native-rust-module-organization/NR-MAIN-post-01.md),
+- 2026-10-09 execution: accepted [NR-MAIN-POST-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-MAIN-post-01.md"),
   PASS on HEAD `ed42154668bd71d500b5beab77485f9fd20ee2a2`, exact three-path
   identities recorded in the immutable report and rechecked before/after all
   five host commands. Rust remains 87/88 and native WebView2 passes. Exact-text
   comparison preserves both CLI body and Tauri tail. Zero correction loops.
   Source commit may stage only this report's three paths; evidence stays separate.
-- 2026-10-09 execution: [NR-MAIN-BASELINE-03](../evidence/native-rust-module-organization/NR-MAIN-baseline-03.md)
+- 2026-10-09 execution: [NR-MAIN-BASELINE-03](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-MAIN-baseline-03.md")
   passed every frozen command outside sandbox after process-local tool selection.
   Issued the immutable NR-MAIN work order. Worker moved the entire iterator/match
   unchanged into `diagnostics/cli.rs`, declared the narrow module and called it
@@ -591,9 +591,9 @@ authorized Git action. No rejected patch advances to the next unit.
 - 2026-10-09 execution: all twelve audits complete: two bounded CHANGE decisions
   (NR-MAIN CLI dispatch; NR-SUP model-free host diagnostic), ten SKIPs. Hardware,
   package verifiers, contracts, framing, probe, fake child, handoff and SHA retain
-  their existing boundaries. See the [audit inventory](../evidence/native-rust-module-organization/audits.md).
+  their existing boundaries. See the [audit inventory](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/audits.md").
 - 2026-10-09 execution: NR-MAIN-BASELINE-01 was BLOCKED by global pnpm mismatch;
-  existing Corepack pnpm 11.15.1 resolved it. [BASELINE-02](../evidence/native-rust-module-organization/NR-MAIN-baseline-02.md)
+  existing Corepack pnpm 11.15.1 resolved it. [BASELINE-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-MAIN-baseline-02.md")
   passed format/Clippy/Rust (87/88) but native startup failed at WebView session
   creation on unchanged source. Host inspection found driver 150 versus runtime
   155. A new ignored test-only Microsoft-signed EdgeDriver 155.0.4283.45 was
