@@ -108,7 +108,7 @@ authorized by this plan alone.
   and `.agents/skills/validate-safe-refactor/references/validation-policy.md`.
 - Historical precedents: completed documentation-consistency-and-historical-tooling,
   development-guidance-and-command-clarity and portfolio-readiness plans;
-  `docs/plans/evidence/development-guidance-and-command-clarity/review-final.md`
+  [`docs/plans/evidence/development-guidance-and-command-clarity/review-final.md`](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/development-guidance-and-command-clarity/review-final.md")
   and `docs/plans/evidence/portfolio-readiness/review-pr.md`.
 
 ## Architecture and constraints
@@ -299,8 +299,8 @@ required sections, 249 local link targets across this plan and its two indexes,
 no trailing whitespace and no other changed paths. These are planning-document
 checks, not acceptance of the future consolidation or policy implementation.
 
-Final archival verdict: [DCRC final report](../evidence/documentation-consolidation/review-final.md).
-Implementation verdict: [DCRC R2](../evidence/documentation-consolidation/review-r2.md).
+Final archival verdict: [DCRC final report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/documentation-consolidation/review-final.md").
+Implementation verdict: [DCRC R2](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/documentation-consolidation/review-r2.md").
 The final report is reserved outside its own manifest; no further plan edit is
 needed to establish its issued verdict. C05 and complete v7 HTTP delivery remain
 pending. No commits, push, PR or runtime publication were performed.

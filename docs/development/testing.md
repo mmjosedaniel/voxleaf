@@ -41,56 +41,36 @@ preserve a meaningful pre-fix failure where applicable. Historical registry
 imports do not renew test results. Existing host-execution, evidence-reuse and
 independent-review requirements still govern acceptance.
 
-The [five-search correction execution](../plans/evidence/five-search-findings/case-results.md)
-adds public normalization/context and computed-direction/reopen assertions,
-busy Remove remount controls, terminal Download acknowledgement, strict absence,
-compiled NSIS unsafe-ancestor checks and synthetic benchmark ownership gates.
-The Auto regressions also cover flattened unknown inline/block/mixed content,
-neutral and late-strong scopes, unchanged narration/anchors, scratch/work bounds,
-and replacement/unmount while preserving progressive rendering. The cold-load
-CLI distinguishes simultaneous primary/cleanup failures from either alone.
-The quality command shares the existing bounded Windows Job/pipe launcher, so
-its focused union includes `test_benchmark_cli.py`. No model/acoustic campaign
-or live optional download is selected. The final changed Windows package and
-its lifecycle still require current artifact validation; synthetic NSIS tests
-do not replace that gate. VF-0077/VF-0091 use the authorized
-[prospective safety-v1 contract](benchmark-safety-v1.md); final acceptance is
-governed by the correction plan's independent review and identity checks.
-Their historical positive fields are not renewed evidence.
+The [five-search cases](../plans/evidence/five-search-findings/case-results.md)
+cover normalization, computed direction on reopen, Auto rendering and bounds,
+Remove remounts, Download acknowledgement, strict absence, unsafe NSIS
+ancestors and benchmark ownership. Keep the separate and combined cold-load
+failure controls. Include `test_benchmark_cli.py` for the shared Windows Job
+and pipe launcher. These synthetic checks do not run models, listening tests
+or live downloads. Validate the changed Windows package and lifecycle separately.
+For VF-0077/VF-0091 follow [benchmark safety v1](benchmark-safety-v1.md).
+Historical positives cannot replace current identity checks and independent review.
 
 ## Narration settings lifecycle coverage
 
-`NSL-01` through `NSL-04` cover fixed activation rejection/retry feedback,
-known persistence/admission restrictions, packaged `DEV=false` selection across
-absent-to-created narrator ownership, and startup writes during native cleanup.
-The real coordinator/storage regressions separate Prepared-120000 -> Quick's
-projection mismatch from Quick -> Prepared-60000's reset overwrite. Mounted
-Settings/App cases also protect compact speed and pending ownership on closure.
-
-The [NSL plan](../plans/completed/narration-settings-lifecycle-corrections.md) selects
-eight desktop suites, TypeScript static checks, three new Chromium journeys plus
-SPM-01/02, MAF-11 Prepared-120000 and SAF-09 controls, and one final build/Piper EN
-native arm. Preserve PSC-04 ordinary Stop speed writes, partial reset, reversible
-profile persistence and healthy-loaded Chatterbox reselection. Historical PASS
-results do not accept modified renderer code; raw receipts preserve each failure.
+Use the [NSL plan](../plans/completed/narration-settings-lifecycle-corrections.md)
+for NSL-01–04 and its eight desktop suites, static checks, Chromium journeys
+and final build/Piper EN native arm. Distinguish Prepared-120000 → Quick
+projection from Quick → Prepared-60000 reset writes. Cover activation retry,
+packaged `DEV=false` admission, persistence during cleanup, speed and pending
+owner closure. Keep SPM-01/02, MAF-11, SAF-09, PSC-04, partial reset, reversible
+profile persistence and healthy Chatterbox reselection as controls.
 
 ## Playback state correction coverage
 
-`PSC-01` through `PSC-04` extend the coordinator/control suites with deferred
-cleanup and availability promises. They cover early Resume, rejected ownerless
-Resume with an explicit later retry, mounted primary Play after Stop at a distinct
-visible segment, heard-checkpoint preservation, and speed selection during Stop
-with both successful and failed storage. Existing loaded-session Resume, recovery,
-navigation, future-storage-version and boundary-deferred rate cases remain controls.
-
-The mounted `PSC-03` Chromium journey scrolls to a distinct synthetic paragraph
-while paused, stops and uses primary Play without another viewport action. Run
-the focused G0–G8 selection in the
-[PSC plan](../plans/completed/minimal-playback-state-corrections.md): one combined
-unit group, static checks, four filtered Chromium cases, one current desktop
-build and one six-rate Piper EN WebView2 arm. This does not add a listening-quality,
-performance-support or broader platform claim. Receipts retain original failures
-and independently assessed evidence reuse.
+Follow [PSC G0–G8](../plans/completed/minimal-playback-state-corrections.md)
+for combined unit tests, static checks, four Chromium cases, one current
+build and the six-rate Piper EN WebView2 arm. PSC-01–04 cover early and
+ownerless Resume, explicit retry, heard checkpoints and speed writes during
+Stop with successful or failed storage. In PSC-03, scroll while paused, Stop
+and use primary Play without further viewport movement. Retain loaded Resume,
+recovery, navigation, future storage and deferred rates as controls.
+The selected arm establishes no listening, performance or wider support claim.
 
 The [PR #291 follow-up](../plans/evidence/minimal-playback-state-corrections/ci-follow-up.md)
 adds App-level visible-Play coverage to the directed selection. Native startup
@@ -116,44 +96,31 @@ reject current, tampered and missing normalizer bytes. See the
 
 ## Eight-finding minimal corrections
 
-The [EFC plan](../plans/completed/eight-finding-minimal-corrections.md) selects
-bounded EPUB, mounted-reader/settings, Python, native, browser and package
-checks in G0–G10. `EFC-` and `efc_` identify directed regressions. They cover
-same-node ref churn with three mounted blocks, preflight-failure reconciliation,
-effective 7,042-MiB admission, terminal surrogates, oversized JSON integers,
-concrete executor cancellation/startup containment and worker completion times.
+Select the [EFC plan](../plans/completed/eight-finding-minimal-corrections.md)
+G0–G10 for `EFC-` and `efc_` cases. These cover three-block ref churn, preflight
+reconciliation, 7,042-MiB admission, terminal surrogates, oversized JSON integers,
+executor cancellation, startup containment and worker timing.
 
-Qwen tests model the pinned prefill and final sampled-token seam: 250 steps
-without EOS may decode 249 codec frames. Duration alone cannot establish
-completion. The development adapter observes the talker's returned sequence
-before the SDK discards EOS, restores the original callable even on failure,
-and rejects missing completion through the existing service failure boundary.
-The tests cover short success, EOS at the cap, exhaustion and absent evidence;
-rejection publishes no audio/end-of-segment or successful completion.
+For Qwen, 250 steps without EOS can yield 249 codec frames. Check the talker's
+returned sequence before SDK discard, restore the callable on failure and reject
+exhaustion or absent evidence without publishing audio or completion. Retain
+short-success and EOS-at-cap controls. Duration alone cannot prove completion.
 
-Piper regeneration uses `package:piper-core:write-manifest` once, including its
-offline ES/EN smokes, then checks its output. The frozen optional Chatterbox
-runtime is not repackaged: this batch does not claim to patch its frozen decoder.
-Historical worker tests use benign local children, not real model benchmarks.
-The ledger distinguishes host execution, verified asset reuse, exclusions and
-independent exact-patch review; older PASS summaries are not current acceptance.
+Use `package:piper-core:write-manifest` once with both offline smokes, then
+check its output. This batch left the frozen optional decoder unchanged.
+Local child fixtures cannot establish model performance or current acceptance.
 
 ## Six-finding correction coverage
 
-`SFA-01` through `SFA-06` cases in the existing EPUB and desktop suites cover
-public scene metadata across batches/windows and cold continuation, Unicode
-numeric adjacency, inert table/definition boundaries, snapshot disclosure,
-whole-second loaded labels and action/poll interleavings. Strict ingestion
-budgets use the existing projector test seam; the public opener has no policy
-override. The coordinator regression joins real public preparation to the
-actual player with controlled timers, preserving ellipsis and terminal behavior.
-Optional setup tests use synthetic native promises and fake polling timers.
+SFA-01–06 cover public scene metadata across batches and cold continuation,
+Unicode adjacency, inert table and definition boundaries, snapshot disclosure,
+whole-second labels and poll/action interleavings. Keep budgets at the projector
+seam. Use real preparation, player and controlled timers for ellipsis and
+terminal cases. Optional setup uses synthetic promises and polling.
 
-The `SFA-EPUB` browser scenario checks rendered ordered paragraphs/formatting
-and the corresponding synthetic synthesis requests. Pair it with the existing
-canonical passage/restoration scenario; exact scene timing belongs to the
-deterministic seam. This selected coverage does not establish model quality,
-real package acquisition, reader performance or a full browser-matrix result.
+Pair `SFA-EPUB` rendered paragraphs and synthetic requests with the canonical
+passage/restoration scenario. Keep exact scene timing deterministic. These cases
+do not measure quality, acquisition, reader performance or full browser coverage.
 
 ## Static audit follow-up regressions
 
@@ -197,21 +164,17 @@ The [lifecycle follow-up plan](../plans/completed/lifecycle-correctness-follow-u
 
 ## Narration logic correction regressions
 
-The [completed correction plan](../plans/completed/narration-logic-corrections.md)
-records NLC-01 through NLC-05 and their host evidence. The real registered WSOLA
-processor suite covers silence followed by late content at all five slow rates,
-periodic pitch, exact frame accounting, bounded work memory and lifecycle controls.
-Coordinator tests connect natural completion to the real persistence bridge and
-save/restore owners, and hold compatibility containment before policy replacement.
-Native ordered-device tests cover default CUDA admission and unchanged DirectML
-ranking in both feature configurations. EPUB tests cover current Piper ES/EN and
-Chatterbox routing, exact locators and unchanged frozen controls under ADR-0063.
+The [NLC plan](../plans/completed/narration-logic-corrections.md) covers
+NLC-01–05. Check WSOLA silence then late content at all five slow rates, pitch,
+frame accounting, memory and lifecycle. Use real persistence for natural completion
+and manual save, and hold compatibility containment before policy replacement.
+Retain CUDA admission, DirectML order in both builds, Piper ES/EN and Chatterbox
+routing, exact locators and frozen ADR-0063 controls.
 
-The NLC-labelled case in `reader-narration-bugfixes.smoke.spec.ts` observes actual
-production-bundled worklet output and natural completion followed by manual save
-and reopen. It uses repository-authored PCM and a synthetic native-service seam;
-it is neither model inference nor human listening evidence. The integration batch
-also requires `pnpm.cmd check` and the two sequential native arms in the plan.
+The NLC case in `reader-narration-bugfixes.smoke.spec.ts` exercises the bundled
+worklet through completion, save and reopen with synthetic PCM and native IPC.
+Inference and listening require separate evidence. Run `pnpm.cmd check` and
+the plan's two sequential native arms.
 
 ## Confirmed logic correction regressions
 
@@ -234,12 +197,12 @@ The plan maps Pause/ended tests and the real WebView2 `1.00x`/`0.75x` host check
 
 ## Validation artifact retention
 
-Follow the [evidence retention policy](evidence-retention.md): keep concise
-summaries and reviewed identities in Git, and raw logs/captures in ignored
-`tmp/evidence/<run>/` or CI artifacts with explicit retention. Run
-`pnpm check:evidence` and `pnpm test:evidence` from local PowerShell outside the
-sandbox. Both commands also start the existing `check` and `check:portable`
-CI gates. The tests use isolated temporary Git repositories.
+Follow the [evidence retention policy](evidence-retention.md). Keep reviewed
+identities and results available. Discard disposable output after use.
+From the repository root in local PowerShell outside the sandbox, run
+`pnpm.cmd check:evidence` and `pnpm.cmd test:evidence`. Both checks run at
+the start of `check` and `check:portable` in CI. The tests use isolated
+temporary Git repositories.
 
 ## Test integrity and lifecycle data ownership
 
@@ -253,6 +216,8 @@ ambiguous backup preserves both locations; restoration requires an absent target
 Backup, quarantine and restoration use same-parent directory renames without a
 recursive copy fallback. Literal extended-path traversal rejects reparse points
 at the root or any descendant before following them, including long paths.
+
+<a id="L261"></a>
 
 `windows-release.node-test.mjs`, included in the configured desktop test command,
 exercises that same companion through bounded Windows child PowerShell processes
@@ -709,7 +674,32 @@ roles fail; default tests and CI still load no model or generated audio.
   bounded linear 22,050-to-24,000-Hz mono conversion, content-free failures,
   cleanup, and protocol service routing. Importing the adapter does not import
   Piper or ONNX Runtime.
-- `packages/epub/src/index.test.ts` proves the sole validated `openEpubPublication` runtime export and the typed narration-preparation operation on an opened handle. Synthetic book and locator contract checks remain owned by the shared contract suites; the obsolete EPUB-only duplicate and bootstrap dependency probes have been retired. `packages/epub/src/document/document-model.test.ts` exercises the public closed block/inline/navigation/resource/locator shapes, readonly recursive collections, opaque identifier separation, spine/non-spine documents, and explicit resource-read/locator-resolution/close lifecycle. Package-internal path, archive, processing-budget, XML-event, package, identity, navigation, XHTML projection, resource, and locator suites exercise untrusted ingestion with synthetic in-memory inputs, strict byte/count/depth/ratio/text/semantic-block limits, injected cancellation/deadlines, namespace-aware XML including a built-in entity split across the 64-KiB input boundary, fixed content-free failures, and no filesystem, network, worker, or DOM use. The XML/package regressions accept and omit valid legacy `meta name/content` compatibility values plus the inert HTML doctype in content documents while continuing to reject mixed/malformed metadata, package/container or non-HTML doctypes, public/system identifiers, internal subsets, custom entities, XInclude, and external-resource processing instructions. `packages/epub/test-support/epub-fixture.ts` supplies test-only deterministic arbitrary-ZIP, minimal-EPUB, comprehensive-EPUB, and documented byte-mutation builders with fixed order, timestamps, attributes, compression, and writer capabilities; `packages/epub/src/testing/epub-fixture.test.ts` proves repeated byte identity, fixed metadata, rich public opening, malformed construction, stale-checked mutations, caller-owned inputs, and no network or worker behavior. `packages/epub/src/public/open-epub-publication.test.ts` reuses the minimal builder to drive repository-authored in-memory EPUB bytes through the public opener and proves immutable semantic/navigation/resource/locator assembly, compatibility opening, exact resolution, close, every closed detail-to-`OperationalErrorV1` mapping, unknown-exception redaction, value-based invalid/cancelled results, and no network or worker capability. `packages/epub/src/integration/ingestion-matrix.test.ts` drives minimal, comprehensive, and adversarial deterministic EPUB bytes through the public boundary and proves representative failure at every ingestion stage, every untrusted-input detail family, rich deterministic success, shared-contract acceptance, lazy resource behavior, locator exact/recovery behavior, lifecycle closure, failure cleanup, privacy redaction, and absence of external capabilities. `packages/epub/src/document/xhtml-projector.test.ts` additionally proves allowlisted block/inline order, inherited language and direction, ordinary/code whitespace policy, opaque local links and images, inert external-link labels, omission of active/style/hidden/foreign/remote content, transactional failures, exact/max+1 content-document-byte and semantic-block accounting, and internal globally unique source-ID capture without changing semantic output. `packages/epub/src/resource/opened-publication.test.ts` proves lazy local GIF/JPEG/PNG/WebP reads, declared-size and signature gates, opaque immutable descriptors, independent caller-owned allocations, read-scoped and close-triggered cancellation, single-read concurrency, idempotent release, and closed-handle behavior without caching or external capabilities. `packages/epub/src/locator/locator-index.test.ts` proves final preorder assignment, exact/max+1 source-ID acceptance, deterministic duplicate/invalid/collision replacement, exact-byte and spine binding, shared-decoder round trips, Unicode code-point offsets, cancellation, immutability, and content-free failures. `packages/epub/src/locator/locator-resolver.test.ts` proves exact full-tuple resolution, wrong-book and malformed rejection, nearest offset/anchor/spine/book-start recovery, deterministic earlier-spine tie breaking, canonical immutable output, cancellation, and content-free failures without prose, page, or layout search. CFI parsing remains unsupported and deferred; public narration preparation is implemented and covered by the focused suites below, while application rendering, position restoration, and persistence remain desktop-owned.
+- `packages/epub/src/index.test.ts` checks the sole runtime export
+  `openEpubPublication` and preparation on opened handles. Shared suites own book
+  and locator contracts. `packages/epub/src/document/document-model.test.ts`
+  covers closed recursive types, opaque IDs, spine membership and handle lifetime.
+- Internal ingestion tests isolate path, archive, XML, package, identity and
+  navigation limits with synthetic bytes, cancellation and deadlines. Keep the
+  entity split across 64 KiB, legacy `meta name/content` and inert HTML doctype
+  controls. Reject malformed metadata, external processing, custom entities,
+  XInclude and unsafe doctypes without filesystem, DOM, worker or network access.
+- `packages/epub/src/testing/epub-fixture.test.ts` checks deterministic ZIP
+  bytes, ownership and stale mutations. `packages/epub/src/public/open-epub-publication.test.ts`
+  and `packages/epub/src/integration/ingestion-matrix.test.ts` cover immutable
+  assembly, compatibility, every ingestion stage, closed `OperationalErrorV1`
+  mappings, unknown-error redaction, cancellation, recovery, closure and cleanup.
+- `packages/epub/src/document/xhtml-projector.test.ts` covers allowlisted order,
+  language, direction, whitespace, local links, images, inert labels, unsafe
+  content omission, transactional failures, byte/block limits and unique IDs.
+  `packages/epub/src/resource/opened-publication.test.ts` checks lazy local
+  GIF/JPEG/PNG/WebP reads, size and signature checks, single-read concurrency,
+  independent allocations, cancellation and idempotent release without caching.
+- `packages/epub/src/locator/locator-index.test.ts` and
+  `packages/epub/src/locator/locator-resolver.test.ts` cover preorder, collisions,
+  ID limits, byte/spine identity, Unicode offsets, exact resolution, wrong-book
+  rejection, cancellation and immutable recovery. Recover by offset, anchor,
+  spine then book start with earlier-spine ties. Never search by prose or layout.
+  CFI remains deferred. Desktop owns rendering, restoration and persistence.
 - The completed
   [M003.1 ExecPlan](../plans/completed/M003-001-bounded-epub2-and-ncx-compatibility.md)
   admits ADR-0048's bounded OPF `version="2.0"`/NCX profile alongside the
@@ -722,21 +712,65 @@ roles fail; default tests and CI still load no model or generated audio.
   proves that `pageList` labels cannot appear after its first `pageTarget`.
   The paired EPUB 2/3 fixture proves equivalent
   semantic, resource, locator, reader/restoration, and narration behavior with
-  deliberately distinct exact-byte identities. Current evidence passes EPUB
-  35 files/653 tests; the completed downstream evidence passes desktop 53
-  files/536 Vitest tests plus 18 Node tests,
-  Playwright 7 tests, and the packaged native-startup matrix. DTBook, OEB
-  content, SVG spine content, guide-as-navigation recovery, arbitrary DTDs or
-  entities, CFI, fixed/active/protected/remote/media-dependent publications,
-  and full EPUBCheck conformance remain outside the profile.
+  deliberately distinct exact-byte identities. The plan records package,
+  desktop, browser and native results. DTBook, OEB content, SVG spine content,
+  guide-as-navigation recovery, arbitrary DTDs or entities, CFI, fixed, active,
+  protected, remote or media-dependent books and full EPUBCheck conformance
+  remain outside this profile.
 - `packages/epub/test-support/epub-fixture.ts` is also the sole test-only source for reader navigation, reflow/restoration, valid/malformed raster, and exact/max-plus-one long-chapter EPUB bytes. Browser, benchmark, and native smoke helpers import those named builders directly; their expected structural locator fields are repository-authored constants rather than parser-derived fixture output.
-- `packages/epub/test-support/narration-normalization-corpus.ts` is the accepted Task 1.2 test-only neutral/Spanish policy table. Its 62 frozen synthetic-sensitive cases record source semantics, per-unit effective language, exact expected narration text, ambiguous/unsupported preservation, and protected boundaries across whitespace, line breaks, hyphenation, punctuation, abbreviations, numbers, dates, times, currency, percentages, symbols, code, Unicode, mixed language, malformed input, and foreign names. `packages/epub/src/testing/narration-normalization-corpus.test.ts` proves category/edge coverage, unique identity/source signatures, deep immutability, and content-free closed validation failures. Tasks 3.1-3.4's `packages/epub/src/narration/narration-normalizer.test.ts` drives the complete accepted table through production source projection/token mapping and normalization, proving exact neutral/Spanish output, composed invariants, second-pass idempotence, legal retained origin spans, source immutability, deep freezing, exact limits, and content-free failures. Task 4.1's `packages/epub/src/narration/narration-boundary-scanner.test.ts` drives the same corpus through deterministic source-offset sentence/dialogue/clause/protected-token scanning and adds focused terminal-cluster, quotation, malformed fallback, structural metadata, two-pass work, exact/max-plus-one protected-token, and privacy evidence. Tasks 4.2-4.3's `packages/epub/src/narration/narration-segment-packer.test.ts` drives those scans through cancellable block-local target/hard packing and adds heading/scene-break, boundary-priority, exact source/code-point/UTF-8-byte, combining/protected-token, oversized unprotected-token splitting, indivisible-sequence limit failure, retained unit/text/byte ceilings, deterministic work/yield cancellation and retry, range-order, batch-slicing independence, immutability, and privacy evidence. Task 4.4's `packages/epub/src/narration/narration-prepared-segment.test.ts` validates complete packed output before publication, resolves every canonical half-open endpoint and continuation exactly, proves monotonic block-local repeat stability and deep freezing, wraps prepared values through `decodeNarrationSegmentV1` with test-only identities, and rejects inconsistent source identity without exposing sensitive text.
+- `packages/epub/test-support/narration-normalization-corpus.ts` and
+  `packages/epub/src/testing/narration-normalization-corpus.test.ts` define
+  and protect 62 immutable neutral/Spanish cases. Follow them through
+  `packages/epub/src/narration/narration-normalizer.test.ts`,
+  `packages/epub/src/narration/narration-boundary-scanner.test.ts`,
+  `packages/epub/src/narration/narration-segment-packer.test.ts` and
+  `packages/epub/src/narration/narration-prepared-segment.test.ts`.
+  See [preparation validation](#milestone-5-narration-preparation-validation)
+  for limits, continuation and `decodeNarrationSegmentV1` checks.
 - `apps/desktop/src/integration/package-reader-matrix.test.tsx` loads those sanctioned test-support builders through Vitest while exercising runtime behavior only through the public `@voxleaf/epub` root and desktop application boundaries. Its deterministic matrix proves real-byte open, semantic render, exact/recovered/unavailable target navigation, canonical save, close, same-byte reopen/exact restore, nearest-offset recovery, different-byte isolation, malformed/future-state fallback and preservation, over-limit chapter rejection, valid/signature-mismatched/missing-reference raster outcomes, stale successful-open cleanup, and content-free storage/results with no console logging.
 - `apps/desktop/src/vite-config.test.ts` freezes the renderer/native watcher
   boundary: Vite ignores `apps/desktop/src-tauri/**`, leaving Rust source and
   generated-target observation to Tauri/Cargo and preventing Windows `EBUSY`
   failures on the locked development executable.
-- `apps/desktop/src/file-ingress/local-epub-file.test.ts` verifies exact/max-plus-one size preflight without allocating a 100-MiB fixture, invalid sizes, caller-owned bytes, post-read length mismatch, active `FileReader` abort, and fixed content-free read failures. `apps/desktop/src/publication/publication-session.test.ts` proves one cancellable/replaced publication lifecycle, stale-success cleanup, shared close, reopen, and package-error redaction. `apps/desktop/src/publication/local-publication-open.test.ts` composes both boundaries and proves the real invalid-input path, replacement-at-selection cleanup, abort/stale-read rejection, bounded-byte handoff, closed read/package/close outcome mapping, unmount cleanup, and unexpected-failure containment. `apps/desktop/src/persistence/reader-position-repository.test.ts` proves the asynchronous replaceable Web Storage adapter, exact-identity lookup, strict nested/shared and app-local decoding, fixed-key isolation, most-recent replacement, 128-state eviction, serialized-size rejection, malformed-current repair, unsupported-version preservation/write disablement, no coercion or sensitive fields, independent preference/position migrations, and content-free read/write failures. `apps/desktop/src/persistence/reader-position-save-coordinator.test.ts` uses a manual clock and lifecycle port to prove the exact 499/500 ms passive boundary, latest-only supersession, immediate position/preference coalescing, passive-to-settled promotion, hidden/`pagehide`/close flushes, serialized bounded writes, stale-book rejection, failure containment, and content-free records. `apps/desktop/src/persistence/reader-position-restore-coordinator.test.ts` proves exact and nearest-valid resolution, every fixed repository fallback, identity mismatch, resolution failure, stale-read cancellation, one preference read per application owner, and close containment without exposing content. `apps/desktop/src/publication/reader-lifecycle.test.ts` proves immutable idle/opening/ready/empty/failure/closing states, zero-locator empty classification, prior-publication clearing, stale completion rejection, shared close, reopen, cleanup invalidation, renderer-failure cleanup, and content-free failures. `apps/desktop/src/reader/large-chapter-rendering.test.ts` proves recursive below/exact/above semantic-block and projected-node boundaries plus exact 250-block scheduling, one pending yield, cancellation, and stale-callback rejection. `apps/desktop/src/reader/SemanticDocument.test.tsx` proves exhaustive semantic headings, paragraphs, block quotes, ordered/unordered lists, text, emphasis, strong text, code, line breaks, inherited language/direction, source order, React text escaping, available/inert internal-target presentation, accessible unloaded raster fallback, omission of publisher attributes/styles/identities/URLs from rendered markup, first/next incremental batches, and no partial content above the ceiling. `apps/desktop/src/reader/active-visual-locator.test.ts` injects deterministic viewport, block, caret, scheduler, and observer ports to prove top/partial/between/end selection, source-order ties, exact code-point mapping, ambiguous-caret and structural block-start fallback, package normalization, geometry omission, duplicate suppression, visibility-bounded measurement, callback coalescing, nested suspension, and exhaustive cleanup. `apps/desktop/src/reader/ReaderPublication.test.tsx` proves canonical coordinator state, same-spine passive active-locator updates, exact and recovered target resolution, non-spine unavailability, chapter boundaries, hierarchical TOC order, fixed unavailable explanations, TOC/internal/chapter convergence, application-owned skip/return focus without URL mutation, passive focus/storage isolation, explicit-navigation tracker suspension and destination focus, initial target materialization/range settlement without focus movement or premature save, settled explicit/preference-reflow save intents, last-valid-locator preservation/recovery around an oversized destination, and omission of publisher anchors, hrefs, source fragments, DOM IDs, and browser-history mutation. `apps/desktop/src/reader/images/raster-image-policy.test.ts` verifies narrow GIF/JPEG/PNG/APNG/WebP metadata parsing, exact/max-plus-one dimensions/pixels/frames, static-only policy, malformed/type-mismatched rejection, and equal-or-stricter policy construction. `apps/desktop/src/reader/images/raster-image-source.test.ts` verifies one-decode concurrency, live source/pixel capacity, postdecode agreement, cancellation, fixed errors, no network calls, and exact object-URL release/close behavior. `apps/desktop/src/reader/images/publication-raster-image-loader.test.ts` verifies one serialized resource-read/decode path, the eight-outstanding-operation ceiling, queued cancellation, fixed unknown/read-failure fallback, caller-owned byte clearing, shared idempotent close, and content-free results. `apps/desktop/src/reader/images/SemanticRasterImage.test.tsx` verifies visibility-gated loading, semantic/missing alternative-text presentation, local ready rendering, late-result rejection, abort/release on unmount, final `<img>` failure fallback, and omission of resource identity. `apps/desktop/src/App.test.tsx` verifies the accessible six-state surface, busy/status semantics, accept hint, browser-picker cancellation, same-input clearing, validated metadata plus starting-spine semantic rendering without resource/target resolution when navigation is empty, zero-content recovery, exact/recovered restoration before reader settlement, delayed recovered-position rewrite, StrictMode mount-probe survival without closing live narration/restoration/persistence/application resources, final position flush ordering before replacement/close, preference writes, explicit close/reopen, fixed open/close/render failure messages, private-filename/metadata/error omission, stale-result rejection, render-boundary cleanup, real-unmount cleanup, and the independent synthetic raster-probe presentation.
+- `apps/desktop/src/file-ingress/local-epub-file.test.ts` covers exact and
+  excessive sizes, invalid or changed lengths, owned bytes and `FileReader`
+  abort. `apps/desktop/src/publication/publication-session.test.ts`,
+  `apps/desktop/src/publication/local-publication-open.test.ts` and
+  `apps/desktop/src/publication/reader-lifecycle.test.ts` exercise replacement
+  at selection, stale reads and successes, invalid inputs, zero locators, shared
+  close, reopen, unmount and content-free failure cleanup.
+- `apps/desktop/src/persistence/reader-position-repository.test.ts` covers
+  exact identity, strict decoding, independent migrations, size limits, 128-state
+  eviction, malformed repair and future-version preservation without writes.
+  `apps/desktop/src/persistence/reader-position-save-coordinator.test.ts` covers
+  499/500 ms settlement, latest-only writes, coalescing, hidden/`pagehide`/close
+  flushes and stale books. `apps/desktop/src/persistence/reader-position-restore-coordinator.test.ts`
+  checks exact and nearest resolution, fixed fallbacks, one preference read,
+  identity mismatch, cancellation and close failures.
+- `apps/desktop/src/reader/large-chapter-rendering.test.ts` and
+  `apps/desktop/src/reader/SemanticDocument.test.tsx` cover block/node ceilings,
+  250-block batches, a single pending yield, cancellation, escaped semantic
+  order, language, direction and accessible fallbacks. Keep publisher styles,
+  URLs and identities out of markup and reject oversized content before display.
+- `apps/desktop/src/reader/active-visual-locator.test.ts` covers geometry,
+  caret and block-start fallback, code-point mapping, ties, coalescing, nested
+  suspension and cleanup. `apps/desktop/src/reader/ReaderPublication.test.tsx`
+  checks explicit and passive navigation, TOC, chapters, focus, reflow,
+  restoration, unavailable destinations and oversized recovery. Keep passive
+  inspection isolated from focus and premature saves. Preserve URL and history.
+- `apps/desktop/src/reader/images/raster-image-policy.test.ts` and
+  `apps/desktop/src/reader/images/raster-image-source.test.ts` check static
+  formats, dimensions, pixels, frames, single-decode capacity, postdecode
+  agreement, cancellation and object URL release without network access.
+  `apps/desktop/src/reader/images/publication-raster-image-loader.test.ts`
+  checks serialization, eight outstanding operations, byte clearing and close.
+  `apps/desktop/src/reader/images/SemanticRasterImage.test.tsx` covers visibility,
+  alternatives, stale results, unmount and final `<img>` failure.
+- `apps/desktop/src/App.test.tsx` covers the six states, picker cancellation
+  and reselection, validated metadata, empty navigation, exact and recovered
+  restoration, settlement before repair, StrictMode, preference writes,
+  ordered final flushes, close/reopen and render failures. Keep names, metadata
+  and unexpected errors out of diagnostics.
 
 The App restoration boundary also has colocated pure coverage in
 `apps/desktop/src/app-reader-restoration.test.ts`: exact publication-reference
@@ -763,13 +797,22 @@ retains brief transitions between polls; pre-arm, previous-seek and stopped
 observations cannot satisfy it. Native deadlines, scenario order, synchronization
 assertions and resource cleanup remain in force.
 
-- ADR-0041 supersedes the older App-surface clauses above: the current suite
-  proves one stable custom Open a book action, no empty-state Settings or
-  compatibility chrome, replacement/unmount cleanup, and no manual raster
-  probe. Raster owners and the packaged production-path fixture retain the
-  security evidence.
+- Under ADR-0041, check a single stable Open a book action, no empty-state
+  Settings or manual raster probe, replacement and unmount cleanup. Raster
+  owners and the packaged fixture retain the production-path checks.
 - `apps/desktop/scripts/native-webdriver-client.node-test.mjs` uses a loopback fake server to prove Tauri capability construction, W3C element/script/window-rect/CDP command routing, session cleanup, and containment of transport/protocol details behind fixed codes without launching a browser or native process.
-- `apps/desktop/tests/browser/foundation.smoke.spec.ts` runs the production Vite build in Playwright's pinned Chromium and proves the local open/render/image/navigation/layout/focus path, application-owned skip/return links, validated global preference persistence, and zero non-loopback requests. `active-visual-locator.smoke.spec.ts` drives the production tracker through top, partial-crossing, between-block, and terminal-block geometry with native caret invocation, then proves the debounced content-free position envelope without focus, URL, page-error, or network side effects. `reader-reflow-restoration.smoke.spec.ts` opens a repository-authored long reflow fixture, captures one nonzero semantic code-point through test-side Range instrumentation, and proves the same canonical range returns to the reading line across every closed text-scale, line-spacing, content-width, and theme token, superseding changes, 1,280/768/360/320-pixel viewports, and Chromium CSS zoom while focus and URL remain unchanged. Its keyboard scenario uses native Tab, End, Enter, Space, and PageDown behavior to prove skip/return focus, preference operation, TOC/chapter navigation, status semantics, focus preservation, narrow layout, forced colors, dark system media, reduced motion, and zero remote requests. The restoration scenario reloads and reselects the exact bytes to prove preference plus exact code-point restoration without focus movement, mutates only the synthetic saved offset, reloads/reselects again, and proves nearest-valid recovery plus post-settlement canonical rewrite and a content-free notice. The tests validate both bounded envelopes and absence of passage/filename data. `large-chapter.smoke.spec.ts` proves the 10,001-block fallback appears before publisher content and remains closable. Chromium evidence remains complementary to the packaged WebView2 matrix and is not a screen-reader-product certification.
+- `apps/desktop/tests/browser/foundation.smoke.spec.ts` runs the production
+  build in pinned Chromium. Check local open, images, navigation, layout, focus,
+  preference persistence and zero non-loopback requests.
+  `active-visual-locator.smoke.spec.ts` covers caret geometry and debounced
+  content-free storage without changing focus or URL.
+  `reader-reflow-restoration.smoke.spec.ts` checks exact code points across
+  all preference tokens, supersession, zoom and 1,280/768/360/320-pixel views.
+  Include native keyboard navigation, forced colors, dark and reduced motion,
+  reselect after reload, invalid-offset recovery and canonical rewrite after
+  settlement. Neither envelope may contain filenames or passages.
+  `large-chapter.smoke.spec.ts` checks the closable 10,001-block fallback
+  before display. Keep packaged WebView2 and screen-reader evidence separate.
 - `apps/desktop/tests/browser/reader-performance.benchmark.spec.ts` is a separate native-Windows Playwright benchmark. It retains Task 1.6's complete/incremental synthetic DOM profiles at 250, 2,000, 10,000, 20,000, and 50,000 blocks; generated one/eight-image and combined envelopes; and accepted prototype gates. Task 3.6 adds the production Vite/React exact-limit EPUB case, holds after the first 250-block commit, observes all 39 remaining callback-to-DOM commits, navigates to a deep target, reflows preferences, and measures incremental plus full-application DOM/heap/Chromium working-set growth. The command builds required workspace packages, records only content-free metrics, remains excluded from ordinary browser tests and CI, and does not replace Task 5.4's native WebView2 performance/resource evidence.
 - `services/tts/tests/test_health.py` imports the repository source package in a fresh isolated interpreter with closed stdin and a five-second timeout. It verifies the exact version, no loaded `voxleaf_tts.*` runtime submodules, no child-process startup audit events, successful exit, and empty stdout/stderr without requiring a model or hardware.
 - `apps/desktop/src-tauri/src/tts_protocol_probe.rs` has model-free Rust tests for exact and max-plus-one frame/control/audio/identity/narration bounds, malformed/truncated/version failures before payload acceptance, deterministic parent/child validation, and the one-active/no-queue guard. `tts_service_protocol.rs`, `tts_service_fake_child.rs`, and `tts_service_supervisor.rs` add strict control/audio parsing, pre-allocation rejection, canonical child ordering, native identity creation, fixed failures, persistent lifecycle, one-active backpressure, cancellation termination, explicit restart, shutdown, and Windows descendant containment. The release supervisor host exercises the real child-process matrix.
@@ -981,90 +1024,50 @@ The browser command requires one prior networked `pnpm.cmd test:browser:install`
 
 ## M009 synchronization and heard-persistence validation
 
-Completed M009 adds deterministic, browser, packaged, exact-host, and
-repository/CI proof surfaces:
+Follow the [synchronization criteria](../architecture/synchronization-authority-v1.md)
+and [M009 plan](../plans/completed/M009-synchronized-reading-and-narration.md).
+Use only synthetic EPUBs and content-free observations in the default proof.
 
-- `synchronization-authority.test.ts` verifies the closed event table,
-  segment-level timing, invalidation-first navigation, bounded progress
-  cadence, non-skipping persistence checkpoints, and the 24-pixel follow
-  comfort region;
-- `semantic-dom-range-mapper.test.tsx` verifies noncollapsed ranges across
-  nested markup and Unicode code-point offsets without changing publication
-  nodes;
-- `synchronization-feasibility.smoke.spec.ts` proves production Chromium
-  accepts the CSS Custom Highlight registry and CSSOM style rule, follows the
-  target range, preserves focus and an independent user selection, leaves
-  publication content and URL unchanged, and performs no external request;
-  and
-- the ordinary packaged native-startup smoke repeats the critical proof in
-  WebView2 under the real content-security policy and keeps its zero runtime
-  error and zero external-request assertions.
+- `synchronization-authority.test.ts` covers event order, segment timing,
+  invalidation, bounded cadence, non-skipping checkpoints and 24-pixel follow.
+  `semantic-dom-range-mapper.test.tsx` exercises nested markup and Unicode
+  offsets with noncollapsed ranges and unchanged publication nodes.
+- `synchronization-feasibility.smoke.spec.ts` checks CSS Custom Highlight,
+  CSSOM and following in Chromium. Preserve focus, selection, content and URL.
+  Repeat the critical path under packaged WebView2 CSP with zero runtime errors
+  and external requests.
+- `narration-position-save-bridge.test.ts`, `reader-position-save-coordinator.test.ts`
+  and `App.test.tsx` bind heard progress to exact starts and matching ends.
+  Reject periodic frames, visual overrides and stale completions. Flush once
+  on pause or buffering. Check hidden/`pagehide`, failure, cleanup, reflow
+  after Stop, mid-segment reopen, nearest-valid recovery and future envelopes.
 
-`narration-position-save-bridge.test.ts` proves that only exact starts and
-matching completions reach persistence, periodic frame observations do not,
-pause and buffering flush once per transition, and failure/cleanup finish the
-temporary narration authority. `reader-position-save-coordinator.test.ts`
-adds active-visual suppression, unmatched-completion rejection, start/end
-advancement, hidden/`pagehide` interruption, reflow protection, and
-mid-segment exact-file restoration. `App.test.tsx` proves the application
-wiring: active visual movement cannot overtake the heard checkpoint,
-completion advances it, and a later reflow cannot regress it after stop.
-Existing repository and restore suites continue to prove exact/nearest-valid
-recovery plus preservation of unsupported future envelopes.
-
-The default proof uses only repository-authored synthetic EPUB content and
-returns content-free booleans. It does not run Qwen or publish narration text
-or audio. The separately invoked exact-host matrix described below supplies
-M009 Milestone 6 evidence. Milestone 7 records complete-diff privacy/repository
-review and passing required Ubuntu/Windows CI. The frozen and implemented behavior is documented in
-[`../architecture/synchronization-authority-v1.md`](../architecture/synchronization-authority-v1.md).
+The exact-host matrix is separate. Default checks run no Qwen and publish
+no narration text or audio.
 
 ## M009.1 reader-experience validation
 
-Milestone 3 extends the same deterministic, Chromium, and packaged proof
-surfaces for the fixed ready-publication shell. Component tests require one
-reader-owned scroll root, compact narration detail closed by default,
-persistent content-free playback/status/recovery actions, exact
-loaded/target/estimate text, and no `progressbar`. Browser tests drive locator
-tracking, reflow/restoration, and focus-safe following through that root at
-narrow and high-scale layouts, then verify stable chrome under keyboard,
-wheel, and touch input plus reduced-motion, forced-colors, replacement, and
-close behavior. The packaged smoke repeats the sole-scroll-owner and compact
-presentation assertions before its existing interaction and synchronization
-matrix. These tests use only repository-authored synthetic publications.
+Use the [M009.1 plan](../plans/completed/M009-001-reader-experience-stabilization.md)
+for the original host results. Recheck with synthetic publications.
 
-Milestone 4 extends those surfaces with one retargeted application-owned
-paragraph leaf. Reader and coordinator tests prove canonical block-start
-resolution, ordinary-text click inertness, identity-first replacement,
-settled placement, passive retargeting from an audible paragraph to an
-actionable visible preview without an automatic restart, exact registered-block
-pointer-hover preview, stable pointer transfer through the reader gutter from
-publication text to the leaf, pointer-leave restoration, rapid-action
-rejection, stale-completion suppression, restored checkpoints,
-StrictMode-safe cleanup, and a single retained control.
-Keyboard, pointer, and touch activation share the same action. Browser
-foundation coverage checks a 44-pixel target, visible focus, forced-colors,
-non-colour state text, touch behavior, and absence when narration is
-unavailable. The packaged smoke covers the same bounded reader and
-synchronization regression path without claiming a dedicated native leaf
-assertion; no model is loaded by default.
+- Require one reader scroll root, compact detail closed by default, persistent
+  playback and recovery controls, exact loaded/target/estimate text and no
+  `progressbar`. Exercise reflow, focus-safe follow, narrow and scaled layouts,
+  keyboard, wheel, touch, reduced motion, forced colors, replacement and close.
+  Repeat scroll ownership and compact presentation in the packaged smoke.
+- Retarget a single paragraph leaf. Cover block starts, inert text clicks,
+  identity-first replacement, settled placement, passive preview without restart,
+  pointer hover and gutter transfer, leave restoration, rapid actions, stale
+  completions, checkpoints and StrictMode cleanup. In Chromium check a 44-pixel
+  target, visible focus, non-color cues, keyboard/pointer/touch parity and
+  absence without narration. The default packaged smoke loads no model and
+  makes no dedicated native leaf claim.
+- Use a text-only synchronization target. A lazy image on the last paragraph
+  can change the DOM independently. Retain separate local raster checks.
 
-The Milestone 4 packaged smoke and the final Milestone 6 local closeout smoke
-pass on the current Windows host after their release builds. A
-`webdriver-session-not-created` failure remains a known host-automation
-boundary on affected runs and is not evidence about an application assertion;
-required clean-host pull-request validation remains the authoritative packaged
-gate. Pull request #142 passed both required foundation jobs and closes M009.1.
-On Windows, all six Playwright tests can report passing before
-the preview child remains attached and the bounded wrapper times out; this is
-the documented M004 post-test teardown issue.
-
-The final closeout also keeps synchronization perception independent from
-deferred raster presentation. The comprehensive synthetic EPUB's last
-paragraph owns a lazy local image, so the packaged proof selects a text-only
-narration target before asserting stable publication DOM and follow geometry.
-This prevents a legitimate raster mount from being misclassified as a
-highlight mutation while preserving separate local-raster decode coverage.
+Treat `webdriver-session-not-created` as a host failure. The clean-host CI
+gate remains authoritative. Check teardown even after passing Playwright
+assertions because an attached preview child can time out the Windows wrapper.
 
 ### Hardware-specific visual-reader benchmark
 
@@ -1078,13 +1081,29 @@ Both benchmarks are deliberately absent from `pnpm.cmd check`, `pnpm check:porta
 
 ## Milestone 5 narration-preparation validation
 
-The completed [Milestone 5 plan](../plans/completed/M005-narration-text-preparation.md) defines the detailed test sequence. Task 1.2's corpus-integrity tests, Task 1.3's test-only profile/evidence tests, Tasks 2.1-2.3's production source-projector/token-mapper/bounded-window/publication-lifecycle tests, Tasks 3.1-3.4's production normalizer tests, Tasks 4.1-4.4's production boundary-scanner/semantic-packer/canonical-prepared-segment tests, Task 5.1's public-operation tests, Task 5.2's public EPUB-to-segment integration matrix, and Task 5.3's deterministic resource-bound tests pass. The source suites cover every current semantic block/inline member, nested quote/list order, inherited semantic context, empty and unspoken leaves, raster omission, Unicode-code-point parity with the locator index, BMP/astral/combining token spans, one-position line-break/raster placeholders, block-end locator endpoints, source reconstruction, exact/recovered/malformed/wrong-book/interior/end starts, continuation without token repetition, deterministic checkpoint/yield cancellation, one-active-operation behavior, raster-read overlap, retry, stale completion, idempotent close, deep immutability, compile-time union closure, and fixed content-free failures. The normalizer suite adds table-driven exact neutral/Spanish output, deterministic second-pass text, one mapped unit per source token, legal deletion/join/expansion spans, effective-language behavior, boundary protections, source immutability, composed invariants/privacy canaries, and exact parser-lookahead/per-source-expansion ceilings. The boundary and packing suites drive the complete accepted corpus through source projection, normalization, scanning, and stable block-local packing; assert exact sentence/dialogue/clause source offsets and priority, terminal/quotation fallback, protected and combining non-splitting, recognized scene-break exclusions, deep immutability, monotonic non-overlapping ranges, retained-output bounds, deterministic cancellation/retry, batch-slicing independence, exact 768-source-code-point, 640-narration-code-point, 2,048-byte, 256-protected-token, 8,832-retained-code-point, 26,624-retained-byte, and 4,096-retained-unit behavior, unprotected token hard splitting, and indivisible combining-sequence limit failure. Canonical prepared-range tests add exact endpoint and continuation resolution, stable block-local `LocatorRangeV1` values, unchanged `NarrationSegmentV1` wrapping with test-only identities, deep immutability, closed boundary-reason coverage, and content-free no-partial-result failure. Task 5.1 tests add public type/export coverage, public-opener smoke coverage, frozen batch/complete results, continuation without repetition, full containing-segment disclosure for interior starts (including reconstruction across bounded source windows), invalid request/start, pre-abort/retry, one-active-operation behavior, raster overlap, close cancellation, post-close failure, and fixed content-free errors. Task 5.2 adds one short provenance-labeled three-spine EPUB that covers headings, nested quotations/lists, dialogue, scene breaks, inline emphasis/strong/link/code, semantic line breaks, raster placeholders, a long sentence, accepted Spanish punctuation/abbreviation/date/time/currency/percentage forms, and an explicit foreign-language name. It uses only the package root opener and public handle, compares complete text/ranges across one- and four-segment batching, proves exact/recovered/gap/spine/end starts, revalidates every locator endpoint and shared narration wrapper, retains deeply equal displayed semantics, observes no public image read, and leaves network, worker, WebSocket, file-picker, DOM, storage, TTS, and audio spies untouched.
+Use the [M005 plan](../plans/completed/M005-narration-text-preparation.md)
+for corpus, projection, normalization and public-opener coverage.
 
-Tasks 3.4-5.3 now cover composed normalization, deterministic lexical
-boundaries, cancellable profile-bounded semantic packing, canonical
-locator-linked prepared output, the closed public batch operation, and the
-broader repository-authored public-opener integration matrix. Task 5.3 adds
-deterministic package-level tests for:
+- Check every source kind, nested context, placeholder positions, code points,
+  source reconstruction, legal origin spans, exact neutral/Spanish output,
+  second-pass stability, parser lookahead and expansion limits.
+- Exercise sentence/dialogue/clause priority, quotation fallback, scene breaks,
+  combining sequences, protected tokens and unprotected splitting. Per segment,
+  check 768 source code points, 640 narration code points and 2,048 UTF-8 bytes.
+- Accept one protected token at 256 narration code points. Reject 257 with
+  `resource-limit-exceeded` and no partial result. The [preparation limits](../architecture/narration-preparation-limits-v1.md)
+  cap retained narration at 8,832 code points and 26,624 UTF-8 bytes.
+  Check the separate limits of 4,096 retained tokens and 4,096 retained events.
+- Verify monotonic block-local `LocatorRangeV1` endpoints, continuations,
+  `NarrationSegmentV1` decoding, immutability and one- versus four-segment
+  batching. Cover exact, recovered, wrong-book, malformed, gap, spine, end
+  and interior starts, including full containing segments across source windows.
+- Keep one active operation. Check pre-abort, retry, read overlap, close,
+  stale completion and fixed content-free failures. The three-spine public
+  fixture must preserve displayed semantics and leave image, network, worker,
+  file-picker, DOM, storage, TTS and audio spies untouched.
+
+Verify deterministic resource bounds at package level.
 
 - exact alignment between production hard ceilings and the accepted profile,
   exact 512-unit checkpoint/4,096-unit yield cadence through 8,192 work units,
@@ -1104,7 +1123,8 @@ pnpm.cmd --filter @voxleaf/epub test
 pnpm.cmd --filter @voxleaf/epub build
 ```
 
-The final Milestone 5 tree passed all three commands, including 34 EPUB test files / 555 tests. Task 6.2 also passed `pnpm.cmd check:portable`, the authoritative native `pnpm.cmd check`, and both required pull-request jobs; the retained exact results are in the completed plan. No Markdown or Mermaid-specific validator is currently configured in the repository.
+M005 records exact outcomes for these commands, `pnpm.cmd check:portable`,
+native `pnpm.cmd check` and the two required PR jobs.
 
 ## Milestone 6 TTS feasibility validation
 
@@ -1408,17 +1428,12 @@ does not select or reject a new engine profile.
 
 ## M010 support and resilience closeout
 
-The final
-[`tts-support-matrix-v1`](../architecture/tts-support-matrix-v1.md) binds every
-product support claim to immutable registry evidence and the frozen selection
-records. Piper/davefx is `supported` only because v6 passed every machine,
-quality, cancellation, memory, offline, cleanup, license, and packaging gate.
-Qwen/Serena remains `development-only`; Qwen/Aiden and Supertonic/F1 remain
-`unsupported`. Deterministic registry tests prove those exact states, evidence
-hashes, margins, selection rules, one-tree replacement, and zero automatic
-failover without loading a model.
-
-Closeout validation runs:
+The [M010 matrix](../architecture/tts-support-matrix-v1.md) records Piper/davefx
+as supported after all v6 gates, Serena as development-only and Aiden and
+Supertonic/F1 as unsupported at that revision. Use the
+[current matrix](../architecture/tts-support-matrix-v2.md) for later decisions.
+Model-free tests check frozen identities, margins, selection, single-tree
+replacement and zero automatic failover. Run the closeout checks below.
 
 ```powershell
 pnpm.cmd check
@@ -1426,11 +1441,8 @@ pnpm.cmd check:portable
 git diff --check
 ```
 
-The hardware-specific evidence remains the frozen v6 result and the separately
-invoked `pnpm.cmd test:tts:resilience-exact-host` matrix described above.
-Default checks do not rerun private/model-backed evaluation. Pull request #150
-passed the required Ubuntu portable and Windows native checks, so M010 and the
-related M008.1 closeout are archived.
+Keep frozen v6 hardware evidence and the separately invoked
+`pnpm.cmd test:tts:resilience-exact-host` apart from default model-free checks.
 
 ## M010.1 bilingual profile integration
 
@@ -1491,42 +1503,25 @@ and merged the M010.1 closeout.
 
 ## M010.2 reader/settings/playback validation
 
-M010.2 Milestones 1-5 are complete and Milestone 6 local automated validation
-passes. The bounded preferences, reader-first Settings shell, and six-rate
-boundary-deferred playback are implemented.
-`reader-settings-playback-authority.test.ts` exhaustively freezes the exact
-shell and responsive values, Settings ordering and lifecycle neutrality,
-language/profile presentation, preference envelopes, every rate and invalid
-input, source/effective-duration threshold arithmetic, backend candidates and
-gates, and unchanged M005/protocol/support/resource boundaries. The checkpoint
-passes 45 desktop test files with 454 Vitest tests plus 11 native helper tests
-and desktop type checking.
+The [M010.2 plan](../plans/completed/M010-002-reader-settings-and-playback-controls.md)
+records the three backend comparisons, test counts and exact host measurements.
+Use these controls when changing Settings or playback.
 
-Milestone 3 adds repository and lifecycle coverage for language preference v2
-and narration-start preference v1. Tests prove valid v1/v2 Spanish and English
-retention, English fallback for every safe failure/reset state, exact UTF-8
-limits and future-version preservation, every closed Quick/Prepared target,
-no write during default hydration, controls disabled before hydration, profile
-filtering, explicit Development labels, and stop-before-reset ordering. The
-outside-sandbox acceptance run passes 49 desktop files/499 Vitest tests plus
-11 native helpers, desktop type checking, all six browser cases, the release-
-packaged WebView2 startup smoke, and the complete portable gate.
-
-The Milestone 2 synthetic comparison selected no backend. WSOLA passed signal
-and lifecycle checks but exceeded the frozen CPU limit in Chromium and
-packaged WebView2. `HTMLMediaElement.preservesPitch` passed Chromium but the
-unchanged packaged Tauri CSP rejected its in-memory `blob:` WAV. The negative
-control shifted pitch. No candidate reached listening; all experimental
-adapters were removed and that historical v1 result retained `1.00x`.
-
-ADR-0035 authorizes a distinct reduced-range v2 comparison without changing
-those results. `reader-settings-playback-authority-v2.test.ts` now freezes
-exactly `1.00x`, `0.95x`, `0.90x`, `0.85x`, `0.80x`, and `0.75x`; rejects all
-other values; pins the media-element, Signalsmith 1.3.2, and new optimized
-repository WSOLA identities; checks the fee-free licence manifest and
-pre-install audit stop; proves the current CSP is unchanged and the only
-prospective delta is `media-src 'self' blob:`; and retains the v1 arithmetic,
-resource, lifecycle, privacy, host, and result-lineage gates.
+- `reader-settings-playback-authority.test.ts` checks layout, Settings order,
+  lifecycle neutrality, language/profile presentation, preference envelopes,
+  invalid input and source/effective-duration arithmetic. Preserve M005,
+  protocol, support and resource boundaries.
+- For language v2 and narration-start v1 check Spanish/English retention,
+  English fallback on safe failure/reset, UTF-8 bounds, future-version preservation,
+  Quick and all Prepared targets. Disable controls before hydration, avoid
+  default writes, filter profiles, label Development and stop before reset.
+- V1 retained `1.00x` after WSOLA exceeded CPU limits and packaged CSP rejected
+  `HTMLMediaElement.preservesPitch` with a `blob:` WAV.
+  `reader-settings-playback-authority-v2.test.ts` covers the separate ADR-0035
+  comparison of media, Signalsmith 1.3.2 and optimized WSOLA. Keep fee-free
+  licensing, the pre-install audit, v1 gates and the distinction between actual
+  CSP and proposed `media-src 'self' blob:`. The closed rates are `1.00x`,
+  `0.95x`, `0.90x`, `0.85x`, `0.80x` and `0.75x`.
 
 `reader-settings-playback-authority-v3.test.ts` separately freezes the six
 rates, selected/pending/active state, latest-pending behavior, next-complete-unit
@@ -1536,48 +1531,27 @@ lifecycle-neutral speed selection, zero settled `1.00x` stretcher ownership,
 fee-free licence/CSP policy, and strict authority/result lineage. It rejects
 mid-unit activation, recurring use of the first-activation allowance, queue
 invalidation on speed selection, retained `1.00x` resources, and post-freeze
-gate mutation. Merged authority commit `4132229` precedes all candidate work
-and results; runtime remains `1.00x`.
+gate mutation. Authority commit `4132229` predates the v3 trials.
 
-Milestone 2B passed the media and incremental-WSOLA candidates in Chromium and
-packaged WebView2, while Signalsmith failed before its first Chromium trial.
-Under exactly one active local Piper process, media exceeded the frozen
-additional-RAM limit at 180.973 MiB and WSOLA exceeded frozen start latency at
-821.6 ms p95. No candidate reached listening. ADR-0037 selects none; all
-experimental adapters, runners, dependency/CSP changes, and temporary speech
-were removed. The observed managed-sandbox WebDriver session-creation failure
-is infrastructure-only because the same packaged command and candidates
-completed from normal local PowerShell.
+Under contention with one Piper process, v2 media exceeded RAM and WSOLA
+exceeded startup latency. Neither v1 nor v2 reached listening. ADR-0037
+closed v2 without a selection. The separate sandbox WebDriver failure cleared
+on the host.
 
 All final acceptance evidence must now come from normal local PowerShell,
 outside the managed automation sandbox. Sandbox-only output is exploratory and
 must be repeated unchanged outside before it can pass or fail a task or reject
 a candidate.
 
-The historical Signalsmith-only Chromium runner was repeated outside the
-sandbox from implementation commit `f2e5fed`. It again failed before its first
-trial after the 15-second initialization boundary, produced no pitch/duration/
-frame/start metrics, and measured 85.160 MiB additional process RAM. A
-temporary diagnostic run surfaced only the runner's content-safe
-`PitchPreservingBackendProbeErrorV2`; the exact adapter initialization stage
-remains unresolved. This is not the WebView2 sandbox failure and should be
-diagnosed before any future Signalsmith evaluation.
+Signalsmith also failed before its first Chromium trial on the host at
+`f2e5fed`. Diagnose the unresolved 15-second initialization failure
+(`PitchPreservingBackendProbeErrorV2`) before reevaluation.
 
-Milestone 2D ran the separate v3 comparison entirely in normal local
-PowerShell. Both media and repository WSOLA passed Chromium, packaged WebView2,
-one-Piper contention, lifecycle, cleanup, privacy, and Spanish/English
-listening. The selected WSOLA path measured `605.4 ms` p95 first activation,
-`10.1 ms` p95 recurring handoff, `24.715 MiB` additional process RAM, and
-`3.077` CPU percentage points under contention. Listening minima were `5/4/5`
-with no omitted or repeated word. ADR-0040 selects it; the final tree removes
-the media path, test CSP, probes, runners, evaluator, and temporary WAVs while
-retaining only the selected controller/worklet and content-safe result. The
-new result regression test verifies one selected complete passer, zero
-external/audio persistence, and no dependency/CSP expansion.
-
-Milestones 3-5 extend the existing desktop, browser, and native-startup
-coverage rather than create an unrelated harness. Their model-free tests
-cover:
+V3 media and repository WSOLA passed Chromium, packaged WebView2, Piper
+contention, lifecycle, privacy, cleanup and bilingual listening. ADR-0040
+selected WSOLA. Verify a single selected passer, no external requests or
+audio persistence and no dependency or CSP expansion. Keep the following
+model-free desktop, browser and native-startup checks.
 
 - fixed app bar and sole reader scroll ownership;
 - accessible Settings drawer/sheet focus, Escape, focus return, narrow/wide
@@ -1592,20 +1566,14 @@ cover:
 - pause, resume, seek, profile/language replacement, recovery, book
   replacement, exit, and exact release ownership at every admitted rate.
 
-Milestone 6 adds the existing `test:tts:bilingual-portfolio-exact-host`
-closeout path. It runs Piper Spanish/English, Chatterbox Spanish/English, and
-development-only Qwen Serena/Aiden sequentially with one model child at a
-time. Piper exercises all six rates, latest-pending selection, next-unit
-activation, return to direct `1.00x`, and content-free activation/handoff
-metrics. The 2026-07-31 host run measured first activation at 750/300 ms and
-recurring backend overhead at 0 ms p95; both Piper arms sustained one minute
-without underruns. Chatterbox sustained the same observation at RTF 0.83/0.85.
-Qwen truthfully depleted once and refilled at RTF 2.12/2.04. All arms passed
-highlight/follow, navigation, cancellation, cleanup, zero external requests,
-and zero generated-audio persistence. `test:browser`, `test:native-startup`,
-`check:portable`, and `check` also pass outside the sandbox. Required PR checks
-and maintainer confirmation of every admitted rate subsequently passed, so
-M010.2 is complete.
+Run `test:tts:bilingual-portfolio-exact-host` sequentially with one child
+for Piper ES/EN, Chatterbox ES/EN and development-only Qwen Serena/Aiden.
+Piper covers all six rates, latest-pending selection, next-unit activation
+and return to direct `1.00x`. Record content-free activation and handoff
+metrics. Check highlighting, navigation, cancellation, cleanup, zero external
+requests and zero audio persistence. The original plan separates Qwen depletion,
+maintainer confirmation and the `test:browser`, `test:native-startup`,
+`check:portable` and `check` results from current evidence.
 
 The current Piper speed smoke requires a new confirmed-rendering receipt at
 each sampled rate change in the same playback run. The browser estimates
@@ -1706,6 +1674,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-windows-pac
 pnpm.cmd package:windows:signed
 ```
 
+<a id="L1620"></a>
+
 The standalone check validates the frozen version, NSIS/current-user target,
 resource allowlist, exclusion boundary, uninstall hooks, required Piper resources
 and equality of the staged and authoritative distribution manifests.
@@ -1730,9 +1700,10 @@ The signed command is fail-closed and remains unexecuted without an authorized
 external certificate. The local results are representative product evidence;
 they do not claim identical behavior on every Windows computer.
 
-Milestone 6 adds an installed-artifact form of the native harness. It accepts
-exactly one absolute executable and does not build or select a repository
-binary implicitly:
+<a id="L1678"></a>
+
+To test an existing executable, pass exactly one absolute path. The harness
+does not build or select a repository binary implicitly.
 
 ```powershell
 $app = (Resolve-Path "$env:LOCALAPPDATA\VoxLeaf\voxleaf-desktop.exe").Path
@@ -1913,19 +1884,14 @@ again.
 
 ## Validated audit follow-up regression coverage
 
-The [completed execution plan](../plans/completed/validated-audit-follow-up.md) and its
-[ledger](../plans/evidence/validated-audit-follow-up/execution-ledger.md) separate
-current validation from the historical results above. The added cases cover
-optional recheck/session reconciliation, keyboard focus during a pending probe,
-manual reading after completion, and valid synthetic PCM below one millisecond
-at direct and time-stretched rates. These PCM cases establish a contract edge;
-they do not claim occurrence in any real model output.
-
-Benchmark tooling regressions use synthetic adapters and deterministic sample
-permutations. Fragmented diagnostics are checked beyond the retained capture
-limit, missing runs cannot earn privacy/cleanup PASS, and displayed listening
-order follows the actual shuffled sample records. Historical maps, evaluations,
-corpus and quality decisions are unchanged; no model evaluation is implied.
+Use the [follow-up plan](../plans/completed/validated-audit-follow-up.md) and
+[ledger](../plans/evidence/validated-audit-follow-up/execution-ledger.md)
+to distinguish historical results. Check optional-session reconciliation,
+focus during a pending probe, manual reading after completion and sub-millisecond
+synthetic PCM at direct and stretched rates. Benchmark fixtures check fragmented
+diagnostics beyond the retained limit, reject missing privacy/cleanup runs and
+compare listening order with the actual shuffled records. No model evaluation
+or change to historical decisions is implied.
 
 Compiled NSIS fixtures exercise independent preference-removal postconditions
 with locked files, inaccessible parents and reparse points. Lifecycle fault
@@ -2092,19 +2058,14 @@ Do not use copyrighted commercial books.
 
 ## Minimal playback audit coverage
 
-`MPA-` regressions extend the real registered-worklet, paired-port backend and
-coordinator fixtures. They cover terminal disposal versus reusable Stop/end,
-processor errors before/during/between units, stale-node isolation and paused
-navigation selection/reset/storage failure. The selected controls suite remains
-an unchanged consumer gate. Chromium adds slow/direct/slow context reuse and an
-injected native error reaching explicit recovery, alongside the retained NLC
-completion and FIFO race scenarios. Its pinned browser maps `onprocessorerror`
-to `ErrorEvent("error")`; the injection asserts that the handler was invoked.
-It does not demonstrate an ordinary-input crash. One fresh packaged Piper EN
-speed arm complements these tests. See the
-[execution plan](../plans/completed/minimal-playback-audit-corrections.md) for exact
-commands, preserved failed fixture diagnostics and evidence reuse limits.
-
+Use the [MPA plan](../plans/completed/minimal-playback-audit-corrections.md)
+for exact commands, failed fixtures and reuse. Keep `MPA-` worklet, paired-port,
+coordinator and controls cases. Cover disposal versus reusable Stop/end,
+processor errors around units, stale nodes and paused navigation/storage.
+In Chromium retain slow/direct/slow context reuse, NLC completion and FIFO
+races. Inject `ErrorEvent("error")` and verify `onprocessorerror` and explicit
+recovery. This cannot establish an ordinary-input crash. Include a fresh
+packaged Piper EN speed arm.
 
 ## R8 bounded correction coverage
 
@@ -2128,21 +2089,16 @@ is used by these tests; product audio persistence and runtime adapters are uncha
 
 ## Visible locator and Unicode compound coverage
 
-The [VUC plan](../plans/completed/visible-locator-unicode-compound-corrections.md)
-adds the mid-unit Pause/inspect B/Resume-follow A/Stop/Play composition. Its
-Chromium regression verifies sampled B, settled visible A, the next prepared
-source range, heard checkpoint preservation and closed audio contexts. Existing
-RAC-07 passive inspection, PSC-03 B-first Play and R7-04 reflow cases remain
-separate controls. Settled follow updates the visible narration start without
-turning it into a passive persistence write.
+Run the [VUC sequence](../plans/completed/visible-locator-unicode-compound-corrections.md)
+in Chromium. Pause mid-unit, inspect B, Resume-follow A, Stop and Play. Verify
+sampled B, settled A, the next prepared range, preserved heard checkpoint and
+closed contexts without a passive save. Retain RAC-07, PSC-03 and R7-04 controls.
 
-Numeric regressions preserve unsupported Unicode numeric compounds through the
-existing separator guards in the mutable normalizer. They cover Arabic-Indic,
-fullwidth, supplementary-plane and non-decimal numbers, numeric prefixes/suffixes,
-letter/punctuation controls, source mapping, code and foreign-language isolation.
-The public matrix checks all three current profiles, multiple segments,
-one/many batching, exact endpoints and immutable displayed documents. Accepted
-grammar, frozen profiles, bounds and cancellation policy remain unchanged.
+Preserve unsupported numeric compounds in the mutable normalizer. Exercise
+Arabic-Indic, fullwidth, supplementary and non-decimal inputs, prefixes/suffixes,
+punctuation, code, language isolation and source maps. Check all three profiles,
+batching, exact endpoints and unchanged display. Keep frozen grammar, bounds and
+cancellation intact.
 
 ## Reader placement, JPEG density and confirmed rendering
 

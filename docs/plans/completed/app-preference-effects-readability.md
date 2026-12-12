@@ -501,7 +501,7 @@ All execution reports use HEAD
 `codex/app-preference-effects-readability` branch. Historical planning setup at
 `0414fdc` and its documentary checks remain progress-log provenance only.
 
-The [evidence index](../evidence/app-preference-effects-readability/README.md)
+The [evidence index](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-preference-effects-readability/README.md")
 links every immutable report, order, exact command/outcome and full source
 identity manifest. All acceptance ran in local PowerShell outside the sandbox.
 

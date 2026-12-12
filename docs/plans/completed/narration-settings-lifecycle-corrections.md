@@ -108,10 +108,10 @@ error conversion; they are not permission to broaden the patch.
 Prior implementation/evidence:
 
 - [SPM completed plan](../completed/settings-packaging-minimal-corrections.md),
-  [execution ledger](../evidence/settings-packaging-minimal-corrections/execution-ledger.md),
-  [SPM-R2](../evidence/settings-packaging-minimal-corrections/review-R2.md) and
-  [SPM-R3 archival review](../evidence/settings-packaging-minimal-corrections/review-R3.md).
-- [PSC ledger](../evidence/minimal-playback-state-corrections/execution-ledger.md):
+  [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/execution-ledger.md"),
+  [SPM-R2](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/review-R2.md") and
+  [SPM-R3 archival review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/review-R3.md").
+- [PSC ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/minimal-playback-state-corrections/execution-ledger.md"):
   preserve PSC-04's speed change during ordinary Stop and its evidence limitations.
 - [Testing](../../development/testing.md), [evidence retention](../../development/evidence-retention.md),
   [independent change review](../../development/agentic-change-review.md),
@@ -199,7 +199,7 @@ renew only affected gates and preserve the superseded attempts.
 
 ### Milestone 4: Independent acceptance and documentation
 
-Status: **COMPLETE**. [NSL-R1-20261102](../evidence/narration-settings-lifecycle-corrections/review-R1.md)
+Status: **COMPLETE**. [NSL-R1-20261102](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/narration-settings-lifecycle-corrections/review-R1.md")
 approves implementation and evidence without findings. The separate final
 archival assessment is recorded as `review-R2.md` in this plan's evidence folder.
 
@@ -385,7 +385,7 @@ inventories, book text, audio or personal paths into the plan/report.
   desktop build and one Piper EN native arm pass. Five created/closed audio
   contexts, zero stale playback/external requests/generated audio and verified
   resource/process/scratch restoration are recorded in the
-  [execution ledger](../evidence/narration-settings-lifecycle-corrections/execution-ledger.md).
+  [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/narration-settings-lifecycle-corrections/execution-ledger.md").
 - Installed before/after inventories match across 24,009 entries; gate comparisons
   confirm unchanged consumed inputs/exports. G8 evidence/diff and all 82 local
   link targets pass before review. NSL-R1-20261102 independently approves the exact

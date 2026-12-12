@@ -87,7 +87,7 @@ flowchart TD
     task{"What is the task?"}
     task -->|Logic audit| audit["Trace journeys and reconcile findings"]
     audit -.->|Optional on broad audits| helpers["Read-only helpers inspect independent paths"]
-    helpers --> findings["Coordinator records coverage and gaps"]
+    helpers --> findings["Report coverage and gaps. Save new or changed findings"]
     audit --> findings
     task -->|Change requiring review| plan["Check scope and plan readiness when required"]
     plan --> before["Assess regression risk and capture relevant baseline"]
@@ -257,7 +257,7 @@ Use the component map and support matrix for current behavior. The catalogue bel
 - [Registry](development/findings/registry.md): Stable finding IDs and current dispositions.
 - [Setup](development/setup.md): Environment and existing commands.
 - [Testing](development/testing.md): Checks selected by affected responsibility.
-- [Evidence retention](development/evidence-retention.md): Curated receipts, raw capture retention and privacy guard.
+- [Evidence retention](development/evidence-retention.md) covers review records, disposable output and the privacy guard.
 - [Desktop source organization follow up](development/desktop-source-organization-follow-up.md)
 - [Troubleshooting](development/troubleshooting.md)
 - [Dependencies](development/dependencies.md)
@@ -277,7 +277,7 @@ Use the component map and support matrix for current behavior. The catalogue bel
 
 - [November 17 findings corrections](plans/completed/november-17-findings-corrections.md) records acceptance for VF-0093 through VF-0132, including the Windows installer checks and local Chatterbox v8 recovery.
 
-- [Contributor workflow and Astra 6.3](plans/completed/agent-workflow-astra-63.md) records the nine-role configuration and routing checks. The [earlier rollout](plans/completed/codex-model-rollout.md) and [two-case comparison](plans/evidence/codex-model-rollout/historical-comparison.md) retain their original scope.
+- [Contributor records](plans/completed/contributor-records.md) covers temporary output and historical recovery. [Contributor workflow and Astra 6.3](plans/completed/agent-workflow-astra-63.md) records the nine-role configuration.
 - [Four-pass findings corrections](plans/completed/four-pass-findings-corrections.md) records the accepted reader, EPUB, playback, release and benchmark fixes and their validation boundaries.
 - [Agent guidance simplification](plans/completed/agent-guidance-simplification.md) records the reduced procedures, corrected guidance and final acceptance authorities.
 - [Documentation consolidation and review closeout](plans/completed/documentation-consolidation-and-review-closeout.md) covers current-version guidance, delivery summaries and review closeout.

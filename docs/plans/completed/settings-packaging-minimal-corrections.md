@@ -259,9 +259,9 @@ receipts named here. These are historical results, not current executions.
 | [MAF ledger](../evidence/minimal-audit-findings-corrections/execution-ledger.md), MAF-11 and `F-TS-01`; [review](../evidence/minimal-audit-findings-corrections/review-R1.md) | Shared 210, EPUB 749, desktop 984, Node 151 passed; completed Prepared-to-Quick happy paths covered. | Reuse tests, transport/clock doubles and completion assertions. Old results do not cover cleanup failure after preference persistence or reset from non-operational recovery. No full old TS aggregate is needed here. |
 | MAF `F-Python-01-result.json`, retrieved locally | Exit 0; ledger records 806 passed; approximately 59 seconds. | Reuse release fixtures and rollback controls. Changed builder/tests require the three selected Python suites, not the full historical suite or an extracted green subset. |
 | MAF `F-Core-01-result.json`, retrieved locally | `package:piper-core:write-manifest` then `package:piper-core:check`, exit 0; approximately 68 seconds, ES/EN offline smokes included. | Confirms previous real packaging coverage; does not prove the new transaction. No automatic rerun of real generation for maintainer-only edits. Preserve authority/runtime inputs; use synthetic real-filesystem regression evidence. |
-| [RIA ledger](../evidence/reader-image-audibility-corrections/execution-ledger.md), `G2-desktop-final`, original result retrieved; RIA-R1-20261101 | 439/439 across eleven suites, exit 0. | Reuse current recovery/cleanup/audibility assertions. Coordinator edits invalidate this as final acceptance; run only the selected affected suites below. |
+| [RIA ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/reader-image-audibility-corrections/execution-ledger.md"), `G2-desktop-final`, original result retrieved; RIA-R1-20261101 | 439/439 across eleven suites, exit 0. | Reuse current recovery/cleanup/audibility assertions. Coordinator edits invalidate this as final acceptance; run only the selected affected suites below. |
 | RIA `G6-core`, original result and input manifest retrieved; `G6-r2-package-source.json` inspected | Core check exit 0; retained manifest records 2,024 files, including runtime authority. | Candidate **artifact** reuse only. At execution compare complete payload membership/hashes, source closure, tracked authority, locks and relevant tool/environment identities. Builders and the `packaging` helper tree are excluded from the core runtime. A new check is selected because the verification boundary may change. No full payload comparison has been performed in this planning turn. |
-| RIA `G7-Piper-r2`, original result retrieved; [review reports](../evidence/reader-image-audibility-corrections/review-reports.md) | One identified binary, six-rate Piper EN mode, exit 0; approximately 115 seconds with verified cleanup. | Reuse runner/fixtures and eligible payload/driver assets. Changed renderer and settings require one new build/arm. Do not reuse old timings, native PASS or binary as current acceptance. Six-rate/DSP campaign need not be repeated. |
+| RIA `G7-Piper-r2`, original result retrieved; [review reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/reader-image-audibility-corrections/review-reports.md") | One identified binary, six-rate Piper EN mode, exit 0; approximately 115 seconds with verified cleanup. | Reuse runner/fixtures and eligible payload/driver assets. Changed renderer and settings require one new build/arm. Do not reuse old timings, native PASS or binary as current acceptance. Six-rate/DSP campaign need not be repeated. |
 | [RIA CI follow-up](../evidence/reader-image-audibility-corrections/ci-follow-up.md) | Corrected stopped-versus-idle assertion; final 47/47 Chromium cases recorded. | Preserve its settled-cleanup assertion and failed receipt. Select relevant settings controls plus new cases instead of rerunning all 47. |
 | [SAF review](../evidence/static-audit-follow-up/review-R2.md) | Historical 791 Python cases, packaging/offline checks and explicit same-task evidence reuse after runner-only changes. | Useful precedent for dependency-scoped reuse, not approval to transplant its PASS. Sole-backup and versioned-source tests remain controls. |
 
@@ -389,7 +389,7 @@ from the selected leaf set.
 ## Final validation results
 
 Current host results and preserved failures are recorded in the
-[execution ledger](../evidence/settings-packaging-minimal-corrections/execution-ledger.md).
+[execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/execution-ledger.md").
 G0 preparation, final G2 desktop (355), final G3 Python (136), all six G4 leaves,
 G5 Chromium (6) and current G6 core check pass. The initial build/native
 arm passed; R1 F1 required a replacement build (passed), and its native arm/restoration also pass. In total two builds and two native
@@ -397,9 +397,9 @@ arms ran; R1 F1 invalidated the first renderer/binary result. Native original re
 owned process or native scratch remains. Historical PASS results are not reused.
 The current Piper payload alone is reused after complete membership/hash and
 runtime-source/authority equality checks. G8 passes. Independent
-[SPM-R2-20261102](../evidence/settings-packaging-minimal-corrections/review-R2.md)
+[SPM-R2-20261102](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/review-R2.md")
 is APPROVE with R1 F1 resolved and no findings. The plan is accepted and archived;
-the separate [final archival assessment](../evidence/settings-packaging-minimal-corrections/review-R3.md)
+the separate [final archival assessment](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/review-R3.md")
 binds the final documentation/index patch without rewriting this record.
 
 ## Execution update (2026-11-01 local)
@@ -433,7 +433,7 @@ binds the final documentation/index patch without rewriting this record.
 
 ## R1 correction order (2026-11-02 local)
 
-Independent [SPM-R1-20261101](../evidence/settings-packaging-minimal-corrections/review-R1.md)
+Independent [SPM-R1-20261101](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/settings-packaging-minimal-corrections/review-R1.md")
 requests F1: ready-publication Settings may use the fallback startup callback
 while narration handoff is pending/failed, and it silently drops write rejection.
 Activate the already conditional `App.tsx`/`App.test.tsx` allowance. Return the

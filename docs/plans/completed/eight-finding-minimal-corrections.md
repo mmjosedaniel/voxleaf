@@ -250,7 +250,7 @@ acceptance. Run one selected browser invocation and one final native smoke/build
 
 **Status: complete.** Independent EFC-R2-20261030 approved the implementation;
 the final archive identity review is recorded separately as EFC-R3-20261030 in
-the [evidence directory](../evidence/eight-finding-minimal-corrections/).
+the [evidence directory](README.md#archived-documentation-reviews "git ls-tree -r --name-only b3b20ab7fd9d4ec5b5a8a45bfcec792604213627 -- docs/plans/evidence/eight-finding-minimal-corrections/").
 After source writing stops, delegate the exact patch,
 requirements, input identities and host receipts to one `change_reviewer`
 (GPT-6 Astra high), following the existing workflow. The reviewer neither edits
@@ -274,10 +274,10 @@ this planning task**. Reports were checked against available local receipts.
 
 | Evidence | Recorded result | Reuse disposition for this plan |
 | --- | --- | --- |
-| [SFA ledger](../evidence/six-finding-audit-corrections/execution-ledger.md), [SFA-R2](../evidence/six-finding-audit-corrections/review-R2.md), source HEAD `200144dd29709536b189cb593fe53e927a991dc4` | 242 selected EPUB, 186 desktop, 40 playback and 31 evidence-guard tests; two browser scenarios and rebuilt model-free native smoke passed. R2 accepted documentary-only retention. | EFC changes invalidate relevant path/reader/settings/browser/native results. Preserve their fixtures/controls. Unchanged playback/guard results are only conditional candidates if a corresponding obligation arises; otherwise those suites are `NO APLICA`. |
+| [SFA ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/six-finding-audit-corrections/execution-ledger.md"), [SFA-R2](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/six-finding-audit-corrections/review-R2.md"), source HEAD `200144dd29709536b189cb593fe53e927a991dc4` | 242 selected EPUB, 186 desktop, 40 playback and 31 evidence-guard tests; two browser scenarios and rebuilt model-free native smoke passed. R2 accepted documentary-only retention. | EFC changes invalidate relevant path/reader/settings/browser/native results. Preserve their fixtures/controls. Unchanged playback/guard results are only conditional candidates if a corresponding obligation arises; otherwise those suites are `NO APLICA`. |
 | SFA `G8-guard-tests-result.json`, `G5R-playback-result.json`, `G5-desktop-result.json`, `G7-native-result.json` | Readable receipts record exit 0, normal local PowerShell and respectively 7.87 s, 2.51 s, 4.65 s and 46.65 s. | Cheap affected execution is preferable to a longer incomplete reuse investigation. Times are historical, not a promised speedup. |
 | [MAF ledger](../evidence/minimal-audit-findings-corrections/execution-ledger.md), `F-Python-01`, `F-Core-01`, `F-Rust-01`, `F-TS-01` | Python 806; Rust 148/147 with seven ignores per variant; shared 210, EPUB 749, desktop 984, Node 151 passed. Core regenerated once with both offline voices. | Baseline/context only. New protocol/Qwen/runtime/native-policy changes invalidate consumed inputs; select affected files/modules instead of repeating all these suites. Old core package PASS cannot validate the modified protocol. |
-| [VCA ledger](../evidence/verified-chat-audit-corrections/execution-ledger.md), [RAC ledger](../evidence/revalidated-audit-corrections/execution-ledger.md) | VCA's final Python 735 and Rust 141/140 passed; RAC records reader callback and historical bookkeeping regressions. | Useful existing controls and provenance, not evidence that the eight newly identified scenarios were covered. Do not renew old report hashes. |
+| [VCA ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/execution-ledger.md"), [RAC ledger](../evidence/revalidated-audit-corrections/execution-ledger.md) | VCA's final Python 735 and Rust 141/140 passed; RAC records reader callback and historical bookkeeping regressions. | Useful existing controls and provenance, not evidence that the eight newly identified scenarios were covered. Do not renew old report hashes. |
 | [SFA CI follow-up](../evidence/six-finding-audit-corrections/ci-follow-up.md), [review](../evidence/six-finding-audit-corrections/review-CI-R1.md) | Retains initial WebDriver failure, successful unchanged-source retry, then Windows loopback WouldBlock failure. Test-only correction: optional native module 59 passed/two ignored in each feature mode. | Preserve the corrected blocking-socket fixture. Coordinator-attributed tool outputs lack independently retrievable raw receipts in that report; do not use them as cross-task result-reuse proof or claim current hosted CI is green. |
 
 Planning verified the SFA R2 manifest hash:
@@ -497,7 +497,7 @@ blocked pending a separately defined bounded check; no full portfolio by default
 ## Final validation results
 
 **Implementation and selected host checks complete; independent implementation review APPROVE.** See the execution progress above
-and [execution ledger](../evidence/eight-finding-minimal-corrections/execution-ledger.md)
+and [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-finding-minimal-corrections/execution-ledger.md")
 for commands, current results, identities and remaining gates. No historical
 runtime PASS has been reused. No commit, push, PR, merge or publication occurred.
 
@@ -515,8 +515,8 @@ offline ES/EN, package/inventory checks, one final native startup build/smoke,
 format/lint/types and documentary checks. Preserve initial red and fixture
 failures; no failed command is relabelled as passing.
 
-Independent review: [EFC-R1-20261030](../evidence/eight-finding-minimal-corrections/review-R1.md)
-requested one correction; [EFC-R2-20261030](../evidence/eight-finding-minimal-corrections/review-R2.md)
+Independent review: [EFC-R1-20261030](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-finding-minimal-corrections/review-R1.md")
+requested one correction; [EFC-R2-20261030](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-finding-minimal-corrections/review-R2.md")
 approved all eight and explicitly approved unchanged current-task gate retention.
 The final archive review ID is **EFC-R3-20261030**; its immutable report is stored
 separately outside its own identity closure. No blocking limitation remains in

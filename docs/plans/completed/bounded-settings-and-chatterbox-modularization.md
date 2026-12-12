@@ -227,9 +227,9 @@ Treat a pre-existing relevant failure as `BASELINE-FAIL`, not a regression.
 
 #### Status
 
-Complete. Fresh audit [MOD-A-AUDIT-01](../evidence/bounded-settings-and-chatterbox/MOD-A-audit-01.md)
-and [MOD-A-BASELINE-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-baseline-01.md)
-PASS are accepted. [MOD-A-WORK-01](../evidence/bounded-settings-and-chatterbox/MOD-A-work-order-01.md)
+Complete. Fresh audit [MOD-A-AUDIT-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-audit-01.md")
+and [MOD-A-BASELINE-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-baseline-01.md")
+PASS are accepted. [MOD-A-WORK-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-work-order-01.md")
 freezes the allowlist, invariants, ceiling and acceptance commands before editing.
 
 ### Milestone 2: Extract and accept MOD-A
@@ -256,10 +256,10 @@ diff, and a PASS bound to the exact current source identities.
 #### Status
 
 Implemented and **accepted for Piper/Chatterbox scope** in
-[MOD-A-SCOPED-FINAL-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-scoped-final-01.md).
+[MOD-A-SCOPED-FINAL-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-scoped-final-01.md").
 Earlier passes and failures remain in the immutable reports. A matching temporary
 driver resolved WebView session creation. Subsequent
-[instrumented diagnosis](../evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-host-01.md)
+[instrumented diagnosis](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-host-01.md")
 identified a harness click on an effectively disabled alternate-profile radio.
 The independently baselined and validated
 [bounded harness repair](../evidence/bounded-settings-and-chatterbox/MOD-A-harness-repair-post-01.md)
@@ -289,7 +289,7 @@ or download-lifecycle pass from Rust unit tests alone.
 
 #### Status
 
-Complete, SKIP accepted in [MOD-B-AUDIT-01](../evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md).
+Complete, SKIP accepted in [MOD-B-AUDIT-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md").
 The reused auditor found separately tested admission and artifact stages, plus
 intentional installed-state locking and receipt ownership. Extraction would
 mainly relocate private code and widen sharing. The closed implementation
@@ -322,7 +322,7 @@ the independent refactor validator remains its acceptance gate.
 
 #### Status
 
-Complete. [MOD-FINAL-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-final-01.md)
+Complete. [MOD-FINAL-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-final-01.md")
 independently accepts the campaign: unchanged accepted identities, MOD-B SKIP,
 scope/test integrity, truthful Qwen deferral, documentation links and verified
 temporary-resource cleanup. Required aggregate checks and four model journeys
@@ -417,21 +417,21 @@ malformed-input and locator tests remain intact; parser code is outside scope.
 
 ## Progress log
 
-- 2026-10-06: Final independent [MOD-FINAL-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-final-01.md)
+- 2026-10-06: Final independent [MOD-FINAL-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-final-01.md")
   PASS accepts MOD-A and MOD-B SKIP, verifies all seven source identities and
   empty index, checks 300 local links and confirms temporary observer, driver and
-  exact firewall rule absent. [Cleanup](../evidence/bounded-settings-and-chatterbox/MOD-host-cleanup-02.md)
+  exact firewall rule absent. [Cleanup](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-host-cleanup-02.md")
   preserved global tooling and unrelated rules. Director archives this completed
   plan and updates indexes. Qwen remains deferred under ADR-0051; no remaining
   blocker in the explicitly amended scope. No staging, commit, push or PR.
 
-- 2026-10-06: Accepted [MOD-B-AUDIT-01](../evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md)
+- 2026-10-06: Accepted [MOD-B-AUDIT-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-B-audit-01.md")
   SKIP after MOD-A acceptance. Named/tested native stages and intentional locking
   already provide cohesive boundaries; no concrete extraction benefit was found.
   Closed allowlist is empty, native source/tests unchanged. Final campaign
   review follows with the same independent validator.
 
-- 2026-10-06: Accepted [MOD-A-SCOPED-FINAL-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-scoped-final-01.md)
+- 2026-10-06: Accepted [MOD-A-SCOPED-FINAL-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-scoped-final-01.md")
   PASS for the explicitly amended Piper/Chatterbox scope. All required non-model
   checks pass on unchanged seven-path identities, including desktop 581 Vitest
   and 37 Node, browser 7, portable and complete checks with both Rust variants.
@@ -462,16 +462,16 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   no timeout/criteria relaxation or coordinator edit is authorized. Remaining
   aggregate checks will run while model execution is idle. MOD-B stays gated.
 
-- 2026-10-06: [Repair baseline/order](../evidence/bounded-settings-and-chatterbox/MOD-A-harness-repair-work-order-01.md)
+- 2026-10-06: [Repair baseline/order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-harness-repair-work-order-01.md")
   records focused baseline PASS (12 driver tests, format, lint), clean repair
   paths and unchanged product identities before writing. The same sole worker
-  returned [repair change 01](../evidence/bounded-settings-and-chatterbox/MOD-A-harness-repair-change-01.md):
+  returned [repair change 01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-harness-repair-change-01.md"):
   262 changed lines across three paths, five actual-DOM regressions, 17 focused
   tests and exact-path formatting passed outside sandbox. No red run was claimed.
   The independent validator now reviews the seven-path union and runs all required
   checks, including the full portfolio without the temporary observer.
 
-- 2026-10-06: [MOD-A-DIAG-02-HOST-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-host-01.md)
+- 2026-10-06: [MOD-A-DIAG-02-HOST-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-host-01.md")
   reproduced the failure and identified its actual mechanism: the alternate click
   runs while all profile radios inherit disabled=true from pending settings.
   After pending clears, the harness still waits for the never-dispatched change;
@@ -482,7 +482,7 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   precedes repair writing. This explicit redesign is not a third WORK02 correction.
 
 - 2026-10-06: Source-free diagnostic tooling passed independent review and seven
-  Node tests in [MOD-A-DIAG-02-POST-02-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-validation-02.md).
+  Node tests in [MOD-A-DIAG-02-POST-02-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-diagnostic-validation-02.md").
   Its first review caught incorrect script recognition and conflated wait labels;
   only ignored temporary tooling was corrected. Actual harness templates now
   drive its tests. Director accepted a precise 375-line ceiling for the current
@@ -508,7 +508,7 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   Temporary host setup is now cleaned up. This does not resolve or rerun the
   profile-selection failure; MOD-A remains BLOCKED and MOD-B NOT STARTED.
 
-- 2026-10-06: Independent [MOD-A-CLOSEOUT-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-closeout-01.md)
+- 2026-10-06: Independent [MOD-A-CLOSEOUT-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-closeout-01.md")
   confirms unchanged POST05 source identities/HEAD, empty index, expected paths,
   accurate reports and removed temporary driver. Verdict remains BLOCKED;
   MOD-B remains NOT STARTED. Director's final host `git diff --check` passed.
@@ -524,7 +524,7 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   model-backed attempt requires re-verifying offline protection and a compatible
   temporary driver; this cleanup does not invalidate the recorded test results.
 
-- 2026-10-06: [MOD-A-HOST-DIAGNOSIS-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-host-diagnosis-01.md)
+- 2026-10-06: [MOD-A-HOST-DIAGNOSIS-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-host-diagnosis-01.md")
   records three possible condition timeouts after the same snapshot: alternate
   Chatterbox activation (90 seconds), Piper enabled (180 seconds), and Piper
   activation (90 seconds). Existing pending-selection/disabled-fieldset timing
@@ -534,7 +534,7 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   keep MOD-B not started, and require a separately scoped diagnostic before
   another host run. Do not claim either regression or pre-existing failure.
 
-- 2026-10-06: [MOD-A-POST-CHANGE-05-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-post-change-05.md)
+- 2026-10-06: [MOD-A-POST-CHANGE-05-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-post-change-05.md")
   returned FAIL after successful deterministic/offline preflight, native build
   and native startup/lifecycle. Piper Spanish, the first model arm, reported
   compatible/selectable profiles and then timed out at adaptive exact-host
@@ -551,11 +551,11 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   override. Native startup now passes; the first model arm is Piper Spanish.
   Full model-backed acceptance is still pending, not implied by native startup.
 
-- 2026-10-06 resumed validation: [MOD-A-POST-CHANGE-04-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-post-change-04.md)
+- 2026-10-06 resumed validation: [MOD-A-POST-CHANGE-04-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-post-change-04.md")
   executed the required portfolio in host PowerShell. Deterministic/offline
   preflight and native build passed, but WebView session creation failed before
   any model arm. Read-only diagnosis found WebView2 154 versus EdgeDriver 150.
-  Director issued [MOD-A-HOST-SETUP-01](../evidence/bounded-settings-and-chatterbox/MOD-A-host-setup-01.md)
+  Director issued [MOD-A-HOST-SETUP-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-host-setup-01.md")
   for the repository-documented pinned downloader, temporary compatible driver,
   Microsoft signature verification and process-local selection. No source edit,
   global driver replacement or changed gate is authorized.
@@ -577,53 +577,53 @@ malformed-input and locator tests remain intact; parser code is outside scope.
   the director retains sole documentation ownership and no source writing.
   MOD-A audit supports CHANGE; baseline and immutable reports are pending.
   Re-audited the source/test ceiling to 550 lines before implementation.
-- 2026-10-06: Accepted [MOD-A-AUDIT-01](../evidence/bounded-settings-and-chatterbox/MOD-A-audit-01.md)
-  and sent [MOD-A draft terms](../evidence/bounded-settings-and-chatterbox/MOD-A-draft-01.md)
+- 2026-10-06: Accepted [MOD-A-AUDIT-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-audit-01.md")
+  and sent [MOD-A draft terms](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-draft-01.md")
   to the independent validator. Portfolio includes the same model-free native
   startup route, explicitly subsuming a separate native-startup command. Direct
   action tests still own reset/removal sequencing. Targeted read-only host
   inspection found the corrected installed Chatterbox manifest, no legacy root,
   no staging, and no targeted repair cache/bytecode. Ordinary test inference/cache
   use is permitted; no installer, model download or payload repair is authorized.
-- 2026-10-06: [MOD-A baseline](../evidence/bounded-settings-and-chatterbox/MOD-A-baseline-01.md)
+- 2026-10-06: [MOD-A baseline](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-baseline-01.md")
   passed all five planned commands in local PowerShell outside sandbox: shared/
   EPUB builds, desktop types, 53 Vitest files/542 tests plus 32 Node tests,
   TypeScript format and lint. Identity recheck and empty-index check passed.
-  Accepted the immutable report and froze [MOD-A-WORK-01](../evidence/bounded-settings-and-chatterbox/MOD-A-work-order-01.md)
+  Accepted the immutable report and froze [MOD-A-WORK-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-work-order-01.md")
   before starting the sole implementation agent.
-- 2026-10-06: Worker returned [MOD-A-CHANGE-01](../evidence/bounded-settings-and-chatterbox/MOD-A-change-01.md):
+- 2026-10-06: Worker returned [MOD-A-CHANGE-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-change-01.md"):
   three source/test paths, 540 added/deleted lines; existing App integration test
   unchanged. Director reviewed App binding and action sequencing before testing.
-  [Host inspection](../evidence/bounded-settings-and-chatterbox/MOD-A-host-prerequisites-01.md)
+  [Host inspection](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-host-prerequisites-01.md")
   found no outbound block for the actual installed Chatterbox interpreter, while
   the portfolio harness checks the developer interpreter. Portfolio acceptance is
   blocked; no firewall mutation or model-backed execution occurred. MOD-B cannot
   start before MOD-A acceptance.
-- 2026-10-06: [MOD-A-POST-CHANGE-01-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-post-change-01.md)
+- 2026-10-06: [MOD-A-POST-CHANGE-01-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-post-change-01.md")
   passed package build but failed desktop types on a new test mock's
   Promise<void>/Promise<undefined> mismatch. Static invariant/scope review passed.
-  Issued [correction loop 1](../evidence/bounded-settings-and-chatterbox/MOD-A-correction-01.md);
-  the same worker returned [MOD-A-CHANGE-02](../evidence/bounded-settings-and-chatterbox/MOD-A-change-02.md)
+  Issued [correction loop 1](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-correction-01.md");
+  the same worker returned [MOD-A-CHANGE-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-change-02.md")
   with only the deferred type and resolve argument corrected, no assertion or
   production changes. Independent validation restarts with fresh identities.
-- 2026-10-06: [MOD-A-POST-CHANGE-02-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-post-change-02.md)
+- 2026-10-06: [MOD-A-POST-CHANGE-02-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-post-change-02.md")
   passed build/types, 54 files/581 Vitest tests, 32 Node tests, lint and diff check;
-  Prettier flagged only the two new files. [Correction loop 2](../evidence/bounded-settings-and-chatterbox/MOD-A-correction-02.md)
-  applied exact-path Prettier outside sandbox, exit 0. [MOD-A-CHANGE-03](../evidence/bounded-settings-and-chatterbox/MOD-A-change-03.md)
+  Prettier flagged only the two new files. [Correction loop 2](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-correction-02.md")
+  applied exact-path Prettier outside sandbox, exit 0. [MOD-A-CHANGE-03](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-change-03.md")
   reports 568 cumulative changed lines after formatting, exceeding the 550 ceiling;
   writer stopped and the same auditor is re-auditing this bounded size deviation.
   No further correction loop or new unit is authorized.
-- 2026-10-06: [Host addendum](../evidence/bounded-settings-and-chatterbox/MOD-A-host-prerequisites-02.md)
+- 2026-10-06: [Host addendum](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-host-prerequisites-02.md")
   confirms the actual remaining offline setup requires Windows administrator
   privileges absent from the current PowerShell token. A unique temporary block
   would be appropriate test setup; no UAC/rule mutation was attempted and no
   automatic approval rejection is claimed.
-- 2026-10-06: Same auditor returned [MOD-A-AUDIT-02](../evidence/bounded-settings-and-chatterbox/MOD-A-audit-02.md),
+- 2026-10-06: Same auditor returned [MOD-A-AUDIT-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-audit-02.md"),
   confirming 568 lines of the same bounded functionality and meaningful tests.
-  Director accepted a precise 575-line ceiling and froze [MOD-A-WORK-02](../evidence/bounded-settings-and-chatterbox/MOD-A-work-order-02.md)
+  Director accepted a precise 575-line ceiling and froze [MOD-A-WORK-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-work-order-02.md")
   for the existing formatted patch only. No more source edits or correction
   loops; original pre-change baseline retained, fresh post-change report required.
-- 2026-10-06: [MOD-A-POST-CHANGE-03-20261006](../evidence/bounded-settings-and-chatterbox/MOD-A-post-change-03.md)
+- 2026-10-06: [MOD-A-POST-CHANGE-03-20261006](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/bounded-settings-and-chatterbox/MOD-A-post-change-03.md")
   passes every runnable command, including 7 browser cases, check:portable and
   full check (shared 209, EPUB 653, desktop 581, Node 32, Python 386, Rust 79 normal
   plus 80 release-locked-runtime tests). HEAD/path recheck and empty index pass.

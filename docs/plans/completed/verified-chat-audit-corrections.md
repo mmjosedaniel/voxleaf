@@ -12,8 +12,8 @@ Implementation is authorized in this chat. Entry branch/HEAD are
 `codex/verified-chat-audit-corrections` / `61b9f32c2360f8eb27c1822aa4c94768c465a9ed`;
 the index and worktree were clean. All changes remain uncommitted: staging,
 commit, push, PR and merge are prohibited. Implementation acceptance is approved
-by [VCA-R2-20261029](../evidence/verified-chat-audit-corrections/review-R2.md).
-The separate [archive report](../evidence/verified-chat-audit-corrections/review-R3.md)
+by [VCA-R2-20261029](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/review-R2.md").
+The separate [archive report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/review-R3.md")
 records the final documentation-state assessment.
 
 ## User-visible outcome
@@ -325,7 +325,7 @@ root; `--filter ... exec` executes inside the desktop package. Filter focused
 tests to the actual edited group. Do not create an unlisted test command from
 memory. A new fixture belongs to an existing runner unless separately justified.
 Actual attempts and current results are distinguished in the
-[execution ledger](../evidence/verified-chat-audit-corrections/execution-ledger.md).
+[execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/execution-ledger.md").
 
 | Gate / invariant | Existing command(s) | Timing, inputs and invalidation |
 | --- | --- | --- |
@@ -614,7 +614,7 @@ because archive bytes match.
 
 VCA-01–09 are implemented and accepted by independent **VCA-R2-20261029 APPROVE**.
 R1-F1 was reproduced, minimally corrected and covered by the current full suite.
-The [execution ledger](../evidence/verified-chat-audit-corrections/execution-ledger.md)
+The [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/execution-ledger.md")
 records exact commands, failed attempts, current receipts and omissions.
 
 - **EJECUTAR / PASS:** current TypeScript format/lint/types and tests (shared 210,
@@ -635,7 +635,7 @@ records exact commands, failed attempts, current receipts and omissions.
   that either aggregate ran.
 - **BLOQUEADO:** no remaining implementation acceptance blocker in R2. The
   archive-state verdict and final identity recheck are recorded separately in
-  [R3](../evidence/verified-chat-audit-corrections/review-R3.md).
+  [R3](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/verified-chat-audit-corrections/review-R3.md").
 
 Canonical architecture, public contracts, local-only EPUB/TTS, memory-only audio,
 bounded cancellation and frozen authorities remain unchanged. Existing large

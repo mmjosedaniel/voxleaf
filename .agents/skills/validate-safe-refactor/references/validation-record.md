@@ -42,14 +42,9 @@ follow the policy's resume/observe rule before launching or recovering a gate.
 - Host mutation journal (resource, original state, change, restoration):
 - Cleanup verification, including preserved user resources:
 
-Use no host mutation fields when the task does not mutate the host. Mark them
-not applicable with the reason; do not request extra permissions speculatively.
-
-## Phase and failure record
-
-| Attempt / phase | Start / end / elapsed | Outcome and failed stage | Sanitized diagnostic / receipt | Hypothesis and changed condition before retry |
-| --- | --- | --- | --- | --- |
-| Preflight, fast checks, preparation, execution, cleanup, review | Actual observed timing | PASS / FAIL / BLOCKED | No private content | One infrastructure retry per stage; two source corrections |
+Omit host mutation fields for read-only work. On failure, record the attempt,
+stage, classification, sanitized diagnostic and receipt. Give the hypothesis
+and changed condition before a retry within the policy limits.
 
 ## Closeout
 
@@ -58,8 +53,7 @@ not applicable with the reason; do not request extra permissions speculatively.
 - Current independent report and identity recheck:
 - Full original report/receipt location and receiving-agent retrieval confirmed:
 - Host restoration outcome:
-- Remaining work and measured bottleneck:
-- Next action / inventory position:
+- Remaining work and next action / inventory position:
 
 Keep this ledger outside its own validated identity manifest. A plan can link a
 report ID without embedding its own hash. Freeze final documentation before

@@ -48,17 +48,17 @@ Prior fixes often covered a neighboring trigger rather than the retained one.
 Historical references used below:
 
 - **CAF**: [chat audit follow-up](../completed/chat-audit-minimal-follow-up.md),
-  its [execution ledger](../evidence/chat-audit-minimal-follow-up/execution-ledger.md)
+  its [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/chat-audit-minimal-follow-up/execution-ledger.md")
   and [CI follow-up](../evidence/chat-audit-minimal-follow-up/ci-follow-up.md).
 - **RCF**: [revalidated chat findings](../completed/revalidated-chat-findings-minimal-corrections.md)
   and [execution ledger](../evidence/revalidated-chat-findings/execution-ledger.md).
 - **RAF**: [residual audit corrections](../completed/residual-audit-corrections.md).
 - **NSL**: [settings lifecycle corrections](../completed/narration-settings-lifecycle-corrections.md)
-  and [execution ledger](../evidence/narration-settings-lifecycle-corrections/execution-ledger.md).
+  and [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/narration-settings-lifecycle-corrections/execution-ledger.md").
 - **BNC**: [narration boundary/navigation corrections](../completed/narration-boundary-navigation-corrections.md)
   and [execution ledger](../evidence/narration-boundary-navigation-corrections/execution-ledger.md).
 - **RIA**: [reader/image/audibility corrections](../completed/reader-image-audibility-minimal-corrections.md)
-  and [execution ledger](../evidence/reader-image-audibility-corrections/execution-ledger.md).
+  and [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/reader-image-audibility-corrections/execution-ledger.md").
 - **RAC**: [revalidated audit corrections](../completed/revalidated-audit-corrections.md).
 - **RNB**: [reader/narration bugfixes](../completed/reader-narration-bugfixes.md).
 

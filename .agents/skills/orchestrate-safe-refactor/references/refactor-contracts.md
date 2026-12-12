@@ -88,9 +88,8 @@ Required edit mapping: <each work-order item to its implementation>
 Invariants preserved: <how the patch preserves each invariant>
 Tests changed: none | <tests and why assertions remain equivalent>
 Deviations: none | <unfulfilled or expanded item>
-Worker checks: <exact host commands, outcomes and failed stages; unique receipt
-references; command/cwd/tool versions,
-complete inputs/environment, before/after identities, result and phase timings>
+Worker checks: <unique receipt, exact host commands, cwd, tools, complete inputs
+and environment, before/after identities, outcome and any failed stage>
 Remaining validation: <commands not yet run; worker checks are not acceptance>
 ```
 
@@ -118,8 +117,7 @@ porcelain status, worktree SHA-256, and filter-aware expected index blob ID;
 DELETED for an approved deletion, ABSENT for a planned new path in BASELINE>
 Identity recheck: PASS | FAIL | NOT-RUN, <after-command comparison and mismatches>
 Commands and outcomes:
-1. <gate ID, exact command/cwd, environment, input identity reference,
-   start/end/duration> -> <exit status and concise result>
+1. <gate ID, exact command/cwd, environment, input reference> -> <exit status, result and limits>
 Reused gates: none | <original immutable Report ID/gate ID/receipt, current
 input/environment comparison and reason changed paths cannot affect the gate>
 Acceptance boundary: UNIT | BATCH | FINAL
@@ -144,6 +142,11 @@ in the Git Action Order section below. Include unchanged allowlisted paths and
 both sides of a rename; never hash an absent path. BASELINE may record ABSENT
 for a planned addition. POST-CHANGE must resolve it to a real identity or an
 approved DELETED entry. Ignored build outputs are not added to this manifest.
+
+For successive reports, use a [verified base and delta](../../../../docs/development/agentic-change-review.md#review-request)
+for unchanged entries. Reconstruct and verify the complete allowlist before
+and after execution and before Git handoff. Each verdict applies to its own
+candidate. If reconstruction fails, require a fresh full inventory and review.
 
 PASS requires identical starting/ending HEAD, identical before/after path
 identities, an empty index, and all required checks passing. Missing evidence

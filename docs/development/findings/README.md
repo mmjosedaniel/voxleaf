@@ -8,9 +8,9 @@ from later audits. A recorded resolution is a starting point for inspection, nev
 reason to suppress a current counterexample. The registry is not a bug-free
 certificate, a replacement for an ExecPlan, or permission to change the product.
 
-Use the [audit template](audit-template.md) for a broad/repeated audit and the
-[record template](#record-template) for an individual finding. Narrow fixes can
-record the same information in their existing task/plan without another report.
+Use the [audit template](audit-template.md) for the answer and the
+[record template](#record-template) for durable findings. A narrow fix can
+link its existing task record.
 
 ## Start from an identified checkout
 
@@ -54,7 +54,7 @@ from confidence. If probability or natural incidence is unknown, say so.
 
 | Relationship | Action |
 | --- | --- |
-| Same trigger, invariant and owner | Reuse the stable VF ID and add an assessment. Check that the fix is in this checkout and actually covers this route. |
+| Same trigger, invariant and owner | Check the fix against this route. Reuse the VF ID and record a material change once. |
 | Same case persists after a claimed fix | Reopen the same ID with evidence; distinguish a missing/unmerged fix, failed closure and regression. Git introduction evidence is needed to call it a regression. |
 | Related symptom, different trigger/owner/contract | Create a linked variant; state the distinguishing condition. Do not mark another validator or caller fixed by association. |
 | Prior intentional/unsupported decision | Verify the policy and caller still apply. Retain the decision if they do; record a changed policy or a separate violating trigger explicitly. |
@@ -141,60 +141,35 @@ case and are not counted as additional product defects.
 
 ## Respect audit scope and keep updates small
 
-Under the project's cumulative-audit instructions, a logic/bug audit includes
-maintaining its documentation within `docs/development/findings/`. A request such
-as "review the code without running tests" still saves findings and coverage;
-it does not authorize product/source changes, tests, an ExecPlan or Git mutations.
-An explicit "read-only", "no changes" or equivalent restriction overrides this
-documentation default: return proposed updates in the answer and state that they
-will not be available to another chat through the repository until persisted.
-Do not request a second confirmation for the default audit documentation.
+Report the scope, snapshot, inspected journeys, evidence level, gaps and next
+checks in the answer. An audit grants no permission to run tests, edit the
+product, create a plan or mutate Git. Apply these rules in order.
 
-For a normal audit, update only the affected registry records and save one concise
-report using the [audit template](audit-template.md) under
-`docs/development/findings/audits/YYYY-MM-DD-short-topic.md`; use a unique suffix
-for another pass on the same day. Add its link, scope and inspected snapshot to
-the [audit index](audits/README.md). Save coverage even when there are zero supported
-findings, including unresolved or withdrawn candidates and uninspected paths.
-Link assessments to the report and preserve the preceding dated observations.
-Keep completed reports unchanged; a later pass records its own evidence.
+- **Read-only or no changes.** Return proposed updates in the answer only.
+- **No new finding or material change.** Leave the registry untouched.
+  A repeated inspection, new date or new HEAD alone needs only the answer
+  unless the user expressly requests a saved report.
+- **New supported finding, recurrence or changed disposition.** Update just
+  the affected registry entries, even without tests. Include the trigger,
+  owner, evidence and limitations. Preserve dated transitions and stable IDs.
+  A newly supported withdrawal or resolution counts even with zero open bugs.
+  Keep inconclusive observations in the answer unless they change a case.
+- **Explicit request for a saved audit.** When writing is allowed, save one
+  concise report under `audits/YYYY-MM-DD-short-topic.md` with a unique name.
+  Link it from the [audit index](audits/README.md) with scope and snapshot.
+  Refer to the registry for individual cases. Preserve completed reports.
 
-Only update entries actually examined. Do not carry untouched statuses forward
-to the new HEAD or reopen an ID solely because it was inspected at an older commit.
-If write permissions prevent persistence, report that limitation and provide the
-proposed record updates; never claim the repository retained them. Keep a single
-writer, reconcile pending IDs, and leave unrelated worktree changes intact.
-
-Static discovery can remain useful without running tests, provided its evidence
-level is explicit. During an authorized fix/registry update, maintain the affected
-entries and links as part of that task. Use
-[AGENTS](../../../AGENTS.md), the project skills and existing plan criteria for
-implementation and approval, not a new parallel approval workflow.
-
-A read-only audit completes with its bounded findings, coverage and uncertainty
-report. Implementation test/acceptance gates apply when implementation is in
-scope, not as an implicit requirement to execute tests during static discovery.
-
-Keep records concise and source-linked. Use public repository paths and synthetic
-examples, omit private chat excerpts, local account paths, book text and audio.
-Historical import verifies attribution, mapping and links; it does not rerun every
-old test. Add older records when useful, updating the import manifest's coverage.
+Use one writer. If persistence fails, identify the unsaved changes. Keep public
+records free of personal paths, account data, conversation excerpts, book text
+and audio. Imported history establishes attribution only.
 
 ## Measure comparable outcomes
 
-For each audit, report candidates, statically supported cases, reproduced cases,
-same-ID recurrences, new variants and intentional/deferred/unsupported decisions
-separately. These dimensions overlap; never sum them as a unique bug count.
-Count unique VF IDs within a declared classification and snapshot. Record
-unresolved cases, severity, scope and inspection effort when comparing passes.
-Report provisional candidate labels separately until authorized reconciliation
-assigns or matches a stable ID.
-
-Track a regression only with evidence linking a change to the introduced failure;
-otherwise label its origin unknown. Record reopened IDs and why prior closure
-failed. Compare fixed scopes/criteria and report coverage changes; raw findings
-per chat, tests passed or historical resolutions are not remaining-defect counts.
-No empty audit proves absence of bugs, and no numeric target forces acceptance.
+When comparing passes, distinguish candidates, static findings, reproduced
+cases, recurrences and variants. Count unique IDs within the same scope and
+snapshot. These classes overlap. Require evidence of introduction to call a
+defect a regression. Report changed coverage and unresolved cases. An empty
+audit establishes only what was inspected.
 
 ## Record template
 

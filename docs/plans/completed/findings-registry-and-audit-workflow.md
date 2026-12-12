@@ -110,7 +110,7 @@ entry points and registry without changing product behavior or historical record
   clarified workflow with no blocker. Final01 host checks passed for 15 documents,
   462 local links, all 33 records and all three skills. Candidate-label wording
   was aligned afterward; final exact-patch review remains pending.
-- 2026-11-13: [FREG-CR-R1-20261113](../evidence/findings-registry/review-r1.md)
+- 2026-11-13: [FREG-CR-R1-20261113](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/findings-registry/review-r1.md")
   approved all 15 implementation paths and 67 bound inputs without findings.
   M1-M3 are complete for implementation and workflow validation. Archived after
   approval; final documentation identities and links receive a separate closeout
@@ -140,7 +140,7 @@ retained privately for the final review. No runtime test result is claimed.
 
 The independent scenario evaluation and its clarification renewal completed
 without blockers. R1 approved the frozen patch and reviewed the host evidence.
-The [validation summary](../evidence/findings-registry/validation-summary.md)
+The [validation summary](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/findings-registry/validation-summary.md")
 records the actual commands, initial tool-selection failures and acceptance
 limits. Final archival documentation receives renewed checks and a separate
 closeout report in the same evidence directory; the original R1 remains immutable.

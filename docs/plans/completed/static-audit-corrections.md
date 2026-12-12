@@ -375,8 +375,8 @@ No second download, model-package build or all-engine portfolio is the default.
 - 2026-10-28 implementation: branch/HEAD match the planning commit; initial
   index/worktree clean. Independent investigations revalidated all fifteen
   findings with no contradictory disposition. Scope/evidence frozen in
-  [M0](../evidence/static-audit-corrections/M0-scope.md), with fixture/host
-  [amendments](../evidence/static-audit-corrections/M1-scope-amendments.md).
+  [M0](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/static-audit-corrections/M0-scope.md"), with fixture/host
+  [amendments](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/static-audit-corrections/M1-scope-amendments.md").
   Source snapshots and tool versions were captured before production edits in
   ignored `tmp/evidence/static-audit-corrections/M0-*`.
 - Regression-first host receipts preserve A-red-01 (7 intended failures/1
@@ -393,8 +393,8 @@ No second download, model-package build or all-engine portfolio is the default.
   passed 31. B1 first attempt had 16 PASS/1 fixture failure; affected-spec
   continuation had 12 PASS/1 selector failure. The directed corrected SAC-15
   case now passes. Stage diagnosis/replanning is recorded in
-  [M2 adjustment](../evidence/static-audit-corrections/M2-review-adjustment.md).
-- Independent [R1 review](../evidence/static-audit-corrections/review-R1.md)
+  [M2 adjustment](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/static-audit-corrections/M2-review-adjustment.md").
+- Independent [R1 review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/static-audit-corrections/review-R1.md")
   returned BLOCKED, confirming a real SAC-12 blocked-write hole plus the B1
   selector gap. Source writing paused during review. The private writer-owner
   correction and real pipe regression precede expensive native preparation;
@@ -410,7 +410,7 @@ No second download, model-package build or all-engine portfolio is the default.
   now passes all 32 supervisor cases, including real blocked dispatch and
   cancellation without rescue. Earlier cumulative-clock tests remain controls.
   Full Rust validation and renewed review remain pending.
-- [R2 review](../evidence/static-audit-corrections/review-R2.md) closed both R1
+- [R2 review](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/static-audit-corrections/review-R2.md") closed both R1
   findings with no actionable defect; BLOCKED only by remaining acceptance.
   Subsequently the final Rust matrix passed 139 default and 138 release-locked
   tests, and the default Tauri build passed. Native/host gates are in progress.

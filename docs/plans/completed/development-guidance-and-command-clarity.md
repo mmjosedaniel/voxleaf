@@ -345,7 +345,7 @@ from the preceding case review substitutes for implementation acceptance.
 DGC-CR-R1-20261114 returned APPROVE with no findings for the exact implementation
 and host evidence. All four milestones are complete at the implementation boundary.
 The plan is archived after that approval; closing indexes/links receive a separate
-[final documentary assessment](../evidence/development-guidance-and-command-clarity/review-final.md).
+[final documentary assessment](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/development-guidance-and-command-clarity/review-final.md").
 The [implementation receipt](../evidence/development-guidance-and-command-clarity/review-r1.md)
 retains original reviewed identities. No source, test, package or environment
 change follows the accepted runs, so their results are attributed to R1 rather

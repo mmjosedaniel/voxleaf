@@ -67,9 +67,9 @@ and the named roles below. Do not silently substitute a model.
 - For logic audits follow the [findings workflow](docs/development/findings/README.md).
   Reconcile trigger, invariant and owner against the checkout, registry, import
   coverage and original sources. Retain recurrence IDs and distinct variants.
-  Record coverage and gaps even with zero findings. Ordinary audits update only
-  the affected registry and indexed audit record, including audits without
-  tests. Explicit read-only requests return proposed updates in chat. Auditing
+  Report coverage and gaps in the answer. Persist only new findings or material
+  changes to existing cases, including when no tests ran. Save a separate
+  report only on explicit request. Read-only audits never write. Auditing
   alone authorizes no tests, product edits, plans or Git mutations.
 - For authorized findings corrections, tie the original trigger to its owner,
   distinguishing assertion, adjacent protections and next action. Record why

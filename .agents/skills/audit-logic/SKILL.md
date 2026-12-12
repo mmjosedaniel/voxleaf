@@ -18,10 +18,8 @@ the records and original sources relevant to the paths being examined.
   Give each helper a distinct scope and ask for source evidence and gaps. The
   coordinator traces transitions across scopes, reconciles duplicate findings
   and is the sole writer of authorized audit records.
-- Inspect code, callers, requirements and existing tests without executing tests
-  when forbidden. Maintain audit documentation within `docs/development/findings/`
-  under the project default; this grants no product edits, tests, plan creation or
-  Git mutations. Explicit read-only/no-change requests override documentation writes.
+- Inspect code, callers, requirements and existing tests. Auditing alone
+  authorizes no test execution, product edits, plans or Git mutations.
 - For each candidate, identify trigger, invariant, actual owner and consequence.
   Reconcile earlier IDs by this identity, not by title. Verify old fixes and
   intentional policies against the inspected checkout; do not suppress a current
@@ -34,12 +32,10 @@ the records and original sources relevant to the paths being examined.
   discovery or turn the registry into an automatic broad refactor mandate.
 - Finish a bounded pass with the template's coverage/gaps, scoped findings,
   withdrawals/intentional decisions, evidence limits and proposed next checks.
-  Zero supported findings is valid. Update examined registry entries, save a
-  concise report and link it in the audit index, including for no-test audits.
-  Consult relevant prior audit coverage at the start of the next pass. For explicit
-  read-only/no-change requests, provide proposed updates in the answer and state
-  that they were not persisted for another chat. No second confirmation is needed
-  for the default documentation maintenance.
+  Follow the [recording rules](../../../docs/development/findings/README.md#respect-audit-scope-and-keep-updates-small).
+  Report coverage in the answer and save only new or materially changed cases,
+  even without tests. Write a separate report only on explicit request.
+  Read-only requests receive proposed updates in the answer only.
 
 Keep source references content-safe under the existing evidence policy. Report
 unique case IDs and classifications rather than treating the number of chat

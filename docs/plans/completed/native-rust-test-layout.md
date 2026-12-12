@@ -130,8 +130,8 @@ Read the current versions before execution:
 - `package.json`, `apps/desktop/package.json`,
   `apps/desktop/src-tauri/Cargo.toml`, all source owners in the queue, their
   direct callers, and the fixtures embedded by each test.
-- [Previous audit record](../evidence/native-rust-module-organization/audits.md)
-  and [previous final validation](../evidence/native-rust-module-organization/NR-final-01.md).
+- [Previous audit record](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/audits.md")
+  and [previous final validation](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/native-rust-module-organization/NR-final-01.md").
 
 The Rust Book's [test organization](https://doc.rust-lang.org/book/ch11-03-test-organization.html)
 explains private unit tests versus integration tests. The Rust Reference's

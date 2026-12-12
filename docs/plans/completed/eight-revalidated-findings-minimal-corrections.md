@@ -226,7 +226,7 @@ replace it with an old artifact's PASS.
 
 **Status: complete.** Implementation accepted by R8-R1-20261101, APPROVE, no
 findings. The final archival assessment is R8-R2-20261101 in the
-[immutable reports](../evidence/eight-revalidated-findings/review-reports.md).
+[immutable reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-revalidated-findings/review-reports.md").
 The executed review procedure was to freeze final code, tests and maintained documentation;
 send exact scope, diff, identities and host receipts to `change_reviewer`
 (GPT-6 Astra high). The reviewer reads without editing/running tests. Require
@@ -248,11 +248,11 @@ artifacts and test outcomes are three different decisions.
 | --- | --- | --- |
 | [SAC ledger](../evidence/static-audit-corrections/M3-validation-ledger.md), `N1-native-02` and browser raster coverage; SAC-R3-20261028-01 | Oriented JPEG decode/release passed in Chromium and WebView2. | Reuse the fixture family and assertions. Renew selected image tests and native decode when parser/fixture/renderer inputs change. JPEG PASS proves nothing about PNG `eXIf`. |
 | [MAF ledger](../evidence/minimal-audit-findings-corrections/execution-ledger.md), MAF-04; MAF-R1-20261029 | Same-owner removal admission and native stop/delete/start exclusion passed, including failure/retry controls. | Extend the existing deferred-removal browser/App harness to two books. The old same-owner result does not cover R8-05 and is not a fresh acceptance result. Preserve native guards and existing same-owner controls. |
-| [PSC ledger](../evidence/minimal-playback-state-corrections/execution-ledger.md), `G2`/`R2-G2-readers`, `G4`/`R2-G4-controls`; PSC-R2-20261031 | Final 210 selected unit tests and four browser cases passed; one Piper EN native arm passed. | Reuse admission, recovery, reader-focus and transport doubles. Changed App/reader/control/browser inputs require their selected new runs. Do not rerun unrelated DSP or the whole desktop suite just because it was used historically. |
-| [F4 ledger](../evidence/four-finding-minimal-corrections/execution-ledger.md), `G-RUST-default`, `G-RUST-locked`, Rust static gates; F4-R2-20261031 | Supervisor 35/34 passed, five ignored in each mode; Rust format/two-mode Clippy passed. | Candidate unchanged-boundary results, subject to full input/environment proof and independent review. Native production is outside the proposed patch. No blanket Rust matrix is selected solely for frontend/Python-tool edits. If the result becomes necessary and independence cannot be proved, run the affected native module, not every unrelated suite. |
+| [PSC ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/minimal-playback-state-corrections/execution-ledger.md"), `G2`/`R2-G2-readers`, `G4`/`R2-G4-controls`; PSC-R2-20261031 | Final 210 selected unit tests and four browser cases passed; one Piper EN native arm passed. | Reuse admission, recovery, reader-focus and transport doubles. Changed App/reader/control/browser inputs require their selected new runs. Do not rerun unrelated DSP or the whole desktop suite just because it was used historically. |
+| [F4 ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/four-finding-minimal-corrections/execution-ledger.md"), `G-RUST-default`, `G-RUST-locked`, Rust static gates; F4-R2-20261031 | Supervisor 35/34 passed, five ignored in each mode; Rust format/two-mode Clippy passed. | Candidate unchanged-boundary results, subject to full input/environment proof and independent review. Native production is outside the proposed patch. No blanket Rust matrix is selected solely for frontend/Python-tool edits. If the result becomes necessary and independence cannot be proved, run the affected native module, not every unrelated suite. |
 | F4 `G-DESKTOP`/`R2-G-DESKTOP-coordinator` and `G-EPUB` | Selected desktop and EPUB suites passed; final coordinator renewal passed 148 cases. | Test source is reusable. No old result can validate changed admission/presentation/navigation or the new fallback path. Normalizer/DSP/control-protocol campaigns are outside this correction scope. |
 | F4 `G-CORE`, `G-BUILD`, `G-NATIVE` | Existing core integrity and one rebuilt Piper EN arm passed with original resources restored. | Reuse the current core/voices as prepared artifacts after integrity/readiness verification. Do not regenerate core: runtime Python and builders do not change. Renderer/executable results are invalidated; build once and run one current arm. The restored adjacent resource directory may be stale and must not be assumed valid. |
-| [R7 ledger](../evidence/seven-finding-minimal-corrections/execution-ledger.md), `G5-python`, `G6`, `G9` | 17 isolation/dual-worker tests; optional-module 64 per mode; supervised Chatterbox ES/EN and integrity passed. | Reuse fixture/cleanup lessons only where relevant. These results cover different defects and older shared inputs. They do not validate R8-02/03; no repeat GPU/model evaluation or broad Python/Rust suite is selected. |
+| [R7 ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/seven-finding-minimal-corrections/execution-ledger.md"), `G5-python`, `G6`, `G9` | 17 isolation/dual-worker tests; optional-module 64 per mode; supervised Chatterbox ES/EN and integrity passed. | Reuse fixture/cleanup lessons only where relevant. These results cover different defects and older shared inputs. They do not validate R8-02/03; no repeat GPU/model evaluation or broad Python/Rust suite is selected. |
 
 Read-only planning inspection verified F4's original result digests:
 
@@ -417,9 +417,9 @@ Piper core integrity passes and one desktop executable has been built.
 Both WebView2 arms and exact host cleanup pass on the same executable.
 Independent R8-R1-20261101 approves all eight corrections and current-task
 evidence retention without findings. Final archival assessment: R8-R2-20261101
-in the [review reports](../evidence/eight-revalidated-findings/review-reports.md).
+in the [review reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-revalidated-findings/review-reports.md").
 Exact commands, immutable receipts, failures and retained-input decisions are
-recorded in the [execution ledger](../evidence/eight-revalidated-findings/execution-ledger.md).
+recorded in the [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/eight-revalidated-findings/execution-ledger.md").
 No historical test result is accepted for this patch. No commit, push, PR,
 merge or publication was performed.
 

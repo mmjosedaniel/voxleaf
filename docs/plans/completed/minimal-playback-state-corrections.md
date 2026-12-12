@@ -4,7 +4,7 @@ Date: 2026-10-31. Task ID: PSC-20261031.
 
 Status: **Complete; independently approved in PSC-R2-20261031.**
 The final archival assessment is retained separately in the
-[immutable review reports](../evidence/minimal-playback-state-corrections/review-reports.md).
+[immutable review reports](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/minimal-playback-state-corrections/review-reports.md").
 The user's 2026-10-31 execution instruction supersedes the original planning-only
 restriction for implementation, host validation and independent review. Staging,
 commit, push, pull request, merge and publication remain unauthorized. The
@@ -43,7 +43,7 @@ Original planning observation: all four findings were supported by static
 control-flow evidence at the planning base; none had then been reproduced by
 executing tests. Execution now reproduces all four and implements their localized
 corrections. Current receipts and acceptance are maintained in the
-[execution ledger](../evidence/minimal-playback-state-corrections/execution-ledger.md).
+[execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/minimal-playback-state-corrections/execution-ledger.md").
 
 | ID / severity | Trigger and evidence | Existing coverage gap |
 | --- | --- | --- |
@@ -201,11 +201,11 @@ Playwright 1.64.1. Reconfirm the actual future execution environment.
 
 | Historical evidence | Recorded outcome | Reuse decision for PSC |
 | --- | --- | --- |
-| [MPA G3-combined](../evidence/minimal-playback-audit-corrections/execution-ledger.md), reviewed in MPA-R1/R2-20261030 | 214 tests passed in coordinator, controls, PCM and worklet files. Receipt SHA-256 `31eb8d2458f5a1ed8929f1cfb5552dccbc57159e41a5c093c3911c6e0cb300fe`. | Reuse existing assertions/harnesses. Candidate baseline evidence only after complete dependency/environment comparison. Changed coordinator/controls invalidate their final results. Unchanged DSP suites need not be repeated solely because they appeared in this earlier command. |
+| [MPA G3-combined](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/minimal-playback-audit-corrections/execution-ledger.md"), reviewed in MPA-R1/R2-20261030 | 214 tests passed in coordinator, controls, PCM and worklet files. Receipt SHA-256 `31eb8d2458f5a1ed8929f1cfb5552dccbc57159e41a5c093c3911c6e0cb300fe`. | Reuse existing assertions/harnesses. Candidate baseline evidence only after complete dependency/environment comparison. Changed coordinator/controls invalidate their final results. Unchanged DSP suites need not be repeated solely because they appeared in this earlier command. |
 | [MPA CI3-reader-unit](../evidence/minimal-playback-audit-corrections/ci-follow-up.md), review MPA-CI-R1-20261031 | 187 tests passed in coordinator, ReaderPublication and highlight controller. Receipt SHA-256 `184b30697ed6631c50f21a3a1dab7c674ef6575f87332c0c5d88f60e7c913ea3`. | Strong baseline candidate; source comparison is described below. It is not final acceptance after PSC edits. |
 | MPA CI4-browser, same follow-up/review | Five selected navigation, Resume, rate, completion and reflow cases passed. Receipt SHA-256 `b1f0e4d186e52f682667d9b86f0cdb6eb19f34d5211081f7569704554734e303`. | Reuse fixtures and selection rationale. Rerun affected browser journeys because they consume the changed renderer. Do not relabel the old five-case result as current. |
 | MPA CI5-static / CI6-build / CI7-piper-en | Static checks, rebuilt desktop and one six-rate Piper EN WebView2 arm passed. CI7 receipt SHA-256 `f97072ec598b5601b3671178f6da8f88137caaf4d11b4e258841530f9a8597fe`. | Renew affected static checks, build and one native arm. Reuse verified preparation assets separately from runtime results. The old executable cannot validate the changed renderer. |
-| [R7 R1-G4 and host receipts](../evidence/seven-finding-minimal-corrections/host-receipts.md), [execution ledger](../evidence/seven-finding-minimal-corrections/execution-ledger.md) | 217 tests passed in seven desktop files, including cleanup/recovery and both persistence consumers; native/Piper results were tied to that older artifact. | Reuse regression assertions and cleanup lessons. The aggregate predates MPA and is not a current baseline or final PASS; individual unchanged checks need the same full proof before reuse. |
+| [R7 R1-G4 and host receipts](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/seven-finding-minimal-corrections/host-receipts.md"), [execution ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/seven-finding-minimal-corrections/execution-ledger.md") | 217 tests passed in seven desktop files, including cleanup/recovery and both persistence consumers; native/Piper results were tied to that older artifact. | Reuse regression assertions and cleanup lessons. The aggregate predates MPA and is not a current baseline or final PASS; individual unchanged checks need the same full proof before reuse. |
 
 Read-only planning comparison verified CI3's original input-manifest digest and
 all 1,484 recorded entries against the planning workspace: eight Markdown files

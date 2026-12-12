@@ -55,7 +55,7 @@ independent batch acceptance passed under
 [FPA-INTEGRATED-CR-R1-20261111](../evidence/five-pass-audit/review-INTEGRATED-R1.md).
 The four original exclusions/conditions remain unchanged. This archival update
 is followed by fresh G12 checks and a separate exact documentary closeout report
-in the [evidence directory](../evidence/five-pass-audit/).
+in the [evidence directory](README.md#archived-documentation-reviews "git ls-tree -r --name-only b3b20ab7fd9d4ec5b5a8a45bfcec792604213627 -- docs/plans/evidence/five-pass-audit/").
 
 The preceding chat review covered the five audit passes, the investigation
 reports for the original 27 cases, deeper reviews of related paths, and relevant
@@ -81,8 +81,8 @@ summary, to determine what an older case actually accepted:
 | --- | --- |
 | DCR | [Deep chat audit](../completed/deep-chat-audit-minimal-corrections.md), [execution ledger](../evidence/deep-chat-audit/execution-ledger.md) and [integrated review](../evidence/deep-chat-audit/review-G12-R2.md): recovery, Celsius, settings, optional packages, benchmark ownership and release tooling. |
 | RPI | [Reader position and image lifecycle](../completed/reader-position-and-image-lifecycle.md), [ledger](../evidence/reader-position-and-image-lifecycle/execution-ledger.md), [closeout review](../evidence/reader-position-and-image-lifecycle/closeout.md) and [CI diagnostic review](../evidence/reader-position-and-image-lifecycle/ci-diagnostic-review.md): settled geometry, resource capacity and later harness corrections. |
-| CAF | [Chat audit follow-up](../completed/chat-audit-minimal-follow-up.md), [ledger](../evidence/chat-audit-minimal-follow-up/execution-ledger.md) and [commands](../evidence/chat-audit-minimal-follow-up/validation-commands.md): ownership, normalization grammar, failed-stop handling and explicit deferred cases. |
-| EBC | [EPUB budget/cancellation/reflow evidence](../evidence/epub-budget-cancellation-reflow/execution-ledger.md) and [commands](../evidence/epub-budget-cancellation-reflow/validation-commands.md): independent opening/budget corrections and the limits of modeled geometry evidence. |
+| CAF | [Chat audit follow-up](../completed/chat-audit-minimal-follow-up.md), [ledger](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/chat-audit-minimal-follow-up/execution-ledger.md") and [commands](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/chat-audit-minimal-follow-up/validation-commands.md"): ownership, normalization grammar, failed-stop handling and explicit deferred cases. |
+| EBC | [EPUB budget/cancellation/reflow evidence](../evidence/epub-budget-cancellation-reflow/execution-ledger.md) and [commands](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/epub-budget-cancellation-reflow/validation-commands.md"): independent opening/budget corrections and the limits of modeled geometry evidence. |
 | Earlier navigation and playback | [Verified chat audit](../completed/verified-chat-audit-corrections.md), [lifecycle follow-up](../completed/lifecycle-correctness-follow-up.md), [boundary/navigation corrections](../completed/narration-boundary-navigation-corrections.md), [confirmed logic bugs](../completed/confirmed-logic-bugfixes.md), [minimal playback state](../completed/minimal-playback-state-corrections.md) and [reader image/audibility corrections](../completed/reader-image-audibility-minimal-corrections.md). |
 | Earlier settings and packaging | [Settings lifecycle](../completed/narration-settings-lifecycle-corrections.md), [residual audit](../completed/residual-audit-corrections.md), [revalidated chat findings](../completed/revalidated-chat-findings-minimal-corrections.md), [eight revalidated findings](../completed/eight-revalidated-findings-minimal-corrections.md) and [settings/packaging](../completed/settings-packaging-minimal-corrections.md). |
 
@@ -949,7 +949,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   approves the scoped patch and renews cumulative U8 and relevant U7/U1.
   It explicitly accepts unchanged-input reuse of U8/2.2 Rust static checks.
   Started directed G6 work in the two browser specs identified by the
-  [preparation](../evidence/five-pass-audit/browser-preparation.md). Product
+  [preparation](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/browser-preparation.md"). Product
   unit approvals do not satisfy the pending combined browser/native gates.
 
 - 2026-11-11 U8/ADD-01: [host receipt](../evidence/five-pass-audit/u8-case-add-01.md)
@@ -964,7 +964,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   to protect case 2.2's Remove-before-Stop boundary. Correction in progress in
   the client and controls with their existing tests; no native production change.
 
-- 2026-11-11 U8/2.2: [FPA-U8-2.2-CR-R1-20261111](../evidence/five-pass-audit/review-U8-2.2-R1.md)
+- 2026-11-11 U8/2.2: [FPA-U8-2.2-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U8-2.2-R1.md")
   approves the exact patch and renews relevant 2.1, U7 and U1 consumer scope.
   Continued to ADD-01 with client/controls source and tests as the closed initial
   allowlist. Final browser, native admission and integrated gates remain pending.
@@ -973,7 +973,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   unchanged G1 passes 409/409, both native modes pass 78 with three explicit
   ignored cases each. Static/format/Clippy pass. App rejection leaves the next
   book's owner usable; native rollback preserves the complete prior operation.
-  [Receipt](../evidence/five-pass-audit/u8-case-2.2.md); cumulative patch frozen
+  [Receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u8-case-2.2.md"); cumulative patch frozen
   for 2.2 review and dependent reassessment. G8/integrated acceptance pending.
 
 - 2026-11-11 U8/2.2: busy-removal REDs reproduce on renderer and held native
@@ -989,7 +989,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   subsequent book owner. Preserve all R8-05 paths. Native reservation/Stop rollback
   remains confined to the optional-package module and tests.
 
-- 2026-11-11 U8/2.1: [FPA-U8-2.1-CR-R1-20261111](../evidence/five-pass-audit/review-U8-2.1-R1.md)
+- 2026-11-11 U8/2.1: [FPA-U8-2.1-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U8-2.1-R1.md")
   APPROVE without findings; current native binaries and captured inputs verified.
   Continued separately to 2.2, rejecting busy removal before Stop and reserving
   native removal ownership. ADD-01 and combined gates remain pending.
@@ -997,17 +997,17 @@ lifecycle evidence even when most upstream model assets remain unchanged.
 - 2026-11-11 U8/2.1: attributed TS3/native1 REDs expose detached acquisition and
   replaced confirmation identity. Two minimal guards pass209 TS tests and77
   native tests in each feature mode, with three special ignored cases explicit;
-  static/fmt/Clippy pass. [Receipt](../evidence/five-pass-audit/u8-case-2.1.md).
+  static/fmt/Clippy pass. [Receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u8-case-2.1.md").
   Exact patch frozen for review; G8 and combined acceptance remain pending.
 
-- 2026-11-11 U7: [FPA-U7-3.3-CR-R1-20261111](../evidence/five-pass-audit/review-U7-3.3-R1.md)
+- 2026-11-11 U7: [FPA-U7-3.3-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U7-3.3-R1.md")
   APPROVE for3.3 and relevant U1 coordinator/App scope; no findings. Continued
   to U8/2.1 optional acquisition reselection. Native gates remain mandatory.
 
 - 2026-11-11 U7/3.3: completed the required consumer fakes, preserved first
   failures, and repeated unchanged G1:396/396; scoped static checks pass. Real
   compatibility/state tests include held probe, saved preference and newer choice.
-  [Receipt](../evidence/five-pass-audit/u7-case-3.3.md); exact patch frozen for
+  [Receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u7-case-3.3.md"); exact patch frozen for
   review and relevant U1 reassessment. Browser Play identity remains pending.
 
 - 2026-11-11 U7/3.3: two real-coordinator REDs expose stale English/Piper refresh
@@ -1017,14 +1017,14 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   Expanded the work order only to those two test files to restore complete
   consumer fakes while preserving their assertions; acceptance rerun pending.
 
-- 2026-11-11 U6: [FPA-U6-4.2-CR-R1-20261111](../evidence/five-pass-audit/review-U6-4.2-R1.md)
+- 2026-11-11 U6: [FPA-U6-4.2-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U6-4.2-R1.md")
   APPROVE without findings, including actual public caller identity. Continued to
   U7/3.3 Reset compatibility settlement. Browser/native/integrated gates remain pending.
 
 - 2026-11-11 U6/4.2: valid direct/EPUB2/EPUB3 REDs distinguish exact document-start
   from false fragment recovery. Earlier unsupported-PNG fixture failure retained
   separately; its rejection policy is an explicit passing control. Minimal resolver
-  change, G0,99 G2 tests and scoped static pass. [Receipt](../evidence/five-pass-audit/u6-case-4.2.md);
+  change, G0,99 G2 tests and scoped static pass. [Receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u6-case-4.2.md");
   exact patch frozen for review. Diagram topology remains unchanged.
 
 - 2026-11-11 U5: [FPA-U5-2.5-CR-R1-20261111](../evidence/five-pass-audit/review-U5-2.5-R1.md)
@@ -1038,7 +1038,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   runner identities are now captured. [Receipt](../evidence/five-pass-audit/u5-case-2.5.md);
   cumulative U5 patch frozen for independent review.
 
-- 2026-11-11 U5/1.4: [FPA-U5-1.4-CR-R1-20261111](../evidence/five-pass-audit/review-U5-1.4-R1.md)
+- 2026-11-11 U5/1.4: [FPA-U5-1.4-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U5-1.4-R1.md")
   APPROVE without findings, including public compiled-input binding. Continued to
   2.5; future captures will include actual root Vitest identities. Original
   handoff's reversed emitted hash was corrected against retained manifests.
@@ -1046,27 +1046,27 @@ lifecycle evidence even when most upstream model assets remain unchanged.
 - 2026-11-11 U5/1.4:15 attributed unit/public REDs reproduce partial shared-unit
   Celsius expansion. Bounded endpoint guards pass358 selected EPUB tests after
   G0 rebuild, plus scoped static checks. ADR-0063 clarifies whole-range policy;
-  [receipt](../evidence/five-pass-audit/u5-case-1.4.md). Exact patch frozen for review.
+  [receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u5-case-1.4.md"). Exact patch frozen for review.
 
-- 2026-11-11 U4: [FPA-U4-2.4-CR-R1-20261111](../evidence/five-pass-audit/review-U4-2.4-R1.md)
+- 2026-11-11 U4: [FPA-U4-2.4-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U4-2.4-R1.md")
   APPROVE for 2.4 and renewed1.3; no findings. Continued to U5/1.4 with frozen
   v1 normalization excluded. Browser preparation is recorded
-  [separately](../evidence/five-pass-audit/browser-preparation.md), not executed evidence.
+  [separately](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/browser-preparation.md"), not executed evidence.
 
 - 2026-11-11 U4/2.4: latest-entry RED for each observer reproduced. Single-pass
   time selection preserves independent tiers and disposal; all135 related host
   tests and scoped static checks pass. Combined U4 patch frozen for review;
-  [receipt](../evidence/five-pass-audit/u4-case-2.4.md).
+  [receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u4-case-2.4.md").
 
 - 2026-11-11 U4/1.3: independent
-  [review R1](../evidence/five-pass-audit/review-U4-1.3-R1.md) APPROVE, no findings;
-  [R1-A1](../evidence/five-pass-audit/review-U4-1.3-R1-A1.md) clarifies its header
+  [review R1](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U4-1.3-R1.md") APPROVE, no findings;
+  [R1-A1](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U4-1.3-R1-A1.md") clarifies its header
   typo without altering the report. Continued separately to observer case 2.4.
 
 - 2026-11-11 U4/1.3: three attributed dispatch REDs cover queued visible work,
   visible demand outside a full queue and current-priority FIFO. Bounded dispatch
   correction passes 132 related host tests and scoped static checks. Exact patch
-  frozen for independent review; [receipt](../evidence/five-pass-audit/u4-case-1.3.md).
+  frozen for independent review; [receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u4-case-1.3.md").
 
 - 2026-11-11 U3: [FPA-U3-5.2-CR-R1-20261111](../evidence/five-pass-audit/review-U3-5.2-R1.md)
   APPROVE for 5.2, renewed 5.1 and U1; no findings. Both U3 corrections have
@@ -1144,14 +1144,14 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   production edit was made; diagnosis must establish the initial placement/save
   state before a bounded corrected attempt. Failure artifacts remain ignored.
 
-- 2026-11-11 U2: [FPA-U2-3.2-CR-R1-20261111](../evidence/five-pass-audit/review-U2-3.2-R1.md)
+- 2026-11-11 U2: [FPA-U2-3.2-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U2-3.2-R1.md")
   APPROVE for 3.2 and dependent U1 cases; no findings. Proceeded to U3/5.1
   controlled reader-event reproduction. Batch gates remain pending.
 
 - 2026-11-11 U2/3.2: startup commitment now follows allocation, positive sample
   consumption or explicit Play available; initial eligibility remains reversible.
   Fresh scheduler/PCM/coordinator/Reader/App host checks pass 453/453, with
-  scoped static checks passing. [Receipt](../evidence/five-pass-audit/u2-case-3.2.md)
+  scoped static checks passing. [Receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u2-case-3.2.md")
   binds the exact U1/U2 patch for review. Real worklet/native integration pending.
 
 - 2026-11-11 U2/3.2: three focused host REDs at 20:23 UTC show Prepared remains
@@ -1159,7 +1159,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   and Pause/Resume variants. Required new threshold is 60 seconds. Source fix,
   controls and review are in progress; raw `u2-3.2-red-01.log` is retained.
 
-- 2026-11-11 U1: [FPA-U1-4.1-CR-R1-20261111](../evidence/five-pass-audit/review-U1-4.1-R1.md)
+- 2026-11-11 U1: [FPA-U1-4.1-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U1-4.1-R1.md")
   APPROVE for all three cases on the combined U1 patch. Proceeded to U2/3.2;
   U1 browser/native and final integrated acceptance remain pending.
 
@@ -1167,10 +1167,10 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   A for ordinary Play; newer manual C control already passed. Removed the
   speculative visible assignment, preserving settlement/audio authority. Fresh
   coordinator/Reader/App checks pass 347/347 and scoped static checks pass;
-  [receipt](../evidence/five-pass-audit/u1-case-4.1.md). All three U1 cases await
+  [receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u1-case-4.1.md"). All three U1 cases await
   review on the exact current combined patch.
 
-- 2026-11-11 U1/3.1: [FPA-U1-3.1-CR-R1-20261111](../evidence/five-pass-audit/review-U1-3.1-R1.md)
+- 2026-11-11 U1/3.1: [FPA-U1-3.1-CR-R1-20261111](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/review-U1-3.1-R1.md")
   APPROVE for 3.1 and renewed 1.1, with no findings. Continued to 4.1;
   current unit approval does not cover later drift or pending combined gates.
 
@@ -1178,7 +1178,7 @@ lifecycle evidence even when most upstream model assets remain unchanged.
   first failed attempt B before any confirmed rendering. Made actual heard
   progress optional and retained the attempted start as fallback. Current
   coordinator/Reader/App checks pass 345/345 plus scoped static checks; see
-  [receipt](../evidence/five-pass-audit/u1-case-3.1.md). Current combined U1
+  [receipt](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/five-pass-audit/u1-case-3.1.md"). Current combined U1
   patch is frozen for case review and renewed 1.1 assessment.
 
 - 2026-11-11 U1/1.1: independent review

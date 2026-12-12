@@ -2,13 +2,18 @@
 
 <!-- Privacy redaction. Repository account links are recorded as their original reference IDs. -->
 
-Commit concise acceptance summaries and the exact source identities needed to
-review them: commands, outcomes, environment, report ID, tested HEAD, hashes,
-invariants, and material limitations. Preserve failed baselines and later
-successful repairs as distinct outcomes. Do not rewrite accepted receipts or
-completed plans to describe later work.
+Keep one record per result. The task or plan owns decisions. The independent
+report owns its verdict, exact reviewed identities, commands, environment,
+results and limits. Distinguish a failed baseline from a successful repair.
+Use the [compact closeout](agentic-change-review.md#compact-closeout) and
+reference unchanged evidence by verified identity.
 
-Keep one canonical home for each result: task decisions in the plan when required, otherwise in the authorized task record; verdict and reviewed identities in the authentic report; and only post-persistence outcomes in any reserved coordinator closeout. Follow [compact closeout](agentic-change-review.md#compact-closeout) without duplicating those facts in a second acceptance narrative. Historical evidence is consulted for specific decisions or claims, not loaded as routine context. This does not permit deleting or rewriting existing evidence.
+Keep issued reports immutable and retrievable by every required reviewer.
+For a standalone fix, the original report can stay in the task record or
+private evidence location when the required recipients can retrieve it.
+No additional Git document is needed. For shared acceptance, preserve the
+portable report and its inputs. Never substitute a summary for evidence
+needed for handoff or reuse. Consult history for a specific claim.
 
 Public summaries must omit conversation excerpts, personal availability or
 network ownership, private account identifiers, and local-data inventory values or
@@ -21,11 +26,28 @@ outcomes. Mark the redaction, preserve the original locally, and do not link
 readers to the unredacted version as an evidence shortcut. A new commit does
 not remove information from earlier Git history.
 
-Keep raw logs, command captures, before/after dumps, temporary scripts and
-screenshots in ignored `tmp/evidence/<run>/`, or in CI artifacts. Before retiring
-an existing capture, verify a byte-preserving archive and record its SHA-256,
-entry manifest and recovery location. Do not rename raw output to `.txt`,
-`.log.txt`, `.json.txt` or another extension to bypass retention rules.
+## Temporary output
+
+Prefer the command result over redirecting every run to a file. Keep needed
+captures under ignored `tmp/evidence/<run>/` or in CI artifacts. Use a unique
+path per attempt. Never disguise raw output by changing extensions.
+
+- After verification, discard owned routine success logs, empty output,
+  duplicate inventories and temporary helpers once no reader needs them.
+  No archive, deletion report or scheduled cleanup is required.
+- Keep failed diagnostics through investigation and verification of the fix.
+  Retain failed receipts and required proof of the failure and correction.
+  Once resolved, surplus raw copies follow the same disposal rule.
+- Protect active or unknown files, original reports, proof required for reuse,
+  release, security, benchmarks, hardware, recovery and historical references.
+  When in doubt, keep the file. Never clean a shared directory wholesale.
+
+Apply routine disposal to new runs. For legacy captures or protected
+material require explicit scope and verified recovery. For tracked history,
+verify the original commit and blob, preserve live references and leave
+completed plans intact. For legacy or protected local captures, verify a
+private byte-preserving archive, SHA-256, entry manifest and recovery
+location before removal.
 
 CI artifact uploads must state an explicit `retention-days` value and the
 summary must record that expiry. Expired CI artifacts and local archives are

@@ -34,7 +34,7 @@ and private message helpers into `AppPresentation.tsx`, using narrow readonly
 resource-free projections. App retains all lifecycle ownership and both distinct
 preference handlers. Nine added integration cases protect the extraction;
 existing assertions remain intact. The final unit changes 646 lines over three
-source/test files. See [execution evidence](../evidence/app-readability/README.md).
+source/test files. See [execution evidence](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/README.md").
 
 Planning snapshot (historical): the inspected `App.tsx` contained 1,039 lines;
 `App` began at line 239. It already
@@ -370,20 +370,20 @@ installed application or persisted user data needs migration for this plan.
 - [x] 2026-10-11: execution started on existing `codex/app-readability` at
   `a1c2b467037e91c82aa0354d697704c967bfb5e6`; initial worktree/index clean, new
   module absent. No Git mutation was needed. See
-  [execution setup](../evidence/app-readability/execution-setup.md).
-- [x] Milestone 1: current [audit/draft](../evidence/app-readability/audit-and-draft.md)
-  accepted; [baseline PASS](../evidence/app-readability/baseline-01.md) for all
+  [execution setup](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/execution-setup.md").
+- [x] Milestone 1: current [audit/draft](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/audit-and-draft.md")
+  accepted; [baseline PASS](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/baseline-01.md") for all
   seven commands outside sandbox; immutable
-  [work order](../evidence/app-readability/approved-work-order-01.md) issued.
+  [work order](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/approved-work-order-01.md") issued.
 - [x] Milestone 2: worker delivered the three-file extraction and nine added
   integration cases, 645 changed lines. Director reviewed
-  [Change Packet](../evidence/app-readability/change-packet-01.md) and full diff;
+  [Change Packet](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/change-packet-01.md") and full diff;
   no correction cycle used. Writer inactive before validation.
 - [x] Milestone 3: first post-change attempt found a new picker-test fixture
-  error, preserved in [POST-CHANGE-01](../evidence/app-readability/post-change-01.md).
+  error, preserved in [POST-CHANGE-01](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/post-change-01.md").
   The first correction changed only value seeding in that test, retaining every
   assertion and both production hashes. Fresh
-  [POST-CHANGE-02](../evidence/app-readability/post-change-02.md) passes all nine
+  [POST-CHANGE-02](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/post-change-02.md") passes all nine
   commands and exact before/after identities. Final unit: 646 changed lines.
 - [x] Milestone 4: retained immutable receipts, reviewed complete source/docs
   scope and canonical diagram, recorded limitations, archived plan and updated
@@ -439,7 +439,7 @@ Current implementation acceptance: independent GPT-6 Astra high report
 `APP-READABILITY-01-POST-CHANGE-02`, PASS at unchanged HEAD
 `a1c2b467037e91c82aa0354d697704c967bfb5e6`. Exact three-path SHA-256,
 filter-aware Git blobs and porcelain identities before/after commands are in
-the [immutable accepted report](../evidence/app-readability/post-change-02.md).
+the [immutable accepted report](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/post-change-02.md").
 All commands ran sequentially from repository root in local PowerShell outside
 the sandbox with writer/Git idle.
 
@@ -465,7 +465,7 @@ No unresolved blocker. Non-failing Vite chunk/color warnings and a Python cache
 write warning remain documented; Python tests passed without permission changes.
 No model-backed benchmark/audio-quality/hardware-support claim. Raw captures
 remain ignored under `tmp/evidence/app-readability/`; curated Markdown receipts
-are in [execution evidence](../evidence/app-readability/README.md).
+are in [execution evidence](README.md#archived-documentation-reviews "git show b3b20ab7fd9d4ec5b5a8a45bfcec792604213627:docs/plans/evidence/app-readability/README.md").
 
 Final Git scope: three implementation files, this plan's archival, three
 documentation indexes and the unit's Markdown receipts. Existing branch/HEAD
