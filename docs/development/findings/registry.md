@@ -293,6 +293,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0003
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The tracker still requires measured viewport movement before manual recovery can enable Play.
+
 **Measured manual recovery after unavailable placement.** After unavailable placement gates Play, a genuine readable manual measurement can restore availability even at the same locator. Offscreen reflow and synthetic movement preserve the gate.
 
 - Historical consequence — Play stayed disabled even after the user reached a readable location. Equal-locator deduplication could skip recovery.
@@ -399,6 +401,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0012
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Chromium held-placement cases retained the appearance edits and the reading passage.
+
 **Appearance edits survive held initial placement.** Change two appearance fields while initial placement is pending. Apply the complete latest controlled preference snapshot and verify both fields after reopening.
 
 - Historical consequence — Only the first differing appearance field could be applied and returned to App, losing the other edit.
@@ -456,6 +460,8 @@ request can legitimately be accepted instead of returning Busy.
 - Evidence — [Browser regression](../../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts) `CFR-16 preserves download confirmation after native admission changes`.
 
 ## VF-0017
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Admitted movement still invokes manual inspection before the next visual sample.
 
 **Manual movement wins before a pending follow correction.** A real manual scroll before the second follow frame must cancel the pending correction. Synthetic movement and automatic layout changes preserve their separate authority.
 
@@ -595,6 +601,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0029
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The per-book coordinator retains the placement and reflow guards on position writes.
+
 **Fallback placement and reflow preserve the saved checkpoint.** Restore an interior checkpoint when its geometry is unavailable, then edit appearance, flush and reopen. Preserve the canonical checkpoint while allowing a visible fallback to guide an explicit narration start. Layout changes alone lack manual save authority.
 
 - Historical consequence — Visual fallback or layout changes could replace the saved interior checkpoint with a different offset.
@@ -654,6 +662,8 @@ request can legitimately be accepted instead of returning Busy.
 - Evidence — [CAF plan](../../plans/completed/chat-audit-minimal-follow-up.md) and the [FPA deferral][fpa-exclusions]. No supported desktop reproduction, implementation change or regression run is attributed.
 
 ## VF-0034
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. A genuine scrollbar drag recovered Play in Chromium. The packaged WebView2 probe also observed trusted thumb movement and release.
 
 **Scrollbar movement cannot restore Play after unavailable placement.** After failed placement gates Play, moving the native scrollbar to readable text changes the viewport without admitting a measured manual locator. Play stays disabled.
 
@@ -840,6 +850,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0044
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App still preserves saved progress when the restoration read fails.
+
 **Restoration read failure can replace saved progress with book start.** If the position read temporarily fails, App makes the default locator eligible for a lifecycle save. Once access returns, book replacement or a hidden-document flush can overwrite valid stored progress with the beginning before any navigation or heard checkpoint. A malformed v1 envelope can likewise be replaced before a user-generated save.
 
 - Owner — `App` save-owner construction and `ReaderPositionSaveCoordinator` lifecycle flush, through the web-storage repository.
@@ -932,6 +944,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0049
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium checked-Chatterbox case retained its owner and accumulated playback through reselection.
+
 **Reselecting healthy Chatterbox resets narration metrics.** Clicking the checked Chatterbox profile while it plays preserves the admitted service owner but clears the recovery episode's accumulated playback, buffering, intentional wait and underrun totals.
 
 - Owner — Checked-radio path in `HardwareCompatibilityControls` and `ReaderSettingsDialog`, through App's `resetRecoveryEpisode` callback.
@@ -948,6 +962,8 @@ request can legitimately be accepted instead of returning Busy.
 
 
 ## VF-0050
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — policy retained. The intentional lower bound at Stop still uses the last confirmed rendered frames. No new precision measurement was made.
 
 **Stop drops rendered slow-playback frames between receipts.** Stopping a slowed unit after it starts rendering and before its next output report freezes only the last received frame count. A fresh episode can report zero playback even after rendered audio.
 
@@ -1150,6 +1166,8 @@ sample storage versus the specified 1,920,000-byte extra-buffer ceiling.
 
 ## VF-0063
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium cases recovered Play after Shift+Space, Ctrl+Home and Ctrl+End.
+
 **Shift+Space scrolling cannot recover Play after unavailable placement.** With focus on reader content, moving upward by a page with Shift+Space can reach a readable passage while Play remains disabled. The key handler filters out Shift before arming the manual-scroll measurement, which is the input that can clear the placement gate.
 
 - Owners — [ReaderPublication key and scroll handlers](../../../apps/desktop/src/reader/ReaderPublication.tsx#L1341), [ActiveVisualLocatorTracker.admitManualScrollMovement](../../../apps/desktop/src/reader/active-visual-locator.ts#L429) and [ProductNarrationCoordinator.updateVisibleLocator](../../../apps/desktop/src/tts/product-narration-coordinator.ts#L909).
@@ -1328,6 +1346,8 @@ restoring the absent destination.
 - 2026-11-17 third-pass assessment — `inspected-absent` on `50f3b9e` for the original fresh-JSON artifact drift trigger. [PowerShell](../../../scripts/build-windows-release.ps1#L291) supplies locked hashes and [the writer](../../../apps/desktop/scripts/windows-release.mjs#L801) rechecks the pair before replacing JSON. [VF-0107](#vf-0107) concerns a later checksum failure after that guarded write. [Third audit][audit-2026-11-17-pass-3]
 
 ## VF-0074
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The tracker and per-book writer still require measured manual movement to supersede the heard checkpoint after Stop.
 
 **A passive viewport sample can overwrite a heard checkpoint after Stop.** Stop mid-segment after establishing an exact heard checkpoint. If a delayed layout or scroll observation later yields a different canonical visual locator without a measured user gesture, the passive-save path can persist it. Reopening can then skip unheard text or replay from an earlier passage.
 
@@ -1671,6 +1691,8 @@ restoring the absent destination.
 
 ## VF-0093
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Rust configurations passed the pre-registration, held-verifier, bounded retirement and matching cancellation cases. The opt-in live-child test preserved the replacement service.
+
 - PR #332 CI follow-up — The presentation matrix checks the cancellation message while the preparing service is stopping. [CI evidence](../../plans/evidence/november-23-findings/ci-follow-up.md)
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Both pre-registration dispatch and a held packaged verifier were exercised. A denied Start now frees its exact retirement slot. The capacity check holds each of the two admission gates and proves a subsequent early Cancel remains effective. [Owner checks and limits](../../plans/evidence/november-23-findings/native-execution.md)
@@ -1834,6 +1856,8 @@ restoring the absent destination.
 - 2026-11-17 deep review — `inspected-present` on `50f3b9e`. End during Pause and future-rate rejection before Resume can save a fallback after the last unit. [Verdict and evidence](audits/2026-11-17-deep-findings-validation.md#vf-0102)
 
 ## VF-0103
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The player still supplies the scheduler's elapsed refill time and the extracted accumulator applies each observed delta once.
 
 2026-11-18 implementation — `reproduced` for the scoped case, with the correction and current host checks recorded. [Case witness and limitations](../../plans/evidence/november-17-findings/implementation-cases.md#vf-0103) · [Current implementation review](../../plans/evidence/november-17-findings/implementation-review-r03.md)
 
@@ -2303,6 +2327,8 @@ restoring the absent destination.
 
 ## VF-0136
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Trusted PageDown from a focused publication link updated the checkpoint after Stop and restored it on reopen in Chromium.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A focused publication link permits measured PageDown navigation after Stop. Chromium checked movement, the saved position after reopen and neighboring link activation. The native observer requires trusted movement and rejects a stationary event. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0136)
@@ -2326,6 +2352,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on clean `main` at `d9a0a72` on 2026-11-23. Physical audio output is unmeasured. [Audit and next check][audit-2026-11-23] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0137)
 
 ## VF-0138
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The player cases for rate selection and fallback still include the held preparation in one refill duration.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The refill interval stays open through rate preparation until matching rendered output. Rate fallback and successful selection preserve one correctly measured wait. [Owner checks and limits](../../plans/evidence/november-23-findings/playback-handoff-execution.md)
 
@@ -2386,6 +2414,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P2, `inspected-present` on `main` at `d9a0a72` on 2026-11-23, conditional on the appearance event during materialization. [Audit and next check][audit-2026-11-23-pass-2] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0142)
 
 ## VF-0143
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium boundary-wheel case preserved ownership of the following restoration scroll.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A trusted wheel against the scroll boundary no longer gives later restoration scroll ownership. Chromium retained the exact saved offset and still records genuine manual movement. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
@@ -2473,6 +2503,8 @@ restoring the absent destination.
 
 ## VF-0150
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App cases still report the active custom appearance through save failure, book replacement and retry.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Restoration notices report the active in-memory appearance with its storage warning. Mounted tests exercised failed persistence, replacement and successful recovery. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0150)
@@ -2522,6 +2554,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on `main` at `d9a0a72` on 2026-11-23. Scope is status and timing copy. [Audit and next check][audit-2026-11-23-pass-3] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0153)
 
 ## VF-0154
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Rust configurations passed the test that holds Start through application exit and checks the fence against later starts.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A terminal exit flag is checked during admission and child publication. Held starts remain retired, and ordinary Stop still permits a new run. [Owner checks and limits](../../plans/evidence/november-23-findings/native-execution.md)
 
@@ -2633,6 +2667,8 @@ restoring the absent destination.
 
 ## VF-0163
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App regression for unreadable first placement preserved the existing position store.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Default checkpointing waits for readable mounted placement. A real over-budget chapter did not evict an existing entry and the next readable chapter saved normally. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0163)
@@ -2656,6 +2692,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on `main` at `d9a0a72` on 2026-11-23 when interacted with before placement settles. Actual host timing remains open. [Audit and next check][audit-2026-11-23-pass-5] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0164)
 
 ## VF-0165
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The stable-playback observer still requires a fresh rendered minute on the newly settled run. Its synthetic driver case passed.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The stability observer requires a fresh same-run rendered minute. Controlled short completion, replacement and cumulative prior playback no longer supply stable credit. [Owner checks and limits](../../plans/evidence/november-23-findings/playback-handoff-execution.md)
 
@@ -2689,6 +2727,8 @@ restoring the absent destination.
 - Lineage and next check — VF-0162 concerns rejection for missing metadata. This path accepts the wrong layout and changes public rootfile selection. The literal fixed-layout fallback correction still runs for its original spelling. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0167)
 
 ## VF-0168
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App tests deliver the latest write failure across book replacement, coalesce edits and permit the next save.
 
 - PR #332 CI follow-up — When an appearance edit races the initial preferences read, the mounted App test checks the props passed to Settings and the reader, the initial restoration input, and the writes sent to the test repository. [CI evidence](../../plans/evidence/november-23-findings/ci-follow-up.md)
 
@@ -2850,6 +2890,7 @@ restoring the absent destination.
 [fpa-receipt]: ../../plans/evidence/five-pass-audit/review-U12-4.4-R1.md
 [release-test]: ../../../apps/desktop/scripts/windows-release.node-test.mjs
 [audit-2026-11-13]: audits/2026-11-13-static-logic-audit.md
+[audit-pr333]: audits/2026-11-25-pr-333-desktop-regression-review.md
 [audit-2026-11-13-pass-2]: audits/2026-11-13-static-logic-audit-pass-2.md
 [audit-2026-11-13-pass-3]: audits/2026-11-13-static-logic-audit-pass-3.md
 [audit-2026-11-13-pass-4]: audits/2026-11-13-static-logic-audit-pass-4.md
