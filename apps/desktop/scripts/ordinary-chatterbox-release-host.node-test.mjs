@@ -1311,14 +1311,14 @@ async function createArtifact({ availability = "downloadable" } = {}) {
   await writeFile(
     path.join(
       installed,
-      "resources/release/optional/chatterbox/source-manifest-v7.json",
+      "resources/release/optional/chatterbox/source-manifest-v9.json",
     ),
     "{}",
   );
   await writeFile(
     path.join(
       installed,
-      "resources/release/optional/chatterbox/runtime-package-evidence-v7.json",
+      "resources/release/optional/chatterbox/runtime-package-evidence-v9.json",
     ),
     "{}",
   );
@@ -1332,17 +1332,17 @@ async function createArtifact({ availability = "downloadable" } = {}) {
   await writeFile(
     path.join(
       installed,
-      "resources/release/optional/chatterbox/optional-package-manifest-v7.json",
+      "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
     ),
     JSON.stringify({
       availability,
-      identity: { packageVersion: "7" },
-      layout: { installed: "cb/7" },
-      runtime: { releaseTag: "chatterbox-runtime-v7" },
+      identity: { packageVersion: "9" },
+      layout: { installed: "cb/9" },
+      runtime: { releaseTag: "chatterbox-runtime-v9" },
       measurements: {
-        downloadBytes: 8_240_315_465,
-        installedBytes: 8_236_757_393,
-        temporaryBytes: 13_271_679_006,
+        downloadBytes: 8_240_887_439,
+        installedBytes: 8_237_316_655,
+        temporaryBytes: 13_272_822_954,
         minimumFreeBytes: 20_000_000_000,
       },
     }),
@@ -1350,19 +1350,23 @@ async function createArtifact({ availability = "downloadable" } = {}) {
   return installed;
 }
 
-test("ordinary artifact rejects historical identities or a legacy correction in v7", async () => {
+test("ordinary artifact rejects historical identities or a legacy correction in v9", async () => {
   for (const mutate of [
     (manifest) => (manifest.identity.packageVersion = "2"),
     (manifest) => (manifest.identity.packageVersion = "3"),
     (manifest) => (manifest.identity.packageVersion = "4"),
     (manifest) => (manifest.identity.packageVersion = "5"),
     (manifest) => (manifest.identity.packageVersion = "6"),
+    (manifest) => (manifest.identity.packageVersion = "7"),
+    (manifest) => (manifest.identity.packageVersion = "8"),
+    (manifest) => (manifest.layout.installed = "cb/7"),
+    (manifest) => (manifest.runtime.releaseTag = "chatterbox-runtime-v7"),
     (manifest) => (manifest.runtimeCorrection = {}),
   ]) {
     const installed = await createArtifact();
     const manifestPath = path.join(
       installed,
-      "resources/release/optional/chatterbox/optional-package-manifest-v7.json",
+      "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
     );
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     mutate(manifest);

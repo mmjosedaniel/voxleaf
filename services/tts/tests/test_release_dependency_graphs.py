@@ -4,6 +4,8 @@ import hashlib
 import importlib.util
 import json
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -412,7 +414,7 @@ def test_release_component_inventory_is_complete_and_content_safe() -> None:
     } == {"Qwen development profiles"}
     assert inventory["lockIdentities"]["piperCore"]["sha256"] == _sha256(CORE_LOCK)
     assert inventory["lockIdentities"]["chatterboxOptional"]["sha256"] == _sha256(
-        RELEASE_ROOT / "profiles" / "chatterbox-v7" / "requirements.lock"
+        RELEASE_ROOT / "profiles" / "chatterbox-v9" / "requirements.lock"
     )
     assert {
         component["integrity"]["lock"]
@@ -442,20 +444,20 @@ def _sha256(path: Path) -> str:
 
 
 def test_active_successor_graph_is_security_refreshed_and_exact() -> None:
-    successor = RELEASE_ROOT / "profiles" / "chatterbox-v7"
+    successor = RELEASE_ROOT / "profiles" / "chatterbox-v9"
     requirements = (successor / "requirements.in").read_text()
     assert "transformers==5.17.0" in requirements
     assert "tokenizers==0.23.1" in requirements
     assert "urllib3==2.8.0" in requirements
     assert "certifi==2026.10.19" in requirements
     assert "pillow==13.0.0" in requirements
-    assert "filelock==4.2.1" in requirements
+    assert "filelock==4.3.0" in requirements
     assert "setuptools==84.1.0" in requirements
     assert "msgpack==1.2.3" in requirements
     assert len(_requirement_blocks(successor / "requirements.lock")) == 79
     policy = json.loads(AUDIT_POLICY.read_text())
     graph = next(graph for graph in policy["pythonGraphs"] if graph["id"] == "chatterbox-optional")
-    expected = "services/tts/release/profiles/chatterbox-v7/requirements.lock"
+    expected = "services/tts/release/profiles/chatterbox-v9/requirements.lock"
     assert graph["lock"] == expected
     assert graph["requirements"] == expected
     inventory = json.loads(COMPONENT_INVENTORY.read_text())
@@ -470,8 +472,65 @@ def test_active_successor_graph_is_security_refreshed_and_exact() -> None:
         "urllib3": "2.8.0",
         "certifi": "2026.10.19",
         "pillow": "13.0.0",
-        "filelock": "4.2.1",
+        "filelock": "4.3.0",
         "setuptools": "84.1.0",
         "msgpack": "1.2.3",
     }.items():
         assert components[name]["versionOrRevision"] == version
+
+
+@pytest.mark.parametrize("compatible", [True, False])
+def test_weekly_v9_candidate_requires_windows_install_planning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, compatible: bool
+) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "weekly", REPOSITORY_ROOT / "scripts/chatterbox-update-candidate.py"
+    )
+    assert spec is not None and spec.loader is not None
+    weekly = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(weekly)
+    monkeypatch.chdir(REPOSITORY_ROOT)
+    profile = RELEASE_ROOT / "profiles/chatterbox-v9"
+    assert weekly.PROFILE.resolve() == profile
+    output = tmp_path / "proposal"
+    monkeypatch.setattr(sys, "argv", ["weekly", str(output)])
+    calls: list[str] = []
+    source = (profile / "requirements.in").read_text()
+    cuda = [line for line in source.splitlines() if "cu128" in line]
+    assert len(cuda) == 2 and all("cp312-cp312-win_amd64.whl" in line for line in cuda)
+
+    def run(arguments: list[str], *, check: bool) -> None:
+        assert check and arguments[:2] == ["uv", "pip"]
+        assert arguments[arguments.index("--python-version") + 1] == "3.12"
+        assert arguments[arguments.index("--python-platform") + 1] == "windows"
+        assert "--no-deps" in arguments and "--exclude-newer" in arguments
+        calls.append(arguments[2])
+        if arguments[2] == "compile":
+            assert "--generate-hashes" in arguments
+            assert Path(arguments[3]) == output / "requirements.in"
+            proposal = Path(arguments[3]).read_text()
+            assert all(wheel in proposal for wheel in cuda)
+            assert ("filelock>=4.3.0" if len(calls) == 1 else "filelock==4.3.0") in proposal
+            lock = Path(arguments[arguments.index("--output-file") + 1])
+            assert lock == output / "requirements.lock"
+            lock.write_bytes((profile / "requirements.lock").read_bytes())
+            return
+        assert arguments[2] == "install"
+        assert "--dry-run" in arguments and "--require-hashes" in arguments
+        assert (
+            Path(arguments[arguments.index("--requirements") + 1]) == output / "requirements.lock"
+        )
+        target = Path(arguments[arguments.index("--target") + 1])
+        assert target.is_dir() and not list(target.iterdir())
+        if not compatible:
+            raise subprocess.CalledProcessError(1, arguments)
+
+    monkeypatch.setattr(weekly, "subprocess", SimpleNamespace(run=run))
+    if compatible:
+        weekly.main()
+        assert (output / "lock.diff").is_file()
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            weekly.main()
+        assert not (output / "lock.diff").exists()
+    assert calls == ["compile", "compile", "install"]

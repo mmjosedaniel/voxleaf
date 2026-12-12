@@ -357,10 +357,7 @@ def test_v9_local_receipt_binds_frozen_sources_lock_and_parts(
     assert receipt["parts"][0]["filename"] == layout.archive + ".part-001"
     args = ["check-local", "--package-version", "9", "--output-root", str(tmp_path)]
     assert cli.main(args) == 0
-    assert (
-        capsys.readouterr().out.strip()
-        == "chatterbox-optional-v9-local:current-unpublished-unadmitted"
-    )
+    assert capsys.readouterr().out.strip() == "chatterbox-optional-v9-local:current"
     receipt["distribution"]["admitted"] = True
     path.write_bytes(cli.render_manifest(receipt))
     with pytest.raises(ReleaseChatterboxError, match="runtime-invalid"):
@@ -372,18 +369,14 @@ def test_v9_local_receipt_binds_frozen_sources_lock_and_parts(
         cli.main(args)
 
 
-@pytest.mark.parametrize(
-    "command", ["check-acquisition", "write-acquisition", "reconcile-evidence"]
-)
-def test_v9_has_no_acquisition_dispatch(
-    command: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("command", ["write-acquisition", "reconcile-evidence"])
+def test_v9_rejects_missing_publication_or_historical_reconciliation(
+    command: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for name in ("load_acquisition_manifest", "reconcile_runtime_evidence"):
-        monkeypatch.setattr(cli, name, Mock(side_effect=AssertionError("historical dispatch")))
+    monkeypatch.setattr(cli, "reconcile_runtime_evidence", Mock(side_effect=AssertionError))
     with pytest.raises(SystemExit) as exc:
-        cli.main([command, "--package-version", "9", "--publication", "unused"])
+        cli.main([command, "--package-version", "9"])
     assert exc.value.code == 2
-    assert "version 9 is local-only and has no acquisition authority" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

@@ -1,9 +1,9 @@
-//! Explicit retained-v7 diagnostics through the production command and supervisor.
+//! Explicit published-v9 diagnostics through the production command and supervisor.
 use super::*;
 use sha2::{Digest, Sha256};
 use std::io::Read;
 
-const MANIFEST_SHA256: &str = "48b392d82e9937e369170fd5c816b7a4ad766009f8816739441dddbd076c5d8a";
+const MANIFEST_SHA256: &str = "dc3a35119b505b44e1ec640d9b2ae099b35cb1211b7760f247f6870dced51e76";
 
 fn hash_file(path: &Path) -> String {
     let mut file = fs::File::open(path).unwrap();
@@ -21,11 +21,11 @@ fn hash_file(path: &Path) -> String {
 
 fn package() -> PathBuf {
     let root = PathBuf::from(
-        std::env::var_os("VOXLEAF_V7_RUNTIME").expect("verified retained v7 root required"),
+        std::env::var_os("VOXLEAF_V9_RUNTIME").expect("verified published v9 root required"),
     );
     let root = root.canonicalize().unwrap();
     assert_eq!(
-        hash_file(&root.join("runtime-manifest-v7.json")),
+        hash_file(&root.join("runtime-manifest-v9.json")),
         MANIFEST_SHA256
     );
     root
@@ -33,7 +33,7 @@ fn package() -> PathBuf {
 
 fn verify_runtime(root: &Path) {
     let manifest: Value =
-        serde_json::from_slice(&fs::read(root.join("runtime-manifest-v7.json")).unwrap()).unwrap();
+        serde_json::from_slice(&fs::read(root.join("runtime-manifest-v9.json")).unwrap()).unwrap();
     let files = manifest["files"].as_array().unwrap();
     for entry in files {
         let path = root.join(entry["path"].as_str().unwrap());
@@ -43,12 +43,12 @@ fn verify_runtime(root: &Path) {
         );
         assert_eq!(hash_file(&path), entry["sha256"].as_str().unwrap());
     }
-    eprintln!("native-v7: verified {} manifest-owned files", files.len());
+    eprintln!("native-v9: verified {} manifest-owned files", files.len());
 }
 
 fn scratch(label: &str) -> PathBuf {
     let base = PathBuf::from(
-        std::env::var_os("VOXLEAF_V7_SCRATCH").expect("short disposable scratch root required"),
+        std::env::var_os("VOXLEAF_V9_SCRATCH").expect("short disposable scratch root required"),
     );
     assert!(base.is_absolute());
     let root = base.join(format!("{label}-{}", std::process::id()));
@@ -72,9 +72,9 @@ fn runtime(root: &Path, models: &Path, cache: &Path, language: &'static str) -> 
 }
 
 #[test]
-#[ignore = "explicit verified retained v7; cold private loader and controlled negatives, no models"]
+#[ignore = "explicit verified published v9; cold private loader and controlled negatives, no models"]
 #[allow(clippy::assertions_on_constants)]
-fn packaged_v7_private_loader() {
+fn packaged_v9_private_loader() {
     assert!(cfg!(feature = "release-locked-runtime"));
     let root = package();
     verify_runtime(&root);
@@ -102,7 +102,7 @@ fn packaged_v7_private_loader() {
             "Lib/site-packages/sklearn/.libs/msvcp140.dll"
         ])
     );
-    eprintln!("native-v7-loader: {report}");
+    eprintln!("native-v9-loader: {report}");
     for invalid in [false, true] {
         let site = scratch.join(if invalid { "invalid" } else { "missing" });
         fs::create_dir_all(site.join("sklearn/.libs")).unwrap();
@@ -234,13 +234,13 @@ fn vf0114_packaged_v8_distinguishes_torch_cuda_loss_during_owned_prepare() {
 }
 
 #[test]
-#[ignore = "explicit retained v7 and exact models; sequential real supervised ES/EN, no downloads"]
+#[ignore = "explicit published v9 and exact models; sequential real supervised ES/EN, no downloads"]
 #[allow(clippy::assertions_on_constants)]
-fn packaged_v7_supervised_bilingual() {
+fn packaged_v9_supervised_bilingual() {
     assert!(cfg!(feature = "release-locked-runtime"));
     let root = package();
     let models = PathBuf::from(
-        std::env::var_os("VOXLEAF_V7_MODELS").expect("six verified existing model files required"),
+        std::env::var_os("VOXLEAF_V9_MODELS").expect("six verified existing model files required"),
     )
     .canonicalize()
     .unwrap();
@@ -334,7 +334,7 @@ fn packaged_v7_supervised_bilingual() {
             "effective activation dtype must be observed"
         );
         let receipt = json!({"language":language,"pcmBytes":pcm_bytes,"cancelMs":cancel_ms,"elapsedMs":started.elapsed().as_millis(),"loadMs":prepared.load_elapsed.as_millis(),"warmMs":prepared.warm_elapsed.as_millis(),"observation":observation});
-        eprintln!("native-v7-supervisor: {receipt}");
+        eprintln!("native-v9-supervisor: {receipt}");
         receipts.push(receipt);
         previous_id = Some(id);
     }

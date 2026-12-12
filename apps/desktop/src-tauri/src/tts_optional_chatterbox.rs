@@ -32,11 +32,11 @@ use download_diagnostic::{
 use download_transfer::{TransferAbort, TransferResponse};
 
 pub(crate) const PROFILE_ID: &str = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
-const PACKAGE_ID: &str = "voxleaf-chatterbox-v7";
-const PACKAGE_VERSION: &str = "7";
-const RUNTIME_MANIFEST_NAME: &str = "runtime-manifest-v7.json";
+const PACKAGE_ID: &str = "voxleaf-chatterbox-v9";
+const PACKAGE_VERSION: &str = "9";
+const RUNTIME_MANIFEST_NAME: &str = "runtime-manifest-v9.json";
 // Derive the repository from a complete published asset URL.
-const FIRST_RUNTIME_PART_URL: &str = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v7/voxleaf-chatterbox-runtime-v7.zip.part-001";
+const FIRST_RUNTIME_PART_URL: &str = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-001";
 const RELEASE_ASSET_PATH: &str = "/releases/download/";
 // Published v2 correction identities are historical authority. Current shared
 // schema generation must not change which retained v2 package can be removed.
@@ -59,9 +59,11 @@ const CHATTERBOX_SOURCE: &str =
 const MODEL_CARD_SOURCE: &str =
     "https://huggingface.co/ResembleAI/chatterbox/tree/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18";
 const PERTH_SOURCE: &str =
+    "https://github.com/resemble-ai/Perth/tree/ce86c49d029f42272c1902eccb675556b9ed2330";
+const LEGACY_PERTH_SOURCE: &str =
     "https://github.com/resemble-ai/perth/tree/ce86c2b567491eef3108ed3c137bd7bf1ddda52e";
 const MANIFEST_BYTES: &[u8] = include_bytes!(
-    "../../../../services/tts/release/optional/chatterbox/optional-package-manifest-v7.json"
+    "../../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json"
 );
 const COPY_BUFFER_BYTES: usize = 1024 * 1024;
 const MODEL_DOWNLOAD_BYTES: u64 = 3_208_951_924;
@@ -468,6 +470,25 @@ fn validate_manifest_version(
     let requirements = &manifest.requirements;
     let runtime = &manifest.runtime;
     let limits = &manifest.limits;
+    let (perth, lock_path, lock_hash) = match version {
+        "2" => (
+            LEGACY_PERTH_SOURCE,
+            "services/tts/release/profiles/chatterbox/requirements.lock",
+            "a0dedaff6d4a0548d59dc5b1a7d0c1940f9f9bb4afeb556deba90eee481a393a",
+        ),
+        // This authority is only a source for the isolated v8 candidate.
+        "7" => (
+            LEGACY_PERTH_SOURCE,
+            "services/tts/release/profiles/chatterbox-v7/requirements.lock",
+            "f9f3f707ae6ccb5d4a93919fad4265be70ed69dc2d93064f2384ba4f78565aed",
+        ),
+        PACKAGE_VERSION => (
+            PERTH_SOURCE,
+            "services/tts/release/profiles/chatterbox-v9/requirements.lock",
+            "9e8384b06fe11075d463e5bd8058478648634cb66fff38111caebe40452843b1",
+        ),
+        _ => return Err(OptionalProfileError::Invalid),
+    };
     if manifest.schema_version != 2
         || !matches!(manifest.availability.as_str(), "withheld" | "downloadable")
         || identity.profile_id != PROFILE_ID
@@ -499,18 +520,13 @@ fn validate_manifest_version(
         || requirements.recommended_total_dedicated_vram_mi_b != 7_680
         || manifest.provenance.chatterbox_source != CHATTERBOX_SOURCE
         || manifest.provenance.model_card != MODEL_CARD_SOURCE
-        || manifest.provenance.perth_source != PERTH_SOURCE
+        || manifest.provenance.perth_source != perth
         || !validate_sha256(&runtime.adapter_sha256)
         || !validate_sha256(&runtime.service_sha256)
         || runtime.torch_version != "2.9.1+cu128"
         || runtime.release_tag != format!("chatterbox-runtime-v{version}")
-        || runtime.dependency_lock.path
-            != if version == "2" {
-                "services/tts/release/profiles/chatterbox/requirements.lock"
-            } else {
-                "services/tts/release/profiles/chatterbox-v7/requirements.lock"
-            }
-        || !validate_sha256(&runtime.dependency_lock.sha256)
+        || runtime.dependency_lock.path != lock_path
+        || runtime.dependency_lock.sha256 != lock_hash
         || limits.maximum_concurrency != 1
         || limits.maximum_redirects != 2
         || limits.maximum_runtime_part_bytes != 1_900_000_000
@@ -522,7 +538,7 @@ fn validate_manifest_version(
         || limits.maximum_staging_bytes != 15_000_000_000
         || limits.maximum_user_disclosed_free_bytes != 20_000_000_000
         || !match (version, &manifest.runtime_correction) {
-            ("7", None) => true,
+            ("7" | PACKAGE_VERSION, None) => true,
             ("2", Some(correction)) => validate_runtime_correction(correction),
             _ => false,
         }
@@ -764,6 +780,10 @@ fn retained_v6_package_root(root: &Path) -> PathBuf {
     profile_root(root).join("6")
 }
 
+fn retained_v7_package_root(root: &Path) -> PathBuf {
+    profile_root(root).join("7")
+}
+
 fn promotion_backup_root(root: &Path) -> PathBuf {
     profile_root(root).join(".previous")
 }
@@ -788,6 +808,7 @@ fn owned_path_present(path: &Path) -> bool {
 fn retained_package_exists(root: &Path) -> bool {
     owned_path_present(&promotion_backup_root(root))
         || owned_path_present(&profile_root(root).join("cache"))
+        || owned_path_present(&retained_v7_package_root(root))
         || owned_path_present(&retained_v6_package_root(root))
         || owned_path_present(&retained_v5_package_root(root))
         || owned_path_present(&retained_v3_package_root(root))
@@ -1151,9 +1172,8 @@ fn verification_hash(
     }
 }
 
-// Largest exact manifest across current v7 and cleanup-only v2 (including
-// pre-correction), v3, v5 and v6 authorities. See the RCF execution ledger.
-const MAXIMUM_RUNTIME_MANIFEST_BYTES: u64 = 2_662_009;
+// Exact length of the published v9 runtime manifest, including its final newline.
+const MAXIMUM_RUNTIME_MANIFEST_BYTES: u64 = 2_671_690;
 
 fn read_runtime_manifest(
     path: &Path,
@@ -1194,12 +1214,8 @@ fn verify_runtime_cancellable(
         .ok_or(OptionalProfileError::VerificationFailed)?;
     let manifest_path = root.join(&manifest_name);
     let manifest_bytes = if installed_contract(manifest_authority).0 == TtsChildProtocol::V2 {
-        // V8 carries extra versioned service modules in a local candidate.
-        read_bounded_runtime_manifest(
-            &manifest_path,
-            cancellation,
-            MAXIMUM_RUNTIME_MANIFEST_BYTES + 4096,
-        )?
+        // Preserve the local v8 bound independently of the published package.
+        read_bounded_runtime_manifest(&manifest_path, cancellation, 2_662_009 + 4096)?
     } else {
         read_runtime_manifest(&manifest_path, cancellation)?
     };
@@ -1510,10 +1526,14 @@ fn extract_archive(
 }
 
 fn manifest_for_discovery() -> Result<OptionalPackageManifest, OptionalProfileError> {
-    let manifest = exact_manifest()?;
     #[cfg(feature = "local-chatterbox-v8-candidate")]
-    let manifest = exact_local_successor::local_authority(manifest)?;
-    Ok(manifest)
+    {
+        exact_local_successor::local_authority()
+    }
+    #[cfg(not(feature = "local-chatterbox-v8-candidate"))]
+    {
+        exact_manifest()
+    }
 }
 
 fn verify_discovered_runtime(
@@ -2645,6 +2665,7 @@ impl OptionalChatterboxManager {
             let candidates = [
                 package_root(root),
                 backup.clone(),
+                retained_v7_package_root(root),
                 retained_v6_package_root(root),
                 retained_v5_package_root(root),
                 retained_v3_package_root(root),

@@ -6,7 +6,10 @@ each plan's progress and validation results current.
 
 ## Current plans
 
-- [Prepare the production dependency correction for PR 353](pr-353-production-dependencies.md)
+There are no active implementation plans.
+
+The [production dependency correction](../completed/pr-353-production-dependencies.md)
+has a relocation notice here to preserve earlier evidence links.
 
 The retained deep-chat relocation notice supports links from historical
 receipts. Its canonical record is archived. [Completed deep chat audit](../completed/deep-chat-audit-minimal-corrections.md)

@@ -318,8 +318,8 @@ try {
   $authority = [ordered]@{
     releaseConfigSha256 = Get-LockedReleaseHash $releaseConfig
     piperRuntimeManifestSha256 = Get-LockedReleaseHash (Join-Path $coreDirectory "runtime-manifest-v1.json")
-    optionalChatterboxManifestSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "optional-package-manifest-v7.json")
-    optionalChatterboxRuntimeEvidenceSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "runtime-package-evidence-v7.json")
+    optionalChatterboxManifestSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "optional-package-manifest-v9.json")
+    optionalChatterboxRuntimeEvidenceSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "runtime-package-evidence-v9.json")
   }
   $bundledPiperManifestHash = Get-LockedReleaseHash (Join-Path $coreDirectory "dist\voxleaf-piper-core-v1\runtime-manifest-v1.json")
   if ($bundledPiperManifestHash -cne $authority.piperRuntimeManifestSha256) {

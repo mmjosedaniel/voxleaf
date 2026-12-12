@@ -29,8 +29,9 @@ the filtered Piper runtime and explicitly assembled Chatterbox runtime.
 | `src/voxleaf_tts/packaging/chatterbox_authority.py` | Versioned source manifests and historical v2/v3 acquisition/publication/evidence validation and writers |
 | `src/voxleaf_tts/packaging/chatterbox_security_authority.py` | Historical v5 publication readback, acquisition authority and runtime evidence validation/writing |
 | `src/voxleaf_tts/packaging/chatterbox_v6_authority.py` | Additive exact v6 publication readback and acquisition/runtime authority |
-| `src/voxleaf_tts/packaging/chatterbox_v7_authority.py` | Exact msgpack-corrected V7 publication readback and current acquisition/runtime authority |
-| `src/voxleaf_tts/packaging/chatterbox_sources.py` | Closed raw-Git v2/v3 source provenance, including v5/v6/v7 reuse of frozen v3 modules; separate ten-module local v4 closure |
+| `src/voxleaf_tts/packaging/chatterbox_v7_authority.py` | Exact msgpack-corrected V7 publication readback and historical acquisition/runtime authority |
+| `src/voxleaf_tts/packaging/chatterbox_v9_authority.py` | Current filelock-corrected v9 publication readback, acquisition manifest and runtime evidence |
+| `src/voxleaf_tts/packaging/chatterbox_sources.py` | Closed raw-Git v2/v3 source provenance, including v5/v6/v7 reuse of frozen v3 modules; v9 pins the C05 registry separately. Local v4 closes over ten modules |
 | `benchmarks/harness.py` | Adapter/clock/memory/observation ownership, request/chunk validation, cancellation and the four historical protocol runners |
 | `benchmarks/harness_corpus.py` | Legacy and bilingual corpus loading, admission and ordered projection |
 | `benchmarks/harness_errors.py` | One shared harness failure type and raising helper |
@@ -67,11 +68,11 @@ these commits in local full history. They do not fetch automatically or fall
 back to current source. Packaged inference does not require Git. V2's original
 archive and later generated-module correction remain separate authorities.
 
-The [local v9 candidate](dependencies.md#local-chatterbox-v9-preparation)
+The [published v9 runtime](dependencies.md#local-chatterbox-v9-preparation)
 preserves eight of those v3 modules and the protocol v1 entry point. It
 uses a separate lock and the [corrected generated schema](#pending-runtime-maintenance).
-It has no acquisition authority. The local v8 provider-loss service stays
-independent.
+Its acquisition checks require the exact frozen inputs in Git history.
+The local v8 provider-loss service stays on its own receipt and the v7 lock.
 
 Local v4 uses ten current modules, the unchanged v3 hashed dependency lock and
 model revision, the safe loader and exact licence closure. Its environment,
@@ -79,9 +80,9 @@ staging, runtime, archive and parts live under isolated `dist/v4`. Neither v4
 nor maintainer helpers enter historical runtime lists. The local receipt binds
 actual source, recipe, runtime, archive and part bytes and marks the result
 unpublished and unadmitted. Current native acquisition and installed runtime
-discovery select v7 at `cb/7` under
-[ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md).
-Retained v2/v3/v5/v6 installations are cleanup-only; they are not execution fallbacks.
+discovery select v9 at `cb/9` under
+[ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+Retained v2/v3/v5/v6/v7 installations are cleanup-only.
 Do not infer identical rollback behavior across builders.
 
 Both maintainer builders prepare their complete candidate before promotion.
@@ -141,14 +142,15 @@ pnpm.cmd package:chatterbox-optional:v5:check-source
 pnpm.cmd package:chatterbox-optional:v5:check-acquisition
 pnpm.cmd package:chatterbox-optional:v7:check-source
 pnpm.cmd package:chatterbox-optional:v7:check-acquisition
+pnpm.cmd package:chatterbox-optional:v9:check-source
+pnpm.cmd package:chatterbox-optional:v9:check-acquisition
 pnpm.cmd check:portable
 pnpm.cmd check
 ```
 
 These are current development and authority checks. For intentional runtime
-assembly, use the explicit v7 maintainer workflow in
-[dependency guidance](dependencies.md#m011-release-dependency-boundary).
-V5, v6 and v7 always synchronize their respective hashed locks and reject `--no-sync`.
+assembly, use the [v9 workflow](dependencies.md#local-chatterbox-v9-preparation).
+V5, v6, v7 and v9 require hashed synchronization and reject `--no-sync`.
 
 ### Historical v2/v3 checks and local v4 campaign tooling
 
@@ -160,7 +162,7 @@ parsed target, not successful validation or current product admission. Existing
 stdout messages, build JSON and exit behavior are preserved.
 
 The unversioned aliases intentionally select v2; explicit v3 aliases retain
-that historical authority. Neither selects the v7 integration. The v4
+that historical authority. Neither selects the v9 integration. The v4
 builder and adapter-layout runner belong to the completed
 [adapter-layout campaign](../plans/completed/tts-adapter-layout.md):
 
@@ -245,11 +247,12 @@ application-produced ASCII identifiers remain compatible.
 See [ADR-0006](../architecture/decisions/ADR-0006-json-schema-contract-authority.md)
 and the [original C05 handoff](../plans/completed/epub-budget-cancellation-and-reflow-follow-up.md#scope-and-non-goals).
 
-Only the local v9 build sources `generated/protocol_schemas.py` from
+The published v9 build sources `generated/protocol_schemas.py` from
 `426ec7df2aa5d67d0aacfd2654035547985cdccd`. The resolver checks the raw
 blob length and SHA-256 and fails before synchronization if that exact input
 is unavailable. The primitive identifier is the sole change reachable from
 the v1 control schema. The same registry also carries a host-profile field
 outside that reference graph. Run the [packaged decoder check](testing.md#local-chatterbox-v9-validation)
-on the assembled interpreter. Any distributable successor still needs the
-correction, actual packaged vector results and its normal release acceptance.
+on the assembled interpreter. The [v9 distribution probes](../plans/evidence/pr-353-production-dependencies/distribution.md)
+cover both identifier positions and the next valid request. Preserve these
+checks on future successors.

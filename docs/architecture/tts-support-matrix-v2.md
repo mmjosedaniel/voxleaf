@@ -8,11 +8,11 @@ v7 ES/EN arms observed FP32 T3/S3Gen/voice-encoder parameters and FP32 T3 forwar
 inputs, with CUDA autocast disabled. No cast or numerical change was introduced;
 see the [correction ledger](../plans/evidence/validated-chat-findings-corrections.md).
 
-V7 is the current msgpack-corrected runtime under
-[ADR-0064](decisions/ADR-0064-admit-msgpack-chatterbox-v7.md). Its
-[refresh plan](../plans/completed/chatterbox-msgpack-security-refresh.md) records
-publication, local admission/runtime validation and CI. Historical V6 full live
-downloads failed twice; no transport fix or complete V7 live-delivery pass is claimed.
+V9 is the current filelock-corrected runtime under
+[ADR-0079](decisions/ADR-0079-chatterbox-v9-distribution.md). Its
+[admission record](../plans/evidence/pr-353-production-dependencies/admission.md)
+distinguishes package checks from hardware claims. Two historical v6 downloads
+timed out. Complete v9 live delivery is unverified.
 
 ## Status
 
@@ -48,11 +48,11 @@ their scores and performance do not validate the refreshed executable bytes.
 
 Likewise, `chatterbox-multilingual-v3-cuda-bf16-default-v4` remains the stable
 Chatterbox profile ID. Its `v3` model and `v4` profile labels do not select a
-runtime package. The accepted integration admits **voxleaf-chatterbox-v7** under
-[ADR-0064](decisions/ADR-0064-admit-msgpack-chatterbox-v7.md), using the
-[v7 acquisition manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v7.json).
-Package v4 remains a separate unpublished/unadmitted local candidate, and
-installed package v2/v3/v5/v6 data is cleanup-only. These executable updates do not
+runtime package. The accepted integration admits **voxleaf-chatterbox-v9** under
+[ADR-0079](decisions/ADR-0079-chatterbox-v9-distribution.md), using the
+[v9 acquisition manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json).
+V4 and v8 are local candidates.
+Installed package v2/v3/v5/v6/v7 data is cleanup-only. These executable updates do not
 change the support decisions or host gates below.
 
 | Profile / current engine                                                                | Language            | Current state                                | Next boundary                                                                                                                                                                                                                                                                                                                                                                                                                                      |

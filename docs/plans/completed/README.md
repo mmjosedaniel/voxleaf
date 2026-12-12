@@ -1,5 +1,7 @@
 # Completed plans
 
+- [Production dependency correction for PR 353](pr-353-production-dependencies.md) records the Rust refresh, Chatterbox runtime v9 distribution, native admission and production audit.
+
 - [Contributor workflow and Astra 6.3](agent-workflow-astra-63.md) covers role routing, regression controls and independent acceptance.
 
 - [CI reliability, dependency updates and build efficiency](ci-reliability-and-dependency-updates.md) closes VF-0174 through VF-0185 and records the four required checks, dependency proposal results and measured runner times.

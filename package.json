@@ -28,7 +28,7 @@
     "build:desktop:chatterbox-v8-candidate": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows-release.ps1 -LocalChatterboxCandidate",
     "test:chatterbox:v8:local-prepare": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_service_supervisor::tests::packaged_chatterbox::vf0114_packaged_v8_distinguishes_torch_cuda_loss_during_owned_prepare -- --exact --ignored --nocapture --test-threads=1",
     "audit:chatterbox:v9": "uvx --python 3.12 --from pip-audit==2.10.1 pip-audit -r services/tts/release/profiles/chatterbox-v9/requirements.lock --no-deps --disable-pip --format json",
-    "test:chatterbox:v9:preparation": "uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_v9_preparation.py services/tts/tests/test_chatterbox_v8_preparation.py services/tts/tests/test_chatterbox_v7_preparation.py services/tts/tests/test_release_chatterbox_cli.py services/tts/tests/test_release_chatterbox.py",
+    "test:chatterbox:v9:preparation": "uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_v9_preparation.py services/tts/tests/test_chatterbox_v9_authority.py services/tts/tests/test_chatterbox_v8_preparation.py services/tts/tests/test_chatterbox_v7_preparation.py services/tts/tests/test_release_chatterbox_cli.py services/tts/tests/test_release_chatterbox.py",
     "test:chatterbox:v9:security": "python -I -B scripts/test-chatterbox-v6-security.py --v9",
     "test:chatterbox:v9:identifiers": "python -I -B scripts/test-chatterbox-v9-identifiers.py",
     "audit:chatterbox:v7": "uvx --python 3.12 --from pip-audit==2.10.1 pip-audit -r services/tts/release/profiles/chatterbox-v7/requirements.lock --no-deps --disable-pip --format json",
@@ -158,9 +158,12 @@
     "package:chatterbox-optional:v3:write-acquisition": "uv run --directory services/tts --locked python -m voxleaf_tts.release_chatterbox write-acquisition --package-version 3",
     "package:chatterbox-optional:v7:write-acquisition": "uv run --directory services/tts --locked python -m voxleaf_tts.release_chatterbox write-acquisition --package-version 7",
     "package:chatterbox-optional:v7:check-acquisition": "uv run --directory services/tts --locked python -m voxleaf_tts.release_chatterbox check-acquisition --package-version 7",
-    "test:chatterbox:v7:local-admission": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_optional_chatterbox::tests::exact_local::optional_v7_exact_local_admission_replay -- --exact --ignored --nocapture --test-threads=1",
-    "test:chatterbox:v7:native-loader": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_service_supervisor::tests::packaged_chatterbox::packaged_v7_private_loader -- --exact --ignored --nocapture --test-threads=1",
-    "test:chatterbox:v7:native-startup": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_service_supervisor::tests::packaged_chatterbox::packaged_v7_supervised_bilingual -- --exact --ignored --nocapture --test-threads=1"
+    "package:chatterbox-optional:v9:write-acquisition": "uv run --directory services/tts --locked python -m voxleaf_tts.release_chatterbox write-acquisition --package-version 9",
+    "package:chatterbox-optional:v9:check-acquisition": "uv run --directory services/tts --locked python -m voxleaf_tts.release_chatterbox check-acquisition --package-version 9",
+    "test:chatterbox:v9:local-admission": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_optional_chatterbox::tests::exact_local::optional_v9_exact_local_admission_replay -- --exact --ignored --nocapture --test-threads=1",
+    "test:chatterbox:v9:local-acquisition": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_optional_chatterbox::tests::exact_local::optional_v9_exact_local_acquisition_replay -- --exact --ignored --nocapture --test-threads=1",
+    "test:chatterbox:v9:native-loader": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_service_supervisor::tests::packaged_chatterbox::packaged_v9_private_loader -- --exact --ignored --nocapture --test-threads=1",
+    "test:chatterbox:v9:native-startup": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime tts_service_supervisor::tests::packaged_chatterbox::packaged_v9_supervised_bilingual -- --exact --ignored --nocapture --test-threads=1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

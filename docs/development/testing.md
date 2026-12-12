@@ -1,12 +1,12 @@
 # Testing strategy
 
 - Use the [foundation checks](#deterministic-foundation-checks) for ordinary Windows and portable validation and the [focused commands](#focused-test-commands) for a narrower change.
-- Use [current Chatterbox v7 validation](#current-chatterbox-v7-validation) for optional-runtime checks and [M011 packaging validation](#m011-packaging-and-release-validation) for release artifact checks and historical evidence.
+- Use [current Chatterbox v9 validation](#local-chatterbox-v9-validation) for optional-runtime checks and [M011 packaging validation](#m011-packaging-and-release-validation) for release artifact checks and historical evidence.
 - Use the [findings workflow](#findings-based-regression-coverage) and [retention guidance](#validation-artifact-retention) when recording evidence.
 
 ## Chatterbox protocol-v2 candidate on Windows
 
-The ordinary Windows release uses v7. The separate local candidate validates VF-0114 against a hash-bound v8 worker and the same six official model files. Use normal local PowerShell. `pnpm.cmd package:chatterbox-optional:v8:check-source` checks the source manifest. `pnpm.cmd package:chatterbox-optional:v8 --output-root <private-output-root>` builds the runtime and its three parts. `pnpm.cmd package:chatterbox-optional:v8:check-local --output-root <private-output-root>` verifies the prepared artifact.
+The ordinary Windows release uses v9. The separate local candidate validates VF-0114 against a hash-bound v8 worker and the same six official model files. Use normal local PowerShell. `pnpm.cmd package:chatterbox-optional:v8:check-source` checks the source manifest. `pnpm.cmd package:chatterbox-optional:v8 --output-root <private-output-root>` builds the runtime and its three parts. `pnpm.cmd package:chatterbox-optional:v8:check-local --output-root <private-output-root>` verifies the prepared artifact.
 
 Use `pnpm.cmd build:desktop:chatterbox-v8-candidate` for the corresponding no-bundle desktop build. Its separate application identifier is `com.voxleaf.chatterboxcandidate`. Candidate discovery verifies its own `tts/cb/8` runtime tree against the compiled receipt and model authority before enabling Prepare. Record the build receipt, executable identity and actual installed-tree and UI observations separately. The [protocol decision](../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md) describes which failure and recovery controls distinguish Torch-only loss.
 
@@ -175,19 +175,19 @@ The [VCA plan](../plans/completed/verified-chat-audit-corrections.md) maps `VCA`
 
 Use the [execution ledger](../plans/evidence/validated-chat-findings-corrections.md)
 for current versus reused results. New opt-in native gates are
-`pnpm.cmd test:chatterbox:v7:native-loader` (cold private DLL/Torch import plus
-missing/invalid controls) and `pnpm.cmd test:chatterbox:v7:native-startup`
+`pnpm.cmd test:chatterbox:v9:native-loader` (cold private DLL/Torch import plus
+missing/invalid controls) and `pnpm.cmd test:chatterbox:v9:native-startup`
 (sequential supervised ES/EN, dtype observation, health, cancellation/restart,
-network denial and integrity). Both require the existing verified v7 root via
-`VOXLEAF_V7_RUNTIME` and short disposable `VOXLEAF_V7_SCRATCH`; inference also
-requires the six verified models at `VOXLEAF_V7_MODELS`. They never download.
+network denial and integrity). Both require the existing verified v9 root via
+`VOXLEAF_V9_RUNTIME` and short disposable `VOXLEAF_V9_SCRATCH`. Inference also
+requires the six verified models at `VOXLEAF_V9_MODELS`. They never download.
 The F08 opt-in Cargo case requires `VOXLEAF_NATIVE_MODEL_FREE_BINARY` for the
 ordinary fake-child CLI. Browser label `CHAT-AUDIT` selects the mounted reader,
 failure/recovery and real bundled-worklet FIFO cases in one invocation.
 
 ## Narration and Chatterbox correctness regressions
 
-Model-free tests for the mutable Chatterbox adapter accept bounded nonempty mono `(N,)` or `(1,N)` and reject other shapes before CPU transfer or flattening. Installed v7 uses frozen blobs.
+Model-free tests for the mutable Chatterbox adapter accept bounded nonempty mono `(N,)` or `(1,N)` and reject other shapes before CPU transfer or flattening. Installed v9 uses frozen blobs.
 
 The [NCC plan](../plans/completed/narration-chatterbox-correctness.md) routes the `NCC`/`ncc_` controls and foundation check. Its browser case delays real completion at `1.00x` and `0.75x` with synthetic IPC/PCM. Native storage uses injected destination-volume probes, and package promotion uses test-owned filesystem moves. Preserve an orphaned `.previous` as recovery input. These tests do not establish live v6 delivery, inference quality or installer acceptance.
 
@@ -388,7 +388,7 @@ checkpoint, so a depth-one checkout cannot supply the required evidence.
 
 All three jobs install from committed lockfiles. They do not use repository secrets, model weights, GPU hardware, books, generated audio, network services, or performance benchmarks. Network access is limited to explicit tool/dependency acquisition and the signed WebView2/EdgeDriver setup; test execution itself uses no external service.
 
-### Current Chatterbox v7 validation
+### Historical Chatterbox v7 validation
 
 Use `pnpm.cmd package:chatterbox-optional:v7:check-source` and
 `pnpm.cmd package:chatterbox-optional:v7:check-acquisition` to check tracked
@@ -405,7 +405,7 @@ publication readback, follow the
 `test:chatterbox:v7:security` with the candidate's embedded Python on PATH;
 it checks bounded malformed-map/error handling and four legitimate controls.
 This probe does not cover every upstream vulnerability variant or establish
-EPUB reachability. The current v7 probe set also uses the existing
+EPUB reachability. The historical v7 probe set also uses the existing
 `test:chatterbox:dependency-security`, `test:chatterbox:runtime-security` and
 `test:chatterbox:v6:security --temporary-root <existing-isolated-root>`
 against the assembled v7 interpreter. For offline ES and EN runtime smoke,
@@ -415,19 +415,8 @@ the CLI defaults to v5. Use the
 including hash-verified existing models and an isolated Numba cache. Preserve
 baseline failures and candidate evidence separately.
 
-`pnpm.cmd test:chatterbox:v7:local-admission` is an explicitly ignored Windows
-host test. Set absolute `VOXLEAF_V7_PARTS` and `VOXLEAF_V7_MODELS` directories
-containing the exact three release parts and six models. Its fail-closed local
-download hook verifies every copied artifact; native `download_at` performs real
-reassembly, extraction, integrity and promotion into a fresh synthetic root.
-It checks rediscovery, integrity after preparation and explicit removal
-while preserving retained V6 until removal and unrelated sentinels throughout.
-It performs no inference and neither mutates the user's installation nor
-establishes complete HTTP delivery. The separate ignored
-`optional_v7_exact_local_acquisition_replay` test retains the combined admission
-and ES/EN synthesis/cancellation journey when that broader gate is required.
-For isolated private-loader or supervised runtime execution, see the
-[opt-in native v7 gates](#validated-chat-finding-corrections).
+The older replay commands apply to their recorded checkout. Use
+[the v9 commands](#local-chatterbox-v9-validation) for current native admission.
 
 The Windows removal tests also exercise actual intermediate junctions. Removal
 validates every managed path from its root through its leaf before deleting
@@ -452,6 +441,29 @@ For distribution, reject the older local-only recipe and a substituted
 repository or tag. Match the three upstream resources and their notices
 against [ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
 Exclude the six separate voice model files, user data and generated narration.
+
+Use `pnpm.cmd package:chatterbox-optional:v9:check-source` and
+`pnpm.cmd package:chatterbox-optional:v9:check-acquisition` for tracked
+authority. Verify the production graph with `pnpm.cmd inventory:release:check`
+and `pnpm.cmd audit:release`. Check v8 independently with
+`cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --features local-chatterbox-v8-candidate vf0114_local_candidate`.
+
+For native Windows replay, set absolute `VOXLEAF_V9_PARTS` and
+`VOXLEAF_V9_MODELS` directories containing the three exact parts and
+six verified models. Use `pnpm.cmd test:chatterbox:v9:local-admission`
+for the admission-only path. Use `pnpm.cmd test:chatterbox:v9:local-acquisition`
+for the combined journey with ES/EN synthesis and cancellation. The hook
+supplies local copies to the native verifier. Check reassembly, extraction,
+promotion, rediscovery and explicit removal with retained v7 and unrelated
+data. Both use synthetic roots. Full HTTP delivery, listening quality and
+installer acceptance remain separate. See also the
+[opt-in native gates](#validated-chat-finding-corrections).
+
+For a separately authorized Windows bounded download probe, pass
+`--receipt` with a fresh absolute file path in an existing ignored evidence
+directory. Its default currently overlaps the full journey record
+([VF-0186](findings/registry.md#vf-0186)). The local replays above do not
+invoke this probe.
 
 Use the assembled v9 interpreter and
 [isolated offline probe environment](dependencies.md#shared-chatterbox-runtime-probes)
@@ -1626,8 +1638,8 @@ GO only after both live gates pass. Signed public publication remains pending
 external authorization.
 The milestone results below retain their original artifact identities. See the
 [support matrix](../architecture/tts-support-matrix-v2.md#profile-identity-and-executable-versions)
-for current Piper versions and Chatterbox v7 admission and
-[v7 validation](#current-chatterbox-v7-validation) for the current commands.
+for current Piper versions and Chatterbox v9 admission and
+[v9 validation](#local-chatterbox-v9-validation) for the current commands.
 Representative compatible-host evidence supports
 the requirements-defined classes; signed public publication remains separate.
 Its completed
@@ -1672,7 +1684,7 @@ and acquisition manifests
 without networking, reading model bytes, creating a runtime, or enabling an
 end-user download. The build command is maintainer-only and writes ignored
 runtime/ZIP/part outputs; `--no-sync` is used only after the exact environment
-has already been synchronized. The current v7 builder requires lock
+has already been synchronized. The current v9 builder requires lock
 synchronization and rejects `--no-sync`. `test_release_chatterbox.py` and
 `tts_optional_chatterbox` native tests cover historical and current authority, mutable source
 rejection, safe model-load sites, deterministic splitting, closed redirects,
@@ -1681,7 +1693,7 @@ extraction, staging cleanup, runtime tampering/staleness, atomic promotion, and
 absence of profile mutation before explicit activation. Two outside-sandbox
 builds produced identical v2 hashes/sizes. An authorized maintainer published
 the exact resulting parts under `chatterbox-runtime-v2` at that checkpoint.
-Current ordinary acquisition selects v7 behind both live gates. That
+Current ordinary acquisition selects v9 behind both live gates. That
 reproducibility result applies to the original v2 artifacts.
 
 Milestone 5 adds these Windows-only commands:

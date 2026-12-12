@@ -12,18 +12,19 @@ compatibility gate. Trusted public signing requires external authorization.
 Qwen remains development-only, with production work deferred.
 [ADR-0051](architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md)
 
-The core package uses Piper **1.8.0 / ONNX Runtime 1.31.0**. Native optional
-admission targets the published **v7** package with Chatterbox **0.1.7**, frozen
-v3 service modules and msgpack 1.2.3. The support matrix distinguishes package
-and engine versions from stable profile names. V2/v3/v5/v6 are cleanup-only
-for the installed app, while local v4 remains unpublished and unadmitted.
-Two full v6 live transfers failed. Complete v7 live HTTP delivery remains
-unverified. [Support matrix](architecture/tts-support-matrix-v2.md#profile-identity-and-executable-versions)
-· [V7 refresh evidence](plans/completed/chatterbox-msgpack-security-refresh.md)
+The core package uses Piper **1.8.0 / ONNX Runtime 1.31.0**. The desktop
+selects the published **v9** runtime for Chatterbox **0.1.7**, with filelock
+4.3.0 and the corrected protocol v1 identifier checks. The six voice models
+remain separate. See the [bundled vendor resources](architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets).
+Only v9 can run in an ordinary installation. V2/v3/v5/v6/v7 are cleanup-only.
+V4 and the protocol v2 candidate v8 remain local.
+[Support matrix](architecture/tts-support-matrix-v2.md#profile-identity-and-executable-versions)
+· [V9 delivery and admission](plans/evidence/pr-353-production-dependencies/admission.md)
 
-The installer in this checkout has a separate passing local lifecycle receipt.
-Its full ordinary Chatterbox acquisition is unverified, and trusted public
-publication remains pending. [Current Windows artifact assessment](development/release-security-and-distribution.md#current-assessment)
+Two full v6 live transfers failed. Complete v9 live HTTP delivery remains
+unverified. Earlier installer lifecycle evidence applies to its recorded
+artifact. Trusted Windows publication remains pending.
+[Windows artifact assessment](development/release-security-and-distribution.md#current-assessment)
 
 ## Task reading routes
 
@@ -186,7 +187,8 @@ Use the component map and support matrix for current behavior. The catalogue bel
 - [ADR-0048: admit bounded epub2 and ncx compatibility](architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md)
 - [ADR-0049: use representative compatible host evidence](architecture/decisions/ADR-0049-use-representative-compatible-host-evidence.md)
 - [Chatterbox official acquisition authority v2](architecture/chatterbox-official-acquisition-authority-v2.md)
-- [Historical Chatterbox v5 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v5.json); [current v7 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json). Package evidence alone does not establish installer acceptance or signing.
+- [Current Chatterbox v9 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json) and [ADR-0079](architecture/decisions/ADR-0079-chatterbox-v9-distribution.md). Package evidence alone does not establish installer acceptance or signing.
+- Historical [v5 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v5.json) and [v7 refresh](plans/completed/chatterbox-msgpack-security-refresh.md).
 - [Hardware profile recovery authority v1](architecture/hardware-profile-recovery-authority-v1.md)
 - [Qwen development vram admission v1](architecture/qwen-development-vram-admission-v1.md)
 - [Tts support matrix v1](architecture/tts-support-matrix-v1.md): Historical M010 support scope.

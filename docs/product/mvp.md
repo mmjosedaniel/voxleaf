@@ -176,12 +176,13 @@ identity published as `chatterbox-runtime-v2`;
 [ADR-0058](../architecture/decisions/ADR-0058-admit-certifi-pillow-chatterbox-v5.md)
 selected the separately published v5 runtime, with v2/v3 cleanup-only.
 [ADR-0062](../architecture/decisions/ADR-0062-admit-filelock-setuptools-chatterbox-v6.md)
-defines the historical v6 runtime with v5 also cleanup-only. Current
+defines the historical v6 runtime with v5 also cleanup-only.
 [ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md)
-selects published v7 with msgpack 1.2.3; v6 is also cleanup-only. The
-[completed refresh](../plans/completed/chatterbox-filelock-setuptools-security-refresh.md)
-accepts exact local admission and current installed/runtime evidence with scoped
-reuse; full live-delivery reliability remains unresolved after two failed downloads.
+introduced msgpack 1.2.3. Current
+[ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md)
+selects v9 with filelock 4.3.0 and corrected protocol v1 identifier checks.
+V6 and v7 also remain cleanup-only. Full live delivery remains unverified
+after two [historical download failures](../plans/completed/chatterbox-filelock-setuptools-security-refresh.md).
 The original M011 installed
 Spanish/English, offline, privacy, cancellation, and package-lifecycle evidence
 passes on the representative compatible computer. Renewed Milestone 7 accepts

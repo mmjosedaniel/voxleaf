@@ -97,6 +97,9 @@ Function un.OptionalChatterboxDataExists
   StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb\.previous"
   Call un.ExactDirectoryExists
   StrCmp $R0 "1" optional_data_exists
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb\9"
+  Call un.ExactDirectoryExists
+  StrCmp $R0 "1" optional_data_exists
   StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb\7"
   Call un.ExactDirectoryExists
   StrCmp $R0 "1" optional_data_exists
@@ -278,6 +281,23 @@ FunctionEnd
   RMDir "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb"
 
   chatterbox_current:
+  ; cb/9: product identity, tts, cb, and the exact root must all be real dirs.
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop"
+  Call un.IsSafeOwnedDirectory
+  StrCmp $R0 "1" 0 chatterbox_retained_v7
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts"
+  Call un.IsSafeOwnedDirectory
+  StrCmp $R0 "1" 0 chatterbox_retained_v7
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb"
+  Call un.IsSafeOwnedDirectory
+  StrCmp $R0 "1" 0 chatterbox_retained_v7
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb\9"
+  Call un.IsSafeOwnedTree
+  StrCmp $R0 "1" 0 chatterbox_retained_v7
+  RMDir /r "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb\9"
+  RMDir "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb"
+
+  chatterbox_retained_v7:
   ; cb/7: product identity, tts, cb, and the exact root must all be real dirs.
   StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop"
   Call un.IsSafeOwnedDirectory
@@ -421,7 +441,8 @@ FunctionEnd
   !insertmacro CheckOptionalAncestor "$LOCALAPPDATA\com.voxleaf.desktop\tts" optional_tts optional_cleanup_report
   !insertmacro CheckOptionalAncestor "$LOCALAPPDATA\com.voxleaf.desktop\tts\cb" optional_cb optional_profiles_check
   !insertmacro CheckOptionalDataAbsent "tts\cb\.previous" optional_previous
-  !insertmacro CheckOptionalDataAbsent "tts\cb\7" optional_current
+  !insertmacro CheckOptionalDataAbsent "tts\cb\9" optional_current
+  !insertmacro CheckOptionalDataAbsent "tts\cb\7" optional_retained_v7
   !insertmacro CheckOptionalDataAbsent "tts\cb\6" optional_retained_v6
   !insertmacro CheckOptionalDataAbsent "tts\cb\5" optional_v5
   !insertmacro CheckOptionalDataAbsent "tts\cb\3" optional_v3

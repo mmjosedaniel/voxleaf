@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted for runtime preparation. Admission requires a verified publication
-and matching native and release authorities.
+Accepted for the separately published Windows x64 runtime and its native
+admission. This supersedes the ordinary v7 selection in [ADR-0064](ADR-0064-admit-msgpack-chatterbox-v7.md).
 
 ## Context
 
@@ -46,6 +46,24 @@ the tokenizer licence at `notices/python/s3tokenizer-0.3.0.dist-info/LICENSE`.
 Identify these resources and notices in the release notes. No personal
 recording, generated narration, book, installer or additional model file is
 authorized. The upstream resources stay out of Git.
+
+### Admission and rollback
+
+The [prerelease](https://github.com/mmjosedaniel/voxleaf/releases/tag/chatterbox-runtime-v9)
+uses preparation commit `1283448f9b9635a730cb86f9a2fd7948576786a6`.
+Bind its three ordered parts to the reviewed archive and runtime manifest.
+The [acquisition manifest](../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
+selects `cb/9`, protocol v1, the corrected PerTh revision and the original
+six model identities. The desktop resources, production scanner, inventory
+and weekly Windows candidate resolver select the same v9 graph. The separate
+opt-in v8 candidate keeps its v7 lock, v8 receipt and protocol v2.
+
+Require existing host checks, consent, containment, byte limits and integrity
+before promotion. Discovery and cancellation leave retained v2/v3/v5/v6/v7
+roots alone. Explicit removal includes the owned roots. Never execute or
+migrate older installations. If verification fails, withhold admission and
+prepare a separately reviewed successor. Never replace the published parts,
+enable an automatic downgrade or hide an advisory.
 
 ## Consequences
 
