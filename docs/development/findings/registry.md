@@ -227,6 +227,7 @@ artifact-bound installer evidence. [Execution plan](../../plans/completed/novemb
 | [VF-0185](#vf-0185) | Windows CI fixture | A passing synthetic lifecycle receipt depends on file and wall-clock timing | `fixed` |
 | [VF-0186](#vf-0186) | Windows release evidence | A bounded probe can overwrite the full journey receipt | `candidate` |
 | [VF-0187](#vf-0187) | Packaging rollback | A denied replacement can request recovery for an intact file | `candidate` |
+| [VF-0188](#vf-0188) | Chromium fixture | The reference list marker can be queried before layout | `fixed` |
 
 ## VF-0057
 
@@ -2496,6 +2497,8 @@ restoring the absent destination.
 
 ## VF-0152
 
+- 2026-12-12 on `b272fb46` — `inspected-absent` for the original attribute loss. All four item and list attribute checks passed before [VF-0188](#vf-0188) stopped the geometry comparison. [Source and trace][audit-353-marker]
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The EPUB projector and reader preserve item-level direction on the list item itself. Chromium compares marker placement; the opener preserves ordered values and locator offsets. [Owner checks and limits](../../plans/evidence/november-23-findings/epub-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0152)
@@ -2825,6 +2828,13 @@ restoring the absent destination.
 
 **A denied authority replacement can report recovery for an intact file.** A readable JSON destination locked against replacement leaves the candidate in staging. The shared v7/v9 writer still attempts to restore that destination. Persistent denial retains scratch and masks simple contention behind a recovery report. P3, `candidate`, `inspected-present` on the [December 11 snapshot][audit-353]. This is a pre-move variant of [U14](../../plans/evidence/five-pass-audit/u14-case-4.3.md). Preserve recovery copies after actual partial moves and check a fresh retry.
 
+## VF-0188
+
+- 2026-12-12 on `b272fb46` plus the [fixture patch][audit-353-marker] — `fixed` for the missing layout step. Reading the attached reference geometry precedes CDP inspection. Both reference directions and both reader comparisons passed in 15/15 local Chromium cases.
+
+**The reference list marker can be queried before layout.** The [Chromium test](../../../apps/desktop/tests/browser/reader-epub-corrections.smoke.spec.ts#L146) measures the reader, inserts a separate list and asks the debugger for its first RTL marker. The debugger can return no marker before the new list has layout. This stops Windows CI before comparing either reader marker. P2, `confirmed`, `reproduced` on the [December 12 baseline][audit-353-marker]. The original [VF-0152](#vf-0152) correction preserves item direction. A historical diagnostic changed only a disposable copy of the reference fixture.
+
+[audit-353-marker]: audits/2026-12-12-chromium-reference-marker.md
 [audit-353]: audits/2026-12-11-chatterbox-v9-admission.md
 [audit-ci-2026-11-25]: audits/2026-11-25-continuous-integration-review.md
 [cfr-plan]: ../../plans/completed/chat-findings-recovery-and-minimal-corrections.md#finding-and-history-register
