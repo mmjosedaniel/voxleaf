@@ -1,4 +1,4 @@
-"""Local filelock refresh on the frozen v7 service and model boundary."""
+"""Distribution preparation for the v9 filelock and CCF-C05 refresh."""
 
 from __future__ import annotations
 
@@ -57,8 +57,8 @@ def test_v9_has_its_own_layout_and_preserves_the_v7_service(tmp_path: Path) -> N
         "runtimeRelease": {
             "maximumPartBytes": 1_900_000_000,
             "maximumParts": 4,
-            "published": False,
-            "admitted": False,
+            "repository": "mmjosedaniel/voxleaf",
+            "tag": "chatterbox-runtime-v9",
         },
     }
     sources = chatterbox_sources.resolve_runtime_sources(root, candidate)
@@ -211,9 +211,35 @@ def test_v9_perth_tree_matches_locked_archive_and_preserves_older_recipes() -> N
     assert source["perthSource"] == f"https://github.com/resemble-ai/Perth/tree/{revisions[0]}"
 
 
+def test_v7_release_target_and_v8_local_recipe_are_preserved() -> None:
+    limits = {"maximumPartBytes": 1_900_000_000, "maximumParts": 4}
+    assert cli.load_source_manifest(package_version="7")["runtimeRelease"] == {
+        **limits,
+        "repository": "mmjosedaniel/voxleaf",
+        "tag": "chatterbox-runtime-v7",
+    }
+    assert cli.load_source_manifest(package_version="8")["runtimeRelease"] == {
+        **limits,
+        "published": False,
+        "admitted": False,
+    }
+
+
 @pytest.mark.parametrize(
     "drift",
-    ["model", "release", "lock", "hash", "modules", "perth-stale", "perth-commit", "perth-url"],
+    [
+        "model",
+        "release",
+        "release-local",
+        "release-repository",
+        "release-tag",
+        "lock",
+        "hash",
+        "modules",
+        "perth-stale",
+        "perth-commit",
+        "perth-url",
+    ],
 )
 def test_v9_rejects_source_drift(tmp_path: Path, drift: str) -> None:
     root = repository_root()
@@ -249,6 +275,12 @@ def test_v9_rejects_source_drift(tmp_path: Path, drift: str) -> None:
         manifest["chatterboxLock"]["sha256"] = "0" * 64
     elif drift == "release":
         manifest["runtimeRelease"]["published"] = True
+    elif drift == "release-local":
+        manifest["runtimeRelease"] = cli.load_source_manifest(package_version="8")["runtimeRelease"]
+    elif drift == "release-repository":
+        manifest["runtimeRelease"]["repository"] = "other/voxleaf"
+    elif drift == "release-tag":
+        manifest["runtimeRelease"]["tag"] = "chatterbox-runtime-v7"
     elif drift == "modules":
         manifest["runtimeModules"].append("chatterbox_service_v2.py")
     else:

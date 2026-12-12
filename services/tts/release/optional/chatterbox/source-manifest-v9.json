@@ -71,10 +71,10 @@
     "generated/protocol_schemas.py"
   ],
   "runtimeRelease": {
-    "admitted": false,
     "maximumPartBytes": 1900000000,
     "maximumParts": 4,
-    "published": false
+    "repository": "mmjosedaniel/voxleaf",
+    "tag": "chatterbox-runtime-v9"
   },
   "schemaVersion": 2
 }

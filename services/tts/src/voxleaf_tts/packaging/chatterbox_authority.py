@@ -158,7 +158,7 @@ def load_source_manifest(
         ).partition("/releases/download/")[0],
         "tag": f"chatterbox-runtime-v{layout.version}",
     }
-    if package_version in {"4", "8", "9"}:
+    if package_version in {"4", "8"}:
         expected_release = _local_release()
     if release != expected_release:
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
@@ -238,11 +238,9 @@ def security_source_manifest(
     if package_version == "9":
         _check_v9_perth_archive(base / layout.lock_path)
         cast(dict[str, object], manifest["provenance"])["perthSource"] = _V9_PERTH_SOURCE
-        manifest["runtimeRelease"] = _local_release()
-    else:
-        cast(dict[str, object], manifest["runtimeRelease"])["tag"] = (
-            f"chatterbox-runtime-v{package_version}"
-        )
+    cast(dict[str, object], manifest["runtimeRelease"])["tag"] = (
+        f"chatterbox-runtime-v{package_version}"
+    )
     return manifest
 
 

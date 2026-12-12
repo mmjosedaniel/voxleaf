@@ -341,9 +341,12 @@ pnpm.cmd package:chatterbox-optional:v9:check-local --output-root $root
 ```
 
 The local build writes the tree, archive, parts and receipt to `$root/v9`.
-It requires hash-checked synchronization. The recipe and receipt both mark
-this candidate unpublished and unadmitted. No acquisition or reconciliation
-command accepts it. Keep its outputs private. Follow the
+It requires hash-checked synchronization. The distribution recipe names
+the repository and tag. The local receipt attests only to the measured build.
+No acquisition or reconciliation command accepts v9 during preparation.
+Before any authorized prerelease, verify the
+[bundled assets and notices](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets).
+The six Chatterbox model files stay separate. Follow the
 [packaged validation steps](testing.md#local-chatterbox-v9-validation)
 and recheck the package after the probes.
 

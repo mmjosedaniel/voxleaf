@@ -2,8 +2,9 @@
 
 ## Goal
 
-Clear the native dependency findings and prepare a locally verified Windows
-Chatterbox package with the corrected lock and CCF-C05 decoder on the PR 353 branch.
+Clear the native dependency findings and replace the vulnerable production
+Chatterbox dependency graph with a verified, independently published v9.
+Keep the corrected lock and CCF-C05 decoder on the PR 353 branch.
 
 ## User-visible outcome
 
@@ -12,8 +13,13 @@ download. A clean candidate audit alone cannot clear the published v7 failure.
 
 ## Current state
 
-Local preparation in review. Production acceptance blocked on the published
-graph. Work is on `codex/agent-workflow-astra-63` at
+Distribution preparation in review. Admission planning passed recheck.
+[The post-push job](https://github.com/mmjosedaniel/voxleaf/actions/runs/48925245463/job/150474040053)
+on `7f9cf81f13a0e1cd9d9c3fdc100fe09514bdd677` passed Node, Rust, the base
+service, Piper and inventory. It still reported all 30 filelock findings on
+v7. The [local closeout](../evidence/pr-353-production-dependencies/closeout.md)
+binds the earlier approvals for local preparation only. The following
+baseline describes the original work on `codex/agent-workflow-astra-63` at
 `8dd4139afa9c94bdf09062a37fb444a1e71d8571`, with an initially clean tree.
 The [failing job](https://github.com/mmjosedaniel/voxleaf/actions/runs/48914748841/job/150438806378)
 and [another branch](https://github.com/mmjosedaniel/voxleaf/actions/runs/48911706157/job/150428466508)
@@ -21,6 +27,23 @@ share the production inputs from `6eca1a57cce56a8cdf5200e7fe6d4f8ecc15ef24`.
 The live advisories changed independently of the contributor workflow patch.
 
 ## Scope and non-goals
+
+On 2026-12-11, after seeing the remaining CI failure, the user delegated
+the recommended course in response to the choice of prerelease publication
+and integration, preparation alone, or remaining local. The selected course
+extends the original scope below to prepare a distribution recipe, verify
+the exact assets, commit and push the reviewed preparation on PR 353, publish
+only its three runtime parts as a non-latest GitHub prerelease and integrate
+that publication in the same PR with a separate reviewed commit and push.
+No merge, change to v7, voice model upload, installer, signing, installation in
+user data or weaker gate is included. Stop before publication for missing
+approval, an unverified asset, a tag collision or changed ownership.
+The user separately authorized the exact upstream PerTh watermark model
+and two s3tokenizer examples described in
+[ADR-0079](../../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+Only these embedded resources are excepted from the package media exclusion.
+
+### Original local scope
 
 Update the exact native pins, generated
 lock and shipping inventory. Prepare a filelock-only requirements pair and
@@ -74,6 +97,57 @@ protocol version, privacy, cancellation, playback, distribution or storage chang
 
 ## Milestones
 
+### Release extension after local acceptance
+
+3. Prepare the distribution recipe. Keep the v9 graph and C05 service bytes
+   intact. Bind `runtimeRelease` to `mmjosedaniel/voxleaf` and
+   `chatterbox-runtime-v9` in the v9 generator and loader, matching the
+   v7 distribution shape. Reject stale local metadata and substituted tags
+   or repositories. Keep v8 strictly local, previous versions byte-identical,
+   acquisition unavailable and the v9 receipt unpublished and unadmitted.
+   Regenerate with the v9 writer. Build once from stable formatted inputs
+   in a fresh ignored output root. The previous local-only archive is
+   ineligible for publication because its embedded recipe lacks a release
+   target. Verify the entire distribution as specified below. Obtain
+   fresh patch approval for the exact recipe, commit inputs and three parts.
+4. Publish the verified parts. Check the preparation commit on the remote
+   PR branch. Match names, SHA-256 digests and sizes with the local receipt
+   and approved records. Create one draft prerelease at that explicit
+   commit, upload only the three ordered parts and read the draft back by
+   ID. Require the exact repository, tag, target commit, three unique
+   uploaded assets, URLs, sizes and SHA-256 digests. Verify no private
+   metadata entered the bundle or release text. Publish with latest disabled,
+   verify the public tag and metadata, preserve the previous latest release,
+   and keep content-safe readbacks in ignored storage. Recover an interrupted
+   upload only after confirming the draft ID, target and uploaded subset.
+   Never overwrite an asset or a published tag.
+5. Integrate only after public readback. Follow [ADR-0064](../../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md)
+   and [ADR-0078](../../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md).
+   Add a pinned v9 publication authority and acquisition commands with
+   negative tests for mismatched metadata, assets, lock, protocol and layout.
+   Require the corrected PerTh tree from the v9 recipe and archive in the
+   acquisition record and native checks. Reject inherited historical
+   provenance in v9 and keep all historical recipes unchanged.
+   Derive the three acquisition records from real readback. Move the ordinary
+   native identity, packaged resources, audit and inventory, weekly Windows
+   update path, setup, lifecycle and support documentation to v9 together.
+   Keep v8 opt-in on v2 and all earlier authorities reproducible. V9 runs
+   protocol v1. Only verified cb/9 is current. Retained cb/7 joins the
+   cleanup-only set. Preserve the original ownership, containment, cancellation,
+   preflight, integrity, offline and explicit removal rules. No migration
+   or fallback. Check the installed byte and download bounds against the
+   verified inventory. Document the admission in an ADR and update the
+   diagram. Require patch and fresh integrated acceptance and remote checks
+   on the pushed revision.
+
+Apply the same controller before and after each source milestone. Keep the
+exclusive Astra High cross-process worker assignment under the code worker
+instructions. Use two correction rounds per new milestone. Prior local
+reviews do not cover distribution. The published v7 metadata and scanner
+must keep describing v7 until the verified successor is admitted.
+
+### Original local milestones
+
 1. Configuration. Pin serde_json 1.0.157 and serde 1.0.230, update the coupled
    serde_core and serde_derive to 1.0.230 and the transitive pin-project-lite
    to 0.2.19. Limit Cargo changes to these five packages. Regenerate with Cargo and
@@ -92,6 +166,46 @@ protocol version, privacy, cancellation, playback, distribution or storage chang
    authorized decoder correction in this same package before accepting it.
 
 ## Testing and benchmark strategy
+
+### Extension checks
+
+- Reproduce the local recipe rejection of a release target and prove a
+  v7 positive and v8 local control. Run the configured v9 source writer,
+  source and preparation tests, historical checks, format, lint, typing,
+  Python tests and the candidate audit. Repeat the package checks below
+  on the new artifact, including all 52 identifier checks, 36 continuations,
+  both GPU languages and post-probe integrity. Compare all 79 versions, URL
+  origins and hashes, model hashes and service bytes. Verify the archive
+  excludes the separate voice models, unapproved media, books, credentials
+  and private paths. Verify all three vendor resources against ADR-0079.
+- Before admission confirm the active graph and ordinary selection still
+  point to v7. Add v9 counterparts of the configured v7 acquisition,
+  authority and exact local admission tests. Use the corrected graph and
+  real readback. Check failure on wrong IDs, incomplete or altered assets,
+  wrong hashes and retained-version execution. Preserve cancellation with
+  subsequent download, rediscovery, explicit removal, rollback protection,
+  NSIS consent and cleanup. Check both Rust modes, relevant Node suites,
+  Python and inventory tests, weekly proposal coverage, licence capture
+  with the exact core and v9 environments, `pnpm.cmd inventory:release`,
+  `pnpm.cmd inventory:release:check` and `pnpm.cmd audit:release`. No new
+  URL skips or scanner exceptions. Run relevant configured format, lint,
+  typing, build and startup checks, plus the release-locked native replay
+  with exact parts and six models in private scratch. Run both the v9
+  admission-only replay for rediscovery, cleanup and retry and the v9
+  exact local acquisition replay with inference enabled. Require Spanish and
+  English PCM, cancellation, rediscovery and removal without disturbing
+  legacy or unrelated files until explicit removal. Separate this evidence
+  from live HTTP delivery, human listening and installer coverage. Verify
+  the final four hosted checks on the new PR head.
+- Exercise the separate Windows candidate using
+  `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --features local-chatterbox-v8-candidate vf0114_local_candidate`.
+  Verify v8 uses its own receipt, v7 lock and protocol v2, without download
+  or removal. Neither ordinary Rust mode covers this feature.
+- Preserve superseded approvals and failed attempts. Bind the terminal
+  patch review, integrated review and narrow closeout to the same final
+  input set. Keep the historical plan discoverable after archival.
+
+### Local preparation checks
 
 Use normal host PowerShell. Compare the current production audit and
 `pnpm.cmd audit:chatterbox:v7` with the same commands after preparation.
@@ -137,6 +251,11 @@ does not validate installed desktop delivery, latency or public availability.
 
 ## Risks and rollback
 
+For the extension, stop on a partial release or failed readback. Keep
+ordinary selection on v7 until verified. Preserve a published prerelease
+if admission fails. Do not delete tags, change existing assets, relax
+policy or claim a passing production audit without observing it.
+
 Do not repoint production to an unpublished graph. Reject unrelated lock or
 inventory churn, new skips and any changed historical authority. Revert the
 configuration and maintainer-only v9 support together if needed. Obtain
@@ -145,6 +264,21 @@ need matching metadata, selectors, inventory, licence evidence, regression
 and integrated review, and a passing real production audit.
 
 ## Progress log
+
+- 2026-12-11. Rechecked the current PR head, clean checkout and hosted log.
+  Both Ubuntu jobs passed. Windows remained in progress at inspection.
+  The repository is public. No v9 tag or release existed. V7 was a
+  prerelease and v2 the latest release. Readiness review is next.
+- The independent readiness review cleared preparation and publication
+  planning. It requested the PerTh, v8 and dual native replay cases for
+  admission, now included above. The same regression controller inspected
+  the three clean packaging paths at `7f9cf81` before source edits. Keep
+  historical release targets, C05, PerTh and all pre-publication guards.
+- The readiness reviewer cleared the revised milestone 5. The distribution
+  controller found only the expected recipe and loader difference after
+  editing. The upstream PerTh and tokenizer assets identified while
+  inspecting the prior assembly require the explicit scope recorded above.
+  This discovery affects disclosure and package verification only.
 
 - 2026-12-11. Reproduced the baseline on the host. The release inventory
   matched. The Rust audit reported RUSTSEC-2026-0649, 0650 and 0659 on
@@ -229,6 +363,18 @@ installation check also apply to this narrower proposal. Keep all advisory
 checks and blind spots visible. One correction round remains.
 
 ## Final validation results
+
+### Distribution preparation
+
+The [distribution results](../evidence/pr-353-production-dependencies/distribution.md)
+identify the new recipe, installed file closure, host tests, content scan,
+three ordered parts and exact approved scope. The
+[preparation review](../evidence/pr-353-production-dependencies/distribution-review-r1.md)
+and [identity checks](../evidence/pr-353-production-dependencies/distribution-closeout.md)
+govern this milestone. Publication and desktop admission require their
+own evidence. An earlier local check cannot authorize their outcomes.
+
+### Initial local preparation
 
 Configuration checks ran in local PowerShell with Node 24.18.0, pnpm 11.15.1,
 Rust 1.97.1 and uv 0.11.29. Rust passed 208 default and 207 release-locked

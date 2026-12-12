@@ -448,6 +448,10 @@ Only filelock and its hashes may change from v7. Confirm that the same four
 URL requirements remain outside scanner coverage. Run
 `pnpm.cmd test:chatterbox:v9:preparation` for the locked source, local
 assembly, receipt integrity, historical isolation and invalid command cases.
+For distribution, reject the older local-only recipe and a substituted
+repository or tag. Match the three upstream resources and their notices
+against [ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+Exclude the six separate voice model files, user data and generated narration.
 
 Use the assembled v9 interpreter and
 [isolated offline probe environment](dependencies.md#shared-chatterbox-runtime-probes)
