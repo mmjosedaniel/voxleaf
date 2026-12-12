@@ -41,7 +41,7 @@ Audit tracked targets without presuming a defect; `SKIP` is a successful outcome
 | Git steward | [git_steward](../../.codex/agents/git-steward.toml) | Mutate Git only under exact authorized orders. |
 
 Start a campaign in **workspace-write** on the parent. Children inherit its
-sandbox and approvals. A role's `sandbox_mode` entry cannot override them.
+sandbox and approvals. Set permissions on the parent session.
 The auditor and validator follow explicit prohibitions on editing the evaluated
 files. The validator may produce bounded test outputs and immutable receipts.
 Request narrow host execution for the repository commands that need it.
@@ -56,11 +56,12 @@ the thread limit does not authorize parallel mutations.
 
 ## Model selection and delegation
 
-Use the [task reading routes](../README.md#task-reading-routes) to select the
-primary model. The [project configuration](../../.codex/config.toml) sets the
+Keep the user-selected coordinator. The [project configuration](../../.codex/config.toml)
+sets the
 default model and effort for unnamed helpers. Select the named campaign roles
 to load their individual pins and instructions. Feature and bug acceptance uses
-the separate [change reviewer](../../.codex/agents/change-reviewer.toml).
+the [change review workflow](agentic-change-review.md). Its plan, controller
+and integrated reviews add no stages to a behavior-preserving campaign.
 
 Do not silently replace an unavailable auditor, worker, or validator. Record
 the unavailable role/model and obtain an explicit model decision. Only the

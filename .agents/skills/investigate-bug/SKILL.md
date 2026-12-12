@@ -16,25 +16,27 @@ description: Investigate and fix a reproducible VoxLeaf defect with a minimal re
    trigger/invariant/owner or link a distinct variant. Check original decisions
    against current code. For static-only discovery use `audit-logic`; do not run
    tests or edit merely because this skill describes a fixing workflow.
-3. Reproduce the problem with the smallest safe input and record expected versus
-   actual behavior, distinguishing real interaction from injected/model ordering.
+3. For a fix, the coordinator follows the [assignment and regression sequence](../../../docs/development/agentic-change-review.md#regression-review)
+   before any code, fixture or test edits. The assigned writer reproduces the
+   problem and records a nearby passing control on the baseline. Distinguish
+   real interaction from injected or modeled ordering.
 4. Identify the failing boundary, cause, and why prior coverage missed it when
    known. Select bounded neighboring cases/callers and protections to preserve.
 5. Add a discriminating regression that fails for the correct reason on the
    original implementation where applicable. Observe the actual outcome and
    relevant next action/retry/reopen, then preserve the same assertion for GREEN.
 6. Implement the smallest justified fix.
-7. Run focused tests, then broader relevant checks.
+7. Repeat both cases with unchanged expectations on the exact patch, then run
+   broader relevant host checks. Report any [missing baseline proof](../../../docs/development/testing.md#regression-and-preservation-cases).
 8. Review privacy, cancellation, and bounded-resource effects.
 9. Update documentation if public behavior or operational guidance changed, and
    maintain the affected finding's history/evidence within the authorized fix.
    Keep historical resolution separate from the assessment on tested inputs.
-10. For behavioral or cross-component fixes, delegate to `change_reviewer` with
-    the reproduction, expected behavior, complete diff, code identities, and
-    exact host-check evidence. Pause writing during review. Resolve findings,
-    rerun affected checks, and obtain APPROVE for the current patch. Missing
-    evidence or an unavailable reviewer is BLOCKED. Record an exemption only
-    for the nonbehavioral cases defined by the review workflow.
+10. Return the stable patch and evidence to the coordinator. The coordinator
+    obtains the controller's post-edit comparison when required, then follows
+    the [independent review sequence](../../../docs/development/agentic-change-review.md#independent-review-sequence)
+    including correction limits and integrated review. Required approvals
+    must cover the current candidate. Record any applicable exemption.
 
 ## Diagnostic rules
 
@@ -53,8 +55,8 @@ Report:
 - Reproduction.
 - Stable finding IDs, prior-case reconciliation and relevant adjacent controls.
 - Root cause.
-- Regression test.
+- Regression and preservation results on both revisions.
 - Fix.
 - Commands and results.
-- Independent Change Review ID/verdict and resolved findings, or exemption reason.
+- Applicable independent review IDs, verdicts and dispositions, or exemption reason.
 - Remaining uncertainty.

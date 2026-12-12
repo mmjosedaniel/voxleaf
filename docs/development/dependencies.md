@@ -2,13 +2,12 @@
 
 ## Scope and ownership
 
-Native admission, release audit and inventory select Chatterbox v7 under
-[ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md).
-The package runs Chatterbox 0.1.7 with msgpack 1.2.3 and retains the frozen v3
-service modules, stable profile ID and six model identities. Use the
-[release dependency boundary](#m011-release-dependency-boundary) for the
-current maintainer workflow and
-[v7 validation](testing.md#current-chatterbox-v7-validation) for evidence scope.
+Native admission, release audit and inventory select Chatterbox v9 under
+[ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+The package runs Chatterbox 0.1.7 with filelock 4.3.0 and msgpack 1.2.3.
+It retains the stable profile ID, six model identities and eight frozen v3
+service modules. Follow the [maintainer workflow](#local-chatterbox-v9-preparation)
+and [packaged validation](testing.md#local-chatterbox-v9-validation).
 
 This inventory covers every dependency declared directly by the repository and explains how transitive dependencies are controlled. The Milestone 1 foundation established the initial inventory; ADR-0006 added a development-time schema-to-TypeScript generator, Milestone 2 Task 2.1 added Ajv for the first real decoder, Milestone 4 Task 2.5 moved Ajv to generation/test-only use after introducing standalone validators, Task 5.5 added test-only Python schema validation plus Node declarations for cross-language fixture conformance, and Milestone 3 Task 1.2 selected the low-level ZIP and XML primitives proven below. M007 Milestone 3 promotes the minimal Rust JSON surface and Windows Job Object bindings needed by the accepted native supervisor. M010 Milestone 2 promotes the already locked official `windows` projection to a direct target-specific dependency for reviewed host-detection APIs. M010 Milestone 6 integrates the separately locked admitted Piper environment without moving it into the base Python graph. M011 Milestone 4 adds native-only `reqwest` and `zip` for a separately gated optional-profile archive; its checked-in manifest authorizes download only after renderer and native live compatibility gates pass. This inventory does not approve future bundled TTS-model, persistence, installer, updater, telemetry, or renderer-framework dependencies.
 
@@ -145,7 +144,7 @@ dormant web/UI packages are absent.
 
 Dependabot proposes Node, Rust, base/core uv and GitHub Actions updates. The
 TypeScript 7 proposal is deferred while the parser lacks support. On Mondays
-the Chatterbox dependency candidates workflow resolves the published v7 registry
+the Chatterbox dependency candidates workflow resolves the published v9 registry
 pins against Windows x64/Python 3.12, with a seven-day eligibility delay. It
 keeps URL wheels and sources exact, then verifies that uv can plan the locked
 Windows installation in an empty target. Its seven-day artifact contains proposed
@@ -155,7 +154,7 @@ release. A maintainer can dispatch the workflow or run
 `python scripts/chatterbox-update-candidate.py <new-scratch-directory>`
 on the configured Windows host. The deterministic
 [`component-inventory-v1.json`](../../services/tts/release/component-inventory-v1.json)
-contains 400 exact core/optional/not-shipped records and is regenerated from
+contains 421 exact core/optional/not-shipped records and is regenerated from
 the ecosystem locks plus reviewed licence metadata. Repository-owned JSON was
 selected instead of adding several SBOM generators because one cross-ecosystem
 record must retain release scope, Windows reachability, process/cleanup owner,
@@ -270,7 +269,7 @@ admission and installed-runtime evidence include reviewed reuse. Two live
 delivery attempts timed out. The published v5 bytes remain immutable and the
 v6 audit applies to the separate successor graph.
 
-### Current Chatterbox v7 maintainer workflow
+### Historical Chatterbox v7 maintainer workflow
 
 On 2026-10-27, CI and the local v6 audit reported
 [GHSA-j586-36cw-2gc2](https://github.com/advisories/GHSA-j586-36cw-2gc2)
@@ -309,18 +308,85 @@ requires exact non-draft prerelease and asset metadata. See the
 [setup procedure](setup.md#check-the-m011-optional-chatterbox-package-source-authority)
 for write and recovery semantics. These steps preserve historical authority.
 
-Capture current licences from the actual core and v7 interpreters with the existing
-`scripts/release_inventory.py --capture-python-licenses --python <core-python>
---python <v7-python>` interface, then run `pnpm.cmd inventory:release` and its check.
+The current licence capture uses the v9 interpreter as described below.
+
+### Local Chatterbox v9 preparation
+
+V7 still ships filelock 4.2.1. The separate v9 requirements replace it with
+4.3.0 and retain the other 78 pins and their hashes. V8 is reserved for the
+[local provider-loss candidate](../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md).
+Reproduce the lock with `pnpm.cmd package:chatterbox-optional:v9:lock`
+using uv 0.11.29. Its Windows Python 3.12 cutoff is 2026-12-04 00:00 UTC.
+Run `pnpm.cmd audit:chatterbox:v9` for the focused graph. The four direct
+URL packages still need manual provenance checks. The production audit,
+inventory and weekly Windows resolver all select the v9 lock.
+
+Use `pnpm.cmd package:chatterbox-optional:v9:write-source` to generate the
+recipe and `pnpm.cmd package:chatterbox-optional:v9:check-source` to verify
+it. V9 uses its own hashed lock and the v7 service entry point. Its PerTh
+source reference must match the revision in the locked archive URL. V7
+and v8 retain their historical source references. The v9
+[source resolver](tts-service-organization.md#pending-runtime-maintenance)
+also requires the CCF-C05 commit in full Git history to read the corrected
+generated schema. With a short private absolute path for local builds,
+run the following commands from PowerShell. Set `$root` to a fresh output
+directory outside any installed runtime.
+
+```powershell
+pnpm.cmd package:chatterbox-optional:v9 --output-root $root
+pnpm.cmd package:chatterbox-optional:v9:check-local --output-root $root
+```
+
+The local build writes the tree, archive, parts and receipt to `$root/v9`.
+It requires hash-checked synchronization. The distribution recipe names
+the repository and tag. The local receipt attests only to the measured build.
+V9 rejects historical reconciliation. Acquisition requires separate public
+release evidence.
+Before any authorized prerelease, verify the
+[bundled assets and notices](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets).
+The six Chatterbox model files stay separate. Follow the
+[packaged validation steps](testing.md#local-chatterbox-v9-validation)
+and recheck the package after the probes.
+
+For an authorized refresh, verify the public release ID, preparation commit,
+three asset IDs, names, URLs, sizes and SHA-256 digests. Generate the three
+tracked records from the GitHub release API response in private scratch.
+
+```powershell
+pnpm.cmd package:chatterbox-optional:v9:write-acquisition --publication $publicReadback
+pnpm.cmd package:chatterbox-optional:v9:check-acquisition
+uv run --project services/tts --locked python scripts/release_inventory.py --capture-python-licenses --python $corePython --python $v9Python
+pnpm.cmd inventory:release
+pnpm.cmd inventory:release:check
+pnpm.cmd audit:release
+```
+
+Use absolute paths for the readback and the two exact release interpreters.
+Keep the previous publications intact. A local receipt, a draft or a
+successful candidate scan cannot establish production admission.
 
 ### Shared Chatterbox runtime probes
 
-Run `test:chatterbox:runtime-security` and `test:chatterbox:runtime-smoke
---package-version 7 --models <isolated-model-copy> --language <es|en>` with the candidate's
-`runtime/python.exe` selected on PATH, no PYTHONPATH, offline Hugging Face and
-Transformers flags, and bytecode disabled.
+Select the matching package's `runtime/python.exe` on PATH, clear
+`PYTHONPATH`, set `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`, and
+disable bytecode writes with `PYTHONDONTWRITEBYTECODE=1`.
 Set `NUMBA_CACHE_DIR` to an isolated cache outside the runtime, matching the
-native supervisor; Python's bytecode flag does not disable Numba's own cache.
+native supervisor. Python's bytecode flag does not disable Numba's own cache.
+
+For [current v9 validation](testing.md#local-chatterbox-v9-validation),
+use the v9 interpreter and set `$models` to the isolated copy of the six
+verified model files.
+
+```powershell
+pnpm.cmd test:chatterbox:runtime-security
+pnpm.cmd test:chatterbox:runtime-smoke --package-version 9 --models $models --language es
+pnpm.cmd test:chatterbox:runtime-smoke --package-version 9 --models $models --language en
+```
+
+The smoke command checks filelock 4.3.0 for v9. Use `--package-version 7`
+only with the [historical v7 interpreter](testing.md#historical-chatterbox-v7-validation)
+and its filelock 4.2.1.
+
 The security probe checks the
 removed compromised root, cyclic PDF page trees and legitimate PNG/PDF inputs.
 The smoke probe exercises synthetic ES/EN narration, finite bounded PCM and
@@ -335,7 +401,7 @@ package's `runtime/python.exe`, without `PYTHONPATH`, and with
 PATH, so it requires that same interpreter to be selected explicitly. It adds
 no pytest dependency to the runtime. The probe uses synthetic inputs, refuses
 socket connections and verifies the three exact successor versions. See
-[v7 validation](testing.md#current-chatterbox-v7-validation) for both the
+[v7 validation](testing.md#historical-chatterbox-v7-validation) for both the
 v7-specific security probe and the existing v6-named probe retained for v7.
 
 ### Historical Chatterbox package maintenance
@@ -378,10 +444,10 @@ These are the only direct libraries that can participate in the current applicat
 | `@zip.js/zip.js`   | `2.23.0`          | Supplies narrowly wrapped, in-memory ZIP metadata iteration, deterministic test-fixture writing, and bounded entry decompression for implemented EPUB ingestion. VoxLeaf selects the pure-JavaScript core subpath, disables workers and native compression streams, enables strict ambiguity, overlap, and signature checks, and never instantiates its HTTP, Blob, or filesystem-oriented APIs.                                                                                                                                          | JSZip and fflate were credible low-level alternatives, but adopting either would require more repository-owned ZIP metadata, overlap, integrity, streaming, and cancellation machinery. A renderer-oriented EPUB framework is prohibited by ADR-0007. The initial selection, version `2.8.30`, was the first release with the required strict canonical archive selection and had crossed the workspace's seven-day release-age gate; `2.8.31` through `2.8.33` had not.                                    |
 | `saxes`            | `6.0.0`           | Supplies strict, namespace-aware, non-validating streaming XML events without creating a DOM. The wrapper registers no resolver, accepts only the inert HTML doctype in XHTML content/navigation, rejects every other doctype and all DTD/entity processing, accepts only XML 1.0, and maps parser failures to fixed content-free codes.                                                                                                                                                                                                  | Browser `DOMParser` is not an ingestion security boundary. Object-building parsers such as fast-xml-parser would add an eager intermediate representation, while the older `sax` package offers a less precise namespace/type surface. `saxes` keeps XML policy in a narrow event adapter.                                                                                                                                                                                         |
 | `tauri` Rust crate | `2.11.5`          | Creates the native Windows application, embeds the local webview, owns M007's persistent child supervisor, and exposes only fixed lifecycle/synthesis/cancellation commands plus optimized binary responses. The shell registers no plugin and grants no capability.                                                                                                                                                                                                                                                                      | Electron was rejected for its expected runtime footprint; browser-only deployment cannot satisfy local process requirements; a renderer-accessible shell plugin would be broader than the application-owned commands selected by ADR-0016.                                                                                                                                                                                                                                         |
-| `serde`            | `1.0.229`         | Derives the closed native cancellation input shape at the Tauri trust boundary. All other protocol payloads remain canonical JSON values validated before use.                                                                                                                                                                                                                                                                                                                                                                            | Hand-parsing command arguments would weaken unknown-field rejection. A broader generated Rust protocol model is not justified while canonical shared schemas and explicit semantic checks already own the wire authority.                                                                                                                                                                                                                                                          |
-| `serde_json`       | `1.0.154`         | Parses and writes bounded protocol control values, rejects duplicate/non-finite control input through the repository strict visitor, and validates shared fixtures in native tests.                                                                                                                                                                                                                                                                                                                                                       | A second JSON implementation or handwritten string parser would add more trust-boundary risk. This crate was already resolved transitively and used in tests; direct runtime ownership makes the supervisor's actual use explicit.                                                                                                                                                                                                                                                 |
+| `serde`            | `1.0.230`         | Derives the closed native cancellation input shape at the Tauri trust boundary. All other protocol payloads remain canonical JSON values validated before use.                                                                                                                                                                                                                                                                                                                                                                            | Hand-parsing command arguments would weaken unknown-field rejection. A broader generated Rust protocol model is not justified while canonical shared schemas and explicit semantic checks already own the wire authority.                                                                                                                                                                                                                                                          |
+| `serde_json`       | `1.0.157`         | Parses and writes bounded protocol control values, rejects duplicate/non-finite control input through the repository strict visitor, and validates shared fixtures in native tests.                                                                                                                                                                                                                                                                                                                                                       | A second JSON implementation or handwritten string parser would add more trust-boundary risk. This crate was already resolved transitively and used in tests; direct runtime ownership makes the supervisor's actual use explicit.                                                                                                                                                                                                                                                 |
 | `sha2`             | `0.11.1`          | Computes SHA-256 for every file in the fixed Piper core manifest before the native supervisor accepts the packaged interpreter, service, or voice. It receives only installer-owned fixed paths and exposes no renderer command.                                                                                                                                                                                                                                                                                                          | Trusting filenames, sizes, HTTPS, or installer placement alone would not detect substituted runtime bytes. The direct verifier uses 0.11.1 alongside the 0.10.9 version retained by Tauri/WebView2. A shared native encoder preserves the existing 64-character lowercase SHA-256 representation for core and optional-package verification; known-value and same-size substitution tests protect that boundary.                                                                                                                                                                                                  |
-| `reqwest`          | `0.13.5`          | Provides M011's native-only optional-Chatterbox HTTPS client after explicit user confirmation and a second native host gate. It accepts only exact manifest URLs, HTTPS, no proxy/credentials, and at most two redirects into the frozen GitHub Release or official Hugging Face content-addressed host sets. Every response needs exact content length, streamed byte ceiling, and SHA-256 verification in application-owned staging. The renderer supplies no request data. The current v7 acquisition can proceed only after both gates pass. | A renderer HTTP/plugin path would widen WebView authority; browser download would expose artifacts to uncontrolled handling; shelling out would add command/path injection and system-tool dependence. Disabling all redirects would make the official Hugging Face file service unusable; an open redirect client would permit source substitution. The bounded native policy is the narrow accepted middle.                                                                      |
+| `reqwest`          | `0.13.5`          | Provides M011's native-only optional-Chatterbox HTTPS client after explicit user confirmation and a second native host gate. It accepts only exact manifest URLs, HTTPS, no proxy/credentials, and at most two redirects into the frozen GitHub Release or official Hugging Face content-addressed host sets. Every response needs exact content length, streamed byte ceiling, and SHA-256 verification in application-owned staging. The renderer supplies no request data. The current v9 acquisition can proceed only after both gates pass. | A renderer HTTP/plugin path would widen WebView authority; browser download would expose artifacts to uncontrolled handling; shelling out would add command/path injection and system-tool dependence. Disabling all redirects would make the official Hugging Face file service unusable; an open redirect client would permit source substitution. The bounded native policy is the narrow accepted middle.                                                                      |
 | `zip`              | `9.5.1`           | Reads only the already size-and-digest-verified optional archive in native code. The wrapper requires the exact root, rejects absolute/traversal/link entries, bounds extraction, verifies the exact runtime file set, and promotes atomically only after verification.                                                                                                                                                                                                                                                                   | Invoking an installed archive tool would introduce a shell/tool dependency. A general archive abstraction or handwritten ZIP parser would create a broader or less-reviewed parser surface. The core Piper package does not use this optional-path dependency at runtime. The native manifest enables only `deflate`. Cargo records the compression and path dependencies in the lockfile. Extraction compatibility covers stored/deflated entries, exact total-byte limits, unsafe paths, symbolic links, corrupt/truncated archives, and cancellation.                                                                                                                                                                                                          |
 | `windows-sys`      | `0.61.2`          | Uses only Foundation, Security, JobObjects, and Threading bindings to place the supervised child and descendants in a kill-on-close Windows Job Object. It is target-specific and exposes no renderer API.                                                                                                                                                                                                                                                                                                                                | Killing only the immediate child can leave model descendants alive. A general process-management crate or Tauri shell plugin would add a broader surface than the four reviewed Win32 feature groups. Non-Windows builds use the standard child-kill fallback until platform-specific containment is implemented and validated.                                                                                                                                                    |
 | `windows`          | `0.62.2`          | Supplies target-specific typed bindings for M010's direct Windows OS, storage, DXGI, D3D12, DirectML, and loader APIs. The native probe loads only the system CUDA driver library from `System32`, requests fixed symbols, uses adapter LUIDs transiently for joins, and serializes only the bounded identity-free compatibility report. It adds no Tauri plugin, renderer permission, shell, network request, model load, or persistence. Licensed MIT OR Apache-2.0.                                                                    | Handwritten COM/vtable and FFI declarations would duplicate ABI-sensitive generated bindings. PowerShell, WMI, `wmic`, `nvidia-smi`, registry enumeration, a Tauri OS/shell plugin, and broad hardware-inventory crates expose larger identity/raw-output surfaces. M010 initially adopted the transitively present 0.61.3 bindings. The direct dependency now uses 0.62.2 alongside the 0.61.3 bindings retained by Tauri and WebView2; their Rust types stay within their respective consumers. Rollback removes the detector module and this direct edge. |

@@ -1,11 +1,13 @@
 # MVP release security and distribution boundary
 
-Current optional authority is V7 under
-[ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md).
-The [V7 plan](../plans/completed/chatterbox-msgpack-security-refresh.md) records the
-2026-10-27 msgpack correction and exact publication/integration evidence.
-That checkpoint's production audit passed locally with four URL/CUDA blind
-spots. The recorded full v6 download failures remain unresolved.
+Current optional authority is v9 under
+[ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+The [release record](../plans/evidence/pr-353-production-dependencies/admission.md)
+pins the prerelease, three parts and production graph. The six voice model
+files remain separate. The runtime contains the documented PerTh watermark
+model and two s3tokenizer samples. The four URL/CUDA audit gaps remain.
+The [v7 checkpoint](../plans/completed/chatterbox-msgpack-security-refresh.md)
+and two failed v6 live downloads are historical evidence.
 
 ## Purpose
 
@@ -143,8 +145,8 @@ artifact without changing the package bytes.
 
 ## Current assessment
 
-The unsigned installer recorded in this checkout passes the package check
-and the local install, first-start, repair, and uninstall lifecycle. The
+The earlier unsigned installer passed its package check and local
+install, first-start, repair and uninstall lifecycle. Its
 lifecycle receipt matches the installer SHA-256 and covers all six uninstall
 scenarios, cleanup and restoration of preexisting data. The generated record
 shows `lifecycle.status: not-run` because the receipt remains separate. The
@@ -153,9 +155,9 @@ ordinary Chatterbox journey field is also `not-run` for this installer.
 · [Windows build privacy and current artifact identities](../plans/completed/windows-build-privacy.md)
 
 M011's local portfolio decision and compatible-host journey apply to the
-historical artifact described below. Current v7 integration uses the published
-host gate and has representative installed runtime evidence. Full v7 live
-delivery remains unverified. Public Windows publication requires trusted
+historical artifact described below. The v9 integration uses the published
+host gate. Full v9 live delivery and a v9 installer lifecycle remain
+unverified. Public Windows publication requires trusted
 signing and the applicable exact-artifact checks. [Current runtime support](../architecture/tts-support-matrix-v2.md)
 
 ### Renewed Milestone 7 release decision (2026-08-04)

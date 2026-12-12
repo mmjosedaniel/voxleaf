@@ -11,7 +11,7 @@
 
 ## Boundary corrections
 
-The native supervisor chooses the child control protocol from the verified package identity. The Chatterbox v8 local candidate can identify a Torch-only CUDA loss during Load. Verified native containment and the current Prepare identity determine whether the reader may offer a profile recheck. The distributed v7 worker uses protocol v1. [Provider-loss decision](decisions/ADR-0078-version-chatterbox-provider-loss.md)
+The native supervisor chooses the child control protocol from the verified package identity. The Chatterbox v8 local candidate can identify a Torch-only CUDA loss during Load. Verified native containment and the current Prepare identity determine whether the reader may offer a profile recheck. The distributed v9 worker uses protocol v1. [Provider-loss decision](decisions/ADR-0078-version-chatterbox-provider-loss.md)
 
 Residual audit corrections retain these component and process boundaries. EPUB
 opening builds package lookup context once, keeps occurrence-specific self-links,
@@ -235,13 +235,14 @@ retention and privacy boundary are defined in [ADR-0059](decisions/ADR-0059-opti
 
 ## Status
 
-Native admission selects optional Chatterbox v7 under
-[ADR-0064](decisions/ADR-0064-admit-msgpack-chatterbox-v7.md). Its
-[refresh plan](../plans/completed/chatterbox-msgpack-security-refresh.md) records
-published parts, exact local admission/runtime validation and CI. Two full v6
-HTTP downloads timed out. Complete v7 live delivery remains unverified.
-Only `cb/7` can satisfy discovery and execution for an installed optional
-package. Retained v2/v3/v5/v6 roots are cleanup-only.
+Native admission selects optional Chatterbox v9 under
+[ADR-0079](decisions/ADR-0079-chatterbox-v9-distribution.md). Its
+[release evidence](../plans/evidence/pr-353-production-dependencies/admission.md)
+distinguishes public runtime parts from local native replay. Two full v6
+HTTP downloads timed out. Complete v9 live delivery remains unverified.
+Only `cb/9` can satisfy discovery and execution for an installed optional
+package. Retained v2/v3/v5/v6/v7 roots are cleanup-only. The local v8
+experiment keeps its v7 dependency lock and separate protocol v2 receipt.
 The packaged and native development Piper core uses Piper 1.8.0 with ONNX
 Runtime 1.31.0. See the
 [support matrix](tts-support-matrix-v2.md#profile-identity-and-executable-versions)
@@ -456,7 +457,7 @@ implementation measured 8,231,893,387 download bytes, 8,228,503,309 installed
 bytes, and a 13,254,834,850-byte peak staging calculation, with
 20,000,000,000 minimum free bytes. Runtime evidence v3 recorded that checkpoint;
 v2 retained its prior installed total corrected by 37,504 bytes. See the
-[current v7 runtime evidence](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json)
+[current v9 runtime evidence](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json)
 for current identities and sizes. The
 [v6 runtime evidence](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v6.json)
 retains the preceding checkpoint.

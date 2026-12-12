@@ -22,8 +22,8 @@ deferred. Use the [support matrix](../architecture/tts-support-matrix-v2.md)
 and [roadmap](../plans/roadmap.md) for support and milestone decisions.
 
 Current Piper execution uses the release core with Piper 1.8.0 and ONNX Runtime
-1.31.0. The current v7 runtime replaces v6; older v2/v3/v5/v6 roots are cleanup-only
-and local v4 is unadmitted. Stable profile IDs and model-directory names may
+1.31.0. The current v9 runtime replaces v7. Older v2/v3/v5/v6/v7 roots are
+cleanup-only. V4 and v8 stay local. Stable profile IDs and model-directory names may
 contain older version labels; they are not selectors for executable dependency
 versions. The [dependency inventory](dependencies.md) separates current locks
 from frozen evaluation environments. Development configuration below remains
@@ -625,30 +625,30 @@ package behavior.
 
 ### Check the M011 optional Chatterbox package source authority
 
-The current optional runtime is V7 under
-[ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md).
-Its [refresh plan](../plans/completed/chatterbox-msgpack-security-refresh.md)
-records preparation, publication, exact local admission/runtime validation and
-CI. Earlier v6 full HTTP downloads timed out twice. Complete v7 live delivery
-remains unverified. Existing v6 roots are cleanup-only.
-These explicit commands check tracked source and acquisition authority; they
-perform no model download, archive build, installation or narration:
+The current optional runtime is v9 under
+[ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+Its [admission record](../plans/evidence/pr-353-production-dependencies/admission.md)
+separates publication, exact local replay and the production audit. Earlier
+v6 full HTTP downloads timed out twice. Complete v9 live delivery remains
+unverified. Existing v7 roots are cleanup-only.
+These commands check tracked source and acquisition authority without
+downloading models, building an archive, installing or narrating.
 
 ```powershell
-pnpm.cmd package:chatterbox-optional:v7:check-source
-pnpm.cmd package:chatterbox-optional:v7:check-acquisition
+pnpm.cmd package:chatterbox-optional:v9:check-source
+pnpm.cmd package:chatterbox-optional:v9:check-acquisition
 ```
 
-The `package:chatterbox-optional:v7` builder is a release-maintainer operation,
-not an end-user setup step. It assembles runtime-only output under ignored
-`services/tts/release/optional/chatterbox/dist/v7` by default, requires controlled
-build capacity and licence/provenance review, and always synchronizes the hashed
-lock. It rejects `--no-sync` and does not copy model weights or update the
-ordinary acquisition manifest. Follow the explicit
-[v7 build/publication workflow](dependencies.md#current-chatterbox-v7-maintainer-workflow)
-for authorized package work; do not build merely to enable the optional profile.
+Maintainers use `package:chatterbox-optional:v9` for authorized builds.
+It assembles a runtime under ignored
+`services/tts/release/optional/chatterbox/dist/v9` by default and always
+synchronizes the hashed lock. It rejects `--no-sync`. The PerTh watermark
+model and two s3tokenizer examples are bundled with their dependencies.
+The six voice models stay separate. A local build leaves the acquisition
+manifest untouched. See the
+[v9 workflow](dependencies.md#local-chatterbox-v9-preparation).
 
-When maintainers deliberately regenerate v7 acquisition authority, the writer
+When maintainers deliberately regenerate v9 acquisition authority, the writer
 stages and validates the publication, manifest and evidence before replacement.
 A catchable partial-write failure restores prior bytes and absence across the
 attempted destinations. Failed restoration preserves recovery material and reports
@@ -656,10 +656,15 @@ the primary and cleanup errors; it must not be treated as a successful write.
 Cleanup failure after all replacements reports separately without rolling back
 the committed set. This does not promise power-loss atomicity or concurrent writes.
 
+On Windows a readable file may still block replacement. If recovery is
+reported, keep the recovery directory and compare the three destinations
+with their backups before retrying. A destination can be unchanged even
+when its restore reports a sharing error ([VF-0187](findings/registry.md#vf-0187)).
+
 Explicit `package:chatterbox-optional:v2`, `:v2:check-source` and `:v2:check-acquisition` aliases identify historical operations. Build/source/acquisition commands report the selected version on stderr while preserving stdout and exit behavior. Selection is not admission or validation success.
 
 Unversioned `package:chatterbox-optional` aliases intentionally retain the v2
-default. Explicit `:v3` checks reproduce historical authority; neither is v7
+default. Explicit `:v3` checks reproduce historical authority; neither is v9
 acceptance. Local `:v4` commands and `test:tts:adapter-layout:*` belong to the
 [historical adapter-layout campaign](tts-service-organization.md#historical-v2v3-checks-and-local-v4-campaign-tooling).
 They remain available with their original semantics and do not admit v4 or

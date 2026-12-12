@@ -156,6 +156,8 @@ test("VF-0152 places ordered markers according to their own item direction", asy
       reference.append(item);
     }
     document.body.append(reference);
+    // Resolve layout so Chromium exposes ::marker on the new list items.
+    reference.getBoundingClientRect();
   });
   const session = await page.context().newCDPSession(page);
   try {

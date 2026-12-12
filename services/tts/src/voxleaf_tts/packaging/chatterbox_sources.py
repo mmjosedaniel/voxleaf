@@ -18,6 +18,12 @@ HISTORICAL_COMMITS: Final = {
     "2": "814fd2f70bd3588d31022207eb976c0ff93712a3",
     "3": "998c7b24cda7e969e9ed0344f348506bf38af3b0",
 }
+_C05_COMMIT: Final = "426ec7df2aa5d67d0aacfd2654035547985cdccd"
+_C05_SCHEMA: Final = "generated/protocol_schemas.py"
+_C05_IDENTITY: Final = (
+    38_079,
+    "bd6cf2e3b0c49b3ca2ba9877bf2ccd6ea83bac1630b086c0b8f65f538d7e64b5",
+)
 _BASE_IDENTITIES: Final = {
     "__init__.py": (240, "e73f48db20d063411d2b6e7a0b599a24b01159f3b233f5506c835cc09a8e49b5"),
     "chatterbox_adapter.py": (
@@ -84,11 +90,17 @@ def _read_git_blob(root: Path, commit: str, module: str) -> bytes:
 def historical_sources(root: Path, version: PackageVersion) -> dict[str, bytes]:
     """Resolve and verify every frozen blob before any caller mutates output."""
 
-    if version not in HISTORICAL_COMMITS:
+    base = "3" if version == "9" else version
+    if base not in HISTORICAL_COMMITS:
         raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     sources: dict[str, bytes] = {}
-    for module, (size, digest) in HISTORICAL_IDENTITIES[version].items():
-        payload = _read_git_blob(root, HISTORICAL_COMMITS[version], module)
+    for module, (size, digest) in HISTORICAL_IDENTITIES[base].items():
+        commit = HISTORICAL_COMMITS[base]
+        # Only local v9 takes the corrected CCF-C05 identifier registry.
+        if version == "9" and module == _C05_SCHEMA:
+            commit = _C05_COMMIT
+            size, digest = _C05_IDENTITY
+        payload = _read_git_blob(root, commit, module)
         if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
             raise ReleaseChatterboxError("chatterbox-package-source-invalid")
         sources[module] = payload
@@ -100,11 +112,11 @@ def resolve_runtime_sources(root: Path, manifest: Mapping[str, object]) -> dict[
     modules = manifest.get("runtimeModules")
     if not isinstance(version, str):
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
-    if version in {"2", "3", "5", "6", "7"}:
+    if version in {"2", "3", "5", "6", "7", "9"}:
         source_version: PackageVersion = "2" if version == "2" else "3"
         if modules != list(HISTORICAL_IDENTITIES[source_version]):
             raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")
-        return historical_sources(root, source_version)
+        return historical_sources(root, "9" if version == "9" else source_version)
     local_modules = {"4": LOCAL_RUNTIME_MODULES, "8": PROVIDER_LOSS_RUNTIME_MODULES}.get(version)
     if local_modules is None or modules != list(local_modules):
         raise ReleaseChatterboxError("chatterbox-package-source-manifest-invalid")

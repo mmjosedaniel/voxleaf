@@ -121,17 +121,17 @@ network operation.
 
 On a passing computer, Settings will present Chatterbox as the generally more
 natural and expressive quality option compared with Piper, while noting that
-voice preference varies. Before network access, the confirmation must disclose:
+voice preference varies. The confirmation shows these details before any transfer.
 
-- `8,240,315,465` download bytes (about 8.24 GB/7.67 GiB);
-- an installed total of `8,236,757,393` bytes (about 8.24 GB/7.67 GiB);
-- a peak temporary requirement of `13,271,679,006` bytes (about 13.27 GB/
-  12.36 GiB) and at least 20 GB/18.63 GiB free before transfer;
+- `8,240,887,439` download bytes (about 8.24 GB or 7.67 GiB)
+- `8,237,316,655` installed bytes (about 8.24 GB or 7.67 GiB)
+- `13,272,822,954` bytes of peak temporary space (about 13.27 GB or
+  12.36 GiB) and at least 20 GB or 18.63 GiB free before transfer
 - 64-bit Windows, default CUDA device capability **12.0** with BF16 hardware
   support (CUDA runtime 12.8), at least 8 logical processors, 24,576 MiB total
   and 7,042 MiB currently available RAM, and 5,632 MiB total and 4,668 MiB
-  currently available dedicated VRAM; nominal 7,680-MiB/8-GB-class VRAM remains
-  the evaluated recommendation; and
+  currently available dedicated VRAM. A 7,680-MiB or 8-GB-class GPU remains
+  the evaluated recommendation
 - licence, offline, cancellation, activation, removal, and reacquisition
   consequences.
 
@@ -144,24 +144,29 @@ without requiring a machine-wide Visual C++ installation. See
 [ADR-0065](../architecture/decisions/ADR-0065-validated-runtime-and-narration-boundaries.md)
 and its current acceptance ledger for startup/dtype evidence and limits.
 
-The security-refreshed integration candidate uses the published package v7 under
-[ADR-0064](../architecture/decisions/ADR-0064-admit-msgpack-chatterbox-v7.md).
-Retained v2/v3/v5/v6 data is not executed
-or migrated into v7. If only older data remains, Settings offers removal;
-acquiring v7 requires explicit consent. Observation, failed downloads and
-cancellation preserve retained data. Explicit Remove Chatterbox removes the
-owned current and retained package roots; unrelated versions and reader data
-remain outside that operation. Disk usage can include both retained and current
-packages until removal.
+The desktop uses the published [v9 runtime](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+Its dependencies include a watermark model and two sample recordings from
+the tokenizer vendor. The six Chatterbox voice model files download separately
+as part of the same installation after you confirm **Download**.
+
+The reference to v2 in the bundled third-party notice describes the first
+download release. This build uses `optional-package-manifest-v9.json`.
+
+If you have only an older package (v2, v3, v5, v6 or v7), Settings offers
+removal. VoxLeaf never runs or migrates these older copies. Checking,
+cancelling or failing a download preserves them. **Remove Chatterbox**
+removes the current and retained packages owned by VoxLeaf. Unrelated
+versions and reader data stay in place. Until removal, both copies can
+occupy disk space.
 
 Initial Chatterbox load can exceed one minute. Historical v2 direct cold runs
 were `29.61` and `82.34` seconds; the renewed exact-artifact journey measured
 Quick command-to-audible at `49.269` seconds in Spanish and `37.773` seconds in
 English. Historical v2 process-tree working-set peaks were
 `4,855,865,344`/`4,898,762,752` bytes and dedicated-VRAM peaks were
-`3,745`/`3,709` MiB. Those figures describe the tested computer, not a fixed
-countdown or guarantee for every compatible computer, and are not new v7
-measurements. Current admission follows ADR-0068 and the other published compatibility requirements; current artifact evidence records successor observations.
+3,745 and 3,709 MiB. Those figures describe the tested computer.
+They do not predict v9 timings or memory use. Current admission follows
+ADR-0068 and the other published compatibility requirements.
 
 The package occupies disk after installation; it does not permanently reserve
 RAM or VRAM. Loading and inference do use GPU, VRAM, RAM, and CPU and may

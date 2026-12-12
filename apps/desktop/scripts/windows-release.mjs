@@ -81,12 +81,12 @@ const EXPECTED_RESOURCES = Object.freeze({
   [PIPER_CORE_RESOURCE]: "resources/tts/voxleaf-piper-core-v1/",
   "../../../services/tts/release/optional/chatterbox/THIRD-PARTY-NOTICES.md":
     "resources/release/optional/chatterbox/THIRD-PARTY-NOTICES.md",
-  "../../../services/tts/release/optional/chatterbox/optional-package-manifest-v7.json":
-    "resources/release/optional/chatterbox/optional-package-manifest-v7.json",
-  "../../../services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json":
-    "resources/release/optional/chatterbox/runtime-package-evidence-v7.json",
-  "../../../services/tts/release/optional/chatterbox/source-manifest-v7.json":
-    "resources/release/optional/chatterbox/source-manifest-v7.json",
+  "../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json":
+    "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
+  "../../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json":
+    "resources/release/optional/chatterbox/runtime-package-evidence-v9.json",
+  "../../../services/tts/release/optional/chatterbox/source-manifest-v9.json":
+    "resources/release/optional/chatterbox/source-manifest-v9.json",
 });
 
 function fail(code) {
@@ -128,7 +128,7 @@ export async function loadReleaseDocuments(root) {
     optionalManifest: await readJson(
       path.join(
         root,
-        "services/tts/release/optional/chatterbox/optional-package-manifest-v7.json",
+        "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
       ),
     ),
     buildScript: await readFile(
@@ -157,6 +157,7 @@ const UNINSTALL_FLAG_OPTIONS = Object.freeze(
 
 const OPTIONAL_UNINSTALL_ROOTS = Object.freeze([
   "tts\\cb\\.previous",
+  "tts\\cb\\9",
   "tts\\cb\\7",
   "tts\\cb\\6",
   "tts\\cb\\5",
@@ -281,18 +282,18 @@ export function validateClosedReleaseValues(documents) {
   }
   if (
     optionalManifest.availability !== "downloadable" ||
-    optionalManifest.identity?.packageVersion !== "7" ||
-    optionalManifest.layout?.installed !== "cb/7" ||
-    optionalManifest.runtime?.releaseTag !== "chatterbox-runtime-v7" ||
+    optionalManifest.identity?.packageVersion !== "9" ||
+    optionalManifest.layout?.installed !== "cb/9" ||
+    optionalManifest.runtime?.releaseTag !== "chatterbox-runtime-v9" ||
     "runtimeCorrection" in optionalManifest ||
     "withholdingReason" in optionalManifest ||
     JSON.stringify(optionalManifest.measurements) !==
       JSON.stringify({
         coldStartSeconds: 83,
-        downloadBytes: 8_240_315_465,
-        installedBytes: 8_236_757_393,
+        downloadBytes: 8_240_887_439,
+        installedBytes: 8_237_316_655,
         minimumFreeBytes: 20_000_000_000,
-        temporaryBytes: 13_271_679_006,
+        temporaryBytes: 13_272_822_954,
       }) ||
     optionalManifest.requirements?.platform !== "windows-x86_64" ||
     optionalManifest.requirements?.provider !== "cuda" ||
@@ -600,13 +601,13 @@ export async function createPackageEvidence({
       optionalChatterboxManifestSha256: await sha256(
         path.join(
           root,
-          "services/tts/release/optional/chatterbox/optional-package-manifest-v7.json",
+          "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
         ),
       ),
       optionalChatterboxRuntimeEvidenceSha256: await sha256(
         path.join(
           root,
-          "services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json",
+          "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
         ),
       ),
     },
@@ -641,9 +642,9 @@ export async function createPackageEvidence({
       releaseLockedRuntime: true,
       rendererCompatibilityGateRequired: true,
       nativePreNetworkCompatibilityGateRequired: true,
-      downloadBytes: 8_240_315_465,
-      installedBytes: 8_236_757_393,
-      temporaryBytes: 13_271_679_006,
+      downloadBytes: 8_240_887_439,
+      installedBytes: 8_237_316_655,
+      temporaryBytes: 13_272_822_954,
       minimumFreeBytes: 20_000_000_000,
       representativeCompatibleHostJourney: ordinaryChatterboxStatus,
     },

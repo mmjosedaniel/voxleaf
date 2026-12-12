@@ -8,9 +8,17 @@ struct BuildReceipt {
     schema_version: u8,
     package_id: String,
     package_version: String,
+    authority: BuildAuthority,
     distribution: Distribution,
     measurements: Measurements,
     parts: Vec<Part>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BuildAuthority {
+    dependency_lock_sha256: String,
+    source_manifest_sha256: String,
 }
 
 #[derive(Deserialize)]
@@ -42,12 +50,20 @@ const BUILD_RECEIPT: &[u8] = include_bytes!(
     "../../../../../services/tts/release/optional/chatterbox/local-build-evidence-v8.json"
 );
 
-fn local_artifact(limits: &AcquisitionLimits) -> Result<RuntimeArtifact, OptionalProfileError> {
+fn local_artifact(
+    authority: &OptionalPackageManifest,
+) -> Result<RuntimeArtifact, OptionalProfileError> {
+    let limits = &authority.limits;
+    let source = include_bytes!(
+        "../../../../../services/tts/release/optional/chatterbox/source-manifest-v8.json"
+    );
     let receipt: BuildReceipt =
         serde_json::from_slice(BUILD_RECEIPT).map_err(|_| OptionalProfileError::Invalid)?;
     if receipt.schema_version != 1
         || receipt.package_id != CANDIDATE_PACKAGE
         || receipt.package_version != "8"
+        || receipt.authority.dependency_lock_sha256 != authority.runtime.dependency_lock.sha256
+        || receipt.authority.source_manifest_sha256 != encode_sha256(Sha256::digest(source))
         || receipt.distribution.published
         || receipt.distribution.admitted
     {
@@ -92,10 +108,15 @@ fn local_artifact(limits: &AcquisitionLimits) -> Result<RuntimeArtifact, Optiona
     })
 }
 
-pub(super) fn local_authority(
-    mut authority: OptionalPackageManifest,
-) -> Result<OptionalPackageManifest, OptionalProfileError> {
-    authority.runtime_artifact = Some(local_artifact(&authority.limits)?);
+pub(super) fn local_authority() -> Result<OptionalPackageManifest, OptionalProfileError> {
+    // V8 was built from v7, never from the ordinary distribution's current lock.
+    let mut authority: OptionalPackageManifest = serde_json::from_slice(include_bytes!(
+        "../../../../../services/tts/release/optional/chatterbox/optional-package-manifest-v7.json"
+    ))
+    .map_err(|_| OptionalProfileError::Invalid)?;
+    validate_manifest_version(&authority, "7")?;
+    authority.runtime_artifact = Some(local_artifact(&authority)?);
+    authority.layout.installed = "cb/8".to_owned();
     authority.identity.package_version = "8".to_owned();
     authority.availability = "withheld".to_owned();
     authority.measurements = None;
@@ -177,7 +198,7 @@ pub(crate) fn admit_exact_local_v8(scratch: &Path) -> InstalledChatterboxRuntime
         fs::read(dist.join("local-build-evidence-v8.json")).unwrap(),
         BUILD_RECEIPT
     );
-    let authority = local_authority(exact_manifest().unwrap()).unwrap();
+    let authority = local_authority().unwrap();
     let artifact = authority.runtime_artifact.as_ref().unwrap();
     let cancellation = AtomicBool::new(false);
     for part in &artifact.parts {

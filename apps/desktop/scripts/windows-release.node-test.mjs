@@ -130,11 +130,11 @@ for (const scenario of [
             "{}",
           ],
           [
-            "services/tts/release/optional/chatterbox/optional-package-manifest-v7.json",
+            "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
             "{}",
           ],
           [
-            "services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json",
+            "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
             "{}",
           ],
         ]) {
@@ -555,7 +555,7 @@ $ErrorActionPreference = 'Stop'
 $dataRoot = Join-Path ([IO.Path]::GetTempPath()) 'voxleaf-synthetic-fixtures'
 $profileId = 'synthetic-profile'
 ${declarations}
-if ($optionalRoots.Count -ne 9 -or $optionalMarkers.Count -ne $optionalRoots.Count) { throw 'optional-marker-count' }
+if ($optionalRoots.Count -ne 10 -or $optionalMarkers.Count -ne $optionalRoots.Count) { throw 'optional-marker-count' }
 for ($index = 0; $index -lt $optionalRoots.Count; $index++) {
   if ($optionalMarkers[$index] -ne (Join-Path $optionalRoots[$index] "optional-$index.marker")) { throw 'optional-marker-owner' }
 }
@@ -1187,7 +1187,8 @@ for (const lcf of [false, true]) {
             /\$LOCALAPPDATA\\com\.voxleaf\.desktop\\([^"\r\n]+)/g,
           ),
         ].map((match) => match[1]);
-        assert.equal(optionalRoots.length, 9);
+        assert.equal(optionalRoots.length, 10);
+        assert.ok(optionalRoots.includes("tts\\cb\\9"));
         assert.ok(optionalRoots.includes("tts\\cb\\7"));
         assert.ok(optionalRoots.includes("tts\\cb\\6"));
         assert.ok(optionalRoots.includes("tts\\cb\\5"));
@@ -1618,6 +1619,18 @@ test("the ordinary release requires one downloadable manifest and locked runtime
       "optional-acquisition-authority",
     ],
     [
+      (value) => (value.optionalManifest.identity.packageVersion = "7"),
+      "optional-acquisition-authority",
+    ],
+    [
+      (value) => (value.optionalManifest.identity.packageVersion = "8"),
+      "optional-acquisition-authority",
+    ],
+    [
+      (value) => (value.optionalManifest.layout.installed = "cb/7"),
+      "optional-acquisition-authority",
+    ],
+    [
       (value) => (value.optionalManifest.runtimeCorrection = {}),
       "optional-acquisition-authority",
     ],
@@ -1733,7 +1746,7 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   assert.equal(unsigned.lifecycle.localReleaseGatesPassed, false);
   assert.equal(unsigned.payload.chatterboxRuntimeOrWeightsBundled, false);
   assert.equal(unsigned.optionalChatterbox.releaseLockedRuntime, true);
-  assert.equal(unsigned.optionalChatterbox.downloadBytes, 8_240_315_465);
+  assert.equal(unsigned.optionalChatterbox.downloadBytes, 8_240_887_439);
   assert.equal(
     unsigned.optionalChatterbox.representativeCompatibleHostJourney,
     "not-run",
@@ -1766,8 +1779,8 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   const fixtureInputs = [
     "apps/desktop/src-tauri/tauri.release.conf.json",
     "services/tts/release/core/runtime-manifest-v1.json",
-    "services/tts/release/optional/chatterbox/optional-package-manifest-v7.json",
-    "services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json",
+    "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
+    "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
   ];
   for (const file of fixtureInputs) {
     await mkdir(path.dirname(path.join(temporary, file)), { recursive: true });

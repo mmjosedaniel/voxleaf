@@ -225,6 +225,9 @@ artifact-bound installer evidence. [Execution plan](../../plans/completed/novemb
 | [VF-0183](#vf-0183) | Release inventory | The generated audit result exceeds the production Node severity check | `fixed` |
 | [VF-0184](#vf-0184) | Dependency updates | A deferred TypeScript major blocks grouped development updates | `fixed` |
 | [VF-0185](#vf-0185) | Windows CI fixture | A passing synthetic lifecycle receipt depends on file and wall-clock timing | `fixed` |
+| [VF-0186](#vf-0186) | Windows release evidence | A bounded probe can overwrite the full journey receipt | `candidate` |
+| [VF-0187](#vf-0187) | Packaging rollback | A denied replacement can request recovery for an intact file | `candidate` |
+| [VF-0188](#vf-0188) | Chromium fixture | The reference list marker can be queried before layout | `fixed` |
 
 ## VF-0057
 
@@ -722,6 +725,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0038
 
+- 2026-12-11 [v9 inspection][audit-353] — `inspected-absent` on the native retry path. A failed verification invalidates storage proof while preserving the retry owner.
+
 **Failed Chatterbox re-verification leaves stale storage proof.** After promotion and failed cleanup, Check can find that the active installation is now invalid. An ordinary refresh can still display the full manifest size.
 
 - Owner — `OptionalChatterboxManager::retry_cleanup` and `snapshot_operation`, consumed by `OptionalChatterboxControls`.
@@ -815,6 +820,8 @@ request can legitimately be accepted instead of returning Busy.
 - 2026-11-16 second-pass assessment — `inspected-absent` for a failure limited to the scorecard directory creation. [Finalization](../../../services/tts/benchmarks/quality.py#L387) removes the empty directory it owns before any WAV move and reports the setup failure. [Second pass][audit-2026-11-16-pass-2]
 
 ## VF-0043
+
+- 2026-12-11 [v9 inspection][audit-353] — `inspected-absent` on native cleanup retry. The pending receipt remains available after failed verification. UI coverage was outside this pass.
 
 **Failed post-commit integrity check replaces cleanup retry with download confirmation.** If Check fails to verify a committed installation, Settings classifies the result as an acquisition failure. After access is restored, the next action on a compatible host can discard the recorded cleanup provenance and ask for download confirmation even when the package is valid again.
 
@@ -1559,6 +1566,8 @@ restoring the absent destination.
 
 ## VF-0087
 
+- 2026-12-11 [v9 inspection][audit-353] — `inspected-absent` for the added NSIS roots. Current and retained paths keep the ancestry and cleanup guards.
+
 **Optional-data cleanup accepts absence beneath an unsafe directory.** An existing reparse-point ancestor such as `tts\cb` stops the requested NSIS removals beneath it. The final checks query the descendant paths directly. If those queries return file/path not found and the other roots are absent or cleaned, the hook skips the optional-data failure warning and status without establishing absence within the owned directory tree.
 
 - Owners — [deletion guard](../../../apps/desktop/src-tauri/windows/nsis-hooks.nsh#L38), [removal path](../../../apps/desktop/src-tauri/windows/nsis-hooks.nsh#L245) and [aggregate status](../../../apps/desktop/src-tauri/windows/nsis-hooks.nsh#L400).
@@ -2254,6 +2263,8 @@ restoring the absent destination.
 
 ## VF-0133
 
+- 2026-12-11 [v9 inspection][audit-353] — `inspected-absent` for stale Download admission. The current native route checks the confirmation before and after probing.
+
 - PR #332 CI follow-up — The B07 concurrent-cleanup regression exercises a Download carrying the confirmation that Cancel just retired. [CI evidence](../../plans/evidence/november-23-findings/ci-follow-up.md)
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A stale Download now needs the native confirmation identity shown for that click. The replacement confirmation survives and a fresh click can transfer. [Owner checks and limits](../../plans/evidence/november-23-findings/native-execution.md)
@@ -2485,6 +2496,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` for the DOM/CSS sequence on `main` at `d9a0a72` on 2026-11-23. Actual WebView2 focus order and visibility remain unmeasured. [Audit and next check][audit-2026-11-23-pass-3] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0151)
 
 ## VF-0152
+
+- 2026-12-12 on `b272fb46` — `inspected-absent` for the original attribute loss. All four item and list attribute checks passed before [VF-0188](#vf-0188) stopped the geometry comparison. [Source and trace][audit-353-marker]
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The EPUB projector and reader preserve item-level direction on the list item itself. Chromium compares marker placement; the opener preserves ordered values and locator offsets. [Owner checks and limits](../../plans/evidence/november-23-findings/epub-execution.md)
 
@@ -2739,6 +2752,8 @@ restoring the absent destination.
 
 ## VF-0175
 
+- 2026-12-11 [v9 inspection][audit-353] — `inspected-absent` for the original Linux resolver. The Windows proposal now selects v9 and keeps the hashed install dry run.
+
 - 2026-11-25 implementation — The Windows candidate workflow proposed exact pins and a hash lock. A Linux-only msgpack wheel passed compile alone, then failed the added dry-run install planner. The Windows CUDA wheel pins and v7 authority stayed intact. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
 
 **Weekly Chatterbox v7 dependency updates fail on a Windows wheel.** The configured pip updater runs its resolver on Linux. The exact CUDA Torch wheel is Windows-only. Five hosted jobs between October 27 and November 23 failed on that wheel. P2, confirmed by hosted executions with the same profile present at the audit HEAD. Check a Windows-compatible update path through the existing successor-lock and artifact review. [Configuration](../../../.github/dependabot.yml#L52) · [Wheel pins](../../../services/tts/release/profiles/chatterbox-v7/requirements.in#L80) · [Runs and scope][audit-ci-2026-11-25]
@@ -2805,6 +2820,22 @@ restoring the absent destination.
 
 **A synthetic receipt expected to pass can fail its time checks on Windows.** The test uses the real installer file mtime and assigns current wall time to both receipt timestamps. A file timestamp ahead of that sample, or a subsequent backward wall-clock adjustment, makes the fixture fail. A docs-only main push failed at this guard on November 13. The logs identify the guard but omit the compared values. P3, confirmed historical fixture failure and `inspected-present` timing dependency. Set meaningful fixed past file and receipt times for this synthetic success path and preserve the invalid-time assertions. VF-0015 exercises a different invariant in the same test. [Fixture](../../../apps/desktop/scripts/windows-release.node-test.mjs#L1925) · [Guard](../../../apps/desktop/scripts/windows-release.mjs#L521) · [Windows job](https://github.com/mmjosedaniel/voxleaf/actions/runs/43491787816/job/132114567422)
 
+## VF-0186
+
+**A bounded download probe can overwrite the full journey receipt.** The Windows runner shares a default output path between two incompatible formats. A returned probe result replaces the tracked receipt before the pass check. A later full evidence attachment can fail. P2, `candidate`, `inspected-present` on the [December 11 snapshot][audit-353]. This is an output ownership variant distinct from [VF-0088](#vf-0088) and [VF-0094](#vf-0094). Check both probe outcomes and the next attachment with separate output paths.
+
+## VF-0187
+
+**A denied authority replacement can report recovery for an intact file.** A readable JSON destination locked against replacement leaves the candidate in staging. The shared v7/v9 writer still attempts to restore that destination. Persistent denial retains scratch and masks simple contention behind a recovery report. P3, `candidate`, `inspected-present` on the [December 11 snapshot][audit-353]. This is a pre-move variant of [U14](../../plans/evidence/five-pass-audit/u14-case-4.3.md). Preserve recovery copies after actual partial moves and check a fresh retry.
+
+## VF-0188
+
+- 2026-12-12 on `b272fb46` plus the [fixture patch][audit-353-marker] — `fixed` for the missing layout step. Reading the attached reference geometry precedes CDP inspection. Both reference directions and both reader comparisons passed in 15/15 local Chromium cases.
+
+**The reference list marker can be queried before layout.** The [Chromium test](../../../apps/desktop/tests/browser/reader-epub-corrections.smoke.spec.ts#L146) measures the reader, inserts a separate list and asks the debugger for its first RTL marker. The debugger can return no marker before the new list has layout. This stops Windows CI before comparing either reader marker. P2, `confirmed`, `reproduced` on the [December 12 baseline][audit-353-marker]. The original [VF-0152](#vf-0152) correction preserves item direction. A historical diagnostic changed only a disposable copy of the reference fixture.
+
+[audit-353-marker]: audits/2026-12-12-chromium-reference-marker.md
+[audit-353]: audits/2026-12-11-chatterbox-v9-admission.md
 [audit-ci-2026-11-25]: audits/2026-11-25-continuous-integration-review.md
 [cfr-plan]: ../../plans/completed/chat-findings-recovery-and-minimal-corrections.md#finding-and-history-register
 [cfr-review]: ../../plans/evidence/chat-findings-recovery/review-final-r03.md

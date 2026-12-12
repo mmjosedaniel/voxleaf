@@ -1,0 +1,35 @@
+{
+  "assets": [
+    {
+      "browser_download_url": "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-001",
+      "digest": "sha256:ec0610db3462fe28434eb0e2f6d9605fe3ca0e5a5a1f751f128640bf2de3e421",
+      "id": 868484503,
+      "name": "voxleaf-chatterbox-runtime-v9.zip.part-001",
+      "size": 1900000000,
+      "state": "uploaded"
+    },
+    {
+      "browser_download_url": "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-002",
+      "digest": "sha256:64ecedf0f57e9d7e278e124b1bcf030808ff921bb65e1158fc667e6b39ca0be1",
+      "id": 868506292,
+      "name": "voxleaf-chatterbox-runtime-v9.zip.part-002",
+      "size": 1900000000,
+      "state": "uploaded"
+    },
+    {
+      "browser_download_url": "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-003",
+      "digest": "sha256:31df176b90870e740e6ac240b7101580c2b37397f34ddb3d2d66a62cbb55612c",
+      "id": 868531523,
+      "name": "voxleaf-chatterbox-runtime-v9.zip.part-003",
+      "size": 1231935515,
+      "state": "uploaded"
+    }
+  ],
+  "draft": false,
+  "html_url": "https://github.com/mmjosedaniel/voxleaf/releases/tag/chatterbox-runtime-v9",
+  "id": 479138658,
+  "prerelease": true,
+  "published_at": "2026-12-12T04:17:25Z",
+  "tag_name": "chatterbox-runtime-v9",
+  "target_commitish": "1283448f9b9635a730cb86f9a2fd7948576786a6"
+}

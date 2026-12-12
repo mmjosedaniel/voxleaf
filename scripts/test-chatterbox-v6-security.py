@@ -14,7 +14,9 @@ import zipfile
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--baseline", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true")
+    mode.add_argument("--v9", action="store_true")
     parser.add_argument("--temporary-root", type=Path, required=True)
     args = parser.parse_args()
     assert os.name == "nt", "windows-wheel-boundary-required"
@@ -35,7 +37,7 @@ def main() -> None:
     expected = (
         {"filelock": "3.32.0", "setuptools": "83.0.0"}
         if args.baseline
-        else {"filelock": "4.2.1", "setuptools": "84.1.0"}
+        else {"filelock": "4.3.0" if args.v9 else "4.2.1", "setuptools": "84.1.0"}
     )
     versions = {name: importlib.metadata.version(name) for name in expected}
     assert versions == expected, "unexpected-probe-versions"

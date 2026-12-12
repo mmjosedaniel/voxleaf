@@ -38,25 +38,25 @@ impl Drop for ClearDownloadHook {
 
 #[test]
 #[ignore = "explicit exact local artifacts and models; no HTTP or user installation"]
-fn optional_v7_exact_local_acquisition_replay() {
+fn optional_v9_exact_local_acquisition_replay() {
     exact_local_acquisition_replay(true);
 }
 
 #[test]
 #[ignore = "explicit exact local artifacts and models; admission only, no inference or HTTP"]
-fn optional_v7_exact_local_admission_replay() {
+fn optional_v9_exact_local_admission_replay() {
     exact_local_acquisition_replay(false);
 }
 
 #[allow(clippy::assertions_on_constants)] // Reject explicit runs without release admission.
 fn exact_local_acquisition_replay(inference: bool) {
     assert!(cfg!(feature = "release-locked-runtime"));
-    let parts = PathBuf::from(std::env::var_os("VOXLEAF_V7_PARTS").expect("parts directory"));
-    let models = PathBuf::from(std::env::var_os("VOXLEAF_V7_MODELS").expect("models directory"));
+    let parts = PathBuf::from(std::env::var_os("VOXLEAF_V9_PARTS").expect("parts directory"));
+    let models = PathBuf::from(std::env::var_os("VOXLEAF_V9_MODELS").expect("models directory"));
     assert!(parts.is_absolute() && models.is_absolute());
     let root = TestRoot::new();
     let authority = exact_manifest().unwrap();
-    assert_eq!(authority.identity.package_version, "7");
+    assert_eq!(authority.identity.package_version, "9");
     let downloads = staging_root(&root.0).join("operation/downloads");
     let mut sources = HashMap::new();
     for part in &authority.runtime_artifact.as_ref().unwrap().parts {
@@ -81,19 +81,47 @@ fn exact_local_acquisition_replay(inference: bool) {
     }
     assert_eq!(sources.len(), 9);
     assert!(sources.values().all(|(source, _)| source.is_file()));
-    let retained = retained_v6_package_root(&root.0);
+    let retained = retained_v7_package_root(&root.0);
+    let older = retained_v6_package_root(&root.0);
     let unrelated = root.0.join("unrelated");
-    for directory in [&retained, &unrelated] {
+    for directory in [&retained, &older, &unrelated] {
         fs::create_dir_all(directory).unwrap();
         fs::write(directory.join("keep.bin"), b"synthetic sentinel").unwrap();
     }
-    let manager = OptionalChatterboxManager::default();
+    let manager = Arc::new(OptionalChatterboxManager::default());
+    assert_eq!(
+        manager.select_at(&root.0).unwrap().state,
+        OptionalProfileState::Confirming
+    );
+    // Cancel the first transfer, then reacquire through a new confirmation.
+    let _clear = ClearDownloadHook;
+    let cancelling = Arc::clone(&manager);
+    let cancel_root = root.0.clone();
+    DOWNLOAD_HOOK.with(|slot| {
+        *slot.borrow_mut() = Some(Box::new(move |destination, cancelled| {
+            fs::write(destination, b"synthetic partial transfer").unwrap();
+            assert_eq!(
+                cancelling.cancel_at(&cancel_root).unwrap().state,
+                OptionalProfileState::Downloading
+            );
+            assert!(cancelled.load(Ordering::Acquire));
+            Err(OptionalProfileError::Cancelled)
+        }));
+    });
+    let cancelled = manager.download_at(&root.0).unwrap();
+    assert_eq!(cancelled.state, OptionalProfileState::Failed);
+    assert_eq!(cancelled.failure, Some("tts-optional-profile-unavailable"));
+    assert!(!staging_root(&root.0).exists());
+    assert!(!package_root(&root.0).exists());
+    assert_eq!(
+        fs::read(retained.join("keep.bin")).unwrap(),
+        b"synthetic sentinel"
+    );
     assert_eq!(
         manager.select_at(&root.0).unwrap().state,
         OptionalProfileState::Confirming
     );
     let seen = Rc::new(RefCell::new(HashSet::new()));
-    let _clear = ClearDownloadHook;
     arm_local_download(Rc::new(sources), Rc::clone(&seen));
     if !inference {
         let locked_path = staging_root(&root.0).join("operation/retained.bin");
@@ -163,9 +191,20 @@ fn exact_local_acquisition_replay(inference: bool) {
         fresh.snapshot_at(&root.0).unwrap().state,
         OptionalProfileState::Installed
     );
-    prepare_and_verify_installed_runtime(&root.0, &authority).unwrap();
+    let runtime = prepare_and_verify_installed_runtime(&root.0, &authority).unwrap();
+    assert_eq!(runtime.protocol, TtsChildProtocol::V1);
+    assert_eq!(
+        fs::metadata(package_root(&root.0).join(RUNTIME_MANIFEST_NAME))
+            .unwrap()
+            .len(),
+        MAXIMUM_RUNTIME_MANIFEST_BYTES
+    );
+    assert_eq!(
+        fs::read(older.join("keep.bin")).unwrap(),
+        b"synthetic sentinel"
+    );
 
-    // Exercise the interpreter admitted at cb/7, with bounded synthetic audio.
+    // Exercise the interpreter admitted at cb/9, with bounded synthetic audio.
     let script = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../scripts/test-chatterbox-runtime-smoke.py");
     for language in ["es", "en"].into_iter().filter(|_| inference) {
@@ -173,7 +212,7 @@ fn exact_local_acquisition_replay(inference: bool) {
             std::process::Command::new(package_root(&root.0).join("runtime/python.exe"))
                 .args(["-I", "-B"])
                 .arg(&script)
-                .args(["--package-version", "7", "--language", language, "--models"])
+                .args(["--package-version", "9", "--language", language, "--models"])
                 .arg(package_root(&root.0).join("models"))
                 .env("HF_HUB_OFFLINE", "1")
                 .env("TRANSFORMERS_OFFLINE", "1")
@@ -206,6 +245,7 @@ fn exact_local_acquisition_replay(inference: bool) {
     );
     assert!(!package_root(&root.0).exists());
     assert!(!retained.exists());
+    assert!(!older.exists());
     assert_eq!(
         fs::read(unrelated.join("keep.bin")).unwrap(),
         b"synthetic sentinel"

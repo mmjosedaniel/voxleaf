@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "auditDate": "2026-11-17",
+  "auditDate": "2026-12-11",
   "tools": {
     "cargoAudit": "0.22.2",
     "pipAudit": "2.10.1",
@@ -88,8 +88,8 @@
     },
     {
       "id": "chatterbox-optional",
-      "lock": "services/tts/release/profiles/chatterbox-v7/requirements.lock",
-      "requirements": "services/tts/release/profiles/chatterbox-v7/requirements.lock",
+      "lock": "services/tts/release/profiles/chatterbox-v9/requirements.lock",
+      "requirements": "services/tts/release/profiles/chatterbox-v9/requirements.lock",
       "expectedBlindSpots": [
         {
           "name": "chatterbox-tts",

@@ -15,8 +15,8 @@ local-chatterbox-v8-candidate = ["release-locked-runtime"]
 tauri-build = { version = "=2.6.3", features = [] }
 
 [dependencies]
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 sha2 = "=0.11.1"
 tauri = { version = "=2.11.6", features = [] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "native-tls"] }

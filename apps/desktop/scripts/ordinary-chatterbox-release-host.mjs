@@ -109,9 +109,9 @@ const DEVELOPMENT_ENVIRONMENT_KEYS = Object.freeze([
 ]);
 const REQUIRED_RESOURCES = Object.freeze([
   "resources/tts/voxleaf-piper-core-v1/runtime-manifest-v1.json",
-  "resources/release/optional/chatterbox/optional-package-manifest-v7.json",
-  "resources/release/optional/chatterbox/runtime-package-evidence-v7.json",
-  "resources/release/optional/chatterbox/source-manifest-v7.json",
+  "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
+  "resources/release/optional/chatterbox/runtime-package-evidence-v9.json",
+  "resources/release/optional/chatterbox/source-manifest-v9.json",
   "resources/release/optional/chatterbox/THIRD-PARTY-NOTICES.md",
 ]);
 const FORBIDDEN_ARTIFACT_PATHS = Object.freeze([
@@ -283,7 +283,7 @@ export async function validateOrdinaryArtifact(installedRoot) {
   );
   const manifestPath = path.join(
     installedRoot,
-    "resources/release/optional/chatterbox/optional-package-manifest-v7.json",
+    "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
   );
   for (const resource of REQUIRED_RESOURCES) {
     await existingFile(path.join(installedRoot, resource), "resource-missing");
@@ -291,14 +291,14 @@ export async function validateOrdinaryArtifact(installedRoot) {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   if (
     manifest?.availability !== "downloadable" ||
-    manifest?.identity?.packageVersion !== "7" ||
-    manifest?.layout?.installed !== "cb/7" ||
-    manifest?.runtime?.releaseTag !== "chatterbox-runtime-v7" ||
+    manifest?.identity?.packageVersion !== "9" ||
+    manifest?.layout?.installed !== "cb/9" ||
+    manifest?.runtime?.releaseTag !== "chatterbox-runtime-v9" ||
     manifest?.runtimeCorrection !== undefined ||
     manifest?.withholdingReason !== undefined ||
-    manifest?.measurements?.downloadBytes !== 8_240_315_465 ||
-    manifest?.measurements?.installedBytes !== 8_236_757_393 ||
-    manifest?.measurements?.temporaryBytes !== 13_271_679_006 ||
+    manifest?.measurements?.downloadBytes !== 8_240_887_439 ||
+    manifest?.measurements?.installedBytes !== 8_237_316_655 ||
+    manifest?.measurements?.temporaryBytes !== 13_272_822_954 ||
     manifest?.measurements?.minimumFreeBytes !== 20_000_000_000
   ) {
     fail("ordinary-manifest-authority");
@@ -934,7 +934,7 @@ async function exerciseAcquisitionCorrections(client, dataRoot, stages) {
   );
   await assertAbsent(staging, "verification-staging-retained");
   await assertAbsent(
-    path.join(dataRoot, "tts", "cb", "7"),
+    path.join(dataRoot, "tts", "cb", "9"),
     "cancelled-package-installed",
   );
   return {
@@ -1581,7 +1581,7 @@ export async function runJourney(
         ).catch(() => undefined)
       : undefined;
     const paths = [
-      "tts/cb/7",
+      "tts/cb/9",
       "tts/cb/.previous",
       `tts/staging/${PROFILE_ID}`,
       `tts/staging/${PROFILE_ID}/operation/package`,

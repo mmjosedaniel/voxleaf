@@ -1,4 +1,4 @@
-"""Resolve proposed Windows pins in scratch, preserving the published v7 graph."""
+"""Resolve proposed Windows pins in scratch, preserving the published v9 graph."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-PROFILE = Path("services/tts/release/profiles/chatterbox-v7")
+PROFILE = Path("services/tts/release/profiles/chatterbox-v9")
 PIN = re.compile(r"([A-Za-z0-9_.-]+)==([^\s;]+)")
 
 

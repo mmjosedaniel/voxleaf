@@ -1,6 +1,6 @@
 # Canonical system diagram
 
-On the native supervisor–Chatterbox worker edge, the local v8 candidate uses a v2 handshake and a load-specific provider error. The release channel selects v7 and its v1 handshake. The renderer receives the recovery classification only after the supervisor contains the matching worker. [Wire contract and admission decision](decisions/ADR-0078-version-chatterbox-provider-loss.md)
+On the native supervisor–Chatterbox worker edge, the local v8 candidate uses a v2 handshake and a load-specific provider error. The release channel selects v9 and its v1 handshake. The renderer receives the recovery classification only after the supervisor contains the matching worker. [Wire contract and admission decision](decisions/ADR-0078-version-chatterbox-provider-loss.md)
 
 On the desktop–native acquisition edge, Review returns a transient confirmation
 identity. Download presents that identity, and native checks it on both sides of
@@ -62,12 +62,14 @@ The historical v6 successor in ADR-0062 updated only filelock/setuptools. Its ex
 prerelease, local artifact admission, installed runtime and scoped evidence reuse
 are recorded in the [completed refresh](../plans/completed/chatterbox-filelock-setuptools-security-refresh.md).
 Its full live delivery attempts timed out twice.
-The current v7 successor in
-[ADR-0064](decisions/ADR-0064-admit-msgpack-chatterbox-v7.md) changes only
-msgpack to 1.2.3. Retained v2/v3/v5/v6 roots are cleanup-only, with no migration
-or execution fallback. Publication, exact local native admission and runtime
-validation are recorded in the [v7 plan](../plans/completed/chatterbox-msgpack-security-refresh.md).
-Complete v7 live HTTP delivery remains unverified.
+[V7](decisions/ADR-0064-admit-msgpack-chatterbox-v7.md) upgraded msgpack to
+1.2.3. The current [v9 runtime](decisions/ADR-0079-chatterbox-v9-distribution.md)
+adds filelock 4.3.0 and the corrected C05 identifier check. Three GitHub
+assets include the vendor watermarker and two tokenizer examples. The six
+voice models are separate downloads. Retained v2/v3/v5/v6/v7 roots are
+cleanup-only, with no migration or execution fallback. The
+[admission record](../plans/evidence/pr-353-production-dependencies/admission.md)
+separates local replay from unverified full live HTTP delivery.
 Historical M011 and ADR-0052 checkpoints below retain their original identities.
 
 | Status               | Meaning                                                                                                           |
@@ -130,7 +132,7 @@ flowchart LR
     SIGN["Trusted Windows signing authority<br/>External; currently unavailable<br/>public publication pending"]:::external
     WEBVIEW2["Microsoft WebView2 Runtime<br/>External Windows prerequisite;<br/>network only when compatible runtime is absent"]:::external
     HF_MODEL_SOURCE["Official ResembleAI/chatterbox model data<br/>full Hugging Face revision + six files;<br/>external acquisition only"]:::external
-    CHATTERBOX_RUNTIME_SOURCE["Reviewed Chatterbox runtime origin<br/>exact 79-package graph + three measured parts;<br/>v7 parts published; exact local admission verified"]:::implemented
+    CHATTERBOX_RUNTIME_SOURCE["Reviewed Chatterbox runtime origin<br/>exact 79-package graph + three measured parts;<br/>v9 prerelease with PerTh and tokenizer assets"]:::implemented
     PACKAGE["Windows x64 per-user NSIS candidate<br/>VoxLeaf 0.1.0 + Piper ES/EN;<br/>local/portfolio GO; unsigned"]:::implemented
     ORDINARY_ACQUISITION["Ordinary compatible-host acquisition<br/>renderer presentation + native pre-network recheck;<br/>ADR-0050; validation overlay retired"]:::implemented
     RELEASE_GRAPH["Release locks + audit + inventory<br/>M11 M2-M4B deterministic boundary;<br/>418 components + explicit blind spots"]:::implemented

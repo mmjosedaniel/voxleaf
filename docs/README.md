@@ -12,18 +12,19 @@ compatibility gate. Trusted public signing requires external authorization.
 Qwen remains development-only, with production work deferred.
 [ADR-0051](architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md)
 
-The core package uses Piper **1.8.0 / ONNX Runtime 1.31.0**. Native optional
-admission targets the published **v7** package with Chatterbox **0.1.7**, frozen
-v3 service modules and msgpack 1.2.3. The support matrix distinguishes package
-and engine versions from stable profile names. V2/v3/v5/v6 are cleanup-only
-for the installed app, while local v4 remains unpublished and unadmitted.
-Two full v6 live transfers failed. Complete v7 live HTTP delivery remains
-unverified. [Support matrix](architecture/tts-support-matrix-v2.md#profile-identity-and-executable-versions)
-· [V7 refresh evidence](plans/completed/chatterbox-msgpack-security-refresh.md)
+The core package uses Piper **1.8.0 / ONNX Runtime 1.31.0**. The desktop
+selects the published **v9** runtime for Chatterbox **0.1.7**, with filelock
+4.3.0 and the corrected protocol v1 identifier checks. The six voice models
+remain separate. See the [bundled vendor resources](architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets).
+Only v9 can run in an ordinary installation. V2/v3/v5/v6/v7 are cleanup-only.
+V4 and the protocol v2 candidate v8 remain local.
+[Support matrix](architecture/tts-support-matrix-v2.md#profile-identity-and-executable-versions)
+· [V9 delivery and admission](plans/evidence/pr-353-production-dependencies/admission.md)
 
-The installer in this checkout has a separate passing local lifecycle receipt.
-Its full ordinary Chatterbox acquisition is unverified, and trusted public
-publication remains pending. [Current Windows artifact assessment](development/release-security-and-distribution.md#current-assessment)
+Two full v6 live transfers failed. Complete v9 live HTTP delivery remains
+unverified. Earlier installer lifecycle evidence applies to its recorded
+artifact. Trusted Windows publication remains pending.
+[Windows artifact assessment](development/release-security-and-distribution.md#current-assessment)
 
 ## Task reading routes
 
@@ -39,7 +40,7 @@ Then select the canonical architecture sections and ADRs for the affected owners
   change review for observable behavior; package/runtime boundary changes require
   their additional acceptance.
 - Multi-component work or refactor campaign: read the complete affected canonical
-  boundaries, [plan rules](../.agents/PLANS.md) and the applicable feature or
+  boundaries, [plan rules](../.agents/PLANS.md) and the applicable [feature](../.agents/skills/implement-feature/SKILL.md) or
   [refactor workflow](development/agentic-refactoring.md). Preserve independent
   baseline/post-change validation for campaigns and all risk-triggered gates.
 
@@ -57,49 +58,76 @@ Then select the canonical architecture sections and ADRs for the affected owners
 
 ### Contributor workflow
 
-Choose the primary model in the composer. Start with Sol Medium for straightforward
-edits and Sol High for bounded implementation or refactor direction. Choose Astra
-High when evidence conflicts or a failure crosses owners, such as the reader,
-native host and local TTS. [OpenAI's GPT-6.2 model guidance](https://learn.chatgpt.com/docs/whats-new/gpt-62-astra-sol#codex)
+Keep the user's choice of coordinator in the composer. Sol suits routine work.
+Consider Astra for conflicting evidence or failures spanning the reader, native
+host and TTS. [Model guidance](https://learn.chatgpt.com/docs/agent-configuration/subagents#choosing-models-and-reasoning)
+· [Astra capabilities](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
 
-The primary chat can use up to four helpers. Unnamed helpers default to Sol Medium.
-Named agents use the model and effort assigned to their role. All helpers inherit
-the parent session's sandbox and approvals. [Project defaults](../.codex/config.toml) ·
-[Named roles](development/agentic-refactoring.md#roles)
+[Project defaults](../.codex/config.toml) allow four open helpers, excluding
+the coordinator. Unnamed helpers default to Sol Medium. The linked TOMLs own
+the exact model and effort for each named role. Permissions come from the
+parent session. Release idle threads before the next independent assignment.
+
+| Task | Named role | Responsibility |
+| --- | --- | --- |
+| Domain or process change | [code_worker](../.codex/agents/code-worker.toml) | Implement contracts, state and logic with tests |
+| Reader presentation | [presentation_worker](../.codex/agents/presentation-worker.toml) | Check the UI in the running target |
+| Regression risk | [regression_controller](../.codex/agents/regression-controller.toml) | Compare affected paths before and after editing |
+| Readiness or patch review | [change_reviewer](../.codex/agents/change-reviewer.toml) | Check the plan or independently assess the patch |
+| Integrated closure | [final_reviewer](../.codex/agents/final-reviewer.toml) | Check outcomes across milestones and owners |
+| Refactor audit | [clean_code_auditor](../.codex/agents/clean-code-auditor.toml) | Propose one bounded unit or skip |
+| Refactor implementation | [clean_code_worker](../.codex/agents/clean-code-worker.toml) | Apply the approved order |
+| Refactor validation | [refactor_validator](../.codex/agents/refactor-validator.toml) | Independently validate baseline, patch and integration |
+| Authorized campaign Git | [git_steward](../.codex/agents/git-steward.toml) | Execute exact Git orders |
 
 ```mermaid
 flowchart TD
     accTitle: VoxLeaf contributor workflow
-    accDescr: A logic audit reports findings. A behavioral change receives independent review. A refactor unit has an independent baseline and post-change validation before an authorized Git handoff.
+    accDescr: Audits record findings. A behavioral patch receives independent review and significant plans also receive integrated review. Campaigns retain separate validation.
     task{"What is the task?"}
-    task -->|Logic audit| audit["Coordinator traces the behavior"]
-    audit -.->|Optional on broad audits| helpers["Read-only helpers inspect separate paths"]
-    audit --> findings["Coordinator reconciles findings and coverage"]
-    helpers --> findings
-
-    task -->|Change requiring review| implement["Primary chat or assigned worker implements the change"]
-    implement --> checks["Implementer or test executor runs host checks"]
-    checks --> review["Astra High change reviewer inspects the patch and evidence"]
-    review -->|Corrections| implement
-    review -->|APPROVE| approved["Coordinator rechecks the exact patch"]
-
-    task -->|Refactor campaign| auditor["Sol High auditor assesses one unit"]
-    auditor -->|SKIP| skip["Director records the skip"]
-    auditor -->|Director accepts CHANGE| baseline["Astra High validator checks the pre-edit baseline"]
-    baseline -->|PASS and frozen work order| worker["One Sol High worker edits the unit"]
-    worker --> validate["Astra High validator checks the result"]
-    validate -->|Director orders a correction| worker
-    validate -->|PASS| accepted["Director verifies the report and accepts the unit"]
-    accepted -.->|If the user authorizes Git| git["Sol Medium Git steward executes the exact order"]
+    task -->|Logic audit| audit["Trace journeys and reconcile findings"]
+    audit -.->|Optional on broad audits| helpers["Read-only helpers inspect independent paths"]
+    helpers --> findings["Coordinator records coverage and gaps"]
+    audit --> findings
+    task -->|Change requiring review| plan["Check scope and plan readiness when required"]
+    plan --> before["Assess regression risk and capture relevant baseline"]
+    before --> work["One writer implements and runs host checks"]
+    work --> after["Compare preservation cases on stable patch"]
+    after --> review["Independent patch review"]
+    review -->|Revise within budget| before
+    review -->|Next milestone| plan
+    review -->|Last approval| decision{"Integrated review required?"}
+    decision -->|Yes| integrated["Integrated checks and independent final review"]
+    integrated -->|Revise within budget| before
+    integrated -->|Approved| accept["Coordinator verifies exact result"]
+    decision -->|No| accept
+    task -->|Refactor campaign| auditUnit["Audit one unit"]
+    auditUnit -->|SKIP| skip["Record skip"]
+    auditUnit -->|Approved scope| baseline["Independent baseline"]
+    baseline -->|PASS and frozen order| worker["One refactor worker"]
+    worker --> validator["Independent post-change validation"]
+    validator -->|Correction order| worker
+    validator -->|PASS| unit["Director checks unit and pending batch gates"]
+    unit -.->|Authorized order only| git["Git steward"]
 ```
 
-For an implementation handoff, give the triggering action, the expected outcome
-and, when timing matters, the next action that proves recovery. Run acceptance
-checks in local PowerShell outside the sandbox and follow the route's evidence
-reuse, batch and CI requirements. The director may execute the same authorized
-refactor Git order if the steward is unavailable. [Logic audits](../.agents/skills/audit-logic/SKILL.md) ·
-[Change review](development/agentic-change-review.md#when-review-is-required) ·
-[Refactor campaigns and Git fallback](development/agentic-refactoring.md#roles)
+Use the [feature procedure](../.agents/skills/implement-feature/SKILL.md),
+[bug procedure](../.agents/skills/investigate-bug/SKILL.md) and
+[change review rules](development/agentic-change-review.md#when-review-is-required)
+for implementation. [Logic audits](../.agents/skills/audit-logic/SKILL.md)
+and [refactor campaigns](development/agentic-refactoring.md#roles) retain
+their own writing limits, evidence rules and Git authority.
+
+After role changes, compare a fresh project's named selector with the TOMLs.
+Dispatch changed roles by name without model overrides for their applicable
+assignments. Distinguish file parsing, discovery, actual dispatch and any
+observable settings. Mark unobserved execution details as unverified.
+[Codex custom agents](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
+
+If the user selects [Persistent mode](https://learn.chatgpt.com/docs/long-running-work),
+identify the goal, evidence, stop conditions and recovery point in the existing
+task record. It can use substantially more tokens. Keep the same authorization,
+review requirements, correction limits and four-helper cap.
 
 ## Evaluate the portfolio
 
@@ -159,7 +187,8 @@ Use the component map and support matrix for current behavior. The catalogue bel
 - [ADR-0048: admit bounded epub2 and ncx compatibility](architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md)
 - [ADR-0049: use representative compatible host evidence](architecture/decisions/ADR-0049-use-representative-compatible-host-evidence.md)
 - [Chatterbox official acquisition authority v2](architecture/chatterbox-official-acquisition-authority-v2.md)
-- [Historical Chatterbox v5 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v5.json); [current v7 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v7.json). Package evidence alone does not establish installer acceptance or signing.
+- [Current Chatterbox v9 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json) and [ADR-0079](architecture/decisions/ADR-0079-chatterbox-v9-distribution.md). Package evidence alone does not establish installer acceptance or signing.
+- Historical [v5 identities](../services/tts/release/optional/chatterbox/runtime-package-evidence-v5.json) and [v7 refresh](plans/completed/chatterbox-msgpack-security-refresh.md).
 - [Hardware profile recovery authority v1](architecture/hardware-profile-recovery-authority-v1.md)
 - [Qwen development vram admission v1](architecture/qwen-development-vram-admission-v1.md)
 - [Tts support matrix v1](architecture/tts-support-matrix-v1.md): Historical M010 support scope.
@@ -248,7 +277,7 @@ Use the component map and support matrix for current behavior. The catalogue bel
 
 - [November 17 findings corrections](plans/completed/november-17-findings-corrections.md) records acceptance for VF-0093 through VF-0132, including the Windows installer checks and local Chatterbox v8 recovery.
 
-- The [Codex contributor model rollout](plans/completed/codex-model-rollout.md) records the fresh-session role checks. The [historical comparison](plans/evidence/codex-model-rollout/historical-comparison.md) reports how the models handled two VoxLeaf cases.
+- [Contributor workflow and Astra 6.3](plans/completed/agent-workflow-astra-63.md) records the nine-role configuration and routing checks. The [earlier rollout](plans/completed/codex-model-rollout.md) and [two-case comparison](plans/evidence/codex-model-rollout/historical-comparison.md) retain their original scope.
 - [Four-pass findings corrections](plans/completed/four-pass-findings-corrections.md) records the accepted reader, EPUB, playback, release and benchmark fixes and their validation boundaries.
 - [Agent guidance simplification](plans/completed/agent-guidance-simplification.md) records the reduced procedures, corrected guidance and final acceptance authorities.
 - [Documentation consolidation and review closeout](plans/completed/documentation-consolidation-and-review-closeout.md) covers current-version guidance, delivery summaries and review closeout.
