@@ -32,35 +32,124 @@ Behavior-preserving refactor campaigns continue to use their independent
 
 ## Roles and permissions
 
-- The coordinator owns scope, requirements, acceptance and any authorized Git
-  handoff. Follow the [task routing guidance](../README.md#task-reading-routes)
-  for primary implementation or assign a bounded general-purpose worker.
-  Reserve `clean_code_worker` for behavior-preserving refactors.
-- The [change reviewer](../../.codex/agents/change-reviewer.toml) inspects code
-  and supplied test evidence. Its instructions prohibit edits, tests and
-  delegation. The parent supplies the effective sandbox and approval settings.
-  Choose read-only on the parent when the review needs filesystem enforcement.
-- The implementer or separately assigned test executor runs relevant checks in
-  normal local PowerShell outside the sandbox and supplies exact results. Review
-  does not replace tests, native/hardware checks, or required human acceptance.
+The coordinator owns scope, interfaces, acceptance, the task record and any
+authorized Git handoff. Follow the [role map](../README.md#contributor-workflow).
+Keep one writer in the worktree. Parallel inspection is safe only while its
+inputs and evidence stay stable. Isolate writable check outputs and profiles.
+Pause edits and Git mutations during review.
 
-Use one independent reviewer task, within the existing four-supporting-thread
-limit. Pause writing and Git mutations while the patch is being reviewed. Give
-the reviewer the request and source evidence, not a suggested verdict or the
-implementer's reasoning transcript. Prefer fresh context when supported. Reuse
-that reviewer for corrections, with fresh code and evidence for each revision.
+Use named roles. Check availability before dependent work. Reload a stale
+definition in a fresh project session. If a required role still cannot run,
+record the gap and leave its gate BLOCKED. Continue independent work within
+scope. Never replace an independent review with self-approval.
 
-Give the implementer the triggering action, the observable outcome and, when
-event order matters, the next action that proves recovery. For example, if a
-successful optional install commits just before Cancel, the already selected
-narrator becomes available after Download settles and stays silent until the
-reader presses Play. Use that behavior to select the regression assertion.
+Reviewers and the controller may inspect files, diffs, identities and supplied
+evidence. They do not edit, run tests or builds, delegate or mutate Git. The
+parent supplies sandbox and approval settings. Use a read-only parent for
+filesystem enforcement. The implementer or assigned test executor runs checks
+in normal local PowerShell outside the managed sandbox.
 
-Confirm the named role is available in the current session. If it is missing or
-stale, start a fresh project task to load the definition. If the role/model still
-cannot run, report review as BLOCKED; do not substitute the implementing agent
-or silently claim an independent review. Preparatory work may continue, but the
-change cannot be declared accepted until the required review is complete.
+## Plan readiness
+
+For a new or materially changed feature or fix ExecPlan, assign a fresh
+`change_reviewer` in `plan-readiness` mode before dependent implementation.
+Supply the authorized goal, scoped plan and relevant requirements. Check
+assumptions, affected callers, interfaces, negative and preservation cases,
+test feasibility and any integrated journeys. Return READY, REVISE with
+specific gaps, or BLOCKED with the missing prerequisite. Record the decision
+in the plan. Resolve gaps before starting. Readiness gives neither execution
+permission nor patch approval.
+
+## Assignment and implementation
+
+Give the writer the milestone, scope and exclusions, agreed interfaces,
+trigger, observed and expected behavior, preservation cases, next action,
+evidence to reuse or invalidate, host checks and remaining correction budget.
+Include the pre-edit comparison when required.
+
+- Assign `code_worker` for features and fixes in EPUB, contracts, native
+  processes, TTS and application state. Prefer splitting complex work at
+  testable interfaces. For a difficult cross-process change the coordinator
+  may explicitly assign Astra High with the same [worker instructions](../../.codex/agents/code-worker.toml)
+  in a fresh context where supported. Record that choice and its reason.
+  A named role's fixed effort takes precedence over a spawn override.
+  Keep the named default if explicit assignment is unavailable.
+- Assign `presentation_worker` for interaction, layout and accessibility.
+  In mixed work, agree the interface first. The logic writer establishes
+  state and contract checks. Hand the stable result to the UI writer to
+  exercise the integrated flow. Recheck affected cases after integration.
+- The coordinator can handle small documentation and configuration tasks
+  directly. Use the applicable substantive review and structural checks.
+  Reserve `clean_code_worker` for approved refactor orders.
+
+Return changed paths, intent, commands and actual results, relevant target
+observations, remaining gaps and any contract conflict. Keep plan updates and
+acceptance with the coordinator.
+
+## Regression review
+
+For behavioral fixes and changes to state transitions, concurrency, persistence
+or interactions between owners, assign the same `regression_controller` before
+the first source, fixture or test edit and again on the stable patch. One
+coherent change gets one pair of passes. Isolated presentation adjustments,
+mechanical edits, documentation and configuration without those risks skip
+these passes. Required patch review still applies.
+
+1. **Before editing**, identify HEAD, affected paths and relevant staged,
+   unstaged and untracked inputs. Use the commit for clean inputs. Preserve
+   the scoped local delta in approved private scratch or reference a recoverable
+   snapshot for dirty inputs. A hash alone cannot reconstruct them. Trace the
+   actual callers, selected tests and relevant VF records or history. State
+   the intended difference, nearby working behavior and next user action.
+2. **During implementation**, the writer follows the
+   [regression checks](testing.md#regression-and-preservation-cases). For
+   example, if installation wins just before Cancel, verify availability
+   when Download settles, silence until Play and success on explicit Play.
+   Keep ordinary completion as a passing control.
+3. **After editing**, freeze the full scoped patch, including new files.
+   The controller traces the same cases against the recorded baseline and
+   separates intended changes, preserved behavior, new regressions, existing
+   defects and open runtime questions. Route runtime checks to the writer.
+   Repeat on changed code. Before a correction, have the controller check the
+   last candidate as the next baseline and retain the original preservation
+   cases. Return new scope to the pre-edit pass before touching it.
+
+The controller returns baseline and candidate references, cases, before/after
+observations, source references and unresolved questions. The coordinator
+records only the delta in the existing plan or standalone handoff. After
+interruption, reconstruct both inputs before resuming. If the thread is lost,
+use a fresh controller to reestablish the comparison from the original inputs.
+Missing inputs block claims about the earlier state.
+
+## Independent review sequence
+
+Use a fresh `change_reviewer` for each meaningful milestone or standalone
+patch, separate from plan readiness. Start initial reviews with
+`fork_turns="none"` where supported, otherwise use a separate fresh context.
+Supply requirements, the exact candidate and primary evidence first. Provide
+prior judgments, controller conclusions and proposed dispositions for
+reconciliation after the reviewer forms an independent assessment. Keep
+requirements and original triggers visible throughout. For corrections on
+the same contract, reuse the reviewer with a fresh request and verdict.
+
+### Integrated review
+
+For feature or fix plans with multiple implementation milestones, changes
+across components or material privacy or data-loss risk, run the applicable
+integrated checks after milestone acceptance. Assign a fresh `final_reviewer`
+to the complete closing candidate. Include each original outcome, changed
+interface and user journey through its next action. Check preservation cases
+and remaining gaps against current inputs. A prior milestone approval covers
+only its own reviewed state.
+
+Use the same request, identity checks and verdict rules below. Title the
+report `Integrated Review Report`, give it a unique ID and map each outcome
+to its evidence. Require both applicable patch and integrated approvals.
+A correction returns to the affected writer, checks and patch review before
+renewed integrated review. Reuse the same final reviewer for corrections
+under the same contract, with a new report ID. A changed contract requires a
+fresh initial review. Standalone fixes use patch review. Refactor
+campaigns retain their own baseline, package and final validation.
 
 ## Review request
 
@@ -81,6 +170,8 @@ The coordinator supplies:
 - Exact test commands, execution environment, exit statuses, results, and the
   code identities to which those results apply. Mark missing evidence honestly.
   Provide only content-safe results; never include private EPUB text or audio.
+  For hosted evidence, check the run's actual revision, workflow and observed
+  result. A run predating the change can establish a baseline only.
 
 For a compact request, pin a retrievable immutable manifest by path, record ID and verified SHA-256. Either list the exact inherited subset or inherit its complete closed set plus an explicit delta; do not re-enumerate unchanged paths in the latter case. Record additions/replacements/removals and both rename sides with their current identities. Include unchanged supporting inputs. Reconstruct the complete closed manifest deterministically with existing Git/hash tools (task-local scripts may help), then compare it to the actual diff, untracked contents and current path identities.
 
@@ -128,6 +219,13 @@ separate, and link any recurrence or variant without rewriting old evidence.
 
 ## Corrections and completion
 
+Allow up to two automatic correction rounds per milestone or standalone
+change contract, including integrated findings against it. Count across
+threads and review modes. On a repeated failure without new evidence, a
+changed contract or two unsuccessful rounds, stop retries, diagnose and
+replan. Record the revised approach before proceeding. Ask only for missing
+authority or a necessary decision. Keep stricter gate-specific retry limits.
+
 The implementer addresses findings within the authorized scope, reruns affected
 checks, and sends the revised diff and evidence to the reviewer. If a finding is
 disputed, provide concrete counterevidence for the reviewer to reassess; the
@@ -150,13 +248,34 @@ assessment.
 
 ### Compact closeout
 
-Ordinarily review one real final candidate, with final plan location, indexes and guide edits already prepared. Preserve separate implementation/archival approvals when the existing plan requires them. Reserve unique report ID/path and, if needed, one coordinator closeout path before freezing the candidate; both destinations must be absent, never replacements for prior evidence. Use neutral links to those verdict/result authorities rather than a status that must be edited after approval. An archival move is preparation; it does not establish completion.
+Prepare the final plan location, indexes and guide edits before freezing the
+closing candidate. Preserve separate implementation and archival approvals
+when an existing plan or the user requires them. Reserve one absent path
+and unique ID for each applicable terminal verdict and, if needed, one
+absent coordinator closeout path. Use
+neutral links to these authorities. An archival move alone grants no approval.
 
-Only the exact reserved terminal records are excluded from their own candidate manifest: the authentic reviewer report and a narrow coordinator record of post-persistence commands, outcomes and identity checks. Source, tests, policies, plans and indexes remain reviewed inputs. The coordinator record cannot introduce decisions, expand scope, change requirements, reinterpret results or alter the verdict. Corrections or any other candidate drift require a new assessment under the rules above.
+Exclude only the exact reserved terminal records from their own candidate
+manifest. These are the authentic patch report, any required integrated report
+on the same frozen inputs, and the narrow coordinator record of post-persistence
+commands, outcomes and identity checks. Supply prior verdicts directly for
+reconciliation. Persist both reports after review so the candidate stays fixed.
+Source, tests, policies, plans and indexes remain reviewed inputs. The coordinator
+record cannot introduce decisions, expand scope, reinterpret results or change
+verdicts. Any other drift requires a new assessment under the rules above.
 
-Save the issued report unchanged and verify it against the reviewer output. Rerun affected document/link checks and recheck frozen identities; save those outcomes briefly in the reserved coordinator record, binding it to the authentic Report ID and verdict without rewriting them. Check that record's privacy/links and compare final HEAD, worktree paths/identities and index to the frozen candidate plus only the exact reserved output additions; the staging-only exception above still applies. Report that last check in the final response without another recursive record. Failure blocks completion. Preserve every failed/corrective review as immutable evidence; do not create separate narratives repeating plan, report and logs.
+Save each issued report unchanged and verify it against the reviewer output.
+Recheck affected documents, links and frozen identities. Bind the closeout to
+each applicable report ID and verdict. Check privacy, links, HEAD, worktree
+identities and index against the frozen candidate plus only the reserved
+additions. The staging-only exception still applies. Report this last check in
+the final response. Failure blocks completion. Preserve failed and corrective
+reports as immutable evidence and include them in the next candidate.
 
-Link the report from the existing ExecPlan when required. Final delivery names its ID, verdict, addressed findings, exact checks and remaining limitations. Exempt changes need only the exemption reason. This closeout does not alter refactor validation/Git contracts or older plan requirements.
+Link the applicable reports from the ExecPlan. Final delivery names their IDs,
+verdicts, addressed findings, exact checks and remaining limitations. Exempt
+changes need only the exemption reason. This closeout preserves refactor
+validation, Git contracts and earlier plan requirements.
 
 A Change Review Report does not grant Git permissions and cannot replace the
 POST-CHANGE Validation Report required by a refactor Git Action Order. Keep the

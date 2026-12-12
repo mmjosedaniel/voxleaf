@@ -58,8 +58,9 @@ it opportunistically.
    and all gates required at this acceptance boundary pass. List batch gates
    still pending; a unit PASS cannot stand for final acceptance.
 
-Post-change `PASS` authorizes staging only for its recorded HEAD and exact
-validated path identities. The Git executor must compare the report, order,
+Post-change `PASS` binds validation to its recorded HEAD and exact path
+identities. Staging also requires current user authorization and a Git
+Action Order. The Git executor must compare the report, order,
 and live state before staging and verify validated content again before commit,
 as defined in the Git Action Order contract. It must stage only allowlisted
 paths and inspect the staged path list and staged diff before committing.

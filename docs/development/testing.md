@@ -2171,3 +2171,27 @@ existing isolation, controller/runtime, command, v5/v13/v14 authority and result
 tests when changing these owners. The read-only `benchmark:tts:safety:observe`
 command checks the native observation boundary without writing power settings.
 No hardware measurement or acoustic acceptance follows from these controls.
+
+## Regression and preservation cases
+
+For a behavioral fix, capture both the defect and a nearby passing preservation
+case on the baseline. Repeat both with the same expectations on the exact patch.
+Identify which case distinguishes the fix and which guards working behavior.
+Use existing coverage when it exercises the same path. If an input or host
+constraint prevents comparison, follow the [reviewed alternative](findings/README.md#correct-the-causal-family-with-a-bounded-change)
+and record the missing proof. A static controller comparison cannot supply
+execution evidence.
+
+## Presentation and audiovisual evidence
+
+Exercise affected controls in the running target. Check layout, focus, keyboard
+access and reader position at relevant viewport sizes. Use timed observations
+for motion, audio transitions and synchronization. A still image establishes
+appearance only. Chromium results cannot replace a required WebView2 check.
+
+Where available, an audiovisual review can help locate a cut, repeated phrase,
+late highlight or unexpected scroll. Use approved synthetic fixtures only.
+Never transmit private book content, generated book audio or user recordings.
+Keep permitted captures in [private scratch](evidence-retention.md) and report
+only content-free observations. Retain required timing measurements, native
+tests and human listening evaluations.

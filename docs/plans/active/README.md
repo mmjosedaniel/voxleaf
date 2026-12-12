@@ -23,9 +23,12 @@ Use `MNNN-descriptive-name.md` for a milestone-specific plan, or
 descriptive name for work spanning milestones.
 
 List new active plans under Current plans and remove the empty-list statement.
-Once the required work and validation finish, move the plan to `completed/`,
-update both plan indexes and the [documentation index](../../README.md), and
-update incoming links to the completed path. Preserve historical plan content
-apart from those path corrections; do not leave redirects in `active/`.
+At closure move the plan to `completed/`, update both plan indexes and the
+[documentation index](../../README.md), and update incoming links to the
+completed path. For [compact closeout](../../development/agentic-change-review.md#compact-closeout)
+prepare these changes before review. If closure is blocked, link the pending
+plan here again and recheck the revised candidate before approval.
+Preserve historical plan content apart from those path corrections. Keep
+redirect files out of `active/`.
 Keep completed summaries in the completed index rather than duplicating them
 as current work here.

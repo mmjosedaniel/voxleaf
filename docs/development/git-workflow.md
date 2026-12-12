@@ -33,8 +33,10 @@ Before requesting review:
 
 - Review the complete diff.
 - For behavioral feature/bug changes, obtain a current APPROVE report through
-  [independent change review](agentic-change-review.md); it supplements required
-  checks and does not authorize a commit, push, or PR.
+  [independent change review](agentic-change-review.md) and the integrated
+  approval when required. Verify the exact candidate before an authorized
+  commit and retain the receipt connecting it to the committed tree.
+  Neither review grants permission to commit, push or open a PR.
 - Run every relevant available check.
 - Update tests.
 - Update documentation.

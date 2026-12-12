@@ -12,6 +12,29 @@ Create an ExecPlan for work that:
 
 Small isolated documentation changes and obvious one-file fixes do not require a plan.
 
+## Lifecycle
+
+The coordinator tracks status, execution authorization, exclusions, the next
+action and material scope changes in the existing sections. Continue through
+ordinary authorized milestones. On resumption check the current inputs,
+remaining correction budget and validity of earlier results.
+
+| State | Entry condition |
+| --- | --- |
+| Draft | Scope, interfaces or acceptance are still being defined. |
+| Ready | The contract is executable and any required readiness review passed. Execution authority is tracked separately. |
+| In progress | Authorized work or corrections remain. |
+| In review | The stable candidate and evidence are ready for the applicable independent review. |
+| Blocked | Record the missing prerequisite, affected work and what would unblock it. |
+| Complete | Required checks, independent approvals, documentation and final identity checks are satisfied. |
+
+For features and fixes, apply [plan readiness](../docs/development/agentic-change-review.md#plan-readiness)
+and determine [integrated review](../docs/development/agentic-change-review.md#integrated-review)
+at planning time. Return material contract changes to Draft and corrections
+within scope to In progress. Refactors follow their own validation policy.
+For compact closeout, link the reserved verdicts and final checks as the
+authority for Complete so the plan stays unchanged after review.
+
 ## Required sections
 
 Every ExecPlan must include the sections below. Keep them brief: reference canonical requirements and existing evidence instead of copying them. A section may be a sentence or a precise link; retain the information needed for another developer to continue.
@@ -41,7 +64,10 @@ Every ExecPlan must include the sections below. Keep them brief: reference canon
 - Record requirement changes and unexpected constraints.
 - Separate deterministic tests from hardware-specific benchmarks.
 - Include privacy, cancellation, bounded-memory, and malformed-EPUB considerations when relevant.
-- Move a completed plan from `docs/plans/active/` to `docs/plans/completed/`.
+- Move the plan from `docs/plans/active/` to `docs/plans/completed/` at closure.
+  For compact closeout prepare the move and indexes before the closing review.
+  Only the linked verdicts and final checks establish completion. If review is
+  blocked, keep the plan discoverable from the active index until resolved.
 
 For findings-based corrections, use the existing sections to preserve the
 [findings workflow](../docs/development/findings/README.md): Current state names
