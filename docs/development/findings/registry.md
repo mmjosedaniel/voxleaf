@@ -213,8 +213,22 @@ artifact-bound installer evidence. [Execution plan](../../plans/completed/novemb
 | [VF-0171](#vf-0171) | Retained quality tooling | Scorecard or aggregate publication can bypass the CLI error response | `candidate` |
 | [VF-0172](#vf-0172) | Narration | A dotted identifier can suppress a standalone Celsius expansion | `candidate` |
 | [VF-0173](#vf-0173) | Narration | Inline code markers get different scene classification across source windows | `candidate` |
+| [VF-0174](#vf-0174) | CI | The main branch rules allow a merge with failing or pending CI | `fixed` |
+| [VF-0175](#vf-0175) | Dependency updates | The weekly Chatterbox v7 resolver rejects the pinned Windows wheel | `fixed` |
+| [VF-0176](#vf-0176) | Dependency updates | The base and core Python update jobs do not maintain their uv locks | `fixed` |
+| [VF-0177](#vf-0177) | CI | Distinct PR and push runs can cancel each other | `fixed` |
+| [VF-0178](#vf-0178) | CI | Rust foundation can compile and test an uncommitted resolution | `fixed` |
+| [VF-0179](#vf-0179) | Local foundation checks | ESLint scans package-local ignored scratch directories | `fixed` |
+| [VF-0180](#vf-0180) | CI | A later native command can mask a Windows setup failure | `fixed` |
+| [VF-0181](#vf-0181) | Release audit | Node and Rust failures discard the advisory details | `fixed` |
+| [VF-0182](#vf-0182) | Release audit | Equivalent Rust warning policy objects can fail the check | `fixed` |
+| [VF-0183](#vf-0183) | Release inventory | The generated audit result exceeds the production Node severity check | `fixed` |
+| [VF-0184](#vf-0184) | Dependency updates | A deferred TypeScript major blocks grouped development updates | `fixed` |
+| [VF-0185](#vf-0185) | Windows CI fixture | A passing synthetic lifecycle receipt depends on file and wall-clock timing | `fixed` |
 
 ## VF-0057
+
+- 2026-11-25 [CI audit][audit-ci-2026-11-25] on `28e157c` — The November 14 Windows CI failure predates the synchronous write admission in #318. The repaired test still admits the write before asserting Busy, so the earlier scheduling assumption is `inspected-absent`.
 
 **An unscheduled caller is mistaken for a blocked stdin writer.** The SAC12
 cancellation test waits 30 ms for a new caller thread and treats a timeout as
@@ -275,6 +289,8 @@ request can legitimately be accepted instead of returning Busy.
 - Evidence — [Coordinator regression](../../../apps/desktop/src/tts/product-narration-coordinator.test.ts) `PN-02 real App/reader preserves requested segment and checkpoint` and the [browser controlled placement cases](../../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts) `CFR-02 CFR-03 PN-02`.
 
 ## VF-0003
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The tracker still requires measured viewport movement before manual recovery can enable Play.
 
 **Measured manual recovery after unavailable placement.** After unavailable placement gates Play, a genuine readable manual measurement can restore availability even at the same locator. Offscreen reflow and synthetic movement preserve the gate.
 
@@ -382,6 +398,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0012
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Chromium held-placement cases retained the appearance edits and the reading passage.
+
 **Appearance edits survive held initial placement.** Change two appearance fields while initial placement is pending. Apply the complete latest controlled preference snapshot and verify both fields after reopening.
 
 - Historical consequence — Only the first differing appearance field could be applied and returned to App, losing the other edit.
@@ -439,6 +457,8 @@ request can legitimately be accepted instead of returning Busy.
 - Evidence — [Browser regression](../../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts) `CFR-16 preserves download confirmation after native admission changes`.
 
 ## VF-0017
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Admitted movement still invokes manual inspection before the next visual sample.
 
 **Manual movement wins before a pending follow correction.** A real manual scroll before the second follow frame must cancel the pending correction. Synthetic movement and automatic layout changes preserve their separate authority.
 
@@ -578,6 +598,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0029
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The per-book coordinator retains the placement and reflow guards on position writes.
+
 **Fallback placement and reflow preserve the saved checkpoint.** Restore an interior checkpoint when its geometry is unavailable, then edit appearance, flush and reopen. Preserve the canonical checkpoint while allowing a visible fallback to guide an explicit narration start. Layout changes alone lack manual save authority.
 
 - Historical consequence — Visual fallback or layout changes could replace the saved interior checkpoint with a different offset.
@@ -637,6 +659,8 @@ request can legitimately be accepted instead of returning Busy.
 - Evidence — [CAF plan](../../plans/completed/chat-audit-minimal-follow-up.md) and the [FPA deferral][fpa-exclusions]. No supported desktop reproduction, implementation change or regression run is attributed.
 
 ## VF-0034
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. A genuine scrollbar drag recovered Play in Chromium. The packaged WebView2 probe also observed trusted thumb movement and release.
 
 **Scrollbar movement cannot restore Play after unavailable placement.** After failed placement gates Play, moving the native scrollbar to readable text changes the viewport without admitting a measured manual locator. Play stays disabled.
 
@@ -819,6 +843,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0044
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App still preserves saved progress when the restoration read fails.
+
 **Restoration read failure can replace saved progress with book start.** If the position read temporarily fails, App makes the default locator eligible for a lifecycle save. Once access returns, book replacement or a hidden-document flush can overwrite valid stored progress with the beginning before any navigation or heard checkpoint. A malformed v1 envelope can likewise be replaced before a user-generated save.
 
 - Owner — `App` save-owner construction and `ReaderPositionSaveCoordinator` lifecycle flush, through the web-storage repository.
@@ -911,6 +937,8 @@ request can legitimately be accepted instead of returning Busy.
 
 ## VF-0049
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium checked-Chatterbox case retained its owner and accumulated playback through reselection.
+
 **Reselecting healthy Chatterbox resets narration metrics.** Clicking the checked Chatterbox profile while it plays preserves the admitted service owner but clears the recovery episode's accumulated playback, buffering, intentional wait and underrun totals.
 
 - Owner — Checked-radio path in `HardwareCompatibilityControls` and `ReaderSettingsDialog`, through App's `resetRecoveryEpisode` callback.
@@ -927,6 +955,8 @@ request can legitimately be accepted instead of returning Busy.
 
 
 ## VF-0050
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — policy retained. The intentional lower bound at Stop still uses the last confirmed rendered frames. No new precision measurement was made.
 
 **Stop drops rendered slow-playback frames between receipts.** Stopping a slowed unit after it starts rendering and before its next output report freezes only the last received frame count. A fresh episode can report zero playback even after rendered audio.
 
@@ -1129,6 +1159,8 @@ sample storage versus the specified 1,920,000-byte extra-buffer ceiling.
 
 ## VF-0063
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium cases recovered Play after Shift+Space, Ctrl+Home and Ctrl+End.
+
 **Shift+Space scrolling cannot recover Play after unavailable placement.** With focus on reader content, moving upward by a page with Shift+Space can reach a readable passage while Play remains disabled. The key handler filters out Shift before arming the manual-scroll measurement, which is the input that can clear the placement gate.
 
 - Owners — [ReaderPublication key and scroll handlers](../../../apps/desktop/src/reader/ReaderPublication.tsx#L1341), [ActiveVisualLocatorTracker.admitManualScrollMovement](../../../apps/desktop/src/reader/active-visual-locator.ts#L429) and [ProductNarrationCoordinator.updateVisibleLocator](../../../apps/desktop/src/tts/product-narration-coordinator.ts#L909).
@@ -1307,6 +1339,8 @@ restoring the absent destination.
 - 2026-11-17 third-pass assessment — `inspected-absent` on `50f3b9e` for the original fresh-JSON artifact drift trigger. [PowerShell](../../../scripts/build-windows-release.ps1#L291) supplies locked hashes and [the writer](../../../apps/desktop/scripts/windows-release.mjs#L801) rechecks the pair before replacing JSON. [VF-0107](#vf-0107) concerns a later checksum failure after that guarded write. [Third audit][audit-2026-11-17-pass-3]
 
 ## VF-0074
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The tracker and per-book writer still require measured manual movement to supersede the heard checkpoint after Stop.
 
 **A passive viewport sample can overwrite a heard checkpoint after Stop.** Stop mid-segment after establishing an exact heard checkpoint. If a delayed layout or scroll observation later yields a different canonical visual locator without a measured user gesture, the passive-save path can persist it. Reopening can then skip unheard text or replay from an earlier passage.
 
@@ -1648,6 +1682,8 @@ restoring the absent destination.
 
 ## VF-0093
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Rust configurations passed the pre-registration, held-verifier, bounded retirement and matching cancellation cases. The opt-in live-child test preserved the replacement service.
+
 - PR #332 CI follow-up — The presentation matrix checks the cancellation message while the preparing service is stopping. [CI evidence](../../plans/evidence/november-23-findings/ci-follow-up.md)
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Both pre-registration dispatch and a held packaged verifier were exercised. A denied Start now frees its exact retirement slot. The capacity check holds each of the two admission gates and proves a subsequent early Cancel remains effective. [Owner checks and limits](../../plans/evidence/november-23-findings/native-execution.md)
@@ -1811,6 +1847,8 @@ restoring the absent destination.
 - 2026-11-17 deep review — `inspected-present` on `50f3b9e`. End during Pause and future-rate rejection before Resume can save a fallback after the last unit. [Verdict and evidence](audits/2026-11-17-deep-findings-validation.md#vf-0102)
 
 ## VF-0103
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The player still supplies the scheduler's elapsed refill time and the extracted accumulator applies each observed delta once.
 
 2026-11-18 implementation — `reproduced` for the scoped case, with the correction and current host checks recorded. [Case witness and limitations](../../plans/evidence/november-17-findings/implementation-cases.md#vf-0103) · [Current implementation review](../../plans/evidence/november-17-findings/implementation-review-r03.md)
 
@@ -2278,6 +2316,8 @@ restoring the absent destination.
 
 ## VF-0136
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Trusted PageDown from a focused publication link updated the checkpoint after Stop and restored it on reopen in Chromium.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A focused publication link permits measured PageDown navigation after Stop. Chromium checked movement, the saved position after reopen and neighboring link activation. The native observer requires trusted movement and rejects a stationary event. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0136)
@@ -2301,6 +2341,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on clean `main` at `d9a0a72` on 2026-11-23. Physical audio output is unmeasured. [Audit and next check][audit-2026-11-23] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0137)
 
 ## VF-0138
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The player cases for rate selection and fallback still include the held preparation in one refill duration.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The refill interval stays open through rate preparation until matching rendered output. Rate fallback and successful selection preserve one correctly measured wait. [Owner checks and limits](../../plans/evidence/november-23-findings/playback-handoff-execution.md)
 
@@ -2361,6 +2403,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P2, `inspected-present` on `main` at `d9a0a72` on 2026-11-23, conditional on the appearance event during materialization. [Audit and next check][audit-2026-11-23-pass-2] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0142)
 
 ## VF-0143
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The Chromium boundary-wheel case preserved ownership of the following restoration scroll.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A trusted wheel against the scroll boundary no longer gives later restoration scroll ownership. Chromium retained the exact saved offset and still records genuine manual movement. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
@@ -2448,6 +2492,8 @@ restoring the absent destination.
 
 ## VF-0150
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App cases still report the active custom appearance through save failure, book replacement and retry.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Restoration notices report the active in-memory appearance with its storage warning. Mounted tests exercised failed persistence, replacement and successful recovery. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0150)
@@ -2496,6 +2542,8 @@ restoring the absent destination.
 
 ## VF-0154
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. Both Rust configurations passed the test that holds Start through application exit and checks the fence against later starts.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. A terminal exit flag is checked during admission and child publication. Held starts remain retired, and ordinary Stop still permits a new run. [Owner checks and limits](../../plans/evidence/november-23-findings/native-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0154)
@@ -2507,6 +2555,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` for the interleaving on `main` at `d9a0a72` on 2026-11-23. No process survival or orphaning claim. [Audit and next check][audit-2026-11-23-pass-3] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0154)
 
 ## VF-0155
+
+- 2026-11-25 [CI audit][audit-ci-2026-11-25] on `28e157c` — `inspected-absent` for the original chrono case. The generator requests the locked Windows release graph and the tracked row records chrono outside it. The audit summary wording in VF-0183 has a different owner.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The generator distinguishes the selected Windows normal/build graph from lock-only records. Chrono keeps its licence and checksum. Reachable ZIP and missing or ambiguous graph controls passed. [Owner checks and limits](../../plans/evidence/november-23-findings/tools-execution.md)
 
@@ -2604,6 +2654,8 @@ restoring the absent destination.
 
 ## VF-0163
 
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App regression for unreadable first placement preserved the existing position store.
+
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. Default checkpointing waits for readable mounted placement. A real over-budget chapter did not evict an existing entry and the next readable chapter saved normally. [Owner checks and limits](../../plans/evidence/november-23-findings/reader-execution.md)
 
 - 2026-11-23 deep review on `d9a0a72` — `inspected-present` for the scoped trigger. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0163)
@@ -2627,6 +2679,8 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on `main` at `d9a0a72` on 2026-11-23 when interacted with before placement settles. Actual host timing remains open. [Audit and next check][audit-2026-11-23-pass-5] · [Reconciliation](audits/2026-11-23-findings-reconciliation.md#vf-0164)
 
 ## VF-0165
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The stable-playback observer still requires a fresh rendered minute on the newly settled run. Its synthetic driver case passed.
 
 - 2026-11-23 execution on `d9a0a72` plus the working patch — `fixed` for the reported trigger. The stability observer requires a fresh same-run rendered minute. Controlled short completion, replacement and cumulative prior playback no longer supply stable credit. [Owner checks and limits](../../plans/evidence/november-23-findings/playback-handoff-execution.md)
 
@@ -2660,6 +2714,8 @@ restoring the absent destination.
 - Lineage and next check — VF-0162 concerns rejection for missing metadata. This path accepts the wrong layout and changes public rootfile selection. The literal fixed-layout fallback correction still runs for its original spelling. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0167)
 
 ## VF-0168
+
+2026-11-25 [PR #333 review][audit-pr333] at `aa292ad` — `inspected-absent` for recurrence. The App tests deliver the latest write failure across book replacement, coalesce edits and permit the next save.
 
 - PR #332 CI follow-up — When an appearance edit races the initial preferences read, the mounted App test checks the props passed to Settings and the reader, the initial restoration input, and the writes sent to the test repository. [CI evidence](../../plans/evidence/november-23-findings/ci-follow-up.md)
 
@@ -2715,6 +2771,81 @@ restoring the absent destination.
 - Disposition — `candidate`, P3, `inspected-present` on `main` at `d9a0a72` on 2026-11-23. [narration-preparation.ts L655](../../../packages/epub/src/narration/narration-preparation.ts#L655) · [narration-segment-packer.ts L783](../../../packages/epub/src/narration/narration-segment-packer.ts#L783)
 - Lineage and next check — VF-0137 concerns omission handling. Here two owners disagree about code itself. M005 specifies the top-level normalized ornament rule and literal code treatment makes the intended behavior worth pinning down. The discrepancy is established either way. No missed audible word is claimed. [Deep validation](audits/2026-11-23-deep-findings-validation.md#vf-0173)
 
+## VF-0174
+
+- 2026-11-25 implementation — Ruleset 19558631 now requires the four Actions contexts from integration 15368. An ordinary failing PR and a pending PR were BLOCKED; an ordinary green PR was CLEAN. Existing rules and the empty bypass list matched the backup. [Live rollout](../../plans/evidence/ci-reliability-and-dependency-updates/main-rules.md) [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**Main permits a merge while CI is pending or failing.** On 2026-11-25 the effective rules required a PR and resolved conversations. The branch reported status-check enforcement off and zero required contexts. P1, confirmed by the live configuration. A merge with failing checks was not observed. The owner is the remote main branch ruleset. Require the three foundation jobs and the production dependency job to make their results merge prerequisites. [CI audit][audit-ci-2026-11-25] · [Effective rules](https://api.github.com/repos/mmjosedaniel/voxleaf/rules/branches/main)
+
+## VF-0175
+
+- 2026-11-25 implementation — The Windows candidate workflow proposed exact pins and a hash lock. A Linux-only msgpack wheel passed compile alone, then failed the added dry-run install planner. The Windows CUDA wheel pins and v7 authority stayed intact. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**Weekly Chatterbox v7 dependency updates fail on a Windows wheel.** The configured pip updater runs its resolver on Linux. The exact CUDA Torch wheel is Windows-only. Five hosted jobs between October 27 and November 23 failed on that wheel. P2, confirmed by hosted executions with the same profile present at the audit HEAD. Check a Windows-compatible update path through the existing successor-lock and artifact review. [Configuration](../../../.github/dependabot.yml#L52) · [Wheel pins](../../../services/tts/release/profiles/chatterbox-v7/requirements.in#L80) · [Runs and scope][audit-ci-2026-11-25]
+
+## VF-0176
+
+- 2026-11-25 implementation — Both entries now select uv. In a disposable base project, Ruff 0.17.6 produced a lock diff and passed locked sync/export. The core manifest from #324 still correctly failed its October cutoff. The real base uv job opened four lock proposals, including #340 whose exact lock passed sync/export. The hosted core job gave the same cutoff diagnostic and produced no manifest-only update. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**The base and core Dependabot entries omit their uv lockfiles.** Both use the pip updater, whose pyproject fetcher omits `uv.lock`. Core PR #324 changed the ONNX Runtime pin in the manifest alone. Its locked core export could not resolve the proposed pin under project constraints. P2, confirmed on that PR and `inspected-present` for both updater configurations. Check the uv updater against each project's lock and the core version cutoff, local-path dependency and explicit release pins. [PR files](https://github.com/mmjosedaniel/voxleaf/pull/324/files) · [Configuration](../../../.github/dependabot.yml#L30) · [Upstream fetchers and limits][audit-ci-2026-11-25]
+
+## VF-0177
+
+- 2026-11-25 implementation — Both workflows now use PR number or event plus full ref. GitHub cancelled the [previous #337 run](https://github.com/mmjosedaniel/voxleaf/actions/runs/45697444467) at 20:49:07 UTC as its [replacement](https://github.com/mmjosedaniel/voxleaf/actions/runs/45698542366) started at 20:49:01. Both revisions used the new PR-number key. The simultaneous [#334 run](https://github.com/mmjosedaniel/voxleaf/actions/runs/45696153759) continued to success. Same-name fork and push keys were checked separately. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**CI cancellation groups collide across distinct runs.** Both workflows derive their group from the short source branch name. Two fork PRs using the same name share a group. An eligible push and its PR merge-ref run also share a group. A later arrival can cancel the earlier validation. P2, `inspected-present`. Use PR identity and event/ref identity, retaining cancellation of obsolete runs within a PR. [Foundation](../../../.github/workflows/foundation-checks.yml#L17) · [Release](../../../.github/workflows/release-audit.yml#L17) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0178
+
+- 2026-11-25 implementation — The new locked tree rejected a stale package before creating a target with identical lock hashes before and after. Matching Ubuntu and Windows setup reached native validation. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**Rust foundation can validate a different resolution from the committed lock.** Its Clippy and test commands allow Cargo to update a stale lockfile. The first resolving command can change the checkout and the next command tests that graph. The release audit independently runs a locked tree on its fresh checkout. P2, `inspected-present`. Check stale-lock rejection before Windows and Ubuntu foundation build or test. [Root commands](../../../package.json#L118) · [Independent release guard](../../../scripts/release-audit.mjs#L88) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0179
+
+- 2026-11-25 implementation — The original ignored scratch reproduced 3,748 errors. After correction the full local aggregate passed, and a disposable copy of a tracked source still rejected its deliberate unused variable. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**The local foundation gate lints ignored package scratch files.** Root-relative ESLint ignores omit nested `tmp` and `temp` directories. The PR #333 candidate's local gate stopped with 3,748 errors in three ignored scratch files. The lint leaf passed in the verified source copy. P2, confirmed by that earlier execution and `inspected-present` at the audit HEAD. Check a nested scratch file alongside a tracked lint violation. [ESLint ignores](../../../eslint.config.js#L21) · [Original execution](../../plans/evidence/desktop-responsibility-refactors/package-01.md#L38) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0180
+
+- 2026-11-25 implementation — The PowerShell setup raised immediately on native exit 19, returned 1 and skipped the next command. The normal hosted setup passed. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**A successful second native command can hide a failed Windows setup command.** The Windows dependency step runs pnpm and uv in the same PowerShell script. With the standard native error preference, a successful uv invocation replaces pnpm's exit code before Actions checks it. P3, `inspected-present` for the setup step. Later consumers can still fail. Check each exit or split independent commands. [Windows step](../../../.github/workflows/foundation-checks.yml#L67) · [Shell behavior and limits][audit-ci-2026-11-25]
+
+## VF-0181
+
+- On the synchronized zip proposal, all five dependency scans passed and the separate inventory step failed with `release-component-inventory:stale`. [PR #330 results](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md#synchronized-pr-330)
+
+- 2026-11-25 implementation — Synthetic Node/Rust scanner reports retained package, version and advisory identity. A controlled launcher failure exited 1 while independent checks reported their own results. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**The audit wrapper discards actionable Node and Rust advisory details.** After a scanner reports findings, the wrapper throws a count without the affected packages, versions or advisory IDs. A prior Rust failure required a direct scan to identify the ZIP issue. P3, confirmed from hosted/retained evidence and `inspected-present` at the audit HEAD. Keep the failing status and report the actionable identifiers or the upstream error when scanning fails. [Audit wrapper](../../../scripts/release-audit.mjs#L63) · [Recorded diagnosis](../../plans/evidence/codex-model-rollout/ci-audit-review.md#L54) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0182
+
+- 2026-11-25 implementation — The typed comparison accepted reversed property order and rejected changed values, missing or extra fields, duplicate records and incorrect types. The release-feature Windows tree retained five reachable warnings. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**Reordering object keys in Rust warning policy fails the audit.** The wrapper sorts rows by advisory ID, then compares the serialized original policy objects to newly constructed objects. Reordering two fields changes their serialized bytes while all warning values agree. P3, `inspected-present`. Compare fields structurally and keep changed values and unknown fields detectable. A separate owner from the receipt/configuration cases [VF-0015](#vf-0015) and [VF-0079](#vf-0079). [Comparison](../../../scripts/release-audit.mjs#L105) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0183
+
+- 2026-11-25 implementation — Regeneration changed only the dated scope wording. The current generator output matched; the four optional Python blind spots remain explicit. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**The inventory generator makes a stronger audit claim than the release command checks.** It always emits “no known vulnerabilities” for its dated result. The Node production check accepts severities below high. A moderate Node advisory alone can therefore pass the gate while this wording persists. P3, `inspected-present` for the evidence mismatch. Express the threshold and blind spots in the inventory. Current advisory presence below the threshold was not evaluated. [Generator](../../../scripts/release_inventory.py#L864) · [Node command](../../../scripts/release-audit.mjs#L57) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0184
+
+- 2026-11-25 implementation — The npm entry excludes TypeScript 7.x from version updates. Dependabot closed #329 and opened #343 with thirteen updates: TypeScript 6.0.3 and typescript-eslint 8.73.0. The portable gate and ESLint passed. Chromium reported the same four independent failures as #329, with 111 scenarios passing. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**A known incompatible TypeScript major is included in the grouped development update.** The updater groups all development dependencies, including TypeScript whose major upgrade was deferred pending parser support. In PR #329, typescript-eslint rejected TypeScript 7 at startup and blocked the bundle of 14 updates. P2, confirmed on the proposed versions. Exclude the deferred major or isolate its proposal until its parser supports it. Four browser assertions also failed on that PR. Their cause remains unresolved. [Grouping rule](../../../.github/dependabot.yml#L16) · [Recorded compatibility decision](../dependencies.md#L590) · [Failed lint](https://github.com/mmjosedaniel/voxleaf/actions/runs/45192204815/job/137753199113) · [CI audit][audit-ci-2026-11-25]
+
+## VF-0185
+
+- 2026-11-25 implementation — The installer now uses a fixed past mtime. Read-back precision, valid ordering, pre-installer start, reverse order and future completion were exercised in the Windows fixture. The original failing operand remains unknown. [Execution evidence](../../plans/evidence/ci-reliability-and-dependency-updates/implementation.md)
+
+**A synthetic receipt expected to pass can fail its time checks on Windows.** The test uses the real installer file mtime and assigns current wall time to both receipt timestamps. A file timestamp ahead of that sample, or a subsequent backward wall-clock adjustment, makes the fixture fail. A docs-only main push failed at this guard on November 13. The logs identify the guard but omit the compared values. P3, confirmed historical fixture failure and `inspected-present` timing dependency. Set meaningful fixed past file and receipt times for this synthetic success path and preserve the invalid-time assertions. VF-0015 exercises a different invariant in the same test. [Fixture](../../../apps/desktop/scripts/windows-release.node-test.mjs#L1925) · [Guard](../../../apps/desktop/scripts/windows-release.mjs#L521) · [Windows job](https://github.com/mmjosedaniel/voxleaf/actions/runs/43491787816/job/132114567422)
+
+[audit-ci-2026-11-25]: audits/2026-11-25-continuous-integration-review.md
 [cfr-plan]: ../../plans/completed/chat-findings-recovery-and-minimal-corrections.md#finding-and-history-register
 [cfr-review]: ../../plans/evidence/chat-findings-recovery/review-final-r03.md
 [cfr-ledger]: ../../plans/evidence/chat-findings-recovery/execution-ledger.md
@@ -2728,6 +2859,7 @@ restoring the absent destination.
 [fpa-receipt]: ../../plans/evidence/five-pass-audit/review-U12-4.4-R1.md
 [release-test]: ../../../apps/desktop/scripts/windows-release.node-test.mjs
 [audit-2026-11-13]: audits/2026-11-13-static-logic-audit.md
+[audit-pr333]: audits/2026-11-25-pr-333-desktop-regression-review.md
 [audit-2026-11-13-pass-2]: audits/2026-11-13-static-logic-audit-pass-2.md
 [audit-2026-11-13-pass-3]: audits/2026-11-13-static-logic-audit-pass-3.md
 [audit-2026-11-13-pass-4]: audits/2026-11-13-static-logic-audit-pass-4.md
