@@ -1,9 +1,11 @@
 # ExecPlan — Keep only essential VoxLeaf tests
 
-**Status — All five reductions accepted locally on 2026-12-13.**
-Branch `codex/essential-test-suite` starts at
+**Completed.** [PR #18](https://github.com/mmjosedaniel/voxleaf/pull/18)
+merged all five accepted reductions into `main` as `88508e8` on 2026-12-13.
+
+Branch `codex/essential-test-suite` started at
 `1f59d6dd2f7fe6b1c15e8952f9fea1af8b6e230c` on `main`. The clean execution
-base is `f61a0be54c3b6e9f223e64a6a1149f664ba1d35a`. Only this plan differed
+base was `f61a0be54c3b6e9f223e64a6a1149f664ba1d35a`. Only this plan differed
 from the audit base at the start of execution.
 
 ## Outcome
@@ -62,8 +64,8 @@ individual timing in that log.
 
 ## Execution boundaries
 
-Follow [AGENTS.md](../../AGENTS.md), [review](../development/agentic-change-review.md)
-and [Git permissions](../development/git-workflow.md). The coordinator owns
+Follow [AGENTS.md](../../../AGENTS.md), [review](../../development/agentic-change-review.md)
+and [Git permissions](../../development/git-workflow.md). The coordinator owns
 scope, documentation, verification and acceptance. Use one writer per checkout
 and at most four supporting threads. Before cutting coverage, obtain an
 independent plan review from `change_reviewer` and a baseline from
@@ -75,8 +77,8 @@ The first pass covers tests, their fixtures and helpers, type-check inclusion,
 CI commands, workflows, selectors and affected guidance. The second request
 also covers obsolete experimental tooling with no supported consumer. Preserve product
 behavior, public APIs, release gates, pins and [frozen source and benchmark
-identities](../architecture/decisions/ADR-0080-standalone-source-provenance.md).
-Respect the [independent Windows jobs](../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md).
+identities](../../architecture/decisions/ADR-0080-standalone-source-provenance.md).
+Respect the [independent Windows jobs](../../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md).
 Use synthetic inputs. Avoid private paths, books, audio and credentials in
 evidence. No model downloads, live GPU measurements, distribution, branch
 protection changes, hosted operations or Git mutations without separate
@@ -152,7 +154,7 @@ match. The previous pass records below describe their own inputs.
 - Shared removed four files for the unused TTS and audio doubles and
   their nine cases. Removing the scripted document source retired two
   more. No in-tree caller used these beyond their own tests and export
-  checks. [ADR-0006](../architecture/decisions/ADR-0006-json-schema-contract-authority.md#test-support-publication)
+  checks. [ADR-0006](../../architecture/decisions/ADR-0006-json-schema-contract-authority.md#test-support-publication)
   allows the private testing subpath to evolve. Seven runtime exports and
   associated types disappeared there. External test consumers are unknown.
   Clock validation still covers negative, NaN and infinite inputs, every
@@ -212,7 +214,6 @@ checked the original results, the 17-path delta, evidence hygiene and
 the fingerprints before and after review. The reviewed 218-path SHA-256
 was `3cb1b4a7ddc8dd48c61f85f401402eb10f8fffa4f5228e2f22d38ac4422ed050`.
 Only this record changed at closeout. The non-Markdown hash still applies.
-The patch remains local and unstaged.
 
 ## Fourth pass on Playwright
 
@@ -316,7 +317,6 @@ before and after review and accepted the six-path delta. The reviewed
 206-path SHA-256 was
 `249217f37172512e34da4223f67838aa4f97f0efefe2d0908d41fb0711016247`.
 Only this record changed at closeout. The non-Markdown digest still applies.
-The patch remains local and unstaged.
 
 ## Third pass on experimental families
 
@@ -352,7 +352,7 @@ second-pass receipts for unchanged archive and service checks.
 
 ### Third reduction and final inventory
 
-[ADR-0082](../architecture/decisions/ADR-0082-retire-standalone-tts-evaluations.md)
+[ADR-0082](../../architecture/decisions/ADR-0082-retire-standalone-tts-evaluations.md)
 records the new boundary. The first two passes below are historical.
 The following figures use the same case definition throughout.
 
@@ -389,8 +389,8 @@ now exercises the Windows sampler directly.
 The 22 removed scripts owned standalone speech experiments. They and the
 Python-only bilingual runners had no runtime, release or native handoff
 caller. No published measurements or candidate environments were removed.
-The [archive guide](../../benchmarks/tts/README.md) distinguishes verification
-from execution. The [recovery guide](../development/benchmark-safety-v1.md)
+The [archive guide](../../../benchmarks/tts/README.md) distinguishes verification
+from execution. The [recovery guide](../../development/benchmark-safety-v1.md)
 requires the launching revision for private sessions. The only remaining
 references to retired Python entry points in the checked sources are
 historical commands embedded in the byte-frozen v12 profile.
@@ -470,7 +470,6 @@ check passed again after the archive guide changed. The coordinator also
 verified 331 file links and 81 section references, `git diff --check` and
 `pnpm.cmd check:evidence`. The review covered the recovery procedure by
 inspection. No interrupted private session was available to exercise it.
-All changes remain local and unstaged.
 
 ## Second pass on the accepted local patch
 
@@ -551,7 +550,7 @@ The final 2,586 declarations span 221 runtime test files.
   CPU placement inputs with two independent failures for tensor and device
   map. Preserve the CUDA visibility gate, pre-load ownership of each cold
   worker, warmup, cleanup, eligibility and cancellation witnesses. Keep
-  [v5 invalidation and diagnostics](../../benchmarks/tts/README.md) and
+  [v5 invalidation and diagnostics](../../../benchmarks/tts/README.md) and
   v13 historical derivation. Lack of old ancestry only prevents official
   v5 execution in this checkout.
 - **Version authorities (87) and other benchmark files (78).** Retire five
@@ -647,7 +646,7 @@ approved the integrated result. The coordinator verified both fingerprints
 before and after review, checked the evidence and accepted the local patch.
 Only this record changed at closeout. The non-documentation digest still
 applies. The 42 paths in this pass include two documentation updates.
-All 83 cumulative paths remain unstaged. No remote commands, live experiments
+The cumulative patch covered 83 paths. No remote commands, live experiments
 or distribution builds ran in this pass. The earlier dependency-branch
 Playwright failures remain outside local acceptance.
 
@@ -860,7 +859,7 @@ The non-documentation candidate fingerprint is
 - Both workflows parsed locally. All eight selector cases passed.
   Multiset comparisons gave EPUB 1,111 full and 1,109 short (only the
   two unquoted rows removed), Chromium 113 full, 110 for isolated specs
-  and three distinct short journeys. See [selection](../development/testing.md#ci-selection).
+  and three distinct short journeys. See [selection](../../development/testing.md#ci-selection).
   No execution was requested on GitHub.
 - The earlier main sample (n=1) took 864 s elapsed and 2,177 summed
   Foundation job seconds, 2,276 with audit. It is a full push, so **zero**
@@ -893,7 +892,6 @@ evidence. Unchanged groups rely on the matching inventory and inspection.
 The full cross-platform suite, hosted workflows, dependency-branch
 comparison and private operator exercises remain outside this evidence.
 No product implementation, frozen input or dependency pin changed.
-The patch remains local and unstaged.
 
 ## 1. Establish what must survive
 
@@ -932,8 +930,8 @@ Verify the normal case after restoring the input.
 | --- | --- |
 | VL-1929, 1932, 1935 in SFA-02 at `packages/epub/src/narration/narration-normalizer.test.ts` | F4-01 in the same file covers `ø8`, `8字` and plain `8`, including English output, source mapping, code and foreign text. Keep the other four SFA-02 rows. |
 | VL-1938, 1941 in MAF-08 in that file | F4-01 also covers `8\u0301` and plain `8`. Keep the other four MAF-08 rows and preserve both regression references. |
-| VL-4003, `test_v7_has_no_result_bearing_file_before_authority_commit` in [v7](../../services/tts/tests/test_benchmark_v7_authority.py) | VL-4010, `test_v8_supersedes_resultless_v7_before_any_result` in [v8](../../services/tts/tests/test_benchmark_v8_authority.py), checks the same empty `*result-v7*.json` set and the supersession field. Ensure v7 validation still reaches it. |
-| VL-4648, `optional_download_gate_accepts_every_exact_numeric_threshold` in [host profile detection](../../apps/desktop/src-tauri/src/host_profile_detection/tests.rs) | The first assertion of VL-4653, `optional_download_gate_requires_the_closed_platform_cuda_and_bfloat16_facts`, checks the same threshold snapshot. Keep that positive control and numeric, platform, CUDA and bfloat16 negatives in all applicable modes. |
+| VL-4003, `test_v7_has_no_result_bearing_file_before_authority_commit` in [v7](../../../services/tts/tests/test_benchmark_v7_authority.py) | VL-4010, `test_v8_supersedes_resultless_v7_before_any_result` in [v8](../../../services/tts/tests/test_benchmark_v8_authority.py), checks the same empty `*result-v7*.json` set and the supersession field. Ensure v7 validation still reaches it. |
+| VL-4648, `optional_download_gate_accepts_every_exact_numeric_threshold` in [host profile detection](../../../apps/desktop/src-tauri/src/host_profile_detection/tests.rs) | The first assertion of VL-4653, `optional_download_gate_requires_the_closed_platform_cuda_and_bfloat16_facts`, checks the same threshold snapshot. Keep that positive control and numeric, platform, CUDA and bfloat16 negatives in all applicable modes. |
 
 Move the nine purely compile-time registrations to type checking. Preserve
 readonly, nominal identity, negative type examples, public signatures and
@@ -943,8 +941,8 @@ packing, source projection and source tokens under `packages/epub/src`.
 Keep the runtime export check. For the other four document-model cases,
 remove self-checks on objects constructed and frozen by the test. Verify
 the relevant shape, immutability, navigation and absence of private fields
-on actual parser results in [public opening](../../packages/epub/src/public/open-epub-publication.test.ts)
-and [resource access](../../packages/epub/src/resource/opened-publication.test.ts).
+on actual parser results in [public opening](../../../packages/epub/src/public/open-epub-publication.test.ts)
+and [resource access](../../../packages/epub/src/resource/opened-publication.test.ts).
 Reuse existing assertions where adequate.
 
 The EPUB test project currently includes `src/**/*.test.ts`. Ensure moved
@@ -1026,9 +1024,9 @@ conceal failures. Record unavailable comparisons as unresolved.
 ## 5. Reduce remaining CI cost
 
 Recalculate after deletion. Keep full local commands reproducible. Inspect
-[selection](../../scripts/ci-impact.mjs), its [tests](../../scripts/ci-impact.test.mjs),
-[Foundation](../../.github/workflows/foundation-checks.yml) and the separate
-[release workflow](../../.github/workflows/release-audit.yml).
+[selection](../../../scripts/ci-impact.mjs), its [tests](../../../scripts/ci-impact.test.mjs),
+[Foundation](../../../.github/workflows/foundation-checks.yml) and the separate
+[release workflow](../../../.github/workflows/release-audit.yml).
 
 - The two unquoted VF-0051 variants at 1,364 and 1,365 leaves cost 72.24s
   combined on Windows main. Short EPUB already omits them. Consider the same
@@ -1069,14 +1067,14 @@ On the native-limited correction it would have saved zero elapsed seconds.
   skipped or ignored cases and manual-only controls. Account for every
   missing identity and changed selection. Explain remaining essential
   groups, unresolved candidates and any scope that could not be checked.
-- Run only [essential checks](../development/testing.md) for changed risks.
+- Run only [essential checks](../../development/testing.md) for changed risks.
   Reuse matching evidence. Verify affected collections, changed cases,
   surviving controls and their relevant failure and next action. Check
   types and production boundaries, selector behavior and workflow syntax
   where changed. Require appropriate Windows evidence for host-specific
   claims. Avoid repeated full runs for unrelated edits.
 - Update testing guidance and affected commands. Keep a compact
-  [evidence record](../development/evidence-retention.md). Review the stable
+  [evidence record](../../development/evidence-retention.md). Review the stable
   diff with the original regression controller, a fresh `change_reviewer`
   and then a fresh `final_reviewer`. Resolve actionable findings and repeat
   affected checks. Record the tested base, changes, verdicts and limits.

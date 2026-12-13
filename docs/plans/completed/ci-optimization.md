@@ -1,16 +1,12 @@
 # ExecPlan — Faster VoxLeaf CI with essential regression coverage
 
-**Status — Foundation passed on `c2a6477` in 15m57s with the VF-0051
-correction. Narrower routes and hosted peak memory remain unmeasured.**
-Implementation and focused local checks were authorized on
-`codex/ci-optimization`, initially clean at `066450c9a3dd7de8dc487640e973f4e07c67eef4`.
-On 2026-12-13 the maintainer authorized commit, push and hosted checks
-on this branch. Pull requests, merge and distribution remain separate.
-The extensions to milestones 4–7 initially covered local work. The
-maintainer then authorized one commit, a push to the same branch and
-one manual run of each workflow. Preserve the intermediate results.
-Follow [planning](../../.agents/PLANS.md), [review](../development/agentic-change-review.md)
-and [Git permissions](../development/git-workflow.md) when resuming.
+**Completed.** [PR #14](https://github.com/mmjosedaniel/voxleaf/pull/14)
+merged into `main` as `1f59d6d` on 2026-12-13.
+
+Foundation passed on `c2a6477` in 15m57s with the VF-0051 correction.
+The execution record covers `codex/ci-optimization` from
+`066450c9a3dd7de8dc487640e973f4e07c67eef4` through hosted verification.
+Timing comparisons apply only to the recorded runs.
 
 ## Outcome and limits
 
@@ -37,17 +33,17 @@ Report misses and causes. Never weaken a check to meet a target.
   runs in this repository. Record event, SHA, queue time, slowest job,
   step durations, total runner minutes and retries. Separate bot traffic
   from per-run cost. Reuse existing logs.
-- [x] In [Foundation](../../.github/workflows/foundation-checks.yml) and
-  [Release audit](../../.github/workflows/release-audit.yml), prevent duplicate
+- [x] In [Foundation](../../../.github/workflows/foundation-checks.yml) and
+  [Release audit](../../../.github/workflows/release-audit.yml), prevent duplicate
   `agent/**` push and PR runs. Check whether pre-PR pushes have consumers
   before removing that trigger. Preserve PRs targeting `main`, pushes to
   `main`, manual runs and cancellation of superseded work.
-- [x] In [Dependabot](../../.github/dependabot.yml), group compatible minor
+- [x] In [Dependabot](../../../.github/dependabot.yml), group compatible minor
   and patch version updates for Cargo, Python development tools and Actions.
   Start with a limit of two open version PRs per affected entry. Keep security updates,
   major upgrades, npm grouping and Piper core constraints separate.
-- [x] Trace [package scripts](../../package.json), workspace pretests and the
-  [Playwright server](../../apps/desktop/playwright.config.ts). Reuse shared and
+- [x] Trace [package scripts](../../../package.json), workspace pretests and the
+  [Playwright server](../../../apps/desktop/playwright.config.ts). Reuse shared and
   EPUB builds within a job only while inputs match. Preserve `generate:check`,
   clean-checkout commands and the existing WebView2 executable reuse.
 
@@ -75,8 +71,8 @@ for every removed invocation and show where its assertions still run.
 | Dependency graphs, locks, inventory, audit or release inputs | Run `audit:release` and `inventory:release:check` independently of affected product suites. A stale inventory must still fail. |
 
 - [x] Keep one representative VF-0051 case in the short EPUB suite. Retain
-  all three [dense list cases](../../packages/epub/src/integration/narration-preparation-matrix.test.ts)
-  in the full matrix. Keep [VF-0048, RCF-16 and the real lazy-image deadline](../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts)
+  all three [dense list cases](../../../packages/epub/src/integration/narration-preparation-matrix.test.ts)
+  in the full matrix. Keep [VF-0048, RCF-16 and the real lazy-image deadline](../../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts)
   in affected and full Chromium runs. Consider
   two workers only if measurements show stable isolation and a gain.
   Delete a test only after identifying equivalent assertions, inputs,
@@ -97,15 +93,16 @@ block acceptance. A skipped suite has an explicit reason.
   selected check cannot appear successful or leave required checks pending.
 - [x] Use focused local checks and reuse matching hosted results. Compare
   collected cases, request independent review of coverage and update the
-  [testing guide](../development/testing.md) with actual selection
+  [testing guide](../../development/testing.md) with actual selection
   rules and how to request a full run.
 - [x] Verify the milestone 3 candidate with full Windows, Ubuntu,
   Chromium and release checks. Compare cases and outcomes.
 - [x] Compare the manual full runs by runner, including the Foundation
   follow-up for VF-0051. Record sample sizes, median elapsed time, runner
   minutes, queue time, failures and timing margins.
-- [ ] Compare matching runs for narrower change types when available.
-  Check peak memory under hosted load if telemetry is available.
+
+**Measurement limits.** No matching hosted runs established the savings
+for narrower change types. Hosted logs did not report peak memory.
 
 **Exit** — Demonstrate lower cost or latency for routine changes without
 lost regression coverage. If a route misses a required check, restore full
@@ -199,7 +196,7 @@ No grouped PR savings are measured.
   check, Vitest, desktop Node tests and root tests remain. Playwright keeps
   its own Vite build because Tauri supplies its own build environment.
   WebView2 still opens the release executable from that job.
-- [Selection rules and release procedure](../development/testing.md#ci-selection)
+- [Selection rules and release procedure](../../development/testing.md#ci-selection)
   cover the five routes. The full fallback applies to this patch itself.
   A single worker remains in Chromium. No tests were deleted.
 - With Node 24.18.0 and pnpm 11.15.1 on Windows, dynamic Vitest collection
@@ -227,9 +224,9 @@ No grouped PR savings are measured.
 - The first regression and patch reviews found that Chromium alone missed
   physical file and packaged Blob checks. The corrected selector includes
   native opening, image and restart paths in Foundation, following
-  [ADR-0009](../architecture/decisions/ADR-0009-capability-free-local-file-ingress.md),
-  [ADR-0010](../architecture/decisions/ADR-0010-bounded-raster-image-decode.md)
-  and [ADR-0071](../architecture/decisions/ADR-0071-reader-checkpoint-and-image-lifetime.md).
+  [ADR-0009](../../architecture/decisions/ADR-0009-capability-free-local-file-ingress.md),
+  [ADR-0010](../../architecture/decisions/ADR-0010-bounded-raster-image-decode.md)
+  and [ADR-0071](../../architecture/decisions/ADR-0071-reader-checkpoint-and-image-lifetime.md).
   Isolated unit tests remain short. Distribution policy changes select full.
 - After the correction, all six selector tests and the CLI scenarios passed
   again. Checking the 1,044 tracked and new paths individually kept locks,
@@ -243,7 +240,7 @@ The same regression controller found no remaining coverage gaps after
 correction. Independent patch review and integrated final review both
 returned **APPROVE** for the local scope. The coordinator verified that
 the nine reviewed files were stable across review, then updated only this
-record. No Git changes were staged. The branch protection state is unchanged.
+record. Branch protection was unchanged during this step.
 
 ### Hosted candidate on 2026-12-13
 
@@ -358,17 +355,17 @@ the hosted reference finished, the implementation worker changed only
 the two test files and selector with its tests. No production changes,
 new workers, skipped assertions, retries or deadline changes.
 
-- The two independent groups in the [EPUB matrix](../../packages/epub/src/integration/narration-preparation-matrix.test.ts)
+- The two independent groups in the [EPUB matrix](../../../packages/epub/src/integration/narration-preparation-matrix.test.ts)
   now use Vitest's bounded concurrency and per-case `expect`. Each owns
   its publications, closes them in `finally` and yields through the real
   scheduler. Other cases, including global spies, stay sequential. At
   most three dense cases or five quotation cases now overlap, increasing
   simultaneous live fixtures. No peak memory or CPU saving is claimed.
-- The [WebDriver test server](../../apps/desktop/scripts/native-webdriver-client.node-test.mjs)
+- The [WebDriver test server](../../../apps/desktop/scripts/native-webdriver-client.node-test.mjs)
   listens for close, stops accepting connections and closes remaining
   sockets only in teardown. The client must still classify the held body,
   time out or observe cancellation and finish session deletion first.
-- The [selector](../../scripts/ci-impact.mjs) now sends isolated speech
+- The [selector](../../../scripts/ci-impact.mjs) now sends isolated speech
   and narration unit-test edits to short. Across all 1,044 tracked paths,
   exactly 28 desktop and nine EPUB unit-test paths moved from foundation
   to short. The changed tests still run on Ubuntu. Production changes and
@@ -433,8 +430,7 @@ The independent change reviewer and integrated final reviewer both returned
 remained stable across reviews (`66939DFF…E4C3`) and then updated only this
 record, separating the verified milestone 3 dispatch from the open matched
 comparison. Evidence checks, 55 local references and whitespace checks
-passed. The milestone 5 patch remains unstaged on top of `04c79e2`.
-No further commit, push, PR, merge or hosted run was performed.
+passed. The milestone 5 comparison used the local patch on top of `04c79e2`.
 
 ### Milestones 6–7 — Starting point on 2026-12-13
 
@@ -449,7 +445,7 @@ package outputs, installer regressions and error propagation before edits.
 
 ### Milestone 6 — Windows and browser selection
 
-[ADR-0081](../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md)
+[ADR-0081](../../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md)
 records the split. Both jobs run on Windows Server 2022. The new
 `Windows frontend foundation` job owns browser failure artifacts. Its
 Node tests use the pinned NSIS compiler, an offline Cargo build and
@@ -461,7 +457,7 @@ explicitly before standalone Chromium on the short and reader routes.
 Ubuntu and Release audit steps are unchanged. Review both Windows results.
 No branch protection was changed.
 
-For PRs and pushes the [selector](../../scripts/ci-impact.mjs) now records
+For PRs and pushes the [selector](../../../scripts/ci-impact.mjs) now records
 `shortChromium` separately. A diff consisting entirely of Rust source under
 `src-tauri/src`, the desktop Cargo manifest or lock, Python benchmark modules
 or `services/tts/uv.lock` cannot change the current Vite preview or simulated

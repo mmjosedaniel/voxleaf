@@ -9,3 +9,8 @@ the risk warrants it.
 On resumption confirm the current inputs and remaining work. Use a private
 file under `tmp/` only when continuity needs it. Record durable decisions
 in the relevant guide or ADR.
+
+Keep active plans in [docs/plans](../docs/plans/). After acceptance, mark
+the plan completed, record any limitations and move it to
+[completed](../docs/plans/completed/). Update links to and from the plan.
+Record the PR and commit once merged. Keep blocked work open.
