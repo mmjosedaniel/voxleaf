@@ -50,6 +50,7 @@ import {
 import { ReaderErrorBoundary } from "./reader/ReaderErrorBoundary";
 import {
   ReaderPublicationContent,
+  type ReadyPublicationContentProps,
   type ReaderInitialRestorationSettlement,
   type ReaderLocatorSettlementReason,
   type ReaderUserNavigationEvent,
@@ -61,7 +62,6 @@ import {
   type ReaderPreferenceName,
   type ReaderPreferencesV1,
 } from "./reader/reader-preferences";
-import type { ReaderNarrationSource } from "./reader/segment-highlight-controller";
 import { useStrictModeSafeResourceCleanup } from "./strict-mode-resource-cleanup";
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
 import {
@@ -77,43 +77,12 @@ import { ProductNarrationControls } from "./tts/ProductNarrationControls";
 import { ProductNarrationCoordinator } from "./tts/product-narration-coordinator";
 import type { NarrationLanguageV1 } from "./tts/narration-language";
 import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
-import {
-  OptionalChatterboxClient,
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-} from "./tts/optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
+import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
 
 const narrationSettingsActions = createNarrationSettingsActions(
   import.meta.env.DEV,
 );
-
-export interface ReadyPublicationContentProps {
-  readonly onNavigationSettlement?: (
-    settlement: import("./reader/reader-navigation").ReaderNavigationSettlement,
-    reason: ReaderLocatorSettlementReason,
-  ) => boolean | void;
-  readonly publication: OpenedPublication;
-  readonly initialPreferences?: ReaderPreferencesV1;
-  readonly preferences?: ReaderPreferencesV1;
-  readonly initialLocator?: ReadingLocatorV1;
-  readonly restoreInitialLocator?: boolean;
-  readonly onPreferencesChange?: (preferences: ReaderPreferencesV1) => void;
-  readonly onActiveLocatorChange?: (
-    locator: ReadingLocatorV1,
-    measuredManual?: boolean,
-  ) => void;
-  readonly onNavigationIntent?: (
-    event: ReaderUserNavigationEvent,
-  ) => void | Promise<void>;
-  readonly onSettledLocatorChange?: (
-    locator: ReadingLocatorV1,
-    reason: ReaderLocatorSettlementReason,
-  ) => void;
-  readonly onInitialRestorationSettled?: (
-    settlement: ReaderInitialRestorationSettlement,
-  ) => void;
-  readonly onDefaultPlacement?: (locator: ReadingLocatorV1) => void;
-  readonly narrationSource?: ReaderNarrationSource;
-}
 
 export interface AppProps {
   readonly openFlow?: LocalPublicationOpenFlow;
@@ -481,7 +450,7 @@ export function App({
       if (installation?.phase === "started") {
         pending =
           current.availability === "unavailable" &&
-          current.profileId === CHATTERBOX_OPTIONAL_PROFILE_ID
+          current.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
             ? {
                 generation: installation.generation,
                 language: current.language,
@@ -501,7 +470,7 @@ export function App({
         current.language === language &&
         readerLifecycle.state.status === "ready" &&
         readerLifecycle.state.publication === readyPublication &&
-        current.profileId === CHATTERBOX_OPTIONAL_PROFILE_ID
+        current.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
       ) {
         void narrationCoordinator
           .refreshSelectedProfile()
@@ -655,8 +624,13 @@ export function App({
     containNarrationForReplacement();
     void readerLifecycle.open(file);
   };
-  const handleReaderPreferencesChange = useCallback(
-    (preferences: ReaderPreferencesV1): void => {
+  const handleReaderPreferenceSettingChange = useCallback(
+    (preference: ReaderPreferenceName, value: string): void => {
+      const previous = currentReaderPreferences.current;
+      const preferences = updateReaderPreference(previous, preference, value);
+      if (preferences === undefined || preferences === previous) {
+        return;
+      }
       currentReaderPreferences.current = preferences;
       readerPositionRestoreCoordinator.setPreferences(
         preferences,
@@ -676,17 +650,6 @@ export function App({
       readerPreferencePresentation.status,
       reportPreferenceWrite,
     ],
-  );
-  const handleReaderPreferenceSettingChange = useCallback(
-    (preference: ReaderPreferenceName, value: string): void => {
-      const previous = currentReaderPreferences.current;
-      const next = updateReaderPreference(previous, preference, value);
-      if (next === undefined || next === previous) {
-        return;
-      }
-      handleReaderPreferencesChange(next);
-    },
-    [handleReaderPreferencesChange],
   );
   const handleFallbackNarrationStartChange = useCallback(
     async (selection: AdaptiveBufferStartMode): Promise<boolean> => {
@@ -925,7 +888,6 @@ export function App({
             : { initialLocator: readyRestoration.result.position.locator }),
           restoreInitialLocator:
             readyRestoration.result.position.mode !== "book-start",
-          onPreferencesChange: handleReaderPreferencesChange,
           onActiveLocatorChange: handleActiveLocatorChange,
           onNavigationIntent: handleNavigationIntent,
           onSettledLocatorChange: handleSettledLocatorChange,

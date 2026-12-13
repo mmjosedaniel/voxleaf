@@ -1,6 +1,6 @@
 # ExecPlan EXP-0003 — Simplify desktop reader and narration code
 
-**Proposed on 2026-12-13. All four stages are pending.**
+**Completed on 2026-12-13 from plan commit `3ddc7b2`. Integrated review approved.**
 
 Branch `codex/exp-0003-desktop-src` starts at `main` commit
 `3506473fecc73682769304f5bafabfc9c6f879bd`, after [EXP-0002](EXP-0002-desktop-scripts.md).
@@ -189,7 +189,243 @@ type imports and the worklet URL.
 
 | Stage | Status | Evidence to record |
 | --- | --- | --- |
-| 1. Preparation details | Pending | Live controls, Settings and accessibility |
-| 2. Contracts and API cleanup | Pending | Decisions per candidate and preserved behavior |
-| 3. Shared decisions | Pending | Equivalence, intentional differences and restore paths |
-| 4. Preference state | Pending | Matched measurements, handoff and integrated review |
+| 1. Preparation details | Accepted | Live controls, Settings and keyboard journeys passed |
+| 2. Contracts and API cleanup | Accepted | Narrow reader props, five methods and two properties retired |
+| 3. Shared decisions | Accepted | Protected envelopes, identities, timing and subscription behavior |
+| 4. Preference state | Accepted | Equivalent notifications caused zero additional App commits |
+
+## Execution record
+
+The branch matched the plan, with a clean index and working tree. The
+independent plan reviewer returned APPROVE. Each stage uses the previous
+source snapshot as its baseline, including tests, styles and path changes.
+The coordinator retained local copies and SHA-256 fingerprints outside the
+patch. One writer works at a time. The shared browser and native comparison
+uses the original and integrated source, with focused checks between stages.
+
+F03 remains open. The initial regression review traced the language write
+after awaiting the original narrator's stop. It lacks the profile action's
+requesting-book guard. This is static evidence only. F01, F02 and F03 remain
+outside this change.
+
+Node 24.18.0 and pnpm 11.15.1 were selected with the project Corepack shim.
+The host supplied the pinned package manager after sandbox DNS failed.
+`pnpm.cmd build:packages` refreshed stale workspace outputs. The baseline
+`pnpm.cmd test:native-startup` passed using tauri-driver 2.0.6 and signed
+Microsoft EdgeDriver 158.0.4370.61 matching WebView2. The driver override
+applies only to the smoke command.
+
+### Stage 1
+
+Source fingerprint prefixes changed from `87973b8e93d4` to `8e9c7ae8e381`.
+Only the compact bar used the detail panel and it hid all three sets of
+interactive controls. Removed those groups, 12 props and exclusive styles.
+Kept the information panel, live region, shared Settings selectors and
+native routes. Moved the two retired choice and hydration cases into
+existing live-owner coverage. The dialog exercises loading, rejection,
+retry, all four choices, 1 to 5 minutes and return to Quick. The bar checks
+focus, a single volume control and actions. The panel checks busy state,
+completion, estimates, capacity and playback feedback.
+
+The first focused Vitest command above plus
+`src/settings/ReaderSettingsDialog.test.tsx` passed 56 cases before and 54
+after. Focus used explicit focus and simulated clicks. The same regression
+controller compared the original with the stable patch and found no drift.
+Independent stage review returned APPROVE. The original Chromium selection
+passed all 12 cases. Integrated checks follow stage 4.
+
+### Stage 2
+
+At `5d83f68ac5fa`, the shared reader interface lives with ReaderPublication.
+Its extension alone accepts four mapping and environment inputs. App's
+live Settings handler owns validation, application and persistence. Removed
+its redundant forwarding callback, the unused `onPreferencesChange` and
+`progressValueMs` after checking production, fixtures, indexed calls and
+scripts. The App type cycle disappeared.
+
+| Retired method | Evidence for the supported path |
+| --- | --- |
+| `setPreference` | Invalid and unchanged Settings edits cause no write or reflow. `setPreferences` emits one immutable change and controlled reader updates do not write to storage. |
+| `setPlaybackRate` | The percentage API rejects 125 with RangeError, preserves the previous rate and admits a valid selection. Subsequent units honor the boundary. |
+| `invalidateForSeek` | It duplicated Stop. Three duplicate PCM rows were removed. Stop, close and independent work remain distinct. PSC-01, VCA-06, RAF-04 and paragraph navigation cover actual invalidation and cleanup. |
+| `consumeSampleFrames` | A test helper asserts playing before accounting. CLB-02 and DCR-06 retain real paused device receipts. |
+| `beginReplacement` | The retired scheduler is stopped, invalidated and empty before a fresh scheduler starts. Product cleanup waits for releases and rejects retained ownership or stale work. CCF-C07, RAF-14 and PSC-01 cover the next action. |
+
+Desktop typecheck passed. Filtered Vitest covered 169 matched cases before
+and 166 after across the above suites, reader preferences, App, reader
+rendering, highlighting, preparation, position bridge and bar. Reused 13
+bar cases. A short filter needed quoting through the Windows shim. The
+additional StrictMode case ran against the saved original, correcting the
+relative path of a dynamic fixture import for the copied tree. Neither
+runner issue reached a failing assertion. Regression comparison found
+no drift. Independent stage review returned APPROVE.
+
+### Stage 3
+
+Source `7cb2cfc51c18` has three new modules and retires two hooks.
+
+- The [envelope helpers](../../apps/desktop/src/persistence/preference-envelope.ts)
+  serve five repositories. Three narration stores share bounded UTF-8 reads
+  and guarded writes. The language serializer now prepares its small, validated
+  output before checking existing storage. Only V1 and V2 language records
+  are accepted. Future and oversized values remain protected. Multibyte
+  overflow now exercises both read and reset. Hardware keeps its separate
+  UTF-16 limit and conditional rollback. Reader migrations remain local.
+- [Book identity](../../apps/desktop/src/publication/book-identity.ts)
+  centralizes scheme, version and value in eight modules and shares full
+  locator equality across saving, navigation and visual sampling. Narration
+  omits progression. Highlighting also omits offset and still waits two
+  frames. Reflow reuses the visual sampler's cancellable single frame.
+- The registry owns the Chatterbox ID. Acquisition and activation still
+  test their own conditions. One threshold tuple supplies runtime Prepared
+  choices and typing. Existing duration formatting replaces the label table.
+  The V1 schema stays pinned, including the Quick 60-second serialized
+  sentinel. The playable Quick lead stays 15 seconds.
+- [One hook](../../apps/desktop/src/tts/use-coordinator-snapshot.ts)
+  serves three UI modules. Eight tests became four covering stable reads,
+  replacement, concurrent consumers, Strict Mode, cleanup and server render.
+
+Focused Vitest passed 461 before and 457 after. The original selection used
+392 repository, profile, controller, Settings, hook and control cases, 19
+additional cases and 50 matching stage 2 results. The changed selection
+ran 404 in those core suites and 53 in App, reader, highlighting, scheduler
+and product coordinator. Direct comparison found only the four consolidated
+rows. Desktop types, ESLint and Prettier passed on the changed inputs.
+Regression comparison found no drift. Independent review returned APPROVE.
+
+### Stage 4
+
+Source `c7ad9576cb1e` captures the projection synchronously and passes a
+functional updater to the existing state setter. It compares the actual
+pending fallback. A cache of the narrator's last notification would miss
+changes by hydration, a direct edit or reset. Initial observation still
+precedes subscription and the original unsubscribe function is returned.
+No change to the coordinator, timer or other subscribers was needed.
+
+The same temporary Vitest probe ran on the stage 3 and 4 trees. A layout
+effect in App recorded committed fallback references. Each notification
+ran in its own React `act` with fresh objects and a controlled narrator,
+independent of the timer. The probe checked resulting values and Settings
+props at each step. Both trees matched their fingerprints after removal.
+
+| Stimuli | Reference changes before / after | App commits before / after |
+| --- | --- | --- |
+| Four Quick, four Prepared, one equivalent after replacement | 9 / 0 | 9 / 0 |
+| Mode, target, status, permission and new owner change | 5 / 5 | 5 / 5 |
+| Late hydration, reset and the two subsequent reconciliations | 4 / 4 | 4 / 4 |
+| Attach, detach, replacement and old source notification | 2 / 2 | 9 / 9 |
+| Total after initial mount | 20 / 11 | 27 / 18 |
+
+The detached source caused zero App commits. An independent listener on
+the original source received 15 notifications in each run. These counts
+exclude updates confined to child components. They measure this controlled
+sequence and do not establish a general speedup. The two focused suites
+above also covered hydration, edit and reset ordering and CCF-C12. All 25
+cases passed on both inputs, reusing SPM-F1 and CCF-C12 from stage 3.
+The existing binding case now checks identity and real changes. Types,
+lint and formatting passed. Regression comparison found no drift.
+Independent review returned APPROVE.
+
+## Combined change
+
+The base was `3ddc7b2b72e158dc7b99183f8f63529506a48897`. Final source
+SHA-256 is `c7ad9576cb1e0fc043a536bd50c416f013ce1d7b3e64630a23bd50939d26d82e`.
+Each snapshot hashes sorted relative paths with forward slashes, a NUL,
+file bytes and a NUL per source file. The comparison uses
+`git diff --no-index --no-renames --numstat` on both complete source trees.
+It counts new and deleted paths and excludes this plan.
+
+| Source | Original files / lines | Final files / lines | Added | Removed | Net |
+| --- | --- | --- | --- | --- | --- |
+| Production TS and TSX | 83 / 29,134 | 84 / 28,615 | 345 | 864 | −519 |
+| Styles | 6 / 1,681 | 6 / 1,631 | 2 | 52 | −50 |
+| Production total | 89 / 30,815 | 90 / 30,246 | 347 | 916 | −569 |
+| Tests and setup | 63 / 41,519 | 63 / 41,435 | 357 | 441 | −84 |
+
+The detail panel retired `selection`, `onSelectionChange`, `onStart`,
+`onPause`, `onResume`, `onStop`, `onVolumeChange`, `startDisabled`,
+`selectionDisabled`, `showPlaybackControls`, `showSelectionControls` and
+`showPlayerSettings`. It keeps `state` and `startHint`. Across stages,
+two hidden-control cases and four duplicate hook rows were consolidated,
+three duplicate PCM rows retired and zero permanent cases added. New
+assertions use existing tests. Filtered run totals overlap.
+
+The TypeScript syntax scan counted unique directed local production
+module pairs including imports, re-exports, inline types and the worklet
+URL with its query removed. Tests, styles and external packages are
+excluded. A pair with a value edge counts once as runtime.
+
+| Dependency measure | Original | Final |
+| --- | --- | --- |
+| All directed pairs | 225 | 235 |
+| Runtime pairs | 147 | 159 |
+| Type-only pairs | 78 | 76 |
+| Cyclic groups including types | 3 | 2 |
+| Cyclic groups at runtime | 0 | 0 |
+
+The two remaining groups connect large-chapter rendering to semantic
+direction and reader navigation to the narration coordinator. Both involve
+types. The extra direct imports make the shared decisions explicit. The
+net benefit is fewer places to change validation, identity checks,
+subscription cleanup and labels, at the cost of one additional production
+module. No dependency, public command, CI route or frozen input changed.
+
+### Integrated verification
+
+The coordinator held one writing assignment at a time. The presentation
+worker handled controls and styles, the code worker handled logic, contracts
+and tests. The same regression controller compared each stage before and
+after. Four fresh patch reviewers returned APPROVE. No product correction
+or extra review pass was needed.
+
+From the repository root, focused checks used
+`pnpm.cmd --filter @voxleaf/desktop exec vitest run --reporter=verbose`
+with the suites and filters described above. Each filter was checked
+against the case list. Desktop `typecheck` passed after stages 2, 3 and 4.
+`pnpm.cmd exec eslint` and `pnpm.cmd exec prettier --check` covered all
+changed surviving TS/TSX inputs, with styles included for Prettier.
+The same browser selection passed 12 of 12 on both builds.
+
+```powershell
+pnpm.cmd --filter @voxleaf/desktop exec playwright test tests/browser/foundation.smoke.spec.ts tests/browser/reader-narration-bugfixes.smoke.spec.ts --grep "controls the browser boundary|NSL-03|MAF-11|VF-0136|RCF-17|MPA-01/03|CAF-3 |VF-0044 DCR-03|CCF-C12 / NSL-04|RAF-04 VCA-06|VAF optional recheck|SAC-15"
+pnpm.cmd test:native-startup
+```
+
+The browser cases exercised the live bar, rate changes through the real
+worklet, saved position, protected preferences, pending reset, switching
+back to Quick after Stop and completion, passive scrolling, reflow, Resume,
+profile recheck and focus. An additional temporary Chromium case on both
+bundles used Enter and Space to toggle details without losing focus,
+then changed Quick to Prepared, selected 1, 2 and 5 minutes with arrow
+keys, checked the saved envelope, returned to Quick and closed with Escape.
+The four duration labels and returned Settings focus matched.
+
+The Windows WebView2 smoke passed on both builds. It covered a synthetic
+EPUB, keyboard and narrow reader journeys, synchronization checks,
+restoration on restart and reselection, replacement cleanup, bounded binary
+delivery, cancellation and crash recovery with a supervised fake service.
+No private book or listening session was used. The build retained its
+existing chunk-size warning. Full CI, real voice inference, GPU performance,
+screen reader output and packaged release checks remain unverified.
+
+### Residual findings
+
+The original keyboard probe found two nested regions named “Local
+narration” when details are open. An unscoped accessible-name lookup
+matched both. Scoping the probe to the details panel resolved the test
+ambiguity. The visible names were preserved. Assess distinct landmark
+labels with assistive technology separately. F01, F02 and F03 remain
+separate follow-ups, as do broader ownership and folder changes.
+
+### Acceptance
+
+The independent final reviewer returned APPROVE on source `c7ad9576cb1e`
+and the execution record before this status update. The reviewer confirmed
+the 152 original files against the base commit, the integrated journeys,
+the counts and the limitations. The coordinator accepted all four stages.
+The local evidence directory `tmp/evidence/exp0003/` retains the command
+list, logs, matched measurement and source snapshots outside the patch.
+The intended single future pull request covers 55 source and test paths
+and this plan. The three new modules remain untracked. The index is clean
+and HEAD remains at the plan commit. Staging and publication await separate
+authorization.

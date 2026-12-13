@@ -1,13 +1,6 @@
 import type { AdaptivePreparationUiState } from "./adaptive-preparation";
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 
-export const PREPARED_TARGET_OPTIONS = Object.freeze([
-  Object.freeze({ targetMs: 60_000 as const, label: "1 minute" }),
-  Object.freeze({ targetMs: 120_000 as const, label: "2 minutes" }),
-  Object.freeze({ targetMs: 300_000 as const, label: "5 minutes" }),
-  Object.freeze({ targetMs: 600_000 as const, label: "10 minutes" }),
-]);
-
 export function formatPreparationDuration(durationMs: number): string {
   if (durationMs < 60_000) {
     const seconds = Math.max(0, Math.ceil(durationMs / 1_000));
@@ -15,13 +8,6 @@ export function formatPreparationDuration(durationMs: number): string {
   }
   const minutes = Math.ceil(durationMs / 60_000);
   return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-}
-
-export function preparationTargetLabel(targetMs: number): string {
-  const match = PREPARED_TARGET_OPTIONS.find(
-    (option) => option.targetMs === targetMs,
-  );
-  return match?.label ?? formatPreparationDuration(targetMs);
 }
 
 export function formatLoadedDuration(durationMs: number): string {
@@ -40,7 +26,7 @@ export function loadedAudioStatusText(
   state: AdaptivePreparationUiState,
 ): string {
   const loaded = formatLoadedDuration(state.readyMs);
-  const target = preparationTargetLabel(state.targetMs);
+  const target = formatPreparationDuration(state.targetMs);
   const rate = (state.selectedPlaybackRatePercent / 100).toFixed(2);
   const loadedAtRate =
     state.activePlaybackRatePercent !== null &&
@@ -48,7 +34,7 @@ export function loadedAudioStatusText(
       ? `${loaded} of available listening time`
       : `${loaded} ready at ${rate}×`;
   if (state.phase === "buffering") {
-    const resume = preparationTargetLabel(
+    const resume = formatPreparationDuration(
       ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs,
     );
     return `Playable audio loaded: ${loadedAtRate}. Resumes at ${resume}. Production target: ${target}.`;

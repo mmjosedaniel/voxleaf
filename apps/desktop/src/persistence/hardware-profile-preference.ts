@@ -1,4 +1,5 @@
 import { HARDWARE_PROFILE_AUTHORITY_V1 } from "../tts/hardware-profile-authority";
+import { isRecord, type PreferenceStorage } from "./preference-envelope";
 
 export type HardwareProfilePreferenceReadResult =
   | Readonly<{ status: "ready"; profileId: string }>
@@ -32,9 +33,7 @@ export interface HardwareProfilePreferenceRepository {
   ): Promise<HardwareProfilePreferenceWriteResult>;
 }
 
-interface ProfilePreferenceStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+interface ProfilePreferenceStorage extends PreferenceStorage {
   removeItem?(key: string): void;
 }
 
@@ -62,10 +61,6 @@ function isBoundedProfileId(value: unknown): value is string {
     TEXT_ENCODER.encode(value).byteLength <=
       HARDWARE_PROFILE_AUTHORITY_V1.preference.maximumProfileIdUtf8Bytes
   );
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function exactEnvelope(

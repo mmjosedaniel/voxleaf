@@ -9,6 +9,7 @@ import {
   type ReadingLocatorV1,
 } from "@voxleaf/shared";
 
+import { locatorsEqual, sameBookIdentity } from "../publication/book-identity";
 import type { ReaderPositionRepository } from "./reader-position-repository";
 
 export const PASSIVE_POSITION_SAVE_DEBOUNCE_MS = 500;
@@ -79,35 +80,6 @@ export const BROWSER_READER_POSITION_SAVE_ENVIRONMENT: ReaderPositionSaveEnviron
     subscribeLifecycle: subscribeBrowserLifecycle,
   });
 
-function identitiesEqual(
-  left: ReadingLocatorV1["bookIdentity"],
-  right: ReadingLocatorV1["bookIdentity"],
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
-function locatorsEqual(
-  left: ReadingLocatorV1,
-  right: ReadingLocatorV1,
-): boolean {
-  return (
-    left.schemaVersion === right.schemaVersion &&
-    identitiesEqual(left.bookIdentity, right.bookIdentity) &&
-    left.spineItemId === right.spineItemId &&
-    left.spineItemIndex === right.spineItemIndex &&
-    left.anchor.kind === right.anchor.kind &&
-    left.anchor.formatVersion === right.anchor.formatVersion &&
-    left.anchor.value === right.anchor.value &&
-    left.anchor.anchorIndex === right.anchor.anchorIndex &&
-    left.textOffsetCodePoints === right.textOffsetCodePoints &&
-    left.progression === right.progression
-  );
-}
-
 function createPersistedState(
   locator: ReadingLocatorV1,
 ): PersistedReadingStateV1 {
@@ -159,7 +131,7 @@ export class ReaderPositionSaveCoordinator {
       options.initialLocator ?? publication.defaultStartLocator;
     if (
       initialLocator === undefined ||
-      !identitiesEqual(initialLocator.bookIdentity, publication.book.identity)
+      !sameBookIdentity(initialLocator.bookIdentity, publication.book.identity)
     ) {
       throw new Error("A canonical publication locator is required.");
     }
@@ -395,7 +367,7 @@ export class ReaderPositionSaveCoordinator {
     }
     return resolution.status === "exact" &&
       locatorsEqual(locator, resolution.locator) &&
-      identitiesEqual(locator.bookIdentity, this.#publication.book.identity)
+      sameBookIdentity(locator.bookIdentity, this.#publication.book.identity)
       ? resolution.locator
       : undefined;
   }

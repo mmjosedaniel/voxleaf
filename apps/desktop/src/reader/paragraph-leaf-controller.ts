@@ -1,6 +1,7 @@
 import type { OpenedPublication, PublicationLocatedBlock } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
 
+import { sameBookIdentity } from "../publication/book-identity";
 import type {
   ProductNarrationAudibleProgressObservation,
   ProductNarrationSnapshot,
@@ -11,17 +12,6 @@ import type { ReaderExperienceLeafState } from "./reader-experience-authority";
 export interface ParagraphLeafSnapshot {
   readonly locatedBlock: PublicationLocatedBlock | undefined;
   readonly state: ReaderExperienceLeafState | undefined;
-}
-
-function sameBook(
-  left: ReadingLocatorV1["bookIdentity"],
-  right: ReadingLocatorV1["bookIdentity"],
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
 }
 
 function sameBlock(
@@ -200,7 +190,9 @@ export class ParagraphLeafController {
   #canonicalBlock(
     locator: ReadingLocatorV1,
   ): PublicationLocatedBlock | undefined {
-    if (!sameBook(locator.bookIdentity, this.#publication.book.identity)) {
+    if (
+      !sameBookIdentity(locator.bookIdentity, this.#publication.book.identity)
+    ) {
       return undefined;
     }
     try {

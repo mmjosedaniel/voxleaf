@@ -5,6 +5,7 @@ import {
   type PersistedReadingStateV1,
 } from "@voxleaf/shared";
 
+import { sameBookIdentity } from "../publication/book-identity";
 import {
   READER_CONTENT_WIDTHS,
   READER_LINE_SPACINGS,
@@ -12,6 +13,7 @@ import {
   READER_THEMES,
   type ReaderPreferencesV1,
 } from "../reader/reader-preferences";
+import { isRecord, type PreferenceStorage } from "./preference-envelope";
 
 export const READER_POSITIONS_STORAGE_KEY = "voxleaf.reader.positions";
 export const READER_PREFERENCES_STORAGE_KEY = "voxleaf.reader.preferences";
@@ -63,13 +65,8 @@ export interface ReaderPositionRepository {
   ): Promise<ReaderRepositoryWriteResult>;
 }
 
-interface ReaderStateStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
 export interface WebStorageReaderPositionRepositoryOptions {
-  readonly storage?: () => ReaderStateStorage;
+  readonly storage?: () => PreferenceStorage;
 }
 
 interface ReadingPositionsEnvelopeV1 {
@@ -112,13 +109,6 @@ function ready<Value>(value: Value): DecodeResult<Value> {
   return Object.freeze({ status: "ready", value });
 }
 
-function readRecord(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  return value as Record<string, unknown>;
-}
-
 function hasExactKeys(
   record: Readonly<Record<string, unknown>>,
   expected: readonly string[],
@@ -130,9 +120,8 @@ function hasExactKeys(
   );
 }
 
-function inspectEnvelopeVersion(input: unknown): EnvelopeVersionResult {
-  const record = readRecord(input);
-  if (record === undefined) {
+function inspectEnvelopeVersion(record: unknown): EnvelopeVersionResult {
+  if (!isRecord(record)) {
     return MALFORMED_RESULT;
   }
 
@@ -161,20 +150,11 @@ function decodePersistedState(
   }
 }
 
-function identitiesMatch(left: BookIdentityV1, right: BookIdentityV1): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 function decodePositionsEnvelopeV1(
-  input: unknown,
+  record: unknown,
 ): DecodeResult<ReadingPositionsEnvelopeV1> {
-  const record = readRecord(input);
   if (
-    record === undefined ||
+    !isRecord(record) ||
     !hasExactKeys(record, ["schemaVersion", "states"]) ||
     record.schemaVersion !== 1 ||
     !Array.isArray(record.states)
@@ -193,7 +173,7 @@ function decodePositionsEnvelopeV1(
     }
     if (
       states.some((state) =>
-        identitiesMatch(state.bookIdentity, decoded.value.bookIdentity),
+        sameBookIdentity(state.bookIdentity, decoded.value.bookIdentity),
       )
     ) {
       return MALFORMED_RESULT;
@@ -235,11 +215,10 @@ function includes<const Values extends readonly string[]>(
 }
 
 function decodeReaderPreferencesV1(
-  input: unknown,
+  record: unknown,
 ): DecodeResult<ReaderPreferencesV1> {
-  const record = readRecord(input);
   if (
-    record === undefined ||
+    !isRecord(record) ||
     !hasExactKeys(record, READER_PREFERENCE_KEYS) ||
     record.schemaVersion !== 1 ||
     !includes(READER_TEXT_SCALES, record.textScale) ||
@@ -324,7 +303,7 @@ function buildPositionsValue(
   const states = [
     newest,
     ...existing.filter(
-      (state) => !identitiesMatch(state.bookIdentity, newest.bookIdentity),
+      (state) => !sameBookIdentity(state.bookIdentity, newest.bookIdentity),
     ),
   ];
   if (states.length > MAX_READER_POSITION_STATES) {
@@ -348,14 +327,14 @@ function buildPositionsValue(
   return undefined;
 }
 
-function storageForBrowser(): ReaderStateStorage {
+function storageForBrowser(): PreferenceStorage {
   return window.localStorage;
 }
 
 class WebStorageReaderPositionRepository implements ReaderPositionRepository {
-  readonly #storage: () => ReaderStateStorage;
+  readonly #storage: () => PreferenceStorage;
 
-  public constructor(storage: () => ReaderStateStorage) {
+  public constructor(storage: () => PreferenceStorage) {
     this.#storage = storage;
   }
 
@@ -378,7 +357,7 @@ class WebStorageReaderPositionRepository implements ReaderPositionRepository {
     }
 
     const state = envelope.value.states.find((candidate) =>
-      identitiesMatch(candidate.bookIdentity, bookIdentity),
+      sameBookIdentity(candidate.bookIdentity, bookIdentity),
     );
     return state === undefined
       ? MISSING_RESULT

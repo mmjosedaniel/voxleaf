@@ -1,12 +1,12 @@
 import type { ComponentType, ReactNode } from "react";
 
-import type { ReadyPublicationContentProps } from "./App";
 import {
   PublicationHeading,
   RestorationNotice,
   type RestorationPresentation,
 } from "./AppPresentation";
 import type { ReaderPublicationSummary } from "./publication/reader-lifecycle";
+import type { ReadyPublicationContentProps } from "./reader/ReaderPublication";
 
 interface ReadyPublicationSectionProps {
   readonly summary: ReaderPublicationSummary;

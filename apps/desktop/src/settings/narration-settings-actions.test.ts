@@ -4,7 +4,6 @@ import { createWebStorageHardwareProfilePreferenceRepository } from "../persiste
 import { createWebStorageNarrationLanguagePreferenceRepository } from "../persistence/narration-language-preference";
 
 import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
   OptionalChatterboxClient,
   type OptionalChatterboxSnapshot,
   type OptionalChatterboxState,
@@ -12,6 +11,7 @@ import {
 import { createNarrationSettingsActions } from "./narration-settings-actions";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import {
+  CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
@@ -301,7 +301,7 @@ describe("narration settings actions", () => {
               : ("missing" as const),
           profiles: [
             {
-              profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+              profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
               state: allowed
                 ? ("compatible" as const)
                 : ("incompatible" as const),
@@ -322,7 +322,7 @@ describe("narration settings actions", () => {
         });
       expect(
         await f.actions.selectProfile(
-          CHATTERBOX_OPTIONAL_PROFILE_ID,
+          CHATTERBOX_BILINGUAL_PROFILE_ID,
           hardware,
           f.coordinator,
           f.optional,
@@ -373,7 +373,7 @@ describe("narration settings actions", () => {
         const select = () =>
           finding === "VF-0118"
             ? f.actions.selectProfile(
-                CHATTERBOX_OPTIONAL_PROFILE_ID,
+                CHATTERBOX_BILINGUAL_PROFILE_ID,
                 hardware,
                 f.coordinator,
                 f.optional,
@@ -438,7 +438,7 @@ describe("narration settings actions", () => {
         activeProfileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
         profiles: [
           {
-            profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+            profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
             state: "compatible" as const,
             supportState: "supported" as const,
             role: "standard" as const,
@@ -449,7 +449,7 @@ describe("narration settings actions", () => {
     };
     expect(
       await f.actions.selectProfile(
-        CHATTERBOX_OPTIONAL_PROFILE_ID,
+        CHATTERBOX_BILINGUAL_PROFILE_ID,
         hardware,
         f.coordinator,
         f.optional,
@@ -470,7 +470,7 @@ describe("narration settings actions", () => {
       if (stage === "commit") f.steps.profile.mockReturnValue(barrier.promise);
       if (stage === "refresh") f.steps.refresh.mockReturnValue(barrier.promise);
       const pending = f.actions.selectProfile(
-        CHATTERBOX_OPTIONAL_PROFILE_ID,
+        CHATTERBOX_BILINGUAL_PROFILE_ID,
         f.hardware,
         f.coordinator,
         f.optional,
@@ -582,7 +582,7 @@ describe("narration settings actions", () => {
     const f = fixture(development);
     await expect(f.run.activation()).resolves.toBe(true);
     expect(f.steps.profile).toHaveBeenCalledWith(
-      CHATTERBOX_OPTIONAL_PROFILE_ID,
+      CHATTERBOX_BILINGUAL_PROFILE_ID,
     );
     expect(f.events).toEqual([
       ...(development ? [] : ["optional"]),

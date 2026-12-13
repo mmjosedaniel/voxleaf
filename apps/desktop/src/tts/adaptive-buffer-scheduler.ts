@@ -51,7 +51,7 @@ export type AdaptiveBufferStartMode =
   | Readonly<{ kind: "quick" }>
   | Readonly<{
       kind: "prepared";
-      targetMs: 60_000 | 120_000 | 300_000 | 600_000;
+      targetMs: (typeof ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.preparedTargetMs)[number];
     }>;
 
 export interface AdaptiveBufferPreparedSegment {
@@ -729,13 +729,6 @@ export class AdaptiveBufferScheduler {
     }
   }
 
-  public consumeSampleFrames(requestedSampleFrames: number): number {
-    if (this.#playbackState !== "playing" || !isCount(requestedSampleFrames)) {
-      throw new AdaptiveBufferSchedulerError("invalid-state");
-    }
-    return this.accountRenderedSampleFrames(requestedSampleFrames);
-  }
-
   /** Account device output already rendered while asynchronous Pause settles. */
   public accountRenderedSampleFrames(requestedSampleFrames: number): number {
     if (
@@ -885,20 +878,6 @@ export class AdaptiveBufferScheduler {
       throw new AdaptiveBufferSchedulerError("invalid-state");
     }
     this.#serviceState = "stopped";
-  }
-
-  public beginReplacement(
-    identity: AdaptiveBufferWorkIdentity,
-    mode: AdaptiveBufferStartMode = this.#mode,
-  ): AdaptiveBufferScheduler {
-    if (
-      this.#serviceState !== "stopped" ||
-      this.#identity !== undefined ||
-      this.#resources.completeAudioUnits !== 0
-    ) {
-      throw new AdaptiveBufferSchedulerError("invalid-state");
-    }
-    return new AdaptiveBufferScheduler(this.#clock, identity, mode);
   }
 
   #canPlayAvailableAudio(): boolean {

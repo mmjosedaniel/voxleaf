@@ -8,10 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "./optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
+import { OptionalChatterboxClient } from "./optional-chatterbox-client";
 import { OptionalChatterboxControls } from "./OptionalChatterboxControls";
 
 afterEach(() => {
@@ -36,7 +34,7 @@ function snapshot(
   downloadedBytes = 0,
 ) {
   return {
-    profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+    profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     state,
     ...(state === "confirming" ? { confirmationId: "1" } : {}),
     downloadBytes: 1_073_741_824,
@@ -634,7 +632,7 @@ describe("optional Chatterbox controls", () => {
     await waitFor(() => expect(client.observe().state).toBe("absent"));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledWith("remove_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
     expect(
       screen.queryByRole("button", { name: "Remove Chatterbox" }),
@@ -677,7 +675,7 @@ describe("optional Chatterbox controls", () => {
       fireEvent.click(retry);
       await waitFor(() => expect(client.observe().state).toBe("confirming"));
       expect(invoke).toHaveBeenCalledWith("select_optional_chatterbox", {
-        profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+        profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
       });
       expect(invoke.mock.calls.map(([command]) => command)).not.toContain(
         "download_optional_chatterbox",
@@ -688,7 +686,7 @@ describe("optional Chatterbox controls", () => {
       );
       await waitFor(() => expect(client.observe().state).toBe("installed"));
       expect(invoke).toHaveBeenCalledWith("download_optional_chatterbox", {
-        profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+        profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
         confirmationId: "1",
       });
     },
@@ -836,7 +834,7 @@ describe("optional Chatterbox controls", () => {
       await screen.findByRole("button", { name: "Download Chatterbox" }),
     ).toBeInTheDocument();
     expect(invoke).toHaveBeenNthCalledWith(2, "select_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
   });
 
@@ -943,7 +941,7 @@ describe("optional Chatterbox controls", () => {
       screen.getByText(/Activate it before starting narration/),
     ).toBeInTheDocument();
     expect(invoke).toHaveBeenNthCalledWith(2, "download_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
       confirmationId: "1",
     });
   });

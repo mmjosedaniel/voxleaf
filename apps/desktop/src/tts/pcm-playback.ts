@@ -7,10 +7,7 @@ import {
   AdaptiveBufferScheduler,
   type AdaptiveBufferPlaybackUnit,
 } from "./adaptive-buffer-scheduler";
-import {
-  isNarrationPlaybackRatePercentV3,
-  type NarrationPlaybackRatePercentV3,
-} from "./narration-playback-rate";
+import type { NarrationPlaybackRatePercentV3 } from "./narration-playback-rate";
 import {
   PcmPlaybackError,
   type PcmPlaybackBackend,
@@ -322,17 +319,6 @@ export class AdaptivePcmPlayer {
     return this.#observation();
   }
 
-  public setPlaybackRate(playbackRate: number): AdaptivePcmPlayerObservation {
-    const playbackRatePercent = Math.round(playbackRate * 100);
-    if (
-      playbackRatePercent / 100 !== playbackRate ||
-      !isNarrationPlaybackRatePercentV3(playbackRatePercent)
-    ) {
-      throw new PcmPlaybackError("unsupported-rate");
-    }
-    return this.setPlaybackRatePercent(playbackRatePercent);
-  }
-
   public setPlaybackRatePercent(
     playbackRatePercent: NarrationPlaybackRatePercentV3,
   ): AdaptivePcmPlayerObservation {
@@ -351,10 +337,6 @@ export class AdaptivePcmPlayer {
   }
 
   public stop(): "cancel" | "shutdown" {
-    return this.#invalidate("stopped");
-  }
-
-  public invalidateForSeek(): "cancel" | "shutdown" {
     return this.#invalidate("stopped");
   }
 

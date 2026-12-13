@@ -1,6 +1,7 @@
 import type { PublicationLocatedBlock } from "@voxleaf/epub";
 import type { LocatorRangeV1, ReadingLocatorV1 } from "@voxleaf/shared";
 
+import { sameBookIdentity } from "../publication/book-identity";
 import type {
   ProductNarrationAudibleProgressObservation,
   ProductNarrationNavigationRequest,
@@ -212,9 +213,7 @@ function sameStructuralAnchor(
   right: ReadingLocatorV1,
 ): boolean {
   return (
-    left.bookIdentity.scheme === right.bookIdentity.scheme &&
-    left.bookIdentity.schemeVersion === right.bookIdentity.schemeVersion &&
-    left.bookIdentity.value === right.bookIdentity.value &&
+    sameBookIdentity(left.bookIdentity, right.bookIdentity) &&
     left.spineItemId === right.spineItemId &&
     left.spineItemIndex === right.spineItemIndex &&
     left.anchor.kind === right.anchor.kind &&

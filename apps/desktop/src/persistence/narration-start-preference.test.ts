@@ -112,14 +112,22 @@ describe("narration start preference repository", () => {
   });
 
   it("bounds UTF-8 state, maps unavailable storage, and resets explicitly", async () => {
-    const oversized = "x".repeat(
-      NARRATION_START_PREFERENCE_V1.maximumEnvelopeUtf8Bytes + 1,
+    const oversized = "\u00e9".repeat(
+      NARRATION_START_PREFERENCE_V1.maximumEnvelopeUtf8Bytes / 2 + 1,
     );
-    await expect(
-      createWebStorageNarrationStartPreferenceRepository(() =>
-        memoryStorage(oversized),
-      ).read(),
-    ).resolves.toEqual({ status: "over-limit", selection: { kind: "quick" } });
+    const protectedStorage = memoryStorage(oversized);
+    const protectedPreference =
+      createWebStorageNarrationStartPreferenceRepository(
+        () => protectedStorage,
+      );
+    await expect(protectedPreference.read()).resolves.toEqual({
+      status: "over-limit",
+      selection: { kind: "quick" },
+    });
+    await expect(protectedPreference.reset()).resolves.toEqual({
+      status: "over-limit",
+    });
+    expect(protectedStorage.setItem).not.toHaveBeenCalled();
 
     const unavailable = createWebStorageNarrationStartPreferenceRepository(
       () => ({

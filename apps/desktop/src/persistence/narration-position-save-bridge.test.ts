@@ -36,7 +36,6 @@ function uiState(
     phase,
     readyMs: 0,
     targetMs: 15_000,
-    progressValueMs: 0,
     estimatedWaitMs: undefined,
     lowBuffer: false,
     allRemainingAudioReady: false,

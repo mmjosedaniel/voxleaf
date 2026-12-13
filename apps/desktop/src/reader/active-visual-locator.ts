@@ -1,6 +1,7 @@
 import type { OpenedPublication, PublicationLocatedBlock } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
 
+import { locatorsEqual } from "../publication/book-identity";
 import type { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
 
 export const ACTIVE_VISUAL_LOCATOR_READING_LINE_INSET_PX = 24;
@@ -152,7 +153,7 @@ function browserRangeAtPoint(
   return undefined;
 }
 
-function scheduleBrowserSample(
+export function scheduleBrowserFrame(
   root: HTMLElement,
   callback: () => void,
 ): () => void {
@@ -224,7 +225,7 @@ export const BROWSER_ACTIVE_VISUAL_LOCATOR_ENVIRONMENT: ActiveVisualLocatorEnvir
     blockRect: browserBlockRect,
     textDirection: browserTextDirection,
     rangeAtPoint: browserRangeAtPoint,
-    schedule: scheduleBrowserSample,
+    schedule: scheduleBrowserFrame,
     observe: observeBrowserChanges,
   });
 
@@ -333,27 +334,6 @@ function selectMeasuredBlock(
     blocks.filter(({ rect }) => crossesReadingLine(rect, readingLine)),
   );
   return crossingStructural ?? nearestInSourceOrder(blocks, readingLine);
-}
-
-function locatorEqual(
-  left: ReadingLocatorV1 | undefined,
-  right: ReadingLocatorV1,
-): boolean {
-  return (
-    left !== undefined &&
-    left.schemaVersion === right.schemaVersion &&
-    left.bookIdentity.scheme === right.bookIdentity.scheme &&
-    left.bookIdentity.schemeVersion === right.bookIdentity.schemeVersion &&
-    left.bookIdentity.value === right.bookIdentity.value &&
-    left.spineItemId === right.spineItemId &&
-    left.spineItemIndex === right.spineItemIndex &&
-    left.anchor.kind === right.anchor.kind &&
-    left.anchor.formatVersion === right.anchor.formatVersion &&
-    left.anchor.value === right.anchor.value &&
-    left.anchor.anchorIndex === right.anchor.anchorIndex &&
-    left.textOffsetCodePoints === right.textOffsetCodePoints &&
-    left.progression === right.progression
-  );
 }
 
 /**
@@ -692,7 +672,11 @@ export class ActiveVisualLocatorTracker {
     } catch {
       return;
     }
-    if (!measuredManual && locatorEqual(this.#lastLocator, locator)) {
+    if (
+      !measuredManual &&
+      this.#lastLocator !== undefined &&
+      locatorsEqual(this.#lastLocator, locator)
+    ) {
       return;
     }
     this.#lastLocator = locator;

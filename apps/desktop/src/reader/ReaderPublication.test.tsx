@@ -279,7 +279,6 @@ function narrationSnapshot(
             phase,
             readyMs: phase === "playing" ? 15_000 : 0,
             targetMs: 15_000,
-            progressValueMs: phase === "playing" ? 15_000 : 0,
             estimatedWaitMs: undefined,
             lowBuffer: false,
             allRemainingAudioReady: false,
@@ -748,7 +747,10 @@ describe("reader navigation coordinator", () => {
     const listener = vi.fn();
     coordinator.subscribe(listener);
 
-    coordinator.setPreference("textScale", "large");
+    coordinator.setPreferences({
+      ...DEFAULT_READER_PREFERENCES,
+      textScale: "large",
+    });
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(coordinator.state.preferences).toEqual({
@@ -780,8 +782,9 @@ describe("reader navigation coordinator", () => {
     });
     expect(Object.isFrozen(coordinator.state.preferenceReflow)).toBe(true);
 
-    coordinator.setPreference("textScale", "large");
-    coordinator.setPreference("textScale", "calc(100vw)");
+    expect(
+      coordinator.setPreferences({ ...coordinator.state.preferences }),
+    ).toBeUndefined();
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
@@ -2345,13 +2348,11 @@ describe("navigable publication reader", () => {
 
   it("keeps appearance controls outside the viewport and applies controlled layout tokens without persistence", () => {
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");
-    const preferenceEcho = vi.fn();
     const publication = createPublication();
     const rendered = render(
       <ReaderPublicationContent
         publication={publication}
         preferences={DEFAULT_READER_PREFERENCES}
-        onPreferencesChange={preferenceEcho}
       />,
     );
     const { container } = rendered;
@@ -2369,7 +2370,6 @@ describe("navigable publication reader", () => {
     rendered.rerender(
       <ReaderPublicationContent
         publication={publication}
-        onPreferencesChange={preferenceEcho}
         preferences={{
           schemaVersion: 1,
           textScale: "extra-large",
@@ -2386,7 +2386,6 @@ describe("navigable publication reader", () => {
     expect(reader).toHaveAttribute("data-reader-theme", "dark");
     expect(reader).not.toHaveAttribute("style");
     expect(storageWrite).not.toHaveBeenCalled();
-    expect(preferenceEcho).not.toHaveBeenCalled();
   });
 
   it("uses one explicit canonical leaf action while ordinary publication clicks remain inert", () => {

@@ -17,7 +17,9 @@ export const ADAPTIVE_BUFFER_AUTHORITY_V1 = Object.freeze({
     quickStartMs: 15_000,
     lowWaterMarkMs: 10_000,
     refillResumeMs: 60_000,
-    preparedTargetMs: Object.freeze([60_000, 120_000, 300_000, 600_000]),
+    preparedTargetMs: Object.freeze([
+      60_000, 120_000, 300_000, 600_000,
+    ] as const),
     maximumBufferMs: 1_800_000,
   }),
   audioLimits: Object.freeze({
@@ -139,7 +141,7 @@ export function createAdaptiveBufferThresholds(
   completeRemainingRangeMs?: number,
 ): AdaptiveBufferThresholds {
   const authority = ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds;
-  const allowedTargets = new Set([
+  const allowedTargets = new Set<number>([
     authority.quickStartMs,
     authority.refillResumeMs,
     ...authority.preparedTargetMs,

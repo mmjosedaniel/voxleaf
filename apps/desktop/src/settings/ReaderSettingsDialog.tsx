@@ -28,13 +28,10 @@ import {
 } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { NarrationStartPreferenceControls } from "../tts/NarrationStartPreferenceControls";
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "../tts/optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
+import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
-import { useHardwareCompatibilitySnapshot } from "../tts/use-hardware-compatibility-snapshot";
-import { useProductNarrationSnapshot } from "../tts/use-product-narration-snapshot";
+import { useCoordinatorSnapshot } from "../tts/use-coordinator-snapshot";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -137,7 +134,7 @@ function CoordinatorNarrationStartSettings({
   coordinator: ProductNarrationCoordinator;
   disabled?: boolean;
 }>): ReactElement {
-  const snapshot = useProductNarrationSnapshot(coordinator);
+  const snapshot = useCoordinatorSnapshot(coordinator);
   const active =
     snapshot.state !== undefined &&
     snapshot.state.phase !== "stopped" &&
@@ -218,7 +215,7 @@ function OptionalChatterboxSettings({
   onRecoveryEpisodeReset: () => void;
   disabled?: boolean;
 }>): ReactElement {
-  const compatibility = useHardwareCompatibilitySnapshot(hardwareCompatibility);
+  const compatibility = useCoordinatorSnapshot(hardwareCompatibility);
   const activeProfileId = useSyncExternalStore(
     useCallback(
       (listener: () => void) =>
@@ -236,7 +233,7 @@ function OptionalChatterboxSettings({
   return (
     <OptionalChatterboxControls
       client={client}
-      active={activeProfileId === CHATTERBOX_OPTIONAL_PROFILE_ID}
+      active={activeProfileId === CHATTERBOX_BILINGUAL_PROFILE_ID}
       onActivate={onActivate}
       onRecheck={async () => {
         await hardwareCompatibility.check("explicit-recheck");
@@ -467,7 +464,7 @@ export function ReaderSettingsDialog({
                   hardwareCompatibility.observe(),
                   narrationCoordinator,
                 ) ||
-                (profileId === CHATTERBOX_OPTIONAL_PROFILE_ID &&
+                (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID &&
                   hardwareCompatibility.observe().activeProfileId ===
                     profileId &&
                   narrationCoordinator?.isHealthyLoadedProfile?.(profileId) ===

@@ -3,12 +3,10 @@ import type { NarrationPlaybackPreferenceRepository } from "../persistence/narra
 import type { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { profileSupportsNarrationLanguageV1 } from "../tts/narration-profile-language-registry";
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  type OptionalChatterboxClient,
-} from "../tts/optional-chatterbox-client";
+import type { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
 import {
+  CHATTERBOX_BILINGUAL_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../tts/hardware-profile-registry";
@@ -75,7 +73,7 @@ export function createNarrationSettingsActions(development: boolean) {
       )
         return true;
       if (
-        profileId === CHATTERBOX_OPTIONAL_PROFILE_ID &&
+        profileId === CHATTERBOX_BILINGUAL_PROFILE_ID &&
         coordinator?.isHealthyLoadedProfile?.(profileId)
       )
         return true;
@@ -100,7 +98,7 @@ export function createNarrationSettingsActions(development: boolean) {
       try {
         // Packaged selection uses the native-owned optional package lifecycle;
         // the exact developer environment retains its explicit separate path.
-        if (profileId === CHATTERBOX_OPTIONAL_PROFILE_ID && !development) {
+        if (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID && !development) {
           const snapshot = await optional.select();
           if (isCurrent?.() === false || snapshot.state !== "installed") {
             return false;
@@ -122,7 +120,7 @@ export function createNarrationSettingsActions(development: boolean) {
       }
     },
     activateChatterbox(selectProfile: (profileId: string) => Promise<boolean>) {
-      return selectProfile(CHATTERBOX_OPTIONAL_PROFILE_ID);
+      return selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
     },
     async removeChatterbox(
       coordinator: NarrationSettings | undefined,

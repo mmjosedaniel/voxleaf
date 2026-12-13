@@ -146,7 +146,7 @@ function NavigationNodeElement({
   );
 }
 
-export interface ReaderPublicationContentProps {
+export interface ReadyPublicationContentProps {
   readonly onNavigationSettlement?: (
     settlement: import("./reader-navigation").ReaderNavigationSettlement,
     reason: ReaderLocatorSettlementReason,
@@ -156,7 +156,6 @@ export interface ReaderPublicationContentProps {
   readonly preferences?: ReaderPreferencesV1;
   readonly initialLocator?: ReadingLocatorV1;
   readonly restoreInitialLocator?: boolean;
-  readonly onPreferencesChange?: (preferences: ReaderPreferencesV1) => void;
   readonly onActiveLocatorChange?: (
     locator: ReadingLocatorV1,
     measuredManual?: boolean,
@@ -172,10 +171,13 @@ export interface ReaderPublicationContentProps {
     settlement: ReaderInitialRestorationSettlement,
   ) => void;
   readonly onDefaultPlacement?: (locator: ReadingLocatorV1) => void;
+  readonly narrationSource?: ReaderNarrationSource;
+}
+
+export interface ReaderPublicationContentProps extends ReadyPublicationContentProps {
   readonly domRangeMapper?: SemanticDomRangeMapper;
   readonly visualLocatorEnvironment?: ActiveVisualLocatorEnvironment;
   readonly reflowEnvironment?: ReaderReflowEnvironment;
-  readonly narrationSource?: ReaderNarrationSource;
   readonly segmentHighlightEnvironment?: SegmentHighlightEnvironment;
 }
 

@@ -153,7 +153,6 @@ export interface AdaptivePreparationUiState {
   readonly phase: AdaptivePreparationUiPhase;
   readonly readyMs: number;
   readonly targetMs: number;
-  readonly progressValueMs: number;
   readonly estimatedWaitMs: number | undefined;
   readonly lowBuffer: boolean;
   readonly allRemainingAudioReady: boolean;
@@ -254,7 +253,6 @@ export function createAdaptivePreparationUiState(
     phase,
     readyMs,
     targetMs,
-    progressValueMs: Math.min(readyMs, targetMs),
     estimatedWaitMs: input.estimatedWaitMs,
     lowBuffer: input.scheduler.lowBuffer,
     allRemainingAudioReady,
