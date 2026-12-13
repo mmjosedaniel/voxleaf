@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -18,9 +19,34 @@ const pr = {
 test("a push selects the union, including deletions and both sides of a move", () => {
   for (const [expected, ...paths] of [
     ["editorial", "README.md", "docs/development/testing.md"],
+    [
+      "editorial",
+      "docs/architecture/system-diagram.md",
+      "docs/architecture/system-diagram-compact.md",
+    ],
+    [
+      "editorial",
+      "docs/portfolio/assets/reader.jpg",
+      "docs/portfolio/assets/voxleaf-cover.png",
+    ],
+    ["full", "docs/architecture/system-diagram-draft.md"],
+    ["full", "docs/portfolio/assets/reader.png"],
+    ["short", "apps/desktop/src/App.test.tsx"],
+    ["short", "apps/desktop/src/app-reader-restoration.test.ts"],
+    ["short", "apps/desktop/src/vite-config.test.ts"],
+    ["short", "apps/desktop/src/settings/app-preference-effects.test.tsx"],
+    ["short", "apps/desktop/src/settings/narration-settings-actions.test.ts"],
+    ["short", "apps/desktop/src/settings/ReaderSettingsDialog.test.tsx"],
+    ["short", "apps/desktop/src/integration/package-reader-matrix.test.tsx"],
+    ["full", "apps/desktop/src/App.tsx"],
+    ["full", "apps/desktop/src/settings/unknown.test.ts"],
+    ["full", "apps/desktop/src/integration/unknown.test.tsx"],
     ["short", "docs/portfolio/sample/chapter.xhtml"],
     ["short", "apps/desktop/src/file-ingress/local-epub-file.test.ts"],
     ["short", "packages/epub/src/resource/opened-publication.test.ts"],
+    ["short", "packages/epub/src/narration/narration-normalizer.test.ts"],
+    ["short", "apps/desktop/src/tts/adaptive-buffer-scheduler.test.ts"],
+    ["short", "apps/desktop/src/tts/AdaptivePreparationControls.test.tsx"],
     ["short", "apps/desktop/src/reader/SemanticDocument.test.tsx"],
     ["short", "apps/desktop/src/reader/images/SemanticRasterImage.test.tsx"],
     [
@@ -40,6 +66,17 @@ test("a push selects the union, including deletions and both sides of a move", (
       "docs/portfolio/sample/nav.xhtml",
     ],
     ["foundation", "packages/epub/src/narration/narration-normalizer.ts"],
+    ["foundation", "apps/desktop/src/tts/AdaptivePreparationControls.tsx"],
+    [
+      "foundation",
+      "packages/epub/src/narration/narration-normalizer.test.ts",
+      "apps/desktop/src/tts/adaptive-buffer-scheduler.ts",
+    ],
+    [
+      "full",
+      "apps/desktop/src/tts/AdaptivePreparationControls.test.tsx",
+      "pnpm-lock.yaml",
+    ],
     ["foundation", "apps/desktop/src-tauri/src/main.rs", "README.md"],
     ["foundation", "apps/desktop/src/file-ingress/local-epub-file.ts"],
     ["foundation", "apps/desktop/src/publication/local-publication-open.ts"],
@@ -78,6 +115,11 @@ test("a push selects the union, including deletions and both sides of a move", (
       return paths.join("\0") + "\0";
     });
     assert.equal(selection.level, expected, paths.join(", "));
+    assert.equal(
+      checksFor(selection).shortChromium,
+      expected === "short",
+      paths.join(", "),
+    );
     assert.ok(!selection.reason.includes("::error::"));
   }
 });
@@ -85,16 +127,51 @@ test("a push selects the union, including deletions and both sides of a move", (
 test("only editorial changes omit all product suites", () => {
   for (const [level, selected] of [
     ["editorial", []],
-    ["short", ["frontend", "code", "short"]],
+    ["short", ["frontend", "code", "short", "shortChromium"]],
     ["reader", ["frontend", "code"]],
     ["foundation", ["foundation", "code"]],
     ["full", ["foundation", "code", "audit"]],
   ]) {
-    const checks = checksFor(level);
+    const checks = checksFor({ level });
     assert.deepEqual(
       Object.keys(checks).filter((key) => checks[key]),
       selected,
     );
+  }
+});
+
+test("only Chromium is shortened for isolated Rust and Python inputs", () => {
+  const rust = "apps/desktop/src-tauri/src/ipc/commands.rs";
+  const benchmark = "services/tts/benchmarks/runner.py";
+  const cargo = "apps/desktop/src-tauri/Cargo.lock";
+  const uv = "services/tts/uv.lock";
+  for (const [level, shortChromium, ...paths] of [
+    ["foundation", true, rust, benchmark],
+    ["full", true, uv],
+    ["full", true, cargo],
+    ["full", true, "apps/desktop/src-tauri/Cargo.toml", benchmark, rust, uv],
+    ["full", false, cargo, "apps/desktop/src/App.test.tsx"],
+    ["full", false, uv, ".github/workflows/foundation-checks.yml"],
+    ["full", false, rust, "pnpm-lock.yaml"],
+    ["foundation", false, benchmark, "apps/desktop/src/styles.css"],
+    ["full", false, "apps/desktop/src-tauri/build.rs"],
+    ["full", false, "services/tts/release/core/uv.lock"],
+  ]) {
+    for (const [event, payload] of [
+      ["push", push],
+      ["pull_request", pr],
+    ]) {
+      const selection = selectImpact(event, payload, ([command]) =>
+        command === "merge-base" ? mergeBase : paths.join("\0") + "\0",
+      );
+      assert.equal(selection.level, level);
+      assert.deepEqual(
+        checksFor(selection),
+        { ...checksFor({ level }), shortChromium },
+        paths.join(", "),
+      );
+      if (shortChromium) assert.match(selection.reason, /short Chromium/);
+    }
   }
 });
 
@@ -108,11 +185,12 @@ test("bot PRs use the merge base and cannot bypass dependency checks", () => {
     return "pnpm-lock.yaml\0";
   });
   assert.equal(result.level, "full");
-  assert.deepEqual(checksFor(result.level), {
+  assert.deepEqual(checksFor(result), {
     foundation: true,
     frontend: false,
     code: true,
     short: false,
+    shortChromium: false,
     audit: true,
   });
 });
@@ -124,10 +202,14 @@ test("unavailable or ambiguous history, incomplete output and dispatches run eve
     "push",
     "pull_request",
   ]) {
-    assert.equal(selectImpact(event, {}, assert.fail).level, "full");
+    const selection = selectImpact(event, {}, assert.fail);
+    assert.equal(selection.level, "full");
+    assert.equal(checksFor(selection).shortChromium, false);
   }
   for (const value of [null, "", "README.md", "README.md\0\0", "\uFFFD\0"]) {
-    assert.equal(selectImpact("push", push, () => value).level, "full");
+    const selection = selectImpact("push", push, () => value);
+    assert.equal(selection.level, "full");
+    assert.equal(checksFor(selection).shortChromium, false);
   }
   assert.equal(
     selectImpact("pull_request", pr, () => before + "\n" + after).level,
@@ -140,7 +222,7 @@ test("unavailable or ambiguous history, incomplete output and dispatches run eve
 });
 
 test("broken selection raises a workflow failure instead of an empty success", () => {
-  assert.throws(() => checksFor("typo"), /Invalid CI selection/);
+  assert.throws(() => checksFor({ level: "typo" }), /Invalid CI selection/);
   const script = fileURLToPath(new URL("./ci-impact.mjs", import.meta.url));
   const failed = spawnSync(process.execPath, [script], {
     env: { ...process.env, GITHUB_EVENT_PATH: script },
@@ -150,9 +232,41 @@ test("broken selection raises a workflow failure instead of an empty success", (
   assert.match(failed.stderr, /SyntaxError/);
 });
 
+test("short Chromium collects each required journey exactly once", () => {
+  const desktop = new URL("../apps/desktop/", import.meta.url);
+  const cli = createRequire(new URL("package.json", desktop)).resolve(
+    "@playwright/test/cli",
+  );
+  const result = spawnSync(
+    process.execPath,
+    [cli, "test", "--list", "--reporter=json", "--grep", "@ci-short-"],
+    { cwd: desktop, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const { suites } = JSON.parse(result.stdout);
+  const specs = suites.flatMap(function collect(suite) {
+    return [...suite.specs, ...(suite.suites ?? []).flatMap(collect)];
+  });
+  const journeys = specs.map((spec) => {
+    assert.deepEqual(
+      spec.tests.map((item) => item.expectedStatus),
+      ["passed"],
+    );
+    // The Playwright JSON reporter strips the leading @ from tags.
+    const tags = spec.tags.filter((tag) => tag.startsWith("ci-short-"));
+    assert.equal(tags.length, 1);
+    return tags[0];
+  });
+  assert.deepEqual(journeys.sort(), [
+    "ci-short-ncx",
+    "ci-short-pause-resume",
+    "ci-short-stop-reopen",
+  ]);
+});
+
 test("both workflows keep independent, blocking jobs even if selection fails", () => {
   for (const [workflow, jobs] of [
-    ["foundation-checks", 3],
+    ["foundation-checks", 4],
     ["release-audit", 1],
   ]) {
     const yaml = readFileSync(

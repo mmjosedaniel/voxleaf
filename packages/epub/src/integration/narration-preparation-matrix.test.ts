@@ -334,13 +334,14 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       }
     },
   );
-  it.each([
+  it.concurrent.for([
     [1364, false],
     [1365, false],
     [1365, true],
   ] as const)(
     "VF-0051 drains dense list leaves without retaining structural events: %s quoted-later-window=%s",
-    async (count, laterWindow) => {
+    { timeout: 60_000 },
+    async ([count, laterWindow], { expect }) => {
       const list = `<ul>${Array.from({ length: count }, (_, index) => `<li><p id="leaf-${index}">A</p></li>`).join("")}</ul>`;
       const bytes = await buildMinimalEpubFixture({
         chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body>${laterWindow ? `<p>${"\u200b".repeat(4096)}</p><blockquote lang="en">${list}</blockquote>` : list}<p id="after-list">End.</p></body></html>`,
@@ -418,7 +419,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         await opened.publication.close();
       }
     },
-    60_000,
   );
 
   it.each([
@@ -786,7 +786,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.each(
+  it.concurrent.for(
     (
       [
         ["narration-v1", "und"],
@@ -802,7 +802,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     ),
   )(
     "R7-05 carries quotation context through public batches/windows: %s/%s/quote-%s",
-    async (profile, language, quotationKind) => {
+    { timeout: 30_000 },
+    async ([profile, language, quotationKind], { expect }) => {
       const sentence =
         "A simple synthetic sentence with several ordinary words continues through a quiet passage and reaches the same clearly described destination at the end. ";
       const pairs = [
@@ -861,7 +862,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         await opened.publication.close();
       }
     },
-    30_000,
   );
 
   it.each([

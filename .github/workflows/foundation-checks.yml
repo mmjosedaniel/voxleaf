@@ -44,7 +44,7 @@ jobs:
         run: node scripts/ci-impact.mjs
 
       - name: Enable pinned pnpm
-        if: steps.impact.outputs.code != 'false'
+        if: steps.impact.outputs.foundation != 'false'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           corepack enable
@@ -77,7 +77,7 @@ jobs:
         run: cargo tree --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --depth 0
 
       - name: Install locked dependencies
-        if: steps.impact.outputs.code != 'false'
+        if: steps.impact.outputs.foundation != 'false'
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: |
@@ -88,65 +88,32 @@ jobs:
         if: steps.impact.outputs.foundation != 'false'
         run: uv sync --project services/tts --locked
 
-      - name: Prepare pinned NSIS for compiled regression tests
+      - name: Check evidence and privacy
         if: steps.impact.outputs.foundation != 'false'
-        run: |
-          $nsisArchive = Join-Path $env:RUNNER_TEMP "voxleaf-nsis-3.13.zip"
-          $nsisCache = Join-Path $env:LOCALAPPDATA "tauri"
-          $nsisExtracted = Join-Path $nsisCache "nsis-3.13"
-          $nsisTarget = Join-Path $nsisCache "NSIS"
-          if ((Test-Path -LiteralPath $nsisExtracted) -or (Test-Path -LiteralPath $nsisTarget)) {
-            throw "NSIS regression setup requires an empty compiler cache."
-          }
-          Invoke-WebRequest `
-            -Uri "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip" `
-            -OutFile $nsisArchive
-          $nsisHash = (Get-FileHash -LiteralPath $nsisArchive -Algorithm SHA256).Hash
-          if ($nsisHash -ne "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8") {
-            throw "NSIS regression compiler archive hash mismatch."
-          }
-          Expand-Archive -LiteralPath $nsisArchive -DestinationPath $nsisCache
-          Rename-Item -LiteralPath $nsisExtracted -NewName "NSIS"
-          & (Join-Path $nsisTarget "makensis.exe") /VERSION
-          if ($LASTEXITCODE -ne 0) {
-            throw "NSIS regression compiler is unavailable."
-          }
-
-      - name: Run authoritative foundation checks
-        if: steps.impact.outputs.foundation != 'false'
-        run: pnpm.cmd check
-
-      - name: Build packages for standalone Chromium
-        if: steps.impact.outputs.frontend == 'true'
-        run: pnpm.cmd build:packages
-
-      - name: Install pinned Playwright Chromium
-        if: steps.impact.outputs.code != 'false'
-        run: pnpm.cmd test:browser:install
-
-      - name: Run real-browser desktop smoke
-        if: steps.impact.outputs.code != 'false'
-        id: chromium
-        env:
-          SHORT_BROWSER: ${{ steps.impact.outputs.short }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          if ($env:SHORT_BROWSER -eq 'true') {
-            pnpm.cmd --filter @voxleaf/desktop exec playwright test --grep "opens an EPUB 2 book|VF-0136 persists|RCF-17 paused"
-          } else {
-            pnpm.cmd --filter @voxleaf/desktop test:browser
-          }
+          pnpm.cmd check:evidence
+          pnpm.cmd test:evidence
 
-      - name: Retain failed synthetic Chromium traces and screenshots for three days
-        if: ${{ failure() && steps.chromium.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chromium-failure
-          path: |
-            apps/desktop/test-results/browser/**/trace.zip
-            apps/desktop/test-results/browser/**/test-failed-*.png
-          retention-days: 3
-          if-no-files-found: warn
+      - name: Check Rust and Python
+        if: steps.impact.outputs.foundation != 'false'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd format:check:rust
+          pnpm.cmd format:check:python
+          pnpm.cmd lint:rust
+          pnpm.cmd lint:python
+          pnpm.cmd typecheck:python
+          pnpm.cmd test:rust
+          pnpm.cmd test:python
+
+      - name: Build the desktop executable and Python package
+        if: steps.impact.outputs.foundation != 'false'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd build:packages
+          pnpm.cmd build:desktop
+          pnpm.cmd build:python
 
       - name: Ensure WebView2 Runtime
         if: steps.impact.outputs.foundation != 'false'
@@ -251,6 +218,138 @@ jobs:
           $app = (Resolve-Path apps/desktop/src-tauri/target/release/voxleaf-desktop.exe).Path
           Write-Output "Testing executable SHA-256 $((Get-FileHash -LiteralPath $app).Hash)"
           node apps/desktop/scripts/native-startup-smoke.mjs "--executable=$app"
+
+  windows-frontend:
+    name: Windows frontend foundation
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Select checks by impact
+        id: impact
+        run: node scripts/ci-impact.mjs
+
+      - name: Enable pinned pnpm
+        if: steps.impact.outputs.code != 'false'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+
+      # Desktop Node tests use the locked Python interpreter, an offline
+      # Cargo build and the pinned NSIS compiler.
+      - name: Set up Python
+        if: steps.impact.outputs.foundation != 'false'
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version-file: .python-version
+
+      - name: Set up pinned uv
+        if: steps.impact.outputs.foundation != 'false'
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: 0.11.29
+          enable-cache: true
+          cache-dependency-glob: services/tts/uv.lock
+          cache-suffix: ${{ runner.os }}-python-3.12.10
+
+      - name: Set up pinned Rust
+        if: steps.impact.outputs.foundation != 'false'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
+          rustup show active-toolchain
+
+      - name: Install locked dependencies
+        if: steps.impact.outputs.code != 'false'
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd install --frozen-lockfile
+
+      - name: Install locked Python dependencies
+        if: steps.impact.outputs.foundation != 'false'
+        run: uv sync --project services/tts --locked
+
+      - name: Prepare pinned NSIS for compiled regression tests
+        if: steps.impact.outputs.foundation != 'false'
+        run: |
+          $nsisArchive = Join-Path $env:RUNNER_TEMP "voxleaf-nsis-3.13.zip"
+          $nsisCache = Join-Path $env:LOCALAPPDATA "tauri"
+          $nsisExtracted = Join-Path $nsisCache "nsis-3.13"
+          $nsisTarget = Join-Path $nsisCache "NSIS"
+          if ((Test-Path -LiteralPath $nsisExtracted) -or (Test-Path -LiteralPath $nsisTarget)) {
+            throw "NSIS regression setup requires an empty compiler cache."
+          }
+          Invoke-WebRequest `
+            -Uri "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip" `
+            -OutFile $nsisArchive
+          $nsisHash = (Get-FileHash -LiteralPath $nsisArchive -Algorithm SHA256).Hash
+          if ($nsisHash -ne "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8") {
+            throw "NSIS regression compiler archive hash mismatch."
+          }
+          Expand-Archive -LiteralPath $nsisArchive -DestinationPath $nsisCache
+          Rename-Item -LiteralPath $nsisExtracted -NewName "NSIS"
+          & (Join-Path $nsisTarget "makensis.exe") /VERSION
+          if ($LASTEXITCODE -ne 0) {
+            throw "NSIS regression compiler is unavailable."
+          }
+
+      - name: Check TypeScript and desktop tooling
+        if: steps.impact.outputs.foundation != 'false'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd format:check:typescript
+          pnpm.cmd lint:typescript
+          pnpm.cmd typecheck:typescript
+          pnpm.cmd test:typescript:built
+
+      - name: Build packages for standalone Chromium
+        if: steps.impact.outputs.frontend == 'true'
+        run: pnpm.cmd build:packages
+
+      - name: Install pinned Playwright Chromium
+        if: steps.impact.outputs.code != 'false'
+        run: pnpm.cmd test:browser:install
+
+      - name: Run real-browser desktop smoke
+        if: steps.impact.outputs.code != 'false'
+        id: chromium
+        env:
+          SHORT_BROWSER: ${{ steps.impact.outputs.shortChromium }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:SHORT_BROWSER -eq 'true') {
+            pnpm.cmd --filter @voxleaf/desktop exec playwright test --grep "@ci-short-"
+          } else {
+            pnpm.cmd --filter @voxleaf/desktop test:browser
+          }
+
+      - name: Retain failed synthetic Chromium traces and screenshots for three days
+        if: ${{ failure() && steps.chromium.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chromium-failure
+          path: |
+            apps/desktop/test-results/browser/**/trace.zip
+            apps/desktop/test-results/browser/**/test-failed-*.png
+          retention-days: 3
+          if-no-files-found: warn
 
   ubuntu-portable:
     name: Ubuntu portable foundation

@@ -12,6 +12,7 @@ release approvals and experiments apply to the versions they describe.
 
 - [0001 · Local desktop and native boundary](ADR-0001-local-first-desktop.md)
 - [0005 · Workspace tools and lock ownership](ADR-0005-engineering-workspace-and-quality-tooling.md)
+- [0081 · Independent Windows CI jobs](ADR-0081-independent-windows-ci-jobs.md)
 - [0006 · Shared JSON Schema versions](ADR-0006-json-schema-contract-authority.md) — [Host report exception](ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
 - [0016 · Rust child process and protocol v1](ADR-0016-rust-owned-stdio-tts-protocol.md)
 - [0080 · Frozen inputs and source provenance](ADR-0080-standalone-source-provenance.md)

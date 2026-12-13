@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 // Each level includes all earlier checks. Keep uncertain inputs on the full path.
 const reasons = {
-  editorial: "editorial Markdown",
+  editorial: "editorial documentation or portfolio assets",
   short: "isolated tests or portfolio sample",
   reader: "reader, EPUB or browser matrix",
   foundation: "native, narration or benchmark consumers",
@@ -13,17 +13,39 @@ const reasons = {
 };
 const levels = Object.keys(reasons);
 
+const desktopUnitTests = new Set([
+  "apps/desktop/src/App.test.tsx",
+  "apps/desktop/src/app-reader-restoration.test.ts",
+  "apps/desktop/src/vite-config.test.ts",
+  "apps/desktop/src/settings/app-preference-effects.test.tsx",
+  "apps/desktop/src/settings/narration-settings-actions.test.ts",
+  "apps/desktop/src/settings/ReaderSettingsDialog.test.tsx",
+  "apps/desktop/src/integration/package-reader-matrix.test.tsx",
+]);
+
+function nativeOrBenchmarkSource(path) {
+  return (
+    /^apps\/desktop\/src-tauri\/src\/.+\.rs$/u.test(path) ||
+    /^services\/tts\/benchmarks\/.+\.py$/u.test(path)
+  );
+}
+
 function classify(path) {
   if (path === "docs/development/release-security-and-distribution.md") {
     return "full";
   }
   if (
+    path === "docs/architecture/system-diagram.md" ||
+    path === "docs/architecture/system-diagram-compact.md" ||
+    path === "docs/portfolio/assets/reader.jpg" ||
+    path === "docs/portfolio/assets/voxleaf-cover.png" ||
     /^(?:README|CONTRIBUTING|SECURITY|AGENTS|docs\/README)\.md$/u.test(path) ||
     /^docs\/(?:development|plans|portfolio|product)\/[^/]+\.md$/u.test(path)
   ) {
     return "editorial";
   }
   if (
+    desktopUnitTests.has(path) ||
     /^docs\/portfolio\/sample\/(?:chapter\.xhtml|nav\.xhtml|package\.opf)$/u.test(
       path,
     ) ||
@@ -31,9 +53,11 @@ function classify(path) {
   ) {
     return "short";
   }
-  // WebView2 exercises local files, raster loading, and restoration after restart.
+  // WebView2 covers local files, raster loading and restoration. Narration
+  // inputs also belong to frozen benchmark checks.
   if (
-    /^packages\/epub\/src\/resource\/.+\.ts$/u.test(path) ||
+    /^packages\/epub\/src\/(?:resource|narration)\/.+\.ts$/u.test(path) ||
+    /^apps\/desktop\/src\/tts\/.+\.tsx?$/u.test(path) ||
     path === "packages/epub/src/public/open-epub-publication.ts" ||
     path === "packages/epub/src/document/xhtml-projector.ts" ||
     path === "packages/epub/src/security/ingestion-policy.ts" ||
@@ -46,13 +70,7 @@ function classify(path) {
   ) {
     return /\.test\.tsx?$/u.test(path) ? "short" : "foundation";
   }
-  // Narration inputs also belong to frozen benchmark checks.
-  if (
-    /^packages\/epub\/src\/narration\/.+\.ts$/u.test(path) ||
-    /^apps\/desktop\/src\/tts\/.+\.tsx?$/u.test(path) ||
-    /^apps\/desktop\/src-tauri\/src\/.+\.rs$/u.test(path) ||
-    /^services\/tts\/benchmarks\/.+\.py$/u.test(path)
-  ) {
+  if (nativeOrBenchmarkSource(path)) {
     return "foundation";
   }
   // Never filter the dense matrix itself when its own tests change.
@@ -124,13 +142,22 @@ export function selectImpact(event, payload, runGit = git) {
   if (paths.includes("")) return fallback;
   const affected = new Set(paths.map(classify));
   const level = levels.findLast((item) => affected.has(item));
-  return {
-    level,
-    reason: [...affected].map((key) => reasons[key]).join(" + "),
-  };
+  // Chromium uses Vite with simulated IPC. Only this suite can be shortened
+  // for these inputs. Keep native, EPUB and dependency checks at their level.
+  const nativeOnly = paths.every(
+    (path) =>
+      nativeOrBenchmarkSource(path) ||
+      path === "services/tts/uv.lock" ||
+      path === "apps/desktop/src-tauri/Cargo.toml" ||
+      path === "apps/desktop/src-tauri/Cargo.lock",
+  );
+  let reason = [...affected].map((key) => reasons[key]).join(" + ");
+  if (nativeOnly) reason += " (short Chromium for Rust or Python inputs only)";
+  if (level === "short") reason += " (short EPUB and Chromium)";
+  return { level, reason, nativeOnly };
 }
 
-export function checksFor(level) {
+export function checksFor({ level, nativeOnly = false }) {
   if (!levels.includes(level)) throw new Error("Invalid CI selection");
   const foundation = level === "foundation" || level === "full";
   return {
@@ -138,6 +165,7 @@ export function checksFor(level) {
     frontend: level === "short" || level === "reader",
     code: level !== "editorial",
     short: level === "short",
+    shortChromium: level === "short" || nativeOnly,
     audit: level === "full",
   };
 }
@@ -151,7 +179,7 @@ if (
     GITHUB_EVENT_NAME,
     JSON.parse(readFileSync(GITHUB_EVENT_PATH, "utf8")),
   );
-  const outputs = Object.entries(checksFor(selection.level))
+  const outputs = Object.entries(checksFor(selection))
     .map(([key, value]) => key + "=" + value)
     .join("\n");
   console.log(

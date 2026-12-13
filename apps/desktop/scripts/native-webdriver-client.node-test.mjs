@@ -295,8 +295,10 @@ async function startServer(handler) {
     endpoint,
     requests,
     stop: async () => {
+      const closed = once(server, "close");
       server.close();
-      await once(server, "close");
+      server.closeAllConnections();
+      await closed;
     },
   };
 }

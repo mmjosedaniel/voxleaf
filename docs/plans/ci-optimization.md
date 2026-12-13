@@ -1,9 +1,14 @@
 # ExecPlan — Faster VoxLeaf CI with essential regression coverage
 
-**Status — Local work accepted. Hosted validation pending (9 of 10 items complete).**
+**Status — Local work accepted through milestone 7. Eighteen of nineteen
+items complete. Matched hosted measurements remain open.**
 Implementation and focused local checks were authorized on
 `codex/ci-optimization`, initially clean at `066450c9a3dd7de8dc487640e973f4e07c67eef4`.
-Hosted execution and Git mutations remain outside the authorized scope.
+On 2026-12-13 the maintainer authorized commit, push and hosted checks
+on this branch. Pull requests, merge and distribution remain separate.
+The extensions to milestones 4–7 cover local work only. Preserve the
+intermediate commit and runs. No further Git or hosted operations were
+authorized for the extension.
 Follow [planning](../../.agents/PLANS.md), [review](../development/agentic-change-review.md)
 and [Git permissions](../development/git-workflow.md) when resuming.
 
@@ -94,14 +99,66 @@ block acceptance. A skipped suite has an explicit reason.
   collected cases, request independent review of coverage and update the
   [testing guide](../development/testing.md) with actual selection
   rules and how to request a full run.
-- [ ] Once authorized, verify the final candidate with full Windows, Ubuntu,
-  Chromium and release checks. Compare cases and outcomes, then compare
-  like-for-like runs by change type and runner. Report sample sizes, median
-  elapsed time, runner minutes, queue time and failures.
+- [x] Verify the milestone 3 candidate with full Windows, Ubuntu,
+  Chromium and release checks. Compare cases and outcomes.
+- [ ] Compare like-for-like hosted runs by change type and runner on the
+  final candidate once authorized. Report sample sizes, median
+  elapsed time, runner minutes, queue time and failures. Verify concurrent
+  test timing margins and memory use under hosted load.
 
 **Exit** — Demonstrate lower cost or latency for routine changes without
 lost regression coverage. If a route misses a required check, restore full
 execution for it before further optimization.
+
+## Milestone 4 — Audit necessity and performance
+
+- [x] Start read-only at `04c79e2`. Compare existing logs and available history
+  for EPUB, Chromium, frontend and shared contracts, Python/TTS and benchmarks,
+  Rust and native tooling. Separate setup, compilation, tests and waiting.
+- [x] For each candidate identify the location, behavior and regression it
+  protects, cost, proven overlap, risk, alternative and likely elapsed impact.
+  Separate concurrent test totals from critical-path and runner time. Check
+  frequent changes, including actual Dependabot paths, as well as full runs.
+
+**Exit** — Keep the milestone 3 timings and coverage as an intermediate
+reference. Choose only changes supported by the audit.
+
+## Milestone 5 — Optimize and verify locally
+
+- [x] Evaluate matrix simplification, waits, impact routing and concurrent
+  Chromium/native compilation. Compare latency and total runner cost. Preserve
+  audit and inventory failures, native Windows/WebView2 and full commands.
+  Keep distinct inputs and assertions unless equivalent coverage is proven.
+- [x] Implement with one writer after capturing the reference. Repeat focused
+  checks, regression comparison, independent patch and integrated review.
+  Record outcomes, any retired or redistributed cases, reasons and limits.
+
+Revised guides in minutes excluding queueing are 1 for documentation, 2–4
+for minor changes, 3–5 for frontend, 6–10 for Rust/TTS and 12–15 for full.
+Keep the previous targets and measurements separate. No target justifies
+weaker checks. Report measured and estimated effects separately.
+
+## Milestone 6 — Distribute Windows work
+
+- [x] Split Windows into independent native and frontend jobs. Preserve all
+  four existing job names and account for the new check. Use isolated
+  workspaces, pinned dependencies and one build of each input per job.
+  Keep both Rust modes, Python, the Tauri build and its WebView2 smoke
+  together. Keep the offline Cargo witness, locked Python and compiled NSIS
+  regressions alongside Node, TypeScript and Chromium.
+- [x] Select the three short Chromium journeys by stable tags. Detect a
+  missing journey. Compare the collected suites and exercise failure paths.
+  Reassess ordinary reader, dependency and mixed changes without weakening
+  integrated coverage or release gates.
+
+## Milestone 7 — Review functional coverage and validate
+
+- [x] Look for retired behavior, equivalent parameter sets, implementation
+  details, old benchmark dependencies, redundant host checks and repeated
+  setup. Require matching failure detection before retiring any case.
+- [x] Check the final patch locally and request regression, independent and
+  integrated reviews. Compare critical paths and summed job time using
+  existing logs. Keep hosted verification in the open milestone 3 item.
 
 ## Execution record
 
@@ -187,12 +244,332 @@ returned **APPROVE** for the local scope. The coordinator verified that
 the nine reviewed files were stable across review, then updated only this
 record. No Git changes were staged. The branch protection state is unchanged.
 
-### Pending
+### Hosted candidate on 2026-12-13
 
-No candidate runs have been requested. After authorization, run both
-workflows on the same candidate SHA. Verify all four check conclusions,
-including failure propagation and inventory diagnostics. Collect comparable
-editorial, short, reader, native and full samples before judging targets.
-There are no post-change hosted samples. Reduced compiler invocations and
-smaller selected suites establish less work. They do not quantify elapsed
-or billed time savings. Recheck the local VUC-01 discrepancy separately.
+The [Foundation run](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069529231)
+and [Release audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069531542)
+were dispatched manually at `04c79e25b291369e9b488858ac625ff61c58516a`.
+The audit passed for Node, Rust, the base service, Piper and optional
+Chatterbox. The inventory was current. The audit still reports its four
+known coverage gaps for chatterbox-tts, resemble-perth, torch and torchaudio.
+The local focused replay passed PSC-03 followed by VUC-01 in one Chromium
+worker. The cause of the earlier checkpoint failure remains unknown.
+
+Both workflows passed on attempt one without interruption. This is the
+**intermediate milestone 3 reference**, one manual full run per workflow.
+Foundation elapsed was 23m09s. Audit elapsed was 1m51s in parallel.
+Total job time was 31m28s. Versus the original push these observations
+differ by 2m16s elapsed (8.9%) and 6m04s of job time (16.2%). Each sample
+has size one, so its median equals that observation. Runner variation,
+including faster Rust compilation, and restored uv caches prevent assigning
+the entire difference to the patch. There are no hosted measurements for
+the four narrower selections.
+
+| Job | Queue | Job time | Selected step times |
+| --- | ---: | ---: | --- |
+| [Windows](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069529231/job/150939598883) | 4s | 23m04s | check 14m11s, Chromium 6m15s, drivers 51s, WebView2 23s |
+| [Ubuntu portable](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069529231/job/150939598664) | 4s | 3m28s | portable checks 3m06s |
+| [Ubuntu Rust](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069529231/job/150939598891) | 4s | 3m09s | lint 64s, tests 83s |
+| [Windows production graphs](https://github.com/mmjosedaniel/voxleaf/actions/runs/49069531542/job/150939604541) | 4s | 1m47s | graphs 45s, inventory 3s |
+
+Both hosts ran the same 212 shared, 1,146 EPUB and 1,437 desktop Vitest
+cases, 18 generated contracts, 34 evidence and 10 tooling tests (six new).
+Each host built the two packages once. Windows passed 297 desktop Node,
+1,375 Python, 209 and 208 Rust tests (9 and 10 ignored), compiled NSIS,
+115 Chromium cases including VUC-01, and packaged WebView2 startup with
+the checked binary. Ubuntu passed 178 desktop Node (85 skipped), 1,324
+Python (51 skipped) and 167 and 166 Rust tests (one ignored per mode).
+
+### Milestone 4 — Read-only audit at `04c79e2`
+
+The 13 earlier Dependabot Foundation runs have now finished on their first
+attempt. Median elapsed time was 29m40s, Windows queue 3m47s, Windows job
+28m04s and summed job time 36m15s per run. Foundation alone used 7h46m26s
+across those runs. The 11 successful runs had the same elapsed median and
+36m40s median job sum. Both failures included Ubuntu VF-0044 in
+`apps/desktop/src/App.test.tsx` (reopen after repair). One also failed
+Windows Chromium on RCF-19, MPA-02 and two cancelled recovery paths.
+These are observations on different dependency changes. They establish
+neither the cause of the failures nor the cost of grouped updates.
+
+Replaying the actual path sets through the PR selector gave 13 full routes.
+Four changed the service uv lock, four changed Cargo inputs, two changed
+Node manifests and locks, and three changed Actions pins. A dev-tool PR
+title cannot prove the runtime graph unchanged. Keep full checks, including
+the independent inventory failure path. No saving per bot run is assumed.
+The available history has no matched pairs for lighter routes.
+
+The following times come from the original Windows run at `a6fa816`.
+Case sums are useful for ranking. Concurrent tests, parallel jobs and time
+already included in a parent command cannot be added to elapsed time.
+
+| Location and protected behavior | Cost and evidence | Decision and likely elapsed effect |
+| --- | --- | --- |
+| EPUB `narration-preparation-matrix.test.ts`, VF-0051 | 95.72s for three cases. The 1,364 and 1,365 leaves straddle the structural limit. The quoted later window also crosses a 4,096-character prefix. | Keep all three, cancellation, batches of 1 and 8, next spine and cold deep resume. Measure overlap of independent publications with real cooperative yields, bounded by the 60s case deadline. |
+| Same file, R7-05 | 49.55s for 15 cases. Five profile/language combinations rotate three leading quotation forms through the long paragraph. Both families together occupy 145.27s of a 162.35s file in a 163.40s suite. | Keep the unmatched, literal and language controls, batches of 16, 1 and 8 and cold suffix. Concurrent cases could hide yield waits on the critical path. Summed CPU work remains. |
+| Chromium `reader-narration-bugfixes.smoke.spec.ts` | Nine slowest cases took 215.5s of 388s with one worker. VF-0048 took 51.9s across natural completions and restart. RCF-16 took 42.8s for direct and worklet completion, viewport retention and checkpoint reopen. Delayed raster loading took 30.6s. | Production paragraph pauses and receipt timing are part of the scenarios. The image must first be encountered after 30 real seconds. Keep the 30.15s wait, full journeys and one worker. No safe reduction demonstrated. |
+| Frontend and shared contracts in `package.json` | Six repeated TypeScript builds consumed 0.61s between compiler start and completion, excluding pnpm. Desktop Vitest took 41.17s, shared 1.92s. | Keep contract generation checks and both suites where affected. Avoid only repeated builds. Distinct app recovery failures above rule out treating Chromium as a substitute. Consider the existing short route for isolated test edits. |
+| Python service and `services/tts/tests/test_benchmark_{summary_authority,isolation}.py` | pytest took 93.31s, mypy about 7.5s and packaging under 1s. File completion gaps around 8s and 7s include fixture work. | Keep privacy/schema, worker isolation, cancellation, frozen-source and handoff watchdog tests. Linux skips 51 cases. Timings do not identify interchangeable inputs or removable waits. No saving assigned. |
+| Native Rust in `apps/desktop/src-tauri` | Windows Clippy took about 102s. Test compilation took about 102s and 13s against 6.30s and 6.25s executing tests. Release compilation took 234s. | Preserve both feature modes on both hosts and the exact release binary for WebView2. Dropping assertions would leave most compilation cost and lose platform and runtime checks. |
+| Desktop `scripts/windows-release.node-test.mjs` and `native-webdriver-client.node-test.mjs` | Windows Node tests took about 103s including concurrent compiled NSIS (19.18s) and locked-file recovery (10.65s). WebDriver deadline and user cancellation took 6.54s together. | Keep real OS failures, recovery and DELETE ownership. Measure closing leftover HTTP connections after assertions. The fixture can finish sooner without necessarily shortening the Node suite. |
+
+At `04c79e2` Windows VF-0051 and R7-05 still took 92.37s and 45.88s
+of a 153.68s file in a 154.65s suite. On Ubuntu they took 39.89s and
+21.99s in 71.55s. The nine slowest Chromium cases summed to 212.9s,
+including 51.8s, 42.7s and 30.5s for the same first three. Windows shared,
+desktop Vitest, desktop Node and pytest took 1.78s, 34.58s, 98.65s and
+83.52s. WebDriver deadline and user cancellation still took 6.54s.
+Windows Rust tests compiled in 87s and 11.56s and ran in 6.18s and 6.16s.
+
+Tauri release compilation took 198s. Even perfect overlap with Chromium
+could save at most 198s from those two phases. Playwright serves a Vite
+build from the same desktop `dist` that Tauri builds and embeds. Concurrent
+rebuilds can replace files during a read, and CPU contention can disturb
+real playback. A separate job would duplicate Windows setup and package
+builds, add queue exposure and consume more job time even if latency fell.
+Keep them sequential. No overlap saving is counted.
+
+For planning only, retaining the applicable steps from the manual run
+gives the following estimates in minutes and seconds. Use the longest
+job for latency and add jobs for resource use. Exclude queues, keep
+checkout and selection in every job, approximate frontend work from
+portable command timestamps, and for short runs subtract 27.93s of
+unquoted Ubuntu cases and use Chromium startup plus three cases. Setup,
+parallel work, caching and test variance limit these estimates.
+
+| Selection | Longest job | Job sum | Evidence |
+| --- | ---: | ---: | --- |
+| Editorial | 0m22s | 1m03s | Estimate |
+| Short | 2m19s | 3m49s | Estimate |
+| Reader | 7m00s | 10m20s | Estimate |
+| Foundation | 23m04s | 30m03s | Estimate |
+| Full | 23m04s | 31m28s | Measured at milestone 3 |
+
+Reader exceeds the revised guide because Chromium alone takes over six
+minutes. Foundation and full exceed it because the Windows job also
+compiles both test modes and the release binary and runs host checks.
+
+### Milestone 5 — Local candidate based on `04c79e2`
+
+The pre-edit regression review checked publication ownership, global
+test cleanup, cancellation, HTTP teardown and affected consumers. After
+the hosted reference finished, the implementation worker changed only
+the two test files and selector with its tests. No production changes,
+new workers, skipped assertions, retries or deadline changes.
+
+- The two independent groups in the [EPUB matrix](../../packages/epub/src/integration/narration-preparation-matrix.test.ts)
+  now use Vitest's bounded concurrency and per-case `expect`. Each owns
+  its publications, closes them in `finally` and yields through the real
+  scheduler. Other cases, including global spies, stay sequential. At
+  most three dense cases or five quotation cases now overlap, increasing
+  simultaneous live fixtures. No peak memory or CPU saving is claimed.
+- The [WebDriver test server](../../apps/desktop/scripts/native-webdriver-client.node-test.mjs)
+  listens for close, stops accepting connections and closes remaining
+  sockets only in teardown. The client must still classify the held body,
+  time out or observe cancellation and finish session deletion first.
+- The [selector](../../scripts/ci-impact.mjs) now sends isolated speech
+  and narration unit-test edits to short. Across all 1,044 tracked paths,
+  exactly 28 desktop and nine EPUB unit-test paths moved from foundation
+  to short. The changed tests still run on Ubuntu. Production changes and
+  mixed changes retain their stronger checks. The 13 recorded Dependabot
+  path sets still select full. The milestone 5 patch itself selects full.
+
+Focused Windows checks used Node 24.18.0, pnpm 11.15.1 and Vitest 5.0.5.
+One local observation per group on each side, with a reusable earlier
+serial VF-0051 result. Times below omit Vitest startup. Serial VF-0051
+uses the sum of the three sequential case durations. Concurrent durations
+use first start through last completion. Node reports whole-file duration.
+
+| Focused check | Before | After | Observed difference |
+| --- | ---: | ---: | ---: |
+| EPUB Vitest `-t 'VF-0051 drains'`, 3 passed | 66.83s | 28.64s | 38.19s |
+| EPUB Vitest `-t 'R7-05 carries'`, 15 passed | 32.00s | 17.04s | 14.96s |
+| `node --test apps/desktop/scripts/native-webdriver-client.node-test.mjs`, 23 passed | 7.58s | 1.62s | 5.96s |
+
+Concurrent case sums increased to 85.25s and 80.92s as each case includes
+time waiting for others. The longest cases took 28.64s and 7.67s against
+60s and 30s limits. The hosted run with the longest Windows check among
+the 13 bots ([job](https://github.com/mmjosedaniel/voxleaf/actions/runs/49066776833/job/150930855458))
+had serial VF-0051 and R7-05 sums of 104.83s and 54.57s. Hosted concurrency
+and timing margin remain unverified.
+
+No tests were retired. Dynamic `vitest list --no-staticParse --json`
+matched all 1,146 EPUB names and multiplicities against the pre-edit list.
+Short retained 1,144 and differed only by the same two unquoted VF-0051
+cases. All six `node --test scripts/ci-impact.test.mjs` checks passed,
+including isolated TS and TSX tests, production and mixed changes. EPUB
+type checking and scoped ESLint and Prettier passed.
+
+**Projection only.** Apply the local elapsed ratios (0.429 for VF-0051
+and 0.532 for R7-05) to each host's corresponding serial costs from
+milestone 3, holding other steps constant. The resulting scenario removes
+about 74s from Windows and 33s from Ubuntu portable in full runs. Only
+about 10s of the Ubuntu change applies on short, where just one VF-0051
+case runs. No WebDriver saving is included because other Node files can
+outlast it. These rounded values exclude queues. They are neither hosted
+observations nor a forecast of the number of PRs on each route.
+
+| Route | Estimated longest job | Estimated job sum | Revised elapsed guide |
+| --- | ---: | ---: | ---: |
+| Editorial | ~0m22s | ~1m03s | 1m |
+| Short | ~2m08s | ~3m39s | 2–4m |
+| Reader | ~7m00s | ~9m47s | 3–5m |
+| Foundation | ~21m50s | ~28m16s | 6–10m |
+| Full | ~21m50s | ~29m41s | 12–15m |
+
+The most substantial potential reduction is moving eligible test-only
+edits from foundation to short. The 37 paths count eligible files. Actual
+PR frequency is unknown. Reader still waits for full Chromium. Rust/TTS work that
+touches release inputs takes full. Keep all release, inventory, Windows
+and WebView2 checks despite the missed guides. A future hosted comparison
+requires separate authorization for the local patch and matched runs.
+
+### Local acceptance on 2026-12-13
+
+The same regression controller found no lost coverage after implementation.
+The independent change reviewer and integrated final reviewer both returned
+**APPROVE** for the local scope. The coordinator confirmed that the six files
+remained stable across reviews (`66939DFF…E4C3`) and then updated only this
+record, separating the verified milestone 3 dispatch from the open matched
+comparison. Evidence checks, 55 local references and whitespace checks
+passed. The milestone 5 patch remains unstaged on top of `04c79e2`.
+No further commit, push, PR, merge or hosted run was performed.
+
+### Milestones 6–7 — Starting point on 2026-12-13
+
+The maintainer approved the local extension after review of the split.
+The coordinator saved the six-file milestone 5 diff at `04c79e2`
+(`89730FD6…FC54`) and collected 115 Chromium cases before editing.
+The earlier overlap analysis considered concurrent builds in one workspace
+or moving only Chromium. Redistributing the TypeScript and Node suites as
+well changes the critical path. Separate checkouts prevent writes to the
+same Vite output. The regression controller traced both setups, the shared
+package outputs, installer regressions and error propagation before edits.
+
+### Milestone 6 — Windows and browser selection
+
+[ADR-0081](../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md)
+records the split. Both jobs run on Windows Server 2022. The new
+`Windows frontend foundation` job owns browser failure artifacts. Its
+Node tests use the pinned NSIS compiler, an offline Cargo build and
+the locked Python interpreter. `Windows native foundation` checks the
+committed Rust graph, both Rust configurations, evidence and Python.
+It runs `build:packages` before Tauri and opens that binary in WebView2.
+The frontend job builds both packages during TypeScript checking or
+explicitly before standalone Chromium on the short and reader routes.
+Ubuntu and Release audit steps are unchanged. Review both Windows results.
+No branch protection was changed.
+
+For PRs and pushes the [selector](../../scripts/ci-impact.mjs) now records
+`shortChromium` separately. A diff consisting entirely of Rust source under
+`src-tauri/src`, the desktop Cargo manifest or lock, Python benchmark modules
+or `services/tts/uv.lock` cannot change the current Vite preview or simulated
+IPC inputs. Keep three tagged journeys in that case. The 112 others remain
+in the full browser run, including mixed changes, uncertain history, manual,
+weekly and distribution checks. Revisit this list if the preview starts
+using a real backend. Keep the full EPUB suite and both hosts' product
+tests for these inputs. The `full` dependency level still includes the
+production audits and inventory. The short EPUB filter is unchanged.
+
+On the same 1,044 paths as milestone 5, exactly 11 levels changed.
+Seven desktop Vitest files covering the app, restoration, Vite configuration,
+settings and package integration now take short. Ubuntu runs the same
+desktop suite using jsdom or mocks. Two architecture diagrams and two
+portfolio images have documentation-only consumers. Their editorial route
+retains evidence checks, which do not inspect image pixels or metadata.
+Separately, 133 Rust or benchmark sources and three Cargo or uv inputs
+qualify for the browser-only reduction in isolation.
+
+### Milestone 7 — Functional audit and local evidence
+
+The audit traced callers and assertions and retained all cases.
+
+- In the milestone 3 Windows log, 75 cases in
+  `reader-narration-bugfixes.smoke.spec.ts` summed to 308.66s. Trusted
+  keys, wheel, scrollbar ownership, missing ranges and Stop during
+  recovery exercise distinct state transitions. Keep them on reader and
+  rendering changes. A single Chromium worker avoids new timing contention.
+- Historical benchmark tests still check version-specific admission.
+  V13 reuses a V4 fixture and checks old derivation. V14 imports V13 data
+  and checks cancellation evidence. Preserve each frozen identity. The
+  Vite watch test guards exclusion of locked Tauri build files.
+- Both DCR-11 callers use similar PowerShell inputs but have different
+  wrapper and failure paths. NSIS, file-lock and process tests still
+  need Windows. Portable tests alone cannot exercise those failures.
+  Portfolio generation uses two builds for byte equality and a public
+  open for navigation. No material gain was established for changing it.
+- Ten untracked Markdown privacy tests now reuse a single empty temporary
+  repository sequentially, saving nine fixture initializations and baseline
+  commits. Each overwrites the entire report, runs the real checker and
+  checks location and redaction independently. Staged, corrupt index and
+  historical checks still own separate repositories. The 34 tests passed
+  before and after in 9.27s and 8.28s respectively (one local observation
+  each). No fixture directory remained.
+
+On Windows with the pinned Node and pnpm, `node --test scripts/ci-impact.test.mjs`
+passed all eight tests. The new collection guard checks for exactly one
+active case per short tag. Playwright discovery before and after matched
+all 115 file, title and expected-status entries. Only three tags were added.
+The actual `playwright test --grep "@ci-short-"` passed all three (10.1s
+including startup). Desktop type checking, scoped Prettier and ESLint and
+actionlint 1.7.12 passed. Existing milestone 5 evidence remains applicable
+to the unchanged EPUB and WebDriver files.
+
+The coordinator compared the parsed workflows against `04c79e2`. Eleven
+route scenarios preserved the selected commands. A complete run covers
+all 15 focused commands in `pnpm check`, plus the independent native
+workspace build. Injected exit code 37 stopped each of the four new
+PowerShell command blocks and both Chromium branches at the first failure.
+The CLI checked real PR and push history, unavailable history and manual
+and scheduled events. Local checks cannot observe GitHub scheduling.
+
+### Projected performance after the split
+
+Use a job's command start timestamps to partition the original Windows
+duration. Count setup on both jobs, Cargo graph resolution only on native,
+NSIS only on frontend, and one extra workspace package build for native.
+Add the milestone 5 EPUB ratios on frontend and Ubuntu portable only.
+For the browser exception, retain startup and the three case durations.
+Take the slower job for elapsed time and sum all jobs for resource use.
+Exclude queue time and billing multipliers. The model holds setup speed
+constant and omits small changes such as the new collection guard and
+privacy fixture saving. Hosted measurements are pending.
+
+| Inputs | Measured Windows before split | Split alone | Split with local optimizations |
+| --- | ---: | ---: | ---: |
+| Milestone 3 manual full run (n=1) | 23m04s | ~12m47s | ~11m33s |
+| Successful historical Dependabot PRs (n=11), median | 28m04s | ~14m49s | ~14m18s |
+
+For the manual reference, native projects to 11m07s and frontend to
+11m33s. The split adds about 50s of job time over milestone 5, for about
+30m31s summed across five jobs versus 37m32s in the original push. The
+extra light Windows checkout adds roughly 19s of job time on editorial,
+short and reader runs without changing their modeled longest job.
+Reader remains around 7m because full Chromium takes over six minutes.
+Isolated Rust changes still wait about 11m for native, above the 6–10m
+guide. These projections assume both Windows runners are available.
+
+All 13 historical dependency path sets still select both security gates.
+Four Cargo and four service lock PRs qualify for short Chromium. Two Node
+and three Actions PRs retain the full browser suite. Of the 11 successful
+PRs, seven qualify. In that sample, modeled Windows job time sums to about
+251 minutes versus 299 observed, including a median of 60s extra setup
+per split. Four modeled critical paths still exceed 15m. Exclude the two
+failed runs from timing comparisons. None of these estimates establishes
+new hosted reliability or the cost of actual grouped PRs.
+
+### Local acceptance through milestone 7 on 2026-12-13
+
+The original regression controller found no lost coverage after the split.
+The independent patch reviewer and integrated final reviewer returned
+**APPROVE** for the local scope. The coordinator checked the same 14 files
+before and after review (`4A41D749…704B`), then updated only this record.
+All 206 local documentation references, evidence and whitespace checks
+passed. The checkout remains on `04c79e2` with the later work unstaged.
+
+The remaining comparison needs hosted runs of the final candidate on the
+same SHA. Verify all five job results, simultaneous Windows capacity, queue
+delays, cache behavior, test deadlines and memory. Compare matching event
+and input classes. The successful milestone 3 run applies only to that
+intermediate commit. No additional commit, push, PR, merge, branch rule
+change or remote run was authorized or performed for milestones 6 and 7.
