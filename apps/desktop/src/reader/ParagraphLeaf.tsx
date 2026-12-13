@@ -16,6 +16,7 @@ export interface ParagraphLeafProps {
   readonly locatedBlock: PublicationLocatedBlock | undefined;
   readonly state: ReaderExperienceLeafState | undefined;
   readonly layoutRevision: string;
+  readonly disabled: boolean;
   readonly placementPending?: boolean;
   readonly onActivate: (locatedBlock: PublicationLocatedBlock) => void;
 }
@@ -48,6 +49,7 @@ export function ParagraphLeaf({
   locatedBlock,
   state,
   layoutRevision,
+  disabled,
   placementPending = false,
   onActivate,
 }: ParagraphLeafProps): ReactElement | null {
@@ -122,6 +124,7 @@ export function ParagraphLeaf({
   if (locatedBlock === undefined || state === undefined) {
     return null;
   }
+  const activationBlocked = disabled || placementPending;
   return (
     <div ref={hostRef} className="paragraph-leaf-host" hidden>
       <button
@@ -130,10 +133,10 @@ export function ParagraphLeaf({
         data-leaf-state={state}
         data-placement-pending={placementPending || undefined}
         aria-label={LABELS[state]}
-        aria-disabled={placementPending || undefined}
+        aria-disabled={activationBlocked || undefined}
         aria-current={state === "audible" ? "true" : undefined}
         onClick={() => {
-          if (!placementPending) onActivate(locatedBlock);
+          if (!activationBlocked) onActivate(locatedBlock);
         }}
       >
         <svg

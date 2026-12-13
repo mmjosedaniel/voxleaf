@@ -132,20 +132,20 @@ fn candidate_root(root: &Path) -> PathBuf {
 pub(super) fn verify_candidate(
     root: &Path,
     authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledChatterboxRuntime, OptionalProfileError> {
     let app_data = root
         .parent()
         .ok_or(OptionalProfileError::VerificationFailed)?;
     let package = candidate_root(root);
-    with_installed_runtime_lock(|| {
-        if !verify_owned_removal_chain(app_data, &package)? {
-            return Err(OptionalProfileError::VerificationFailed);
-        }
-        // The child creates a cache beside the package. Both the cache and
-        // its ancestry must be local even when the package receipt is cached.
-        verify_owned_removal_chain(app_data, &root.join("cb/cache"))?;
-        verify_runtime_cached(&package, authority)
-    })
+    let _guard = lock_installed_runtime(cancellation)?;
+    if !verify_owned_removal_chain(app_data, &package)? {
+        return Err(OptionalProfileError::VerificationFailed);
+    }
+    // The child creates a cache beside the package. Both the cache and
+    // its ancestry must be local even when the package receipt is cached.
+    verify_owned_removal_chain(app_data, &root.join("cb/cache"))?;
+    verify_runtime_cached(&package, authority, cancellation)
 }
 
 #[cfg(feature = "local-chatterbox-v8-candidate")]
@@ -153,7 +153,7 @@ pub(super) fn candidate_snapshot(
     root: &Path,
     authority: &OptionalPackageManifest,
 ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-    let (state, failure) = match verify_candidate(root, authority) {
+    let (state, failure) = match verify_candidate(root, authority, None) {
         Ok(_) => (OptionalProfileState::Installed, None),
         Err(OptionalProfileError::VerificationFailed)
             if owned_path_present(&candidate_root(root)) =>

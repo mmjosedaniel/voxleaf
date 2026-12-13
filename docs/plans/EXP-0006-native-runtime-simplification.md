@@ -12,7 +12,7 @@ renderer, scripts and child processes. Prefer deletion and reuse within
 existing modules. Retain a separation when merging it would obscure an
 owner, policy or error boundary.
 
-Start with [EXP-0004](EXP-0004-narration-corrections.md), especially F03 and
+Start with [EXP-0004](completed/EXP-0004-narration-corrections.md), especially F03 and
 N01. Review the N01 and N02 dispositions before touching the respective
 verification, cancellation and admission paths. Use the accepted corrections
 as the new baseline. If a finding remains open, isolate the overlapping

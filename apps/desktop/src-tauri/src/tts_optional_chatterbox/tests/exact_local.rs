@@ -191,7 +191,7 @@ fn exact_local_acquisition_replay(inference: bool) {
         fresh.snapshot_at(&root.0).unwrap().state,
         OptionalProfileState::Installed
     );
-    let runtime = prepare_and_verify_installed_runtime(&root.0, &authority).unwrap();
+    let runtime = prepare_and_verify_installed_runtime(&root.0, &authority, None).unwrap();
     assert_eq!(runtime.protocol, TtsChildProtocol::V1);
     assert_eq!(
         fs::metadata(package_root(&root.0).join(RUNTIME_MANIFEST_NAME))
@@ -238,7 +238,7 @@ fn exact_local_acquisition_replay(inference: bool) {
         }
     }
     invalidate_verified_runtime_receipt();
-    prepare_and_verify_installed_runtime(&root.0, &authority).unwrap();
+    prepare_and_verify_installed_runtime(&root.0, &authority, None).unwrap();
     assert_eq!(
         fresh.remove_at(&root.0).unwrap().state,
         OptionalProfileState::Absent

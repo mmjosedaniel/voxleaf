@@ -260,14 +260,17 @@ impl ProbeStatusAccumulator {
     }
 }
 
+#[derive(Debug)]
+pub(crate) struct ProbeBusy;
+
 struct ActiveProbeGuard;
 
 impl ActiveProbeGuard {
-    fn acquire() -> Result<Self, &'static str> {
+    fn acquire() -> Result<Self, ProbeBusy> {
         HOST_PROBE_ACTIVE
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map(|_| Self)
-            .map_err(|_| "host-profile-probe-busy")
+            .map_err(|_| ProbeBusy)
     }
 }
 
@@ -669,14 +672,21 @@ impl HostProbePort for UnsupportedHostProbe {
     }
 }
 
-fn detect_host_profile() -> HostProfileCompatibilityReportV1 {
+fn detect_host_profile() -> Result<HostProfileCompatibilityReportV1, ProbeBusy> {
+    let _guard = ActiveProbeGuard::acquire()?;
+    #[cfg(test)]
+    if let Some(snapshot) = tests::synthetic_snapshot() {
+        return Ok(normalize_snapshot(snapshot));
+    }
     #[cfg(windows)]
     {
-        normalize_snapshot(windows_probe::WindowsHostProbe.snapshot())
+        Ok(normalize_snapshot(
+            windows_probe::WindowsHostProbe.snapshot(),
+        ))
     }
     #[cfg(not(windows))]
     {
-        normalize_snapshot(UnsupportedHostProbe.snapshot())
+        Ok(normalize_snapshot(UnsupportedHostProbe.snapshot()))
     }
 }
 
@@ -694,15 +704,15 @@ pub(crate) fn optional_cuda_bf16_profile_admitted(
     minimum_available_ram_mi_b: u64,
     minimum_total_dedicated_vram_mi_b: u64,
     minimum_available_dedicated_vram_mi_b: u64,
-) -> bool {
-    optional_cuda_bf16_profile_admitted_from_report(
-        detect_host_profile(),
+) -> Result<bool, ProbeBusy> {
+    Ok(optional_cuda_bf16_profile_admitted_from_report(
+        detect_host_profile()?,
         minimum_logical_processors,
         minimum_total_ram_mi_b,
         minimum_available_ram_mi_b,
         minimum_total_dedicated_vram_mi_b,
         minimum_available_dedicated_vram_mi_b,
-    )
+    ))
 }
 
 fn optional_cuda_bf16_profile_admitted_from_report(
@@ -748,13 +758,17 @@ fn optional_cuda_bf16_profile_admitted_from_report(
 #[tauri::command]
 pub async fn detect_host_profile_compatibility()
 -> Result<HostProfileCompatibilityReportV1, &'static str> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let _guard = ActiveProbeGuard::acquire()?;
-        Ok(detect_host_profile())
-    })
-    .await
-    .map_err(|_| "host-profile-probe-internal-failure")?
+    tauri::async_runtime::spawn_blocking(detect_host_profile)
+        .await
+        .map_err(|_| "host-profile-probe-internal-failure")?
+        .map_err(|ProbeBusy| "host-profile-probe-busy")
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::synthetic_host;
+
+#[cfg(test)]
+pub(crate) static PROBE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());

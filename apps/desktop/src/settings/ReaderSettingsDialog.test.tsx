@@ -226,23 +226,43 @@ describe("reader Settings dialog", () => {
       await screen.findByText("Chatterbox is not active."),
     ).toBeInTheDocument();
   });
-  it("NSL-01 known future profile state prevents activation before teardown", async () => {
-    const hardware = hardwareSource();
-    hardware.publish({ ...hardware.observe(), canPersistSelection: false });
-    const activate = vi.fn(async () => true);
-    renderSettings({
-      hardwareCompatibility:
-        hardware as unknown as HardwareProfileCompatibilityCoordinator,
-      chatterboxState: "installed",
-      onActivateChatterbox: activate,
-    });
-    const button = await screen.findByRole("button", {
-      name: "Activate Chatterbox",
-    });
-    expect(button).toBeDisabled();
-    fireEvent.click(button);
-    expect(activate).not.toHaveBeenCalled();
-  });
+  it.each([
+    ["unsupported-version", /newer saved profile preference/i],
+    ["over-limit", /saved profile preference is too large/i],
+    ["unavailable", /profile preference storage is unavailable/i],
+  ] as const)(
+    "NSL-01 F02 explains %s profile protection until a successful reread",
+    async (preferenceStatus, message) => {
+      const hardware = hardwareSource();
+      const available = {
+        ...hardware.observe(),
+        status: "compatible" as const,
+      };
+      hardware.publish({
+        ...available,
+        preferenceStatus,
+        canPersistSelection: false,
+      });
+      const activate = vi.fn(async () => true);
+      renderSettings({
+        hardwareCompatibility:
+          hardware as unknown as HardwareProfileCompatibilityCoordinator,
+        chatterboxState: "installed",
+        onActivateChatterbox: activate,
+      });
+      const button = await screen.findByRole("button", {
+        name: "Activate Chatterbox",
+      });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+      expect(activate).not.toHaveBeenCalled();
+      expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
+      expect(screen.getByText(message)).toBeVisible();
+      act(() => hardware.publish(available));
+      expect(button).toBeEnabled();
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    },
+  );
 
   it("NSL-04 closing Settings retains pending ownership until reset settles", async () => {
     let finish!: (accepted: boolean) => void;

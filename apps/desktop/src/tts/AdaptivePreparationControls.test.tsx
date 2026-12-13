@@ -156,7 +156,7 @@ describe("adaptive preparation controls", () => {
     const status = screen.getByRole("status");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("aria-atomic", "true");
-    const region = screen.getByRole("region", { name: "Local narration" });
+    const region = screen.getByRole("region", { name: "Narration details" });
     expect(region).toHaveAttribute("aria-busy", "true");
     rerender(
       <AdaptivePreparationControls

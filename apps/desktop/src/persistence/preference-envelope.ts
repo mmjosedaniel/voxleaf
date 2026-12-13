@@ -20,6 +20,12 @@ type EnvelopeRead =
         | "unsupported-version";
     };
 
+export function isProtectedPreferenceStatus(
+  status: string,
+): status is "over-limit" | "unsupported-version" {
+  return status === "over-limit" || status === "unsupported-version";
+}
+
 export function isRecord(
   value: unknown,
 ): value is Readonly<Record<string, unknown>> {
@@ -77,11 +83,7 @@ export function writePreferenceEnvelope(
   try {
     // Explicit writes may replace malformed data, but never a protected envelope.
     const { status } = readPreferenceEnvelope(storage, policy);
-    if (
-      status === "over-limit" ||
-      status === "unsupported-version" ||
-      status === "unavailable"
-    ) {
+    if (isProtectedPreferenceStatus(status) || status === "unavailable") {
       return Object.freeze({ status });
     }
     storage().setItem(policy.storageKey, serialized);

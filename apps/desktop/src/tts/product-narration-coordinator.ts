@@ -45,10 +45,12 @@ import {
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "./hardware-profile-registry";
+import type { HardwareCompatibilityStatusV1 } from "./hardware-profile-compatibility";
 import {
   DEFAULT_NARRATION_LANGUAGE_V2,
   type NarrationLanguageV1,
 } from "./narration-language";
+import { isProtectedPreferenceStatus } from "../persistence/preference-envelope";
 import {
   createWebStorageNarrationStartPreferenceRepository,
   DEFAULT_NARRATION_START_PREFERENCE_V1,
@@ -132,7 +134,7 @@ interface ProductNarrationStopCancellation {
 }
 
 export interface ProductNarrationSnapshot {
-  readonly availability: "checking" | TtsExactDemoAvailability;
+  readonly availability: "checking" | "busy" | TtsExactDemoAvailability;
   readonly profileId: string;
   readonly language: NarrationLanguageV1;
   readonly selection: AdaptiveBufferStartMode;
@@ -161,6 +163,8 @@ export type ProductNarrationPlayIntent = "inactive" | "paused" | "playing";
 
 export interface ProductNarrationNavigationSnapshot {
   readonly canStart?: boolean;
+  /** Paused navigation without a live player needs fresh admission on Resume. */
+  readonly resumeRequiresStart?: boolean;
   readonly playIntent: ProductNarrationPlayIntent;
   readonly settling: boolean;
   readonly canGoPrevious: boolean;
@@ -204,6 +208,8 @@ export interface ProductNarrationClock {
 }
 
 export interface ProductNarrationProfileCompatibility {
+  observe?(): { readonly status: HardwareCompatibilityStatusV1 };
+  subscribe?(listener: () => void): () => void;
   /** Settle the initial host/preference probe without starting a model. */
   ensureChecked?(): Promise<unknown>;
   check?(trigger: "before-profile-start"): Promise<unknown>;
@@ -409,6 +415,7 @@ export class ProductNarrationCoordinator {
   #playbackPreferenceRevision = 0;
   #segmentationContext: string | undefined;
   #availability: ProductNarrationSnapshot["availability"] = "checking";
+  #unsubscribeCompatibility: (() => void) | undefined;
   #availabilityRevision = 0;
   #configurationChanges = 0;
   #profileId = EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID;
@@ -416,13 +423,11 @@ export class ProductNarrationCoordinator {
   #selection: AdaptiveBufferStartMode = DEFAULT_NARRATION_START_PREFERENCE_V1;
   #startPreferenceStatus: ProductNarrationSnapshot["startPreferenceStatus"] =
     "loading";
-  #canPersistStartPreference = true;
   #startPreferenceHydration: Promise<void> | undefined;
   #playbackRatePercent: NarrationPlaybackRatePercentV3 =
     DEFAULT_NARRATION_PLAYBACK_RATE_PERCENT_V1;
   #playbackPreferenceStatus: ProductNarrationSnapshot["playbackPreferenceStatus"] =
     "loading";
-  #canPersistPlaybackPreference = true;
   #playbackPreferenceHydration: Promise<void> | undefined;
   #activeLocator: ReadingLocatorV1;
   #visibleLocator: ReadingLocatorV1;
@@ -430,6 +435,7 @@ export class ProductNarrationCoordinator {
   #latestHeardLocator: ReadingLocatorV1 | undefined;
   #audibleRange: LocatorRangeV1 | undefined;
   #playIntent: ProductNarrationPlayIntent = "inactive";
+  #resumePreflightToken: number | undefined;
   #readerPlacementAvailable = true;
   #readerPlacementPending = false;
   #readerPlacementRequest:
@@ -565,10 +571,50 @@ export class ProductNarrationCoordinator {
     };
   }
 
+  #pendingAdmission(): "checking" | "busy" | undefined {
+    const status = this.#profileCompatibility?.observe?.().status;
+    return status === "checking" || status === "busy" ? status : undefined;
+  }
+
+  #currentAvailability(): ProductNarrationSnapshot["availability"] {
+    if (this.#configurationChanges > 0) return "checking";
+    // Fresh starts include replacing a loaded run. Keep its configuration
+    // result intact so playback and loaded Resume can continue.
+    if (
+      this.#availability === "checking" ||
+      this.#availability === "busy" ||
+      (this.#availability === "available" &&
+        this.#recovery.observe().phase === "operational")
+    )
+      return this.#pendingAdmission() ?? this.#availability;
+    // Restart must preserve its attempt until the profile is admitted.
+    if (
+      this.#recovery.observe().canRecover &&
+      this.#profileCompatibility?.observe !== undefined
+    ) {
+      const pending = this.#pendingAdmission();
+      if (pending !== undefined) return pending;
+      if (
+        !this.#profileCompatibility.isProfileCurrentlyAllowed(this.#profileId)
+      )
+        return "unavailable";
+    }
+    return this.#availability;
+  }
+
   public async checkAvailability(): Promise<void> {
     if (this.#closed || this.#availability !== "checking") {
       return;
     }
+    this.#unsubscribeCompatibility ??= this.#profileCompatibility?.subscribe?.(
+      () => {
+        if (
+          !this.#closed &&
+          this.#currentAvailability() !== this.#snapshot.availability
+        )
+          this.#publish();
+      },
+    );
     const revision = ++this.#availabilityRevision;
     const runToken = this.#runToken;
     await Promise.all([
@@ -583,7 +629,7 @@ export class ProductNarrationCoordinator {
       await this.checkAvailability();
       return;
     }
-    let availability: TtsExactDemoAvailability;
+    let availability: ProductNarrationSnapshot["availability"];
     let profileId = this.#profileId;
     let language = this.#language;
     if (this.#profileCompatibility === undefined) {
@@ -604,7 +650,7 @@ export class ProductNarrationCoordinator {
         ? this.#profileId
         : this.#profileCompatibility.activeProfileId?.();
       if (selectedProfileId === undefined) {
-        availability = "unavailable";
+        availability = this.#pendingAdmission() ?? "unavailable";
       } else {
         profileId = selectedProfileId;
         const current =
@@ -617,12 +663,10 @@ export class ProductNarrationCoordinator {
               "application-start",
               language,
             )));
-        availability =
-          allowed &&
-          (await this.#client.profileConfigurationAvailability(profileId)) ===
-            "available"
-            ? "available"
-            : "unavailable";
+        // A later probe cannot replace a completed configuration result.
+        availability = allowed
+          ? await this.#client.profileConfigurationAvailability(profileId)
+          : (this.#pendingAdmission() ?? "unavailable");
       }
     }
     if (this.#closed || revision !== this.#availabilityRevision) {
@@ -689,7 +733,7 @@ export class ProductNarrationCoordinator {
     if (
       this.#closed ||
       isActivePhase(this.#snapshot.state) ||
-      !this.#canPersistStartPreference ||
+      isProtectedPreferenceStatus(this.#startPreferenceStatus) ||
       (!reset && this.#recovery.observe().phase !== "operational")
     )
       return false;
@@ -708,7 +752,7 @@ export class ProductNarrationCoordinator {
       if (
         this.#closed ||
         isActivePhase(this.#snapshot.state) ||
-        !this.#canPersistStartPreference
+        isProtectedPreferenceStatus(this.#startPreferenceStatus)
       )
         return false;
       if (this.#recovery.observe().phase !== "operational") {
@@ -731,7 +775,14 @@ export class ProductNarrationCoordinator {
       const result = reset
         ? await this.#startPreferenceRepository.reset()
         : await this.#startPreferenceRepository.write(selection);
-      if (this.#closed || result.status !== "saved") return false;
+      if (this.#closed) return false;
+      if (result.status !== "saved") {
+        if (isProtectedPreferenceStatus(result.status)) {
+          this.#startPreferenceStatus = result.status;
+          this.#publish();
+        }
+        return false;
+      }
       this.#publishStartSelection(selection);
       return true;
     } finally {
@@ -764,50 +815,61 @@ export class ProductNarrationCoordinator {
     playbackRatePercent: NarrationPlaybackRatePercentV3,
   ): Promise<boolean> {
     await this.#hydratePlaybackPreference();
-    if (this.#closed || !this.#canPersistPlaybackPreference) {
+    if (
+      this.#closed ||
+      this.#ownsFailedPlayer() ||
+      isProtectedPreferenceStatus(this.#playbackPreferenceStatus)
+    ) {
       return false;
     }
     const revision = ++this.#playbackPreferenceRevision;
-    this.#playbackRateFallback = false;
-    try {
-      this.#selectActivePlayerRate(playbackRatePercent);
-    } catch {
-      return false;
-    }
-    this.#playbackRatePercent = playbackRatePercent;
-    this.#updateRetainedPlaybackRate();
-    this.#publish();
     const result = await this.#playbackPreferenceRepository
       .write(playbackRatePercent)
       .catch(() => ({ status: "unavailable" as const }));
     if (this.#closed || revision !== this.#playbackPreferenceRevision) {
       return false;
     }
-    if (result.status === "saved") {
-      this.#playbackPreferenceStatus = "ready";
+    // A transient storage failure still allows session-only speed changes.
+    // Protected data must never displace an active or queued rate.
+    if (result.status !== "saved" && result.status !== "unavailable") {
+      this.#playbackPreferenceStatus =
+        result.status === "invalid-selection" ? "malformed" : result.status;
       this.#publish();
-      return true;
+      return false;
     }
+    try {
+      this.#selectActivePlayerRate(playbackRatePercent);
+    } catch {
+      return false;
+    }
+    this.#playbackRateFallback = false;
+    this.#playbackRatePercent = playbackRatePercent;
+    this.#updateRetainedPlaybackRate();
     this.#playbackPreferenceStatus =
-      result.status === "invalid-selection" ? "malformed" : result.status;
-    this.#canPersistPlaybackPreference =
-      result.status !== "unsupported-version";
+      result.status === "saved" ? "ready" : result.status;
     this.#publish();
-    return false;
+    return result.status === "saved";
   }
 
   public async resetPlaybackPreference(): Promise<boolean> {
     await this.#hydratePlaybackPreference();
-    if (this.#closed || !this.#canPersistPlaybackPreference) {
+    if (
+      this.#closed ||
+      this.#ownsFailedPlayer() ||
+      isProtectedPreferenceStatus(this.#playbackPreferenceStatus)
+    ) {
       return false;
     }
     const revision = this.#playbackPreferenceRevision;
     const result = await this.#playbackPreferenceRepository.reset();
-    if (
-      this.#closed ||
-      revision !== this.#playbackPreferenceRevision ||
-      result.status !== "saved"
-    ) {
+    if (this.#closed || revision !== this.#playbackPreferenceRevision) {
+      return false;
+    }
+    if (result.status !== "saved") {
+      if (isProtectedPreferenceStatus(result.status)) {
+        this.#playbackPreferenceStatus = result.status;
+        this.#publish();
+      }
       return false;
     }
     try {
@@ -824,12 +886,20 @@ export class ProductNarrationCoordinator {
     return true;
   }
 
+  #ownsFailedPlayer(): boolean {
+    return (
+      this.#identity !== undefined && this.#player?.observe().state === "failed"
+    );
+  }
+
   #selectActivePlayerRate(rate: NarrationPlaybackRatePercentV3): void {
     const player = this.#player;
     if (this.#identity === undefined || player === undefined) return;
-    const settledFallbacks = player.observe().playbackRateFallback ?? 0;
+    const observation = player.observe();
+    // A write accepted before playback failed still owns the next run's rate.
+    if (observation.state === "failed") return;
     player.setPlaybackRatePercent(rate);
-    this.#handledPlaybackRateFallback = settledFallbacks;
+    this.#handledPlaybackRateFallback = observation.playbackRateFallback ?? 0;
   }
 
   #updateRetainedPlaybackRate(): void {
@@ -866,8 +936,6 @@ export class ProductNarrationCoordinator {
         }
         this.#selection = result.selection;
         this.#startPreferenceStatus = result.status;
-        this.#canPersistStartPreference =
-          result.status !== "unsupported-version";
         this.#publish();
       })
       .catch(() => {
@@ -876,7 +944,6 @@ export class ProductNarrationCoordinator {
         }
         this.#selection = DEFAULT_NARRATION_START_PREFERENCE_V1;
         this.#startPreferenceStatus = "unavailable";
-        this.#canPersistStartPreference = true;
         this.#publish();
       });
     this.#startPreferenceHydration = hydration;
@@ -898,8 +965,6 @@ export class ProductNarrationCoordinator {
         }
         this.#playbackRatePercent = result.playbackRatePercent;
         this.#playbackPreferenceStatus = result.status;
-        this.#canPersistPlaybackPreference =
-          result.status !== "unsupported-version";
         this.#publish();
       })
       .catch(() => {
@@ -908,7 +973,6 @@ export class ProductNarrationCoordinator {
         }
         this.#playbackRatePercent = DEFAULT_NARRATION_PLAYBACK_RATE_PERCENT_V1;
         this.#playbackPreferenceStatus = "unavailable";
-        this.#canPersistPlaybackPreference = true;
         this.#publish();
       });
     this.#playbackPreferenceHydration = hydration;
@@ -1063,7 +1127,7 @@ export class ProductNarrationCoordinator {
       this.#readerPlacementPending ||
       this.#pendingNavigation !== undefined ||
       !this.#readerPlacementAvailable ||
-      this.#availability !== "available" ||
+      this.#currentAvailability() !== "available" ||
       this.#recovery.observe().phase !== "operational"
     ) {
       return;
@@ -1084,7 +1148,7 @@ export class ProductNarrationCoordinator {
       this.#configurationChanges > 0 ||
       this.#closed ||
       !this.#readerPlacementAvailable ||
-      this.#availability !== "available" ||
+      this.#currentAvailability() !== "available" ||
       this.#recovery.observe().phase !== "operational" ||
       this.#pendingNavigation !== undefined ||
       !sameBookIdentity(locator.bookIdentity, this.#publication.book.identity)
@@ -1152,7 +1216,7 @@ export class ProductNarrationCoordinator {
       this.#configurationChanges > 0 ||
       this.#closed ||
       !this.#readerPlacementAvailable ||
-      this.#availability !== "available" ||
+      this.#currentAvailability() !== "available" ||
       this.#scheduler !== undefined ||
       this.#recovery.observe().phase !== "operational"
     ) {
@@ -1168,7 +1232,7 @@ export class ProductNarrationCoordinator {
       this.#configurationChanges > 0 ||
       this.#closed ||
       !this.#readerPlacementAvailable ||
-      this.#availability !== "available" ||
+      this.#currentAvailability() !== "available" ||
       this.#scheduler !== undefined ||
       !this.#recovery.observe().canRecover ||
       this.#recovery.observe().action === "select-compatible-profile"
@@ -1229,7 +1293,11 @@ export class ProductNarrationCoordinator {
       this.#episodeMetrics.rebase(player);
       this.#failure = undefined;
       this.#preparationFailure = undefined;
-      this.#terminalState = undefined;
+      if (
+        this.#playIntent !== "paused" ||
+        this.#terminalState?.phase !== "paused"
+      )
+        this.#terminalState = undefined;
       this.#availability = "checking";
       this.#publish();
       void this.checkAvailability();
@@ -1239,6 +1307,8 @@ export class ProductNarrationCoordinator {
   }
 
   #startRun(): void {
+    const resuming =
+      this.#playIntent === "paused" && this.#terminalState?.phase === "paused";
     this.#lastStopCancellation = undefined;
     this.#pendingNavigation = undefined;
     this.#pausedNavigationState = undefined;
@@ -1264,6 +1334,7 @@ export class ProductNarrationCoordinator {
     this.#commandToAudibleMs = undefined;
     this.#commandStartedAtMs = this.#clock.nowMs;
     const runToken = ++this.#runToken;
+    this.#resumePreflightToken = resuming ? runToken : undefined;
     const identity = Object.freeze({
       sessionId: this.#createIdentifier!("session", runToken),
       generationId: this.#createIdentifier!("generation", runToken),
@@ -1629,6 +1700,7 @@ export class ProductNarrationCoordinator {
       // A failed operation may already have settled the service boundary.
     }
     if (cleanupFailed) {
+      if (completedState?.phase === "paused") this.#playIntent = "inactive";
       if (!this.#closed || this.#failure === undefined)
         this.#failure = "tts-service-failed";
       this.#availability = "unavailable";
@@ -1647,10 +1719,17 @@ export class ProductNarrationCoordinator {
     }
     // Successful teardown releases ownership, not the explanation of why it
     // happened. Explicit Stop/reset or a new start dismisses preparation errors.
-    this.#terminalState =
-      this.#failure === "narration-preparation-failed"
-        ? this.#stateFromActiveOwners()
-        : completedState;
+    if (this.#failure === "narration-preparation-failed") {
+      this.#terminalState = this.#stateFromActiveOwners();
+    } else if (completedState?.phase === "paused") {
+      // Stop or close can supersede a rejected Resume during cleanup.
+      this.#terminalState =
+        this.#playIntent === "paused"
+          ? this.#pausedStateFrom(completedState)
+          : undefined;
+    } else {
+      this.#terminalState = completedState;
+    }
     if (!this.#closed && this.#failure !== "narration-preparation-failed") {
       this.#failure = undefined;
       this.#preparationFailure = undefined;
@@ -1679,6 +1758,8 @@ export class ProductNarrationCoordinator {
   public close(): Promise<ProductNarrationCloseOutcome> {
     if (this.#closeOperation !== undefined) return this.#closeOperation;
     this.#closed = true;
+    this.#unsubscribeCompatibility?.();
+    this.#unsubscribeCompatibility = undefined;
     this.#playIntent = "inactive";
     this.#pendingNavigation = undefined;
     this.#pausedNavigationState = undefined;
@@ -1804,13 +1885,19 @@ export class ProductNarrationCoordinator {
     });
   }
 
+  #canNavigateBoundary(): boolean {
+    return (
+      !this.#closed &&
+      !this.#readerPlacementPending &&
+      this.#pendingNavigation === undefined &&
+      (this.#playIntent === "paused" ||
+        (this.#playIntent === "playing" &&
+          this.#currentAvailability() === "available"))
+    );
+  }
+
   #requestBoundaryNavigation(event: "next-segment" | "previous-segment"): void {
-    if (
-      this.#closed ||
-      this.#playIntent === "inactive" ||
-      this.#readerPlacementPending ||
-      this.#pendingNavigation !== undefined
-    ) {
+    if (!this.#canNavigateBoundary()) {
       return;
     }
     const target = this.#knownNeighbor(event === "previous-segment" ? -1 : 1);
@@ -1968,6 +2055,24 @@ export class ProductNarrationCoordinator {
     });
   }
 
+  async #declineServiceStart(runToken: number): Promise<void> {
+    if (this.#closed || runToken !== this.#runToken) return;
+    const pending = this.#pendingAdmission();
+    if (pending !== undefined) {
+      // Stop releases preflight ownership without blaming the profile.
+      this.#availability = pending;
+      if (this.#resumePreflightToken === runToken) {
+        this.#playIntent = "paused";
+        await this.#stopActiveRun(this.#pausedStateFrom(this.#snapshot.state));
+      } else {
+        await this.stop();
+      }
+      return;
+    }
+    this.#availability = "unavailable";
+    this.#fail("tts-profile-unavailable", runToken, "start-service", undefined);
+  }
+
   async #execute(
     action: Exclude<AdaptiveBufferSchedulerAction, { kind: "none" }>,
     runToken: number,
@@ -2002,16 +2107,7 @@ export class ProductNarrationCoordinator {
           const language =
             this.#profileCompatibility?.activeLanguage?.() ?? this.#language;
           if (profileId === undefined) {
-            if (runToken === this.#runToken) {
-              this.#availability = "unavailable";
-              this.#fail(
-                "tts-profile-unavailable",
-                runToken,
-                "start-service",
-                undefined,
-              );
-            }
-            return;
+            return this.#declineServiceStart(runToken);
           }
           const hardwareAllowed =
             this.#profileCompatibility === undefined ||
@@ -2047,16 +2143,7 @@ export class ProductNarrationCoordinator {
             !selectionMatches() ||
             !admissionStillCurrent
           ) {
-            if (runToken === this.#runToken) {
-              this.#availability = "unavailable";
-              this.#fail(
-                "tts-profile-unavailable",
-                runToken,
-                "start-service",
-                undefined,
-              );
-            }
-            return;
+            return this.#declineServiceStart(runToken);
           }
           if (!isCurrent()) return;
           scheduler.beginServiceStart();
@@ -2287,22 +2374,25 @@ export class ProductNarrationCoordinator {
           this.#playbackRateFallback = true;
           this.#updateRetainedPlaybackRate();
           const revision = ++this.#playbackPreferenceRevision;
-          void this.#playbackPreferenceRepository
-            .write(100)
-            .catch(() => ({ status: "unavailable" as const }))
-            .then((result) => {
-              if (this.#closed || revision !== this.#playbackPreferenceRevision)
-                return;
-              this.#playbackPreferenceStatus =
-                result.status === "saved"
-                  ? "ready"
-                  : result.status === "invalid-selection"
-                    ? "malformed"
-                    : result.status;
-              this.#canPersistPlaybackPreference =
-                result.status !== "unsupported-version";
-              this.#publish();
-            });
+          if (!isProtectedPreferenceStatus(this.#playbackPreferenceStatus)) {
+            void this.#playbackPreferenceRepository
+              .write(100)
+              .catch(() => ({ status: "unavailable" as const }))
+              .then((result) => {
+                if (
+                  this.#closed ||
+                  revision !== this.#playbackPreferenceRevision
+                )
+                  return;
+                this.#playbackPreferenceStatus =
+                  result.status === "saved"
+                    ? "ready"
+                    : result.status === "invalid-selection"
+                      ? "malformed"
+                      : result.status;
+                this.#publish();
+              });
+          }
         }
       }
       if (player.state === "complete") {
@@ -2689,22 +2779,26 @@ export class ProductNarrationCoordinator {
       });
     }
     const currentBoundaryIndex = this.#currentBoundaryIndex();
+    const paused = state?.phase === "paused";
+    const retiring =
+      schedulerOwner !== undefined && this.#identity === undefined;
     const navigationActive =
-      this.#playIntent !== "inactive" &&
-      this.#pendingNavigation === undefined &&
-      currentBoundaryIndex !== undefined;
+      this.#canNavigateBoundary() && currentBoundaryIndex !== undefined;
     return Object.freeze({
-      availability:
-        this.#configurationChanges > 0 ? "checking" : this.#availability,
+      availability: this.#currentAvailability(),
       profileId: this.#profileId,
       language: this.#language,
       selection: this.#selection,
       startPreferenceStatus: this.#startPreferenceStatus,
-      canPersistStartPreference: this.#canPersistStartPreference,
+      canPersistStartPreference: !isProtectedPreferenceStatus(
+        this.#startPreferenceStatus,
+      ),
       playbackRatePercent: this.#playbackRatePercent,
       playbackRateFallback: this.#playbackRateFallback,
       playbackPreferenceStatus: this.#playbackPreferenceStatus,
-      canPersistPlaybackPreference: this.#canPersistPlaybackPreference,
+      canPersistPlaybackPreference: !isProtectedPreferenceStatus(
+        this.#playbackPreferenceStatus,
+      ),
       state,
       failure: this.#failure,
       preparationFailure: this.#preparationFailure,
@@ -2736,7 +2830,12 @@ export class ProductNarrationCoordinator {
         canStart:
           this.#readerPlacementAvailable &&
           !this.#readerPlacementPending &&
-          this.#pendingNavigation === undefined,
+          this.#pendingNavigation === undefined &&
+          (!paused ||
+            (!this.#closed && !retiring && this.#configurationChanges === 0)),
+        ...(paused && {
+          resumeRequiresStart: schedulerOwner === undefined || retiring,
+        }),
         playIntent: this.#playIntent,
         settling:
           this.#pendingNavigation !== undefined || this.#readerPlacementPending,

@@ -516,7 +516,7 @@ test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurre
   await closeSettings(page, settings);
 });
 
-test("RAF-03/06/07 rejected replacement clears reader and compact speed reports write failure", async ({
+test("RAF-03/06/07 rejected replacement clears reader and compact speed reports write failure (F01)", async ({
   page,
 }) => {
   await installSyntheticService(page, false, false, false, true);
@@ -564,11 +564,41 @@ test("RAF-03/06/07 rejected replacement clears reader and compact speed reports 
   ).toBeVisible();
   await expect(page.locator(".semantic-document")).toHaveCount(0);
   await expect(page.locator(".product-narration")).toHaveCount(0);
+  const oversizedSpeed = "é".repeat(128) + "!";
+  await page.evaluate(
+    (value) =>
+      localStorage.setItem("voxleaf.narration.playback-preference", value),
+    oversizedSpeed,
+  );
   await open("<p>Replacement synthetic publication.</p>", "raf-next.epub");
   await expect(page.locator(".semantic-document")).toContainText(
     "Replacement synthetic publication.",
   );
   await expect(page.locator(".product-narration")).toBeVisible();
+  await expect(speed).toBeDisabled();
+  await expect(
+    page.getByText(/saved playback speed preference is too large/i),
+  ).toBeVisible();
+  const settings = await openSettings(page);
+  const prepared = settings.getByRole("radio", { name: /Prepared playback/ });
+  await prepared.click();
+  await expect(prepared).toBeChecked();
+  await settings
+    .getByRole("button", { name: "Reset narration settings" })
+    .click();
+  await expect(
+    settings.getByText(/Not all narration settings were reset/),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("radio", { name: /Quick start/ }),
+  ).toBeChecked();
+  await closeSettings(page, settings);
+  await expect(speed).toBeDisabled();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("voxleaf.narration.playback-preference"),
+    ),
+  ).toBe(oversizedSpeed);
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
@@ -1045,6 +1075,75 @@ test("MPA-02 injected native processorerror reaches explicit product recovery", 
     .toBe(0);
 });
 
+test("N02 Busy at Play and book replacement keeps Piper until a successful recheck", async ({
+  page,
+}) => {
+  await installSyntheticService(page, false, false, false, true);
+  await page.goto("/");
+  await openAuditPassages(page, 3);
+  const narration = page.locator(".product-narration");
+  const summary = narration.locator(".product-narration-summary");
+  const play = page.locator('[data-narration-action="play"]');
+  await expect(narration).toHaveAttribute("data-narration-profile", /piper/);
+  const profile = await narration.getAttribute("data-narration-profile");
+  const probes = await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    state.audioFrames = 480_000;
+    state.busyProbe = true;
+    return state.probes;
+  });
+  const busy = /another compatibility check is in progress/i;
+  const expectBusy = async () => {
+    await expect(narration).toHaveAttribute("data-narration-phase", "idle");
+    await expect(narration).toHaveAttribute("data-narration-failure", "none");
+    await expect(summary).toContainText(busy);
+    await expect(summary).not.toContainText(
+      /not configured|incompatible|compatibility changed|choose .*profile/i,
+    );
+    await expect(narration).toHaveAttribute("data-narration-profile", profile!);
+    expect(
+      await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+    ).toBe(0);
+  };
+  await play.click();
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").probes))
+    .toBeGreaterThan(probes);
+  await expectBusy();
+  await openNslBook(page, "busy");
+  await expect(page.locator(".semantic-document")).toContainText(
+    "Synthetic settings passage.",
+  );
+  await expectBusy();
+  const settings = await openSettings(page);
+  await expect(settings.locator(".hardware-compatibility-selected")).toHaveText(
+    busy,
+  );
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").busyProbe = false;
+  });
+  await settings
+    .getByRole("button", { name: "Check compatibility again", exact: true })
+    .click();
+  await expect(settings.getByText(busy)).toHaveCount(0);
+  await closeSettings(page, settings);
+  await expect(play).toBeEnabled();
+  await expect(summary).not.toContainText(busy);
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(0);
+  await play.click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  expect(
+    await page.evaluate(() => {
+      const state = Reflect.get(globalThis, "__rnb");
+      return [state.service, state.startedProfile];
+    }),
+  ).toEqual([1, profile]);
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "idle");
+});
+
 test("EFC-07 successful Settings recheck clears obsolete native preflight failure", async ({
   page,
 }) => {
@@ -1086,7 +1185,7 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   await closeSettings(page, settings);
 });
 
-test("CFR-16 preserves download confirmation after native admission changes", async ({
+test("CFR-16 preserves download confirmation after native admission changes (N02)", async ({
   page,
 }) => {
   await installSyntheticService(page, false, false, false, true, true);
@@ -1096,12 +1195,23 @@ test("CFR-16 preserves download confirmation after native admission changes", as
     const native = Reflect.get(globalThis, "__TAURI_INTERNALS__");
     const invoke = native.invoke;
     let confirming = false;
+    let reviewBusy = true;
     state.hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 9216;
     state.optionalRecovered = true;
     native.invoke = async (command: string, args?: unknown) => {
-      if (command === "select_optional_chatterbox") confirming = true;
+      if (command === "select_optional_chatterbox") {
+        if (reviewBusy) {
+          reviewBusy = false;
+          throw "tts-optional-profile-busy";
+        }
+        confirming = true;
+      }
       if (command === "download_optional_chatterbox") {
-        state.optionalMutations.push(command);
+        state.optionalMutations.push(
+          (args as { confirmationId: string }).confirmationId,
+        );
+        if (state.optionalMutations.length === 1)
+          throw "tts-optional-profile-busy";
         throw "tts-optional-profile-incompatible-host";
       }
       if (
@@ -1136,16 +1246,25 @@ test("CFR-16 preserves download confirmation after native admission changes", as
   });
   if (await recheck.isVisible()) await recheck.click();
   await review.click();
+  const busy = settings
+    .getByRole("status")
+    .filter({ hasText: /another check or operation/i });
+  await expect(busy).toBeVisible();
+  await expect(review).toBeEnabled();
+  await review.click();
   const download = settings.getByRole("button", {
     name: "Download Chatterbox",
     exact: true,
   });
   await expect(download).toBeEnabled();
   await download.click();
+  await expect(busy).toBeVisible();
+  const cancel = settings.getByRole("button", { name: "Cancel", exact: true });
+  await expect(download).toBeEnabled();
+  await expect(cancel).toBeEnabled();
+  await download.click();
   await expect(download).toBeDisabled();
-  await expect(
-    settings.getByRole("button", { name: "Cancel", exact: true }),
-  ).toBeEnabled();
+  await expect(cancel).toBeEnabled();
   await recheck.click();
   await expect(download).toBeEnabled();
   await expect(recheck).toHaveCount(0);
@@ -1153,7 +1272,7 @@ test("CFR-16 preserves download confirmation after native admission changes", as
     await page.evaluate(
       () => Reflect.get(globalThis, "__rnb").optionalMutations,
     ),
-  ).toEqual(["download_optional_chatterbox"]);
+  ).toEqual(["1", "1"]);
 });
 
 test("SFA-EPUB renders and narrates separate table cells and definition entries in order", async ({
@@ -2987,7 +3106,19 @@ test("BNC-01 rejected navigation settles manual saves and requires explicit Play
   await expect(narration).toHaveAttribute("data-narration-phase", "idle");
 });
 
-test("RAF-04 VCA-06/09 paused navigation survives passive scroll and reflow before Resume and Stop Play", async ({
+async function simulateSystemResume(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const value of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+}
+
+test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll and reflow before Resume and Stop Play (N02)", async ({
   page,
 }) => {
   await installSyntheticService(page, false, false, false, true);
@@ -3026,6 +3157,36 @@ test("RAF-04 VCA-06/09 paused navigation survives passive scroll and reflow befo
           .states?.[0]?.locator,
     );
   const heardCheckpoint = await savedCheckpoint();
+  const resume = page.locator('[data-narration-action="resume"]');
+  const leaf = page.locator(".paragraph-leaf");
+  const visible = page.locator('[data-narration-action="visible-passage"]');
+  const checkCompatibility = async (busy: boolean) => {
+    await page.evaluate((busy) => {
+      Reflect.get(globalThis, "__rnb").busyProbe = busy;
+    }, busy);
+    await simulateSystemResume(page);
+    await expect(narration).toHaveAttribute(
+      "data-narration-availability",
+      busy ? "busy" : "available",
+    );
+  };
+  await leaf.focus();
+  await checkCompatibility(true);
+  await expect(leaf).toBeDisabled();
+  await expect(leaf).toBeFocused();
+  await leaf.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(visible).toBeDisabled();
+  await expect(resume).toBeEnabled();
+  await expect(
+    page.locator('[data-narration-action="next-passage"]'),
+  ).toBeEnabled();
+  await checkCompatibility(false);
+  await expect(visible).toBeEnabled();
+  await expect(leaf).toBeEnabled();
+  await expect(leaf).toBeFocused();
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownCalls),
+  ).toBe(0);
   let previousIndex = 0;
   let stoppedCalls: number | undefined;
   const focus = page.getByRole("button", {
@@ -3107,9 +3268,7 @@ test("RAF-04 VCA-06/09 paused navigation survives passive scroll and reflow befo
       "data-narration-retained-units",
       "0",
     );
-    await expect(
-      page.locator('[data-narration-action="resume"]'),
-    ).toBeEnabled();
+    await expect(resume).toBeEnabled();
     await expect(
       page.locator('[data-narration-action="play-available"]'),
     ).toHaveCount(0);
@@ -3120,6 +3279,45 @@ test("RAF-04 VCA-06/09 paused navigation survives passive scroll and reflow befo
     stoppedCalls = calls;
     previousIndex = index;
   }
+  const services = await page.evaluate(
+    () => Reflect.get(globalThis, "__rnb").service,
+  );
+  await checkCompatibility(true);
+  const summary = narration.locator(
+    '.product-narration-summary [aria-live="polite"]',
+  );
+  await expect(summary).toContainText(
+    /Narration paused.*Check again in Settings/i,
+  );
+  await expect(resume).toBeDisabled();
+  const stop = narration.getByRole("button", { name: "Stop", exact: true });
+  await expect(stop).toBeEnabled();
+  const settings = await openSettings(page);
+  await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    state.busyProbe = false;
+    state.deferProbe = true;
+  });
+  await settings
+    .getByRole("button", { name: "Check compatibility again", exact: true })
+    .click();
+  await expect(narration).toHaveAttribute(
+    "data-narration-availability",
+    "checking",
+  );
+  await expect(resume).toBeDisabled();
+  await page.evaluate(() => Reflect.get(globalThis, "__rnb").releaseProbe());
+  await expect(resume).toBeEnabled();
+  await closeSettings(page, settings);
+  await expect(narration).toHaveAttribute("data-narration-phase", "paused");
+  await expect(summary).toHaveText("Narration paused.");
+  await expect(stop).toBeEnabled();
+  expect(
+    await page.evaluate(() => {
+      const state = Reflect.get(globalThis, "__rnb");
+      return [state.service, state.calls];
+    }),
+  ).toEqual([services, stoppedCalls]);
   // The fixture deliberately caps retained observations at sixteen entries.
   await page.setViewportSize({ width: 720, height: 520 });
   await page.locator(".reader-viewport").evaluate(async (element) => {
@@ -3132,7 +3330,7 @@ test("RAF-04 VCA-06/09 paused navigation survives passive scroll and reflow befo
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").prepared.length = 0;
   });
-  await page.locator('[data-narration-action="resume"]').click();
+  await resume.click();
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").prepared[0]?.offset),
@@ -3264,7 +3462,7 @@ test("CHAT-AUDIT shared fallback, hidden root, unknown language and loaded-sessi
   await expect(narration).toHaveAttribute("data-narration-phase", "idle");
 });
 
-test("VAF optional recheck reconciles the loaded profile and traps keyboard focus while pending", async ({
+test("VAF optional recheck reconciles the loaded profile and traps keyboard focus while pending (N02)", async ({
   page,
 }) => {
   await installSyntheticService(page, false, false, false, true, true);
@@ -3289,6 +3487,32 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
   await expect(narration).toHaveAttribute("data-narration-phase", "playing");
   await expect(narration).toHaveAttribute("data-narration-profile", /piper/);
   const settings = await openSettings(page);
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").busyProbe = true;
+  });
+  for (const name of [
+    "Check compatibility again",
+    "Recheck device compatibility",
+  ]) {
+    const retry = settings.getByRole("button", { name, exact: true });
+    await retry.click();
+    await expect(retry).toBeEnabled();
+    const message = settings.locator(".hardware-compatibility-selected");
+    await expect(message).toHaveText(
+      /another compatibility check is in progress/i,
+    );
+    await expect(message).toHaveAttribute("aria-live", "polite");
+    await expect(
+      settings.getByText(/does not currently meet the Chatterbox requirements/),
+    ).toHaveCount(0);
+    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  }
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownCalls),
+  ).toBe(0);
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").busyProbe = false;
+  });
   for (const changed of [false, true]) {
     await page.evaluate((changed) => {
       const state = Reflect.get(globalThis, "__rnb");
@@ -3346,7 +3570,7 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
   await closeSettings(page, settings);
 });
 
-test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports explicit recovery (paused=true)", async ({
+test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports explicit recovery (paused=true, N02)", async ({
   page,
 }) => {
   await installSyntheticService(page, false, false, false, true);
@@ -3385,6 +3609,36 @@ test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports exp
   const previousServices = await page.evaluate(
     () => Reflect.get(globalThis, "__rnb").service,
   );
+  const restart = page.locator('[data-narration-action="recover"]');
+  await expect(restart).toBeEnabled();
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").deferProbe = true;
+  });
+  await simulateSystemResume(page);
+  await expect(narration).toHaveAttribute(
+    "data-narration-availability",
+    "checking",
+  );
+  await expect(restart).toBeDisabled();
+  await page.evaluate(() => Reflect.get(globalThis, "__rnb").releaseProbe());
+  await expect(restart).toBeEnabled();
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").busyProbe = true;
+  });
+  await simulateSystemResume(page);
+  await expect(narration.locator(".product-narration-summary")).toContainText(
+    /another compatibility check is in progress/i,
+  );
+  await expect(restart).toBeDisabled();
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").busyProbe = false;
+  });
+  await simulateSystemResume(page);
+  await expect(restart).toBeEnabled();
+  await expect(narration).toHaveAttribute(
+    "data-narration-recovery-phase",
+    "recovery-available",
+  );
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.originalAvailableRam = state.hostReport.memory.availablePhysicalMiB;
@@ -3392,46 +3646,30 @@ test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports exp
       status: "known",
       value: 1,
     };
-    for (const value of ["hidden", "visible"]) {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        value,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }
   });
+  await simulateSystemResume(page);
   await expect(narration).toHaveAttribute(
     "data-narration-availability",
     "unavailable",
   );
-  await expect(
-    page.locator('[data-narration-action="recover"]'),
-  ).toBeDisabled();
-  await page
-    .locator('[data-narration-action="recover"]')
-    .evaluate((button: HTMLButtonElement) => button.click());
+  await expect(restart).toBeDisabled();
+  await restart.evaluate((button: HTMLButtonElement) => button.click());
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(previousServices);
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.hostReport.memory.availablePhysicalMiB = state.originalAvailableRam;
-    for (const value of ["hidden", "visible"]) {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        value,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }
   });
-  await expect(page.locator('[data-narration-action="recover"]')).toBeEnabled();
+  await simulateSystemResume(page);
+  await expect(restart).toBeEnabled();
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(previousServices);
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").holdAfter = Number.MAX_SAFE_INTEGER;
   });
-  await page.locator('[data-narration-action="recover"]').click();
+  await restart.click();
   await expect(narration).toHaveAttribute("data-narration-phase", "playing");
   await page.locator('[data-narration-action="stop"]').click();
   await expect(narration).toHaveAttribute("data-narration-phase", "idle");
@@ -3665,12 +3903,13 @@ for (const persistent of [false, true])
     }
   });
 
-test("SAC-15 future appearance preferences stay protected through hydration and book opening", async ({
+test("SAC-15 future appearance preferences stay protected through hydration and book opening (F01)", async ({
   page,
 }) => {
   const future = '{"schemaVersion":99,"futureAppearance":"synthetic-sentinel"}';
   await page.addInitScript((future) => {
     localStorage.setItem("voxleaf.reader.preferences", future);
+    localStorage.setItem("voxleaf.narration.start-preference", "x".repeat(257));
     const setItem = Storage.prototype.setItem;
     Reflect.set(globalThis, "__sacPreferenceWrites", 0);
     Storage.prototype.setItem = function (key, value) {
@@ -3714,11 +3953,34 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
   await expect(page.getByRole("status")).toHaveText(
     "The EPUB opened successfully.",
   );
+  const speed = page.getByLabel("Playback speed", { exact: true });
+  await speed.selectOption("75");
   const settings = await openSettings(page);
   for (const label of ["Text size", "Line spacing", "Content width", "Theme"])
     await expect(
       settings.getByRole("combobox", { name: label, exact: true }),
     ).toBeDisabled();
+  const prepared = settings.getByRole("radio", { name: /Prepared playback/ });
+  await expect(prepared).toBeDisabled();
+  await expect(
+    settings.getByText(/saved startup preference is too large/i),
+  ).toBeVisible();
+  await settings
+    .getByRole("button", { name: "Reset narration settings" })
+    .click();
+  await expect(
+    settings.getByText(/Not all narration settings were reset/),
+  ).toBeVisible();
+  await closeSettings(page, settings);
+  await expect(speed).toHaveValue("100");
+  await expect(speed).toBeEnabled();
+  await openSettings(page);
+  await expect(prepared).toBeDisabled();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("voxleaf.narration.start-preference"),
+    ),
+  ).toBe("x".repeat(257));
   await verifyBytes();
   await closeSettings(page, settings);
 });
@@ -4574,6 +4836,7 @@ async function installSyntheticService(
         hostReport,
         probes: 0,
         failProbe: false,
+        busyProbe: false,
         deferProbe: false,
         releaseProbe: () => {},
         deferConfiguration: false,
@@ -4864,6 +5127,7 @@ async function installSyntheticService(
             switch (command) {
               case "detect_host_profile_compatibility":
                 observations.probes += 1;
+                if (observations.busyProbe) throw "host-profile-probe-busy";
                 if (observations.failProbe) throw "tts-service-unavailable";
                 if (observations.deferProbe)
                   await new Promise<void>((resolve) => {

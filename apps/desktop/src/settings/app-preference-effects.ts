@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { isProtectedPreferenceStatus } from "../persistence/preference-envelope";
 import type {
   NarrationStartPreferenceRepository,
   NarrationStartPreferenceReadResult,
@@ -99,7 +100,7 @@ export function usePreferenceHydration({
           setFallbackNarrationStart({
             selection: result.selection,
             status: result.status,
-            canPersist: result.status !== "unsupported-version",
+            canPersist: !isProtectedPreferenceStatus(result.status),
           });
         }
       })

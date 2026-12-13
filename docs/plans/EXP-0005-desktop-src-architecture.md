@@ -12,7 +12,7 @@ remove the navigation module's type dependency on the narration coordinator.
 Preserve observable behavior from opening a book through playback,
 navigation, recovery and reopening at the saved position.
 
-Review [EXP-0004](EXP-0004-narration-corrections.md) first. Use the accepted
+Review [EXP-0004](completed/EXP-0004-narration-corrections.md) first. Use the accepted
 outcomes for language changes, protected preferences, recovery and landmarks
 as the baseline. Check the disposition of native cancellation and device
 admission before touching those callers. Hold only changes that overlap an

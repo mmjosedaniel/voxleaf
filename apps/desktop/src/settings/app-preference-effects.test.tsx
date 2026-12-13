@@ -152,7 +152,7 @@ describe("preference hydration connection", () => {
       expect(f.publishNarration).toHaveBeenCalledExactlyOnceWith({
         selection: savedNarration,
         status,
-        canPersist: status !== "unsupported-version",
+        canPersist: status !== "unsupported-version" && status !== "over-limit",
       });
       expect(f.events).toEqual([
         "read-reader",

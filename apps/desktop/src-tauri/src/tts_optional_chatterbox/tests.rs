@@ -247,13 +247,13 @@ fn rcf14_bounds_both_manifest_verification_and_cleanup() {
             Err(OptionalProfileError::VerificationFailed)
         ));
         assert!(matches!(
-            runtime_manifest_for_bytecode_cleanup(&root.0, &authority),
+            runtime_manifest_for_bytecode_cleanup(&root.0, &authority, None),
             Err(OptionalProfileError::VerificationFailed)
         ));
     }
     fs::write(&path, original).unwrap();
     assert!(verify_runtime_cancellable(&root.0, &authority, None).is_ok());
-    assert!(runtime_manifest_for_bytecode_cleanup(&root.0, &authority).is_ok());
+    assert!(runtime_manifest_for_bytecode_cleanup(&root.0, &authority, None).is_ok());
     assert!(matches!(
         read_runtime_manifest(&path, Some(&AtomicBool::new(true))),
         Err(OptionalProfileError::Cancelled)
@@ -435,6 +435,100 @@ fn ccf_c14_retry_with_receipt_preserves_root_and_authority_checks() {
 }
 
 #[test]
+fn n02_ui_and_optional_host_checks_share_admission_and_retry() {
+    use crate::host_profile_detection::{detect_host_profile_compatibility, synthetic_host};
+    use std::sync::mpsc;
+    let ui = || tauri::async_runtime::block_on(detect_host_profile_compatibility()).map(|_| ());
+    let manifest = exact_manifest().unwrap();
+
+    // A worker panic must release admission before the next UI request.
+    {
+        let fail = AtomicBool::new(true);
+        let _host = synthetic_host(move || {
+            assert!(
+                !fail.swap(false, Ordering::SeqCst),
+                "synthetic probe failure"
+            );
+            true
+        });
+        assert_eq!(ui(), Err("host-profile-probe-internal-failure"));
+        assert_eq!(ui(), Ok(()));
+    }
+
+    for (download, ui_first) in [(false, true), (true, true), (false, false), (true, false)] {
+        let root = TestRoot::new();
+        let manager = OptionalChatterboxManager::default();
+        let id = if download {
+            manager.select_at(&root.0).unwrap().confirmation_id.unwrap()
+        } else {
+            String::new()
+        };
+        let calls = Arc::new(AtomicU64::new(0));
+        let count = calls.clone();
+        let (started, entered) = mpsc::channel();
+        let (resume, waiting) = mpsc::channel();
+        let waiting = Mutex::new(waiting);
+        let _host = synthetic_host(move || {
+            if count.fetch_add(1, Ordering::SeqCst) == 0 {
+                started.send(()).unwrap();
+                waiting
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(10))
+                    .unwrap();
+            }
+            true
+        });
+        let transfers = Arc::new(AtomicU64::new(0));
+        let invoke = |is_ui: bool| {
+            if is_ui {
+                return ui();
+            }
+            if download {
+                let observed = transfers.clone();
+                CAF_SPACE_PROBE.set(Some(Box::new(|_| Ok(u64::MAX))));
+                DOWNLOAD_HOOK.set(Some(Box::new(move |_, _| {
+                    observed.fetch_add(1, Ordering::SeqCst);
+                    Err(OptionalProfileError::DownloadFailed)
+                })));
+                download_at_if_host_admitted(&manager, &root.0, &id, || host_is_admitted(&manifest))
+            } else {
+                host_is_admitted(&manifest)
+                    .and_then(|admitted| select_profile_at(&manager, &root.0, &manifest, admitted))
+            }
+            .map(|_| ())
+            .map_err(OptionalProfileError::code)
+        };
+        let expected = |ui: bool| {
+            if !ui && download {
+                Err(OptionalProfileError::DownloadFailed.code())
+            } else {
+                Ok(())
+            }
+        };
+        thread::scope(|scope| {
+            let holder = scope.spawn(|| invoke(ui_first));
+            entered.recv_timeout(Duration::from_secs(5)).unwrap();
+            let busy = if ui_first {
+                OptionalProfileError::Busy.code()
+            } else {
+                "host-profile-probe-busy"
+            };
+            assert_eq!(invoke(!ui_first), Err(busy));
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
+            assert_eq!(transfers.load(Ordering::SeqCst), 0);
+            assert_eq!(manager.current_confirmation_id(), id);
+            assert!(!staging_root(&root.0).exists());
+            resume.send(()).unwrap();
+            assert_eq!(holder.join().unwrap(), expected(ui_first));
+        });
+        assert_eq!(invoke(!ui_first), expected(!ui_first));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(transfers.load(Ordering::SeqCst), u64::from(download));
+    }
+}
+
+#[test]
 fn five_pass_2_1_reselection_preserves_preflight_confirmation() {
     let root = TestRoot::new();
     let manager = OptionalChatterboxManager::default();
@@ -457,7 +551,7 @@ fn five_pass_2_1_reselection_preserves_preflight_confirmation() {
             let selected = select_at_if_host_admitted(&manager, &root.0, true).unwrap();
             assert_eq!(selected.state, OptionalProfileState::Confirming);
             retained = Arc::ptr_eq(&token, &manager.download_attempt().unwrap());
-            true
+            Ok(true)
         },
     );
     assert!(
@@ -498,7 +592,7 @@ fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
         || {
             manager.cancel_at(&root.0).unwrap();
             manager.select_at(&root.0).unwrap();
-            true
+            Ok(true)
         },
     );
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
@@ -514,7 +608,7 @@ fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
         &manager,
         &root.0,
         &manager.current_confirmation_id(),
-        || true,
+        || Ok(true),
     );
     #[cfg(windows)]
     {
@@ -559,11 +653,11 @@ fn nov23_late_download_cannot_capture_replacement_confirmation() {
     });
     assert_eq!(stale, Err(OptionalProfileError::Cancelled));
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
-    let denied = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || false);
+    let denied = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || Ok(false));
     assert_eq!(denied, Err(OptionalProfileError::IncompatibleHost));
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
     assert_eq!(manager.current_confirmation_id(), replacement_id);
-    let retry = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || true);
+    let retry = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || Ok(true));
     assert_eq!(retry, Err(OptionalProfileError::DownloadFailed));
     DOWNLOAD_HOOK.with(|slot| slot.borrow_mut().take());
 }
@@ -962,7 +1056,7 @@ fn saf02_cache_only_restart_retains_a_removal_route_without_admission() {
         assert_eq!(snapshot.failure, Some("tts-optional-profile-unavailable"));
         assert_eq!(snapshot.installed_bytes, None);
         assert_eq!(
-            prepare_and_verify_installed_runtime(&root.0, &authority),
+            prepare_and_verify_installed_runtime(&root.0, &authority, None),
             Err(OptionalProfileError::VerificationFailed)
         );
         restarted.remove_with_manifest(&root.0, &authority).unwrap();
@@ -1383,9 +1477,9 @@ fn installed_host_integrity_diagnostic() {
     eprintln!("installed-integrity:canonical-root");
     let canonical = canonical_contained_directory(&root, &package).expect("canonical-root");
     eprintln!("installed-integrity:tree-stamp");
-    runtime_tree_stamp(&package, &canonical).expect("tree-stamp");
+    runtime_tree_stamp(&package, &canonical, None).expect("tree-stamp");
     eprintln!("installed-integrity:bytecode-authority");
-    runtime_manifest_for_bytecode_cleanup(&package, &authority).expect("bytecode-authority");
+    runtime_manifest_for_bytecode_cleanup(&package, &authority, None).expect("bytecode-authority");
     eprintln!("installed-integrity:verify-runtime");
     verify_runtime(&package, &authority).expect("verify-runtime");
     eprintln!("installed-integrity:passed");
@@ -1414,6 +1508,46 @@ pub(super) fn maf_after_service_stop() {
 }
 
 struct MafDiscoveryGuard;
+
+thread_local! {
+    static LOCK_WAIT: std::cell::RefCell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(super) fn notify_lock_wait() {
+    if let Some(sender) = LOCK_WAIT.take() {
+        let _ = sender.send(());
+    }
+}
+
+pub(crate) struct InstalledTestTree {
+    root: TestRoot,
+    authority: OptionalPackageManifest,
+}
+
+impl InstalledTestTree {
+    pub(crate) fn new() -> Self {
+        let root = TestRoot::new();
+        let authority = write_runtime(&package_root(&root.0));
+        Self { root, authority }
+    }
+
+    pub(crate) fn enter(&self) -> impl Drop {
+        MAF_DISCOVERY_INPUTS.set(Some((self.root.0.clone(), self.authority.clone())));
+        MafDiscoveryGuard
+    }
+
+    pub(crate) fn on_hash(hook: impl FnOnce() + 'static) {
+        HASH_HOOK.set(Some(Box::new(hook)));
+    }
+
+    pub(crate) fn hold_lock() -> std::sync::MutexGuard<'static, ()> {
+        lock_installed_runtime(None).unwrap()
+    }
+
+    pub(crate) fn on_lock_wait(sender: std::sync::mpsc::Sender<()>) {
+        LOCK_WAIT.set(Some(sender));
+    }
+}
 
 impl Drop for MafDiscoveryGuard {
     fn drop(&mut self) {
@@ -1890,7 +2024,8 @@ fn b07_confirmation_cancel_reserves_cleanup_against_concurrent_commands() {
             manager.select_at(&root.0)?.state,
             OptionalProfileState::Removing
         );
-        let download = download_at_if_host_admitted(&manager, &root.0, &confirmation_id, || false);
+        let download =
+            download_at_if_host_admitted(&manager, &root.0, &confirmation_id, || Ok(false));
         assert_eq!(manager.remove_at(&root.0), Err(OptionalProfileError::Busy));
         Ok((worker, download))
     })
@@ -2123,7 +2258,7 @@ fn nov17_cancel_and_download_refuse_unowned_staging_before_mutation() {
                 &manager,
                 &root.0,
                 &manager.current_confirmation_id(),
-                || true,
+                || Ok(true),
             )
         } else {
             manager.cancel_at(&root.0)
@@ -2144,7 +2279,7 @@ fn nov17_cancel_and_download_refuse_unowned_staging_before_mutation() {
                     &manager,
                     &root.0,
                     &manager.current_confirmation_id(),
-                    || true
+                    || Ok(true)
                 ),
                 Err(OptionalProfileError::DownloadFailed)
             );
@@ -2603,7 +2738,7 @@ fn vf0114_local_candidate_rejects_redirected_root_and_cache_ancestry() {
         fs::create_dir_all(&cache).unwrap();
         let authority = write_candidate_fixture(&package);
         assert!(
-            verify_discovered_runtime(&root, &authority).is_ok(),
+            verify_discovered_runtime(&root, &authority, None).is_ok(),
             "{relative}: real owned tree"
         );
 
@@ -2617,7 +2752,7 @@ fn vf0114_local_candidate_rejects_redirected_root_and_cache_ancestry() {
             .status()
             .unwrap();
         assert!(status.success());
-        let start = verify_discovered_runtime(&root, &authority);
+        let start = verify_discovered_runtime(&root, &authority, None);
         let snapshot = exact_local_successor::candidate_snapshot(&root, &authority);
         fs::remove_dir(&link).unwrap();
         assert_eq!(
@@ -2883,7 +3018,7 @@ fn installed_v9_runtime_verifies_after_transient_numba_cache_cleanup() {
     fs::write(transient_cache.join("audio.nbi"), b"cache")
         .expect("transient index should be written");
 
-    prepare_installed_runtime(&root.0, &authority)
+    prepare_installed_runtime(&root.0, &authority, None)
         .expect("installed package cache cleanup should succeed");
     assert!(installed.exists());
 
@@ -2936,7 +3071,7 @@ fn authorized_hash_does_not_admit_invalid_runtime_identity_or_bytecode_cleanup()
         let bytecode = cache.join("module.cpython-312.pyc");
         fs::write(&bytecode, b"stale bytecode").expect("bytecode should be written");
         assert_eq!(
-            remove_unmanifested_python_bytecode(&root.0, &authority),
+            remove_unmanifested_python_bytecode(&root.0, &authority, None),
             Err(OptionalProfileError::VerificationFailed),
             "invalid {field} should fail before bytecode cleanup"
         );
@@ -2962,7 +3097,7 @@ fn installed_runtime_removes_only_unmanifested_python_cache_bytecode() {
     fs::write(&bytecode_outside_cache, b"unexpected")
         .expect("outside-cache fixture should be written");
 
-    remove_unmanifested_python_bytecode(&root.0, &authority)
+    remove_unmanifested_python_bytecode(&root.0, &authority, None)
         .expect("safe bytecode cleanup should succeed");
 
     assert!(!stale_bytecode.exists());
@@ -2986,7 +3121,7 @@ fn installed_runtime_verifies_after_safe_python_bytecode_cleanup() {
     )
     .expect("bytecode fixture should be written");
 
-    remove_unmanifested_python_bytecode(&root.0, &authority)
+    remove_unmanifested_python_bytecode(&root.0, &authority, None)
         .expect("safe bytecode cleanup should succeed");
 
     assert!(verify_runtime(&root.0, &authority).is_ok());
@@ -3003,7 +3138,7 @@ fn transient_numba_cache_path_must_be_a_contained_directory() {
     fs::write(&cache, b"not a directory").expect("cache fixture should be written");
 
     assert_eq!(
-        remove_transient_numba_cache_files(&root.0),
+        remove_transient_numba_cache_files(&root.0, None),
         Err(OptionalProfileError::VerificationFailed)
     );
 }
@@ -3025,7 +3160,7 @@ fn transient_numba_cache_rejects_a_symlink_outside_the_package() {
     symlink(&outside.0, &cache).expect("cache symlink should be created");
 
     assert_eq!(
-        remove_transient_numba_cache_files(&root.0),
+        remove_transient_numba_cache_files(&root.0, None),
         Err(OptionalProfileError::VerificationFailed)
     );
     assert!(outside.0.join("audio.nbc").exists());
@@ -3045,7 +3180,7 @@ fn installed_package_root_rejects_a_symlink_outside_the_managed_root() {
     symlink(&outside.0, &package).expect("package symlink should be created");
 
     assert_eq!(
-        prepare_installed_runtime(&managed.0, &authority),
+        prepare_installed_runtime(&managed.0, &authority, None),
         Err(OptionalProfileError::VerificationFailed)
     );
     assert!(outside.0.join("runtime/python.exe").exists());
@@ -3134,7 +3269,7 @@ fn concurrent_installed_runtime_checks_are_serialized() {
         let worker_barrier = Arc::clone(&barrier);
         workers.push(thread::spawn(move || {
             worker_barrier.wait();
-            prepare_and_verify_installed_runtime(&worker_root, &worker_authority)
+            prepare_and_verify_installed_runtime(&worker_root, &worker_authority, None)
         }));
     }
     barrier.wait();
@@ -3156,17 +3291,17 @@ fn verified_runtime_receipt_rechecks_tree_and_authority_changes() {
     invalidate_verified_runtime_receipt();
     let root = TestRoot::new();
     let authority = write_runtime(&root.0);
-    let first = verify_runtime_cached(&root.0, &authority)
+    let first = verify_runtime_cached(&root.0, &authority, None)
         .expect("first verification should create a receipt");
     assert_eq!(
-        verify_runtime_cached(&root.0, &authority),
+        verify_runtime_cached(&root.0, &authority, None),
         Ok(first.clone())
     );
 
     fs::write(root.0.join("unexpected.txt"), b"unexpected")
         .expect("unexpected fixture should be written");
     assert_eq!(
-        verify_runtime_cached(&root.0, &authority),
+        verify_runtime_cached(&root.0, &authority, None),
         Err(OptionalProfileError::VerificationFailed)
     );
     fs::remove_file(root.0.join("unexpected.txt")).expect("unexpected fixture should be removed");
@@ -3174,14 +3309,14 @@ fn verified_runtime_receipt_rechecks_tree_and_authority_changes() {
     let mut changed_authority = authority.clone();
     changed_authority.model_artifacts[0].sha256 = "f".repeat(64);
     assert_eq!(
-        verify_runtime_cached(&root.0, &changed_authority),
+        verify_runtime_cached(&root.0, &changed_authority, None),
         Err(OptionalProfileError::VerificationFailed)
     );
 
     fs::write(root.0.join("runtime/python.exe"), b"changed-python")
         .expect("runtime mutation should be written");
     assert_eq!(
-        verify_runtime_cached(&root.0, &authority),
+        verify_runtime_cached(&root.0, &authority, None),
         Err(OptionalProfileError::VerificationFailed)
     );
     invalidate_verified_runtime_receipt();
@@ -3430,12 +3565,18 @@ fn rcf13_ordinary_snapshot_preserves_incomplete_prior_operation_until_explicit_r
 
 #[test]
 fn native_host_gate_rejects_before_confirmation_staging_or_network_work() {
+    let _host = crate::host_profile_detection::synthetic_host(|| false);
     let root = TestRoot::new();
     let manager = OptionalChatterboxManager::default();
     let manifest = exact_manifest().expect("checked in manifest should be valid");
 
     assert_eq!(
-        select_profile_at(&manager, &root.0, &manifest, false),
+        select_profile_at(
+            &manager,
+            &root.0,
+            &manifest,
+            host_is_admitted(&manifest).unwrap()
+        ),
         Err(OptionalProfileError::IncompatibleHost)
     );
     assert_eq!(
@@ -3443,7 +3584,7 @@ fn native_host_gate_rejects_before_confirmation_staging_or_network_work() {
             &manager,
             &root.0,
             &manager.current_confirmation_id(),
-            || false
+            || Ok(false)
         ),
         Err(OptionalProfileError::Cancelled)
     );
@@ -3639,7 +3780,7 @@ fn retained_v2_v3_v5_v6_and_v7_are_cleanup_only_and_survive_observation_and_canc
             }
             assert!(!package_root(&root.0).exists());
             assert_eq!(
-                prepare_and_verify_installed_runtime(&root.0, &authority),
+                prepare_and_verify_installed_runtime(&root.0, &authority, None),
                 Err(OptionalProfileError::VerificationFailed)
             );
             manager.remove_with_manifest(&root.0, &authority).unwrap();

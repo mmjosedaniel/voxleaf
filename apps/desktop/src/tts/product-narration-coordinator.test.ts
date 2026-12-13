@@ -2472,6 +2472,9 @@ describe("product narration coordinator", () => {
       let admitted = true;
       let freshCapacity = true;
       const compatibility = {
+        observe: () => ({
+          status: admitted ? ("compatible" as const) : ("unavailable" as const),
+        }),
         activeProfileId: () => (admitted ? profileId : undefined),
         activeLanguage: () => "en" as const,
         isProfileCurrentlyAllowed: () => admitted,
@@ -2494,6 +2497,7 @@ describe("product narration coordinator", () => {
         await coordinator.refreshSelectedProfile();
         expect(coordinator.observe().state?.phase).toBe("playing");
         await coordinator.stop();
+        expect(coordinator.observe().availability).toBe("available");
         const preparedBefore = prepareNarration.mock.calls.length;
         freshCapacity = capacity;
         compatibility.check.mockClear();
@@ -2671,18 +2675,57 @@ describe("product narration coordinator", () => {
     }
   });
 
-  it("RAF-04 settled paused navigation keeps Resume target across passive inspection and reflow", async () => {
-    const { coordinator, prepareNarration } = createHarness();
+  it("RAF-04 settled paused navigation keeps Resume target across passive inspection and reflow (N02)", async () => {
+    let status: "checking" | "busy" | "compatible" = "compatible";
+    const check = vi.fn(async () => {});
+    const { coordinator, prepareNarration, client } = createHarness({
+      profileCompatibility: {
+        observe: () => ({ status }),
+        activeProfileId: () => "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
+        activeLanguage: () => "en",
+        isProfileCurrentlyAllowed: () => status === "compatible",
+        isProfileStartAllowed: async () => status === "compatible",
+        check,
+      },
+    });
     try {
       await coordinator.checkAvailability();
       coordinator.start();
       await settleUntil(() => coordinator.observe().state?.phase === "playing");
       coordinator.pause();
+      expect(coordinator.observe().navigation.resumeRequiresStart).toBe(false);
+      const release = coordinator.beginConfigurationChange();
+      expect(coordinator.observe().navigation.canStart).toBe(false);
+      release();
+      expect(coordinator.observe().navigation.canStart).toBe(true);
       await coordinator.beginExternalNavigation("chapter-navigation");
       coordinator.settleExternalNavigation(END_LOCATOR);
       await settleUntil(() => !coordinator.observe().navigation.settling);
       coordinator.updateVisibleLocator(START_LOCATOR);
       coordinator.preserveActiveLocator(START_LOCATOR);
+      for (const blocked of ["checking", "busy"] as const) {
+        status = blocked;
+        coordinator.resume();
+        coordinator.start();
+        expect(coordinator.observe().navigation.playIntent).toBe("paused");
+      }
+      expect(check).toHaveBeenCalledOnce();
+      status = "compatible";
+      check.mockImplementationOnce(async () => {
+        status = "busy";
+      });
+      coordinator.resume();
+      await settleUntil(() => coordinator.observe().availability === "busy");
+      status = "compatible";
+      coordinator.resetRecoveryEpisode();
+      await settleUntil(
+        () => coordinator.observe().availability === "available",
+      );
+      expect(coordinator.observe()).toMatchObject({
+        state: { phase: "paused", canResume: true },
+        navigation: { playIntent: "paused", resumeRequiresStart: true },
+      });
+      expect(client.startedProfiles).toHaveLength(1);
       coordinator.resume();
       await settleUntil(() => prepareNarration.mock.calls.length === 2);
       expect(prepareNarration.mock.calls[1]![0].startLocator).toEqual(
@@ -3363,6 +3406,120 @@ describe("product narration coordinator", () => {
         );
       }
       await coordinator.close();
+    },
+  );
+
+  it.each([
+    ["checking", "available"],
+    ["busy", "available"],
+    ["checking", "unavailable"],
+  ] as const)(
+    "N02 keeps the configuration result when a later probe is %s as playback starts (%s)",
+    async (probe, configuration) => {
+      const profile = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
+      let status: "compatible" | "checking" | "busy" = "compatible";
+      let notify = () => {};
+      const probeHost = vi.fn(async () => {});
+      const { coordinator, client, backend } = createHarness({
+        result: completeSegments([
+          preparedSegment("First.", sourceRange(0, 12)),
+          preparedSegment("Second.", sourceRange(12, 24)),
+        ]),
+        profileCompatibility: {
+          observe: () => ({ status }),
+          subscribe: (listener) => {
+            notify = listener;
+            return () => {};
+          },
+          check: probeHost,
+          activeProfileId: () => profile,
+          activeLanguage: () => "en",
+          isProfileCurrentlyAllowed: () =>
+            status === "checking" ? undefined : status === "compatible",
+          isProfileStartAllowed: async () => status === "compatible",
+          isProfileContinuationAllowed: () => status !== "checking",
+        },
+      });
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const prepare = client.prepare.bind(client);
+      const preparing = vi
+        .spyOn(client, "prepare")
+        .mockImplementationOnce(async () => {
+          await pending;
+          return prepare();
+        });
+      try {
+        await coordinator.checkAvailability();
+        coordinator.start();
+        await settleUntil(() => preparing.mock.calls.length === 1);
+        const check = vi
+          .spyOn(client, "profileConfigurationAvailability")
+          .mockImplementationOnce(async () => {
+            release();
+            await settleUntil(
+              () => coordinator.observe().state?.phase === "playing",
+            );
+            expect(coordinator.observe()).toMatchObject({
+              availability: "checking",
+              navigation: { canGoNext: false },
+            });
+            const playing = backend.active;
+            coordinator.goToNextBoundary();
+            expect(coordinator.observe().navigation.settling).toBe(false);
+            expect(backend.active).toBe(playing);
+            status = probe;
+            return configuration;
+          });
+        await coordinator.refreshSelectedProfile();
+        expect(check).toHaveBeenCalledWith(profile);
+        expect(coordinator.observe().availability).toBe(
+          configuration === "available" ? probe : configuration,
+        );
+        expect(client.startedProfiles).toEqual([profile]);
+        if (configuration === "available") {
+          expect(coordinator.observe().navigation.canGoNext).toBe(false);
+          coordinator.goToNextBoundary();
+          coordinator.startAtVisibleLocator();
+          coordinator.pause();
+          expect(coordinator.observe().navigation).toMatchObject({
+            playIntent: "paused",
+            resumeRequiresStart: false,
+            canGoNext: true,
+          });
+          expect(coordinator.startAtLocator(START_LOCATOR)).toBe(false);
+          coordinator.startAtVisibleLocator();
+          coordinator.resume();
+          expect(coordinator.observe().state?.phase).toBe("playing");
+          expect(probeHost).toHaveBeenCalledOnce();
+          expect(client.shutdownCount).toBe(0);
+          status = "compatible";
+          notify();
+          expect(coordinator.observe()).toMatchObject({
+            availability: "available",
+            navigation: { canGoNext: true, settling: false },
+          });
+          status = probe;
+          notify();
+          await coordinator.stop();
+          expect(client.shutdownCount).toBe(1);
+          expect(coordinator.observe().availability).toBe(probe);
+          expect(coordinator.startAtLocator(START_LOCATOR)).toBe(false);
+          coordinator.startAtVisibleLocator();
+          coordinator.start();
+        }
+        expect(coordinator.observe()).toMatchObject({
+          state: undefined,
+          serviceState: "stopped",
+          navigation: { playIntent: "inactive" },
+        });
+        expect(backend.active).toBeUndefined();
+      } finally {
+        release();
+        await coordinator.close();
+      }
     },
   );
 
@@ -4459,6 +4616,86 @@ describe("product narration coordinator", () => {
       },
     });
     await coordinator.close();
+  });
+
+  it("N02 late Busy during recovery releases the run without dispatching or restoring its retry", async () => {
+    const profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
+    let status: "checking" | "busy" | "failed" | "compatible" = "compatible";
+    let notify!: () => void;
+    const unsubscribe = vi.fn();
+    const { coordinator, backend, intervals, client } = createHarness({
+      profileCompatibility: {
+        observe: () => ({ status }),
+        subscribe: (listener) => {
+          notify = listener;
+          return unsubscribe;
+        },
+        activeProfileId: () => profileId,
+        activeLanguage: () => "en",
+        check: async () => undefined,
+        isProfileCurrentlyAllowed: () =>
+          status === "checking" ? undefined : status === "compatible",
+        isProfileStartAllowed: async () => status === "compatible",
+      },
+    });
+    try {
+      await coordinator.checkAvailability();
+      coordinator.start();
+      await settleUntil(() => coordinator.observe().state?.phase === "playing");
+      backend.active!.callbacks.failed();
+      intervals[0]!();
+      await settleUntil(() => coordinator.observe().recovery.canRecover);
+      const episode = coordinator.observe().recovery;
+      for (const next of ["checking", "busy", "failed"] as const) {
+        status = next;
+        notify();
+        coordinator.recover();
+        expect(coordinator.observe()).toMatchObject({
+          availability: status === "failed" ? "unavailable" : status,
+          recovery: episode,
+          navigation: { playIntent: "inactive" },
+        });
+      }
+      status = "compatible";
+      await coordinator.refreshSelectedProfile();
+      vi.spyOn(
+        client,
+        "profileConfigurationAvailability",
+      ).mockImplementationOnce(async () => {
+        status = "checking";
+        notify();
+        return "available";
+      });
+      coordinator.recover();
+      await settleUntil(
+        () =>
+          coordinator.observe().availability === "checking" &&
+          coordinator.observe().recovery.phase === "operational",
+      );
+      status = "busy";
+      notify();
+      expect(coordinator.observe()).toMatchObject({
+        availability: "busy",
+        profileId,
+        failure: undefined,
+        state: undefined,
+        navigation: { playIntent: "inactive" },
+        recovery: { explicitAttemptUsed: true },
+      });
+      expect(client.startedProfiles).toEqual([profileId]);
+      status = "compatible";
+      coordinator.resetRecoveryEpisode();
+      await settleUntil(
+        () => coordinator.observe().availability === "available",
+      );
+      expect(client.startedProfiles).toEqual([profileId]);
+      coordinator.start();
+      await settleUntil(() => coordinator.observe().state?.phase === "playing");
+      expect(client.startedProfiles).toEqual([profileId, profileId]);
+    } finally {
+      await coordinator.close();
+    }
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it("starts only the active admitted profile selected by compatibility", async () => {
@@ -6255,6 +6492,159 @@ describe("product narration coordinator", () => {
     await second.coordinator.close();
   });
 
+  it.each([
+    ["start", "over-limit"],
+    ["start", "unsupported-version"],
+    ["speed", "over-limit"],
+    ["speed", "unsupported-version"],
+  ] as const)(
+    "F01 protects only %s at hydration (%s) and resets the 256-byte peer",
+    async (field, status) => {
+      const blocked =
+        status === "over-limit"
+          ? "\u00e9".repeat(128) + "x"
+          : '{"schemaVersion":2}';
+      const startBlocked = field === "start";
+      const start = {
+        getItem: () =>
+          startBlocked
+            ? blocked
+            : '{"schemaVersion":1,"mode":"prepared","preparedTargetMs":120000}'.padEnd(
+                256,
+              ),
+        setItem: vi.fn(),
+      };
+      const speed = {
+        getItem: () =>
+          startBlocked
+            ? '{"schemaVersion":1,"playbackRatePercent":85}'.padEnd(256)
+            : blocked,
+        setItem: vi.fn(),
+      };
+      const { coordinator } = createHarness({
+        startPreferenceRepository:
+          createWebStorageNarrationStartPreferenceRepository(() => start),
+        playbackPreferenceRepository:
+          createWebStorageNarrationPlaybackPreferenceRepository(() => speed),
+      });
+      try {
+        await coordinator.checkAvailability();
+        expect.soft(coordinator.observe()).toMatchObject({
+          startPreferenceStatus: startBlocked ? status : "ready",
+          canPersistStartPreference: !startBlocked,
+          playbackPreferenceStatus: startBlocked ? "ready" : status,
+          canPersistPlaybackPreference: startBlocked,
+          playbackRatePercent: startBlocked ? 85 : 100,
+          selection: startBlocked
+            ? { kind: "quick" }
+            : { kind: "prepared", targetMs: 120_000 },
+        });
+        expect(await coordinator.resetStartPreference()).toBe(!startBlocked);
+        expect(await coordinator.resetPlaybackPreference()).toBe(startBlocked);
+        expect(start.setItem).toHaveBeenCalledTimes(startBlocked ? 0 : 1);
+        expect(speed.setItem).toHaveBeenCalledTimes(startBlocked ? 1 : 0);
+        expect(coordinator.observe().state).toBeUndefined();
+      } finally {
+        await coordinator.close();
+      }
+    },
+  );
+
+  it.each(["over-limit", "unsupported-version"] as const)(
+    "F01 rejects protected writes and resets discovered after hydration (%s)",
+    async (status) => {
+      let value: string | null = null;
+      const storage = { getItem: () => value, setItem: vi.fn() };
+      const start = createWebStorageNarrationStartPreferenceRepository(
+        () => storage,
+      );
+      const speed = createWebStorageNarrationPlaybackPreferenceRepository(
+        () => storage,
+      );
+      const { coordinator } = createHarness({
+        startPreferenceRepository: start,
+        playbackPreferenceRepository: speed,
+      });
+      try {
+        await coordinator.checkAvailability();
+        value =
+          status === "over-limit" ? "x".repeat(257) : '{"schemaVersion":2}';
+        expect(
+          await coordinator.setSelection({
+            kind: "prepared",
+            targetMs: 60_000,
+          }),
+        ).toBe(false);
+        expect(await coordinator.resetPlaybackPreference()).toBe(false);
+        expect.soft(coordinator.observe()).toMatchObject({
+          selection: { kind: "quick" },
+          startPreferenceStatus: status,
+          canPersistStartPreference: false,
+          playbackPreferenceStatus: status,
+          canPersistPlaybackPreference: false,
+        });
+        expect(storage.setItem).not.toHaveBeenCalled();
+      } finally {
+        await coordinator.close();
+      }
+    },
+  );
+
+  it.each(["before edit", "after commit"] as const)(
+    "F01 keeps speed consistent through retry and reopen when playback fails %s",
+    async (timing) => {
+      const committed = timing === "after commit";
+      const rate = committed ? 85 : 100;
+      let value = '{"schemaVersion":1,"playbackRatePercent":100}';
+      const storage = {
+        getItem: () => value,
+        setItem: (_key: string, next: string) => {
+          value = next;
+          if (committed) backend.active!.callbacks.failed();
+        },
+      };
+      const playbackPreferenceRepository =
+        createWebStorageNarrationPlaybackPreferenceRepository(() => storage);
+      const { coordinator, backend, intervals, client } = createHarness({
+        playbackPreferenceRepository,
+      });
+      try {
+        await coordinator.checkAvailability();
+        coordinator.start();
+        await settleUntil(
+          () => coordinator.observe().state?.phase === "playing",
+        );
+        if (!committed) backend.active!.callbacks.failed();
+        expect(await coordinator.setPlaybackRatePercent(85)).toBe(committed);
+        expect(value).toBe(
+          JSON.stringify({ schemaVersion: 1, playbackRatePercent: rate }),
+        );
+        expect(coordinator.observe().playbackRatePercent).toBe(rate);
+        intervals[0]!();
+        await settleUntil(() => coordinator.observe().recovery.canRecover);
+        expect(coordinator.observe().recovery.failureCode).toBe(
+          "playback-failed",
+        );
+        expect(client.startedProfiles).toHaveLength(1);
+        coordinator.recover();
+        await settleUntil(
+          () => coordinator.observe().state?.phase === "playing",
+        );
+        expect(backend.active!.request.playbackRate).toBe(rate / 100);
+        expect(client.startedProfiles).toHaveLength(2);
+      } finally {
+        await coordinator.close();
+      }
+      const reopened = createHarness({ playbackPreferenceRepository });
+      try {
+        await reopened.coordinator.checkAvailability();
+        expect(reopened.coordinator.observe().playbackRatePercent).toBe(rate);
+      } finally {
+        await reopened.coordinator.close();
+      }
+    },
+  );
+
   it("persists speed immediately while preserving TTS identity and queued source PCM until the boundary", async () => {
     const playbackPreference: NarrationPlaybackPreferenceRepository = {
       read: vi.fn(async () => ({
@@ -6296,6 +6686,26 @@ describe("product narration coordinator", () => {
       },
     });
     expect(playbackPreference.write).toHaveBeenCalledWith(75);
+    vi.mocked(playbackPreference.write).mockResolvedValueOnce({
+      status: "over-limit",
+    });
+    const selections: number[] = [];
+    const unsubscribe = coordinator.subscribe(() =>
+      selections.push(coordinator.observe().playbackRatePercent),
+    );
+    expect(await coordinator.setPlaybackRatePercent(85)).toBe(false);
+    unsubscribe();
+    expect.soft(selections).not.toContain(85);
+    expect.soft(coordinator.observe()).toMatchObject({
+      canPersistPlaybackPreference: false,
+      playbackPreferenceStatus: "over-limit",
+      playbackRatePercent: 75,
+      state: {
+        selectedPlaybackRatePercent: 75,
+        activePlaybackRatePercent: 100,
+        pendingPlaybackRatePercent: 75,
+      },
+    });
     expect(client.cancelled).toEqual([]);
     expect(client.shutdownCount).toBe(0);
     expect(client.synthesized).toHaveLength(2);

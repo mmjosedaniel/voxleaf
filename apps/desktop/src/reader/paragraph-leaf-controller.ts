@@ -12,6 +12,7 @@ import type { ReaderExperienceLeafState } from "./reader-experience-authority";
 export interface ParagraphLeafSnapshot {
   readonly locatedBlock: PublicationLocatedBlock | undefined;
   readonly state: ReaderExperienceLeafState | undefined;
+  readonly disabled: boolean;
 }
 
 function sameBlock(
@@ -24,8 +25,9 @@ function sameBlock(
 function frozenSnapshot(
   locatedBlock: PublicationLocatedBlock | undefined,
   state: ReaderExperienceLeafState | undefined,
+  disabled = false,
 ): ParagraphLeafSnapshot {
-  return Object.freeze({ locatedBlock, state });
+  return Object.freeze({ locatedBlock, state, disabled });
 }
 
 function segmentKey(
@@ -46,6 +48,7 @@ export class ParagraphLeafController {
   readonly #publication: OpenedPublication;
   readonly #listeners = new Set<() => void>();
   #available = false;
+  #disabled = false;
   #preview: PublicationLocatedBlock | undefined;
   #preparing: PublicationLocatedBlock | undefined;
   #audible: PublicationLocatedBlock | undefined;
@@ -111,6 +114,12 @@ export class ParagraphLeafController {
       return;
     }
     this.#available = snapshot.availability === "available";
+    // Keep the loaded run's leaf mounted while a replacement is blocked.
+    this.#disabled =
+      (snapshot.availability === "checking" ||
+        snapshot.availability === "busy") &&
+      (snapshot.navigation.playIntent === "playing" ||
+        snapshot.navigation.resumeRequiresStart === false);
     const phase =
       snapshot.navigation.playIntent === "inactive"
         ? "inactive"
@@ -205,7 +214,7 @@ export class ParagraphLeafController {
   #project(): void {
     let state: ReaderExperienceLeafState | undefined;
     let locatedBlock: PublicationLocatedBlock | undefined;
-    if (!this.#available || this.#preview === undefined) {
+    if ((!this.#available && !this.#disabled) || this.#preview === undefined) {
       state = undefined;
       locatedBlock = undefined;
     } else if (
@@ -235,11 +244,12 @@ export class ParagraphLeafController {
 
     if (
       this.#snapshot.state === state &&
+      this.#snapshot.disabled === this.#disabled &&
       sameBlock(this.#snapshot.locatedBlock, locatedBlock)
     ) {
       return;
     }
-    this.#snapshot = frozenSnapshot(locatedBlock, state);
+    this.#snapshot = frozenSnapshot(locatedBlock, state, this.#disabled);
     for (const listener of this.#listeners) {
       listener();
     }

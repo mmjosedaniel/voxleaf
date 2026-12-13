@@ -412,7 +412,7 @@ fn effective_available_ram_mib(requirements: &OptionalRequirements) -> u64 {
         .max(CHATTERBOX_MEASURED_PEAK_RAM_MIB + reserve)
 }
 
-fn host_is_admitted(manifest: &OptionalPackageManifest) -> bool {
+fn host_is_admitted(manifest: &OptionalPackageManifest) -> Result<bool, OptionalProfileError> {
     let requirements = &manifest.requirements;
     crate::host_profile_detection::optional_cuda_bf16_profile_admitted(
         requirements.minimum_logical_processors,
@@ -421,6 +421,7 @@ fn host_is_admitted(manifest: &OptionalPackageManifest) -> bool {
         requirements.minimum_total_dedicated_vram_mi_b,
         requirements.minimum_available_dedicated_vram_mi_b,
     )
+    .map_err(|_| OptionalProfileError::Busy)
 }
 
 #[derive(Default)]
@@ -992,11 +993,37 @@ fn verified_runtime_receipt() -> &'static Mutex<Option<VerifiedRuntimeReceipt>> 
 fn with_installed_runtime_lock<T>(
     operation: impl FnOnce() -> Result<T, OptionalProfileError>,
 ) -> Result<T, OptionalProfileError> {
-    let _guard = INSTALLED_RUNTIME_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .map_err(|_| OptionalProfileError::Unavailable)?;
+    let _guard = lock_installed_runtime(None)?;
     operation()
+}
+
+fn lock_installed_runtime(
+    cancellation: Option<&AtomicBool>,
+) -> Result<std::sync::MutexGuard<'static, ()>, OptionalProfileError> {
+    let lock = INSTALLED_RUNTIME_LOCK.get_or_init(|| Mutex::new(()));
+    if cancellation.is_none() {
+        return lock.lock().map_err(|_| OptionalProfileError::Unavailable);
+    }
+
+    // An owned start must be able to release supervisor admission while
+    // installation or another discovery still owns the package.
+    loop {
+        check_acquisition_cancellation(cancellation)?;
+        match lock.try_lock() {
+            Ok(guard) => {
+                check_acquisition_cancellation(cancellation)?;
+                return Ok(guard);
+            }
+            Err(std::sync::TryLockError::WouldBlock) => {
+                #[cfg(test)]
+                tests::notify_lock_wait();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            Err(std::sync::TryLockError::Poisoned(_)) => {
+                return Err(OptionalProfileError::Unavailable);
+            }
+        }
+    }
 }
 
 fn invalidate_verified_runtime_receipt() {
@@ -1039,8 +1066,10 @@ fn collect_runtime_tree_stamp(
     directory: &Path,
     canonical_root: &Path,
     records: &mut Vec<(String, u64, u64, u32)>,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     for entry in fs::read_dir(directory).map_err(|_| OptionalProfileError::VerificationFailed)? {
+        check_acquisition_cancellation(cancellation)?;
         let entry = entry.map_err(|_| OptionalProfileError::VerificationFailed)?;
         let path = entry.path();
         let metadata =
@@ -1055,7 +1084,7 @@ fn collect_runtime_tree_stamp(
             return Err(OptionalProfileError::VerificationFailed);
         }
         if metadata.is_dir() {
-            collect_runtime_tree_stamp(root, &path, canonical_root, records)?;
+            collect_runtime_tree_stamp(root, &path, canonical_root, records, cancellation)?;
         } else if metadata.is_file() {
             let relative = path
                 .strip_prefix(root)
@@ -1080,12 +1109,18 @@ fn collect_runtime_tree_stamp(
     Ok(())
 }
 
-fn runtime_tree_stamp(root: &Path, canonical_root: &Path) -> Result<String, OptionalProfileError> {
+fn runtime_tree_stamp(
+    root: &Path,
+    canonical_root: &Path,
+    cancellation: Option<&AtomicBool>,
+) -> Result<String, OptionalProfileError> {
     let mut records = Vec::new();
-    collect_runtime_tree_stamp(root, root, canonical_root, &mut records)?;
+    collect_runtime_tree_stamp(root, root, canonical_root, &mut records, cancellation)?;
+    check_acquisition_cancellation(cancellation)?;
     records.sort_by(|left, right| left.0.cmp(&right.0));
     let mut hasher = Sha256::new();
     for (relative, size, seconds, nanos) in records {
+        check_acquisition_cancellation(cancellation)?;
         update_receipt_hash(&mut hasher, relative.as_bytes());
         update_receipt_hash(&mut hasher, &size.to_le_bytes());
         update_receipt_hash(&mut hasher, &seconds.to_le_bytes());
@@ -1146,6 +1181,7 @@ fn installed_contract(manifest: &OptionalPackageManifest) -> (TtsChildProtocol, 
     }
 }
 
+#[cfg(test)]
 fn verify_runtime(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
@@ -1295,12 +1331,13 @@ fn verify_runtime_cancellable(
 fn verify_runtime_cached(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledChatterboxRuntime, OptionalProfileError> {
     let canonical_root = root
         .canonicalize()
         .map_err(|_| OptionalProfileError::VerificationFailed)?;
     let authority_key = runtime_authority_key(manifest_authority)?;
-    let before = runtime_tree_stamp(root, &canonical_root)?;
+    let before = runtime_tree_stamp(root, &canonical_root, cancellation)?;
 
     if let Ok(receipt) = verified_runtime_receipt().lock()
         && let Some(receipt) = receipt.as_ref()
@@ -1308,15 +1345,18 @@ fn verify_runtime_cached(
         && receipt.authority_key == authority_key
         && receipt.tree_stamp == before
     {
+        check_acquisition_cancellation(cancellation)?;
         return Ok(receipt.runtime.clone());
     }
 
-    let runtime = verify_runtime(root, manifest_authority)?;
-    let after = runtime_tree_stamp(root, &canonical_root)?;
+    let runtime = verify_runtime_cancellable(root, manifest_authority, cancellation)?;
+    check_acquisition_cancellation(cancellation)?;
+    let after = runtime_tree_stamp(root, &canonical_root, cancellation)?;
     if before != after {
         return Err(OptionalProfileError::VerificationFailed);
     }
     if let Ok(mut receipt) = verified_runtime_receipt().lock() {
+        check_acquisition_cancellation(cancellation)?;
         *receipt = Some(VerifiedRuntimeReceipt {
             canonical_root,
             authority_key,
@@ -1330,13 +1370,14 @@ fn verify_runtime_cached(
 fn runtime_manifest_for_bytecode_cleanup(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledRuntimeManifest, OptionalProfileError> {
     let manifest_name = runtime_manifest_name(manifest_authority);
     let runtime_authority = manifest_authority
         .runtime_artifact
         .as_ref()
         .ok_or(OptionalProfileError::VerificationFailed)?;
-    let bytes = read_runtime_manifest(&root.join(&manifest_name), None)?;
+    let bytes = read_runtime_manifest(&root.join(&manifest_name), cancellation)?;
     let hash = encode_sha256(Sha256::digest(&bytes));
     if hash != runtime_authority.runtime_manifest_sha256
         && !manifest_authority
@@ -1359,8 +1400,10 @@ fn clean_unmanifested_python_bytecode_in(
     inside_python_cache: bool,
     expected: &HashSet<String>,
     invalidated: &mut bool,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     for entry in fs::read_dir(directory).map_err(|_| OptionalProfileError::CleanupFailed)? {
+        check_acquisition_cancellation(cancellation)?;
         let entry = entry.map_err(|_| OptionalProfileError::CleanupFailed)?;
         let path = entry.path();
         let metadata =
@@ -1384,6 +1427,7 @@ fn clean_unmanifested_python_bytecode_in(
                 is_python_cache,
                 expected,
                 invalidated,
+                cancellation,
             )?;
         } else if metadata.is_file() {
             let relative = path
@@ -1411,12 +1455,13 @@ fn clean_unmanifested_python_bytecode_in(
 fn remove_unmanifested_python_bytecode(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     let runtime = root.join("runtime");
     if !runtime.exists() {
         return Ok(());
     }
-    let manifest = runtime_manifest_for_bytecode_cleanup(root, manifest_authority)?;
+    let manifest = runtime_manifest_for_bytecode_cleanup(root, manifest_authority, cancellation)?;
     let expected = manifest
         .files
         .iter()
@@ -1442,10 +1487,14 @@ fn remove_unmanifested_python_bytecode(
         false,
         &expected,
         &mut invalidated,
+        cancellation,
     )
 }
 
-fn remove_transient_numba_cache_files(root: &Path) -> Result<(), OptionalProfileError> {
+fn remove_transient_numba_cache_files(
+    root: &Path,
+    cancellation: Option<&AtomicBool>,
+) -> Result<(), OptionalProfileError> {
     let cache = root.join("runtime/Lib/site-packages/librosa/core/__pycache__");
     if !cache.exists() {
         return Ok(());
@@ -1466,6 +1515,7 @@ fn remove_transient_numba_cache_files(root: &Path) -> Result<(), OptionalProfile
     }
     let mut invalidated = false;
     for entry in fs::read_dir(&cache).map_err(|_| OptionalProfileError::CleanupFailed)? {
+        check_acquisition_cancellation(cancellation)?;
         let entry = entry.map_err(|_| OptionalProfileError::CleanupFailed)?;
         let path = entry.path();
         let metadata =
@@ -1496,12 +1546,13 @@ fn remove_transient_numba_cache_files(root: &Path) -> Result<(), OptionalProfile
 fn prepare_installed_runtime(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     let package = package_root(root);
     if package.exists() {
         canonical_contained_directory(root, &package)?;
-        remove_transient_numba_cache_files(&package)?;
-        remove_unmanifested_python_bytecode(&package, manifest_authority)?;
+        remove_transient_numba_cache_files(&package, cancellation)?;
+        remove_unmanifested_python_bytecode(&package, manifest_authority, cancellation)?;
     }
     Ok(())
 }
@@ -1509,11 +1560,11 @@ fn prepare_installed_runtime(
 fn prepare_and_verify_installed_runtime(
     root: &Path,
     manifest_authority: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledChatterboxRuntime, OptionalProfileError> {
-    with_installed_runtime_lock(|| {
-        prepare_installed_runtime(root, manifest_authority)?;
-        verify_runtime_cached(&package_root(root), manifest_authority)
-    })
+    let _guard = lock_installed_runtime(cancellation)?;
+    prepare_installed_runtime(root, manifest_authority, cancellation)?;
+    verify_runtime_cached(&package_root(root), manifest_authority, cancellation)
 }
 
 fn extract_archive(
@@ -1539,12 +1590,13 @@ fn manifest_for_discovery() -> Result<OptionalPackageManifest, OptionalProfileEr
 fn verify_discovered_runtime(
     root: &Path,
     manifest: &OptionalPackageManifest,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledChatterboxRuntime, OptionalProfileError> {
     #[cfg(feature = "local-chatterbox-v8-candidate")]
     if manifest.identity.package_version == "8" {
-        return exact_local_successor::verify_candidate(root, manifest);
+        return exact_local_successor::verify_candidate(root, manifest, cancellation);
     }
-    prepare_and_verify_installed_runtime(root, manifest)
+    prepare_and_verify_installed_runtime(root, manifest, cancellation)
 }
 
 fn extract_versioned_archive(
@@ -2103,7 +2155,7 @@ impl OptionalChatterboxManager {
             // Hold the operation admission lock throughout this explicit retry.
             // No replacement can take ownership of the recorded paths.
             operation.installed_verified = false;
-            if verify_runtime_cached(&package_root(root), manifest).is_err() {
+            if verify_runtime_cached(&package_root(root), manifest, None).is_err() {
                 operation.failure = Some("installed-package-invalid");
                 return Ok(());
             }
@@ -2118,7 +2170,7 @@ impl OptionalChatterboxManager {
                 remove_promotion_backup(root)?;
                 clean_staging(root)?;
                 operation.installed_verified = false;
-                verify_runtime_cached(&package_root(root), manifest)?;
+                verify_runtime_cached(&package_root(root), manifest, None)?;
                 operation.installed_verified = true;
                 Ok(())
             })();
@@ -2237,7 +2289,9 @@ impl OptionalChatterboxManager {
             .runtime_artifact
             .as_ref()
             .ok_or(OptionalProfileError::Invalid)?;
-        match with_installed_runtime_lock(|| verify_runtime_cached(&package_root(root), manifest)) {
+        match with_installed_runtime_lock(|| {
+            verify_runtime_cached(&package_root(root), manifest, None)
+        }) {
             Ok(_) => Ok(snapshot_from(
                 manifest,
                 OptionalProfileState::Installed,
@@ -2708,18 +2762,20 @@ impl OptionalChatterboxManager {
     }
 }
 
-pub(crate) fn discover_installed_chatterbox_runtime()
--> Result<Option<InstalledChatterboxRuntime>, OptionalProfileError> {
+pub(crate) fn discover_installed_chatterbox_runtime(
+    cancellation: Option<&AtomicBool>,
+) -> Result<Option<InstalledChatterboxRuntime>, OptionalProfileError> {
     #[cfg(test)]
     if let Some((root, manifest)) = tests::maf_discovery_inputs() {
-        return prepare_and_verify_installed_runtime(&root, &manifest).map(Some);
+        return prepare_and_verify_installed_runtime(&root, &manifest, cancellation).map(Some);
     }
+    check_acquisition_cancellation(cancellation)?;
     let manifest = manifest_for_discovery()?;
     if !cfg!(feature = "local-chatterbox-v8-candidate") && manifest.availability != "downloadable" {
         return Ok(None);
     }
     let root = OptionalChatterboxManager::profile_root_for()?;
-    match verify_discovered_runtime(root, &manifest) {
+    match verify_discovered_runtime(root, &manifest, cancellation) {
         Ok(runtime) => Ok(Some(runtime)),
         Err(OptionalProfileError::VerificationFailed) => Ok(None),
         Err(error) => Err(error),
@@ -2784,12 +2840,12 @@ fn download_at_if_host_admitted(
     manager: &OptionalChatterboxManager,
     root: &Path,
     confirmation_id: &str,
-    admitted: impl FnOnce() -> bool,
+    admitted: impl FnOnce() -> Result<bool, OptionalProfileError>,
 ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
     // Bind before the potentially slow host probe. Cancellation/reselection
     // replaces this identity; it can never grant consent to the old command.
     let attempt = manager.download_attempt_for(confirmation_id)?;
-    if !admitted() {
+    if !admitted()? {
         return Err(OptionalProfileError::IncompatibleHost);
     }
     manager.download_for_attempt(root, attempt)
@@ -2841,7 +2897,7 @@ pub async fn select_optional_chatterbox(
     tauri::async_runtime::spawn_blocking(move || {
         let manifest = manifest_for_discovery()?;
         let root = OptionalChatterboxManager::profile_root_for()?;
-        select_profile_at(&manager, root, &manifest, host_is_admitted(&manifest))
+        select_profile_at(&manager, root, &manifest, host_is_admitted(&manifest)?)
     })
     .await
     .map_err(|_| OptionalProfileError::Unavailable.code())?
@@ -2922,6 +2978,9 @@ pub async fn remove_optional_chatterbox(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::InstalledTestTree;
 
 #[cfg(any(
     feature = "local-chatterbox-v8-candidate",

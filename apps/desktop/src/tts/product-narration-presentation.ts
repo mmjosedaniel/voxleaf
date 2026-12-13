@@ -34,6 +34,8 @@ export function productNarrationAvailabilityMessage(
         return "Verifying the installed Chatterbox package.";
       }
       return "Checking the selected local narration profile.";
+    case "busy":
+      return "Another compatibility check is in progress. Check again in Settings when it finishes.";
     case "unavailable":
       return "The selected local narration profile is not configured on this device.";
   }

@@ -1,5 +1,118 @@
 use super::*;
+use crate::tts_optional_chatterbox::InstalledTestTree;
 use crate::tts_service_protocol::encode_control;
+
+#[test]
+fn n01_cancel_cold_chatterbox_hash_stops_before_the_next_file_and_retries() {
+    let tree = InstalledTestTree::new();
+    let supervisor = TtsServiceSupervisor::new(NORMAL_SCENARIO);
+    let a = "start:00000000-0000-4000-8000-000000000041";
+    let b = "start:00000000-0000-4000-8000-000000000042";
+    let (hashing, entered) = mpsc::sync_channel(1);
+    let (resume, waiting) = mpsc::sync_channel(1);
+    let (more, further_hash) = mpsc::sync_channel(1);
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            let _fixture = CommandFixture::new(Duration::ZERO, "none");
+            let _discovery = tree.enter();
+            InstalledTestTree::on_hash(move || {
+                InstalledTestTree::on_hash(move || more.send(()).unwrap());
+                hashing.send(()).unwrap();
+                waiting.recv_timeout(Duration::from_secs(12)).unwrap();
+            });
+            let result =
+                supervisor.start_selected(Some(CHATTERBOX_PROFILE_ID), Some("es"), Some(a.into()));
+            assert!(R7_SPAWNED.take().is_none());
+            result
+        });
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        let start = Instant::now();
+        assert_eq!(
+            supervisor.shutdown_owned(None, Some(a)),
+            Err(TtsNativeFailure::Busy)
+        );
+        assert_eq!(
+            supervisor.lifecycle_observation().unwrap()["state"],
+            "stopping"
+        );
+        assert!(supervisor.active_session().is_err());
+        let stop = start.elapsed();
+        resume.send(()).unwrap();
+        assert_eq!(worker.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        assert_eq!(
+            supervisor.shutdown_owned(None, Some(a)).unwrap()[1]["state"],
+            "stopped"
+        );
+        let continued = further_hash.try_recv().is_ok();
+        eprintln!(
+            "N01 cold Stop {stop:?}, receipt {:?}, further hash {continued}",
+            start.elapsed()
+        );
+        assert!(
+            !continued,
+            "cancelled verification should not hash another file"
+        );
+    });
+    let _fixture = CommandFixture::new(Duration::ZERO, "none");
+    let _discovery = tree.enter();
+    let (rehash, checked) = mpsc::sync_channel(1);
+    InstalledTestTree::on_hash(move || rehash.send(()).unwrap());
+    let retry = Instant::now();
+    supervisor
+        .start_selected(Some(CHATTERBOX_PROFILE_ID), Some("es"), Some(b.into()))
+        .unwrap();
+    eprintln!("N01 retry start {:?}", retry.elapsed());
+    assert_eq!(R7_SPAWNED.take().as_deref(), Some("es"));
+    supervisor.shutdown_owned(None, Some(a)).unwrap();
+    assert!(supervisor.active_session().is_ok());
+    supervisor.shutdown_owned(None, Some(b)).unwrap();
+    let rehashed = checked.try_recv().is_ok();
+    eprintln!("N01 retry rehashed {rehashed}");
+    assert!(
+        rehashed,
+        "cancelled verification should not cache a receipt"
+    );
+}
+
+#[test]
+fn n01_cancel_waiting_for_chatterbox_installation_releases_admission() {
+    let tree = InstalledTestTree::new();
+    let supervisor = TtsServiceSupervisor::new(NORMAL_SCENARIO);
+    let a = "start:00000000-0000-4000-8000-000000000043";
+    let lock = InstalledTestTree::hold_lock();
+    let (waiting, entered) = mpsc::channel();
+    let (done, finished) = mpsc::sync_channel(1);
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            let _fixture = CommandFixture::new(Duration::ZERO, "none");
+            let _discovery = tree.enter();
+            InstalledTestTree::on_lock_wait(waiting);
+            let result =
+                supervisor.start_selected(Some(CHATTERBOX_PROFILE_ID), Some("es"), Some(a.into()));
+            done.send(()).unwrap();
+            assert!(R7_SPAWNED.take().is_none());
+            result
+        });
+        let waiting = entered.recv_timeout(Duration::from_secs(5));
+        let start = Instant::now();
+        let stop = supervisor.shutdown_owned(None, Some(a));
+        let released = finished.recv_timeout(Duration::from_secs(5)).is_ok();
+        let free = supervisor.acquire_admission().is_ok();
+        eprintln!(
+            "N01 lock held for {:?} after Stop, released {released}, admission free {free}",
+            start.elapsed()
+        );
+        drop(lock);
+        waiting.unwrap();
+        assert_eq!(stop, Err(TtsNativeFailure::Busy));
+        assert_eq!(worker.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        assert_eq!(
+            supervisor.shutdown_owned(None, Some(a)).unwrap()[1]["state"],
+            "stopped"
+        );
+        assert!(released && free);
+    });
+}
 
 #[test]
 fn nov23_shutdown_before_start_registration_retires_only_that_owner() {

@@ -52,7 +52,7 @@ function createVisibilitySource(initial: DocumentVisibilityState = "visible") {
 }
 
 describe("hardware compatibility check binding", () => {
-  it("NCC-02 reconciles only the latest settled check and ignores disconnected owners", async () => {
+  it("NCC-02 N02 reconciles only the latest settled check and ignores busy probes and disconnected owners", async () => {
     const source = createVisibilitySource("hidden");
     const target = createTarget();
     const resolvers: Array<(value: HardwareCompatibilitySnapshotV1) => void> =
@@ -78,8 +78,15 @@ describe("hardware compatibility check binding", () => {
     source.dispatch();
     source.setVisibility("visible");
     source.dispatch();
+    resolvers[2]!({ status: "busy" } as HardwareCompatibilitySnapshotV1);
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledOnce();
+    source.setVisibility("hidden");
+    source.dispatch();
+    source.setVisibility("visible");
+    source.dispatch();
     disconnect();
-    resolvers[2]!({} as HardwareCompatibilitySnapshotV1);
+    resolvers[3]!({} as HardwareCompatibilitySnapshotV1);
     await Promise.resolve();
     expect(refresh).toHaveBeenCalledOnce();
   });

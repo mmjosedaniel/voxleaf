@@ -33,6 +33,7 @@ import {
   type ReaderRepositoryWriteResult,
 } from "./persistence/reader-position-repository";
 import { bindNarrationPositionPersistence } from "./persistence/narration-position-save-bridge";
+import { isProtectedPreferenceStatus } from "./persistence/preference-envelope";
 import {
   createWebStorageNarrationStartPreferenceRepository,
   DEFAULT_NARRATION_START_PREFERENCE_V1,
@@ -239,7 +240,7 @@ export function App({
   const readyRestorationResult = readyRestoration?.result;
   const narrationCloseBarrier = useRef(Promise.resolve(true));
   const pendingChatterboxRemoval = useRef<Promise<void> | undefined>(undefined);
-  const profileSelectionOperation = useRef(0);
+  const narrationSelectionOperation = useRef(0);
   const pendingNarrationReset = useRef<Promise<boolean> | undefined>(undefined);
   const [narrationResetPending, setNarrationResetPending] = useState(false);
   const [narrationHandoff, setNarrationHandoff] = useState<
@@ -272,7 +273,7 @@ export function App({
   useStrictModeSafeResourceCleanup(narrationCoordinator);
   useLayoutEffect(() => {
     // Even absent-to-created ownership invalidates selection for the same book.
-    profileSelectionOperation.current += 1;
+    narrationSelectionOperation.current += 1;
   }, [narrationCoordinator]);
 
   const containNarrationForReplacement = useCallback((): void => {
@@ -584,7 +585,7 @@ export function App({
     const currentCleanup = { superseded: false };
     applicationCleanupToken.current = currentCleanup;
     return () => {
-      profileSelectionOperation.current += 1;
+      narrationSelectionOperation.current += 1;
       queueMicrotask(() => {
         if (currentCleanup.superseded) {
           return;
@@ -618,7 +619,7 @@ export function App({
     }
 
     setSettingsOpen(false);
-    profileSelectionOperation.current += 1;
+    narrationSelectionOperation.current += 1;
     closeActivePositionSaveCoordinator();
     readerPositionRestoreCoordinator.cancel();
     containNarrationForReplacement();
@@ -651,10 +652,22 @@ export function App({
       reportPreferenceWrite,
     ],
   );
+  const recordFallbackStartProtection = useCallback((status: string) => {
+    if (isProtectedPreferenceStatus(status)) {
+      setFallbackNarrationStart((current) => ({
+        ...current,
+        status,
+        canPersist: false,
+      }));
+    }
+  }, []);
   const handleFallbackNarrationStartChange = useCallback(
     async (selection: AdaptiveBufferStartMode): Promise<boolean> => {
       const result = await narrationStartPreferenceRepository.write(selection);
-      if (result.status !== "saved") return false;
+      if (result.status !== "saved") {
+        recordFallbackStartProtection(result.status);
+        return false;
+      }
       setFallbackNarrationStart({
         selection,
         status: "ready",
@@ -662,7 +675,7 @@ export function App({
       });
       return true;
     },
-    [narrationStartPreferenceRepository],
+    [narrationStartPreferenceRepository, recordFallbackStartProtection],
   );
   const closeSettings = useCallback((): void => {
     setSettingsOpen(false);
@@ -738,7 +751,7 @@ export function App({
     ],
   );
   const handleRenderingFailure = useCallback((): void => {
-    profileSelectionOperation.current += 1;
+    narrationSelectionOperation.current += 1;
     readerPositionRestoreCoordinator.cancel();
     closeActivePositionSaveCoordinator();
     containNarrationForReplacement();
@@ -751,7 +764,7 @@ export function App({
   ]);
   const handleHardwareProfileSelection = useCallback(
     (profileId: string): Promise<boolean> => {
-      const operation = ++profileSelectionOperation.current;
+      const operation = ++narrationSelectionOperation.current;
       const publication = readyPublication;
       return narrationSettingsActions.selectProfile(
         profileId,
@@ -759,7 +772,7 @@ export function App({
         narrationCoordinator,
         optionalChatterbox,
         () =>
-          profileSelectionOperation.current === operation &&
+          narrationSelectionOperation.current === operation &&
           readerLifecycle.state.status === "ready" &&
           readerLifecycle.state.publication === publication,
       );
@@ -805,24 +818,41 @@ export function App({
     [handleHardwareProfileSelection],
   );
   const handleNarrationLanguageSelection = useCallback(
-    (language: NarrationLanguageV1): Promise<boolean> =>
-      narrationSettingsActions.selectLanguage(
+    (language: NarrationLanguageV1): Promise<boolean> => {
+      const operation = ++narrationSelectionOperation.current;
+      return narrationSettingsActions.selectLanguage(
         language,
         hardwareCompatibilityCoordinator,
         narrationCoordinator,
-      ),
-    [hardwareCompatibilityCoordinator, narrationCoordinator],
+        () =>
+          narrationSelectionOperation.current === operation &&
+          readerLifecycle.state === viewState,
+      );
+    },
+    [
+      hardwareCompatibilityCoordinator,
+      narrationCoordinator,
+      readerLifecycle,
+      viewState,
+    ],
   );
   const handleNarrationSettingsReset = useCallback((): Promise<boolean> => {
     if (pendingNarrationReset.current !== undefined)
       return pendingNarrationReset.current;
+    narrationSelectionOperation.current += 1;
     setNarrationResetPending(true);
     const reset = Promise.resolve()
       .then(() =>
         narrationSettingsActions.reset({
           hardware: hardwareCompatibilityCoordinator,
           coordinator: narrationCoordinator,
-          startPreference: narrationStartPreferenceRepository,
+          startPreference: {
+            reset: async () => {
+              const result = await narrationStartPreferenceRepository.reset();
+              recordFallbackStartProtection(result.status);
+              return result;
+            },
+          },
           playbackPreference: narrationPlaybackPreferenceRepository,
           onStartPreferenceReset: () => {
             setFallbackNarrationStart({
@@ -846,6 +876,7 @@ export function App({
     narrationCoordinator,
     narrationStartPreferenceRepository,
     narrationPlaybackPreferenceRepository,
+    recordFallbackStartProtection,
   ]);
 
   const isRestoringReader =
