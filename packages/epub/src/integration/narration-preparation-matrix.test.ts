@@ -334,14 +334,13 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       }
     },
   );
-  it.concurrent.for([
+  it.each([
     [1364, false],
     [1365, false],
     [1365, true],
   ] as const)(
     "VF-0051 drains dense list leaves without retaining structural events: %s quoted-later-window=%s",
-    { timeout: 60_000 },
-    async ([count, laterWindow], { expect }) => {
+    async (count, laterWindow) => {
       const list = `<ul>${Array.from({ length: count }, (_, index) => `<li><p id="leaf-${index}">A</p></li>`).join("")}</ul>`;
       const bytes = await buildMinimalEpubFixture({
         chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body>${laterWindow ? `<p>${"\u200b".repeat(4096)}</p><blockquote lang="en">${list}</blockquote>` : list}<p id="after-list">End.</p></body></html>`,
@@ -419,6 +418,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         await opened.publication.close();
       }
     },
+    60_000,
   );
 
   it.each([

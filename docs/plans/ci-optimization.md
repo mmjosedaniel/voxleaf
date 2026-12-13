@@ -1,14 +1,15 @@
 # ExecPlan — Faster VoxLeaf CI with essential regression coverage
 
-**Status — Local work accepted through milestone 7. Eighteen of nineteen
-items complete. Matched hosted measurements remain open.**
+**Status — All five hosted jobs passed on `abef7a6` in 12m53s. The
+VF-0051 timing correction is accepted locally. Nineteen of twenty
+items are complete. Hosted follow-up remains open.**
 Implementation and focused local checks were authorized on
 `codex/ci-optimization`, initially clean at `066450c9a3dd7de8dc487640e973f4e07c67eef4`.
 On 2026-12-13 the maintainer authorized commit, push and hosted checks
 on this branch. Pull requests, merge and distribution remain separate.
-The extensions to milestones 4–7 cover local work only. Preserve the
-intermediate commit and runs. No further Git or hosted operations were
-authorized for the extension.
+The extensions to milestones 4–7 initially covered local work. The
+maintainer then authorized one commit, a push to the same branch and
+one manual run of each workflow. Preserve the intermediate results.
 Follow [planning](../../.agents/PLANS.md), [review](../development/agentic-change-review.md)
 and [Git permissions](../development/git-workflow.md) when resuming.
 
@@ -101,10 +102,11 @@ block acceptance. A skipped suite has an explicit reason.
   rules and how to request a full run.
 - [x] Verify the milestone 3 candidate with full Windows, Ubuntu,
   Chromium and release checks. Compare cases and outcomes.
-- [ ] Compare like-for-like hosted runs by change type and runner on the
-  final candidate once authorized. Report sample sizes, median
-  elapsed time, runner minutes, queue time and failures. Verify concurrent
-  test timing margins and memory use under hosted load.
+- [x] Compare both manual full runs by runner. Record sample sizes, median
+  elapsed time, runner minutes, queue time, failures and timing margins.
+- [ ] Measure the VF-0051 correction on the host and compare matching
+  runs for narrower change types when available. Check peak memory under
+  hosted load if telemetry is available.
 
 **Exit** — Demonstrate lower cost or latency for routine changes without
 lost regression coverage. If a route misses a required check, restore full
@@ -158,7 +160,7 @@ weaker checks. Report measured and estimated effects separately.
   setup. Require matching failure detection before retiring any case.
 - [x] Check the final patch locally and request regression, independent and
   integrated reviews. Compare critical paths and summed job time using
-  existing logs. Keep hosted verification in the open milestone 3 item.
+  existing logs. Track hosted verification under milestone 3.
 
 ## Execution record
 
@@ -533,7 +535,7 @@ For the browser exception, retain startup and the three case durations.
 Take the slower job for elapsed time and sum all jobs for resource use.
 Exclude queue time and billing multipliers. The model holds setup speed
 constant and omits small changes such as the new collection guard and
-privacy fixture saving. Hosted measurements are pending.
+privacy fixture saving. These projections predate the final hosted runs.
 
 | Inputs | Measured Windows before split | Split alone | Split with local optimizations |
 | --- | ---: | ---: | ---: |
@@ -565,11 +567,109 @@ The independent patch reviewer and integrated final reviewer returned
 **APPROVE** for the local scope. The coordinator checked the same 14 files
 before and after review (`4A41D749…704B`), then updated only this record.
 All 206 local documentation references, evidence and whitespace checks
-passed. The checkout remains on `04c79e2` with the later work unstaged.
+passed. At local acceptance the checkout was still on `04c79e2` with the
+later work unstaged.
 
-The remaining comparison needs hosted runs of the final candidate on the
-same SHA. Verify all five job results, simultaneous Windows capacity, queue
-delays, cache behavior, test deadlines and memory. Compare matching event
-and input classes. The successful milestone 3 run applies only to that
-intermediate commit. No additional commit, push, PR, merge, branch rule
-change or remote run was authorized or performed for milestones 6 and 7.
+### Hosted validation of milestones 4–7 on 2026-12-13
+
+After authorization, the coordinator verified all 14 staged files against
+the accepted patch, ran the evidence and whitespace checks and confirmed
+that the pushed branch pointed to `abef7a6f39b7cafe0813763529a1b27fd433dd8e`.
+[Foundation](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114117920)
+and [Release audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114121638)
+were manually dispatched on that commit. All five jobs selected full and
+passed on attempt one. No retry or cancellation occurred. Foundation ran
+from 13:15:02 to 13:27:55 UTC. The audit ran concurrently for 2m08s.
+
+| Job | Queue | Job time | Selected step times |
+| --- | ---: | ---: | --- |
+| [Windows frontend](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114117920/job/151080395025) | 5s | 12m47s | TypeScript and tooling 5m04s, browser install 13s, Chromium 6m28s |
+| [Windows native](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114117920/job/151080395304) | 4s | 12m41s | Rust and Python 5m47s, build 4m04s, drivers 61s, WebView2 25s |
+| [Ubuntu portable](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114117920/job/151080395208) | 4s | 5m36s | portable checks 5m10s |
+| [Ubuntu Rust](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114117920/job/151080395297) | 4s | 3m31s | lint 72s, tests 95s |
+| [Windows production graphs](https://github.com/mmjosedaniel/voxleaf/actions/runs/49114121638/job/151080409440) | 5s | 2m03s | graphs 59s, inventory 3s |
+
+| Reference | Foundation elapsed with queue | Longest job | Sum across both workflows |
+| --- | ---: | ---: | ---: |
+| Original push `a6fa816` | 25m25s | 25m22s | 37m32s |
+| Manual milestone 3 `04c79e2` | 23m09s | 23m04s | 31m28s |
+| Manual milestones 4–7 `abef7a6` | 12m53s | 12m47s | 36m38s |
+
+Each row has one full run per workflow, so its median is that observation.
+The two Windows jobs overlapped for 12m40s. The longest job met the
+12–15 minute guide. Elapsed time fell by 12m32s (49.3%) versus the push
+and by 10m16s (44.3%) versus the matching manual event. Summed job time
+fell by only 54s (2.4%) versus the push and **rose by 5m10s (16.4%)**
+versus milestone 3. The latter difference consists of 144s on Windows
+Foundation, 128s on Ubuntu portable, 22s on Ubuntu Rust and 16s on audit.
+Job time excludes queues, billing multipliers and rounding.
+
+The longest job exceeded the projection by 1m14s and the sum by 6m07s.
+The uv caches were restored. The two independent Windows setups cost
+time, and unchanged work varied considerably. For example, Ubuntu pytest
+took 69.20s versus 34.92s at milestone 3 and 69.34s on the original push.
+The samples cannot isolate the effect of the split on resource use.
+No grouped Dependabot PR or narrower selection was timed on this SHA.
+
+Both hosts passed 18 generated contracts, 212 shared, 1,146 EPUB and
+1,437 desktop Vitest cases, 34 evidence and 12 tooling tests. The latter
+include two additional selector and collection checks. Desktop Node,
+Python and both Rust modes matched the milestone 3 pass, skip and ignore
+counts on each host. Windows passed compiled NSIS, all 115 Chromium cases
+with one worker and WebView2 startup on the freshly built executable,
+including local image decoding and restart recovery. No case was removed.
+All five production graphs passed and the independent inventory was current.
+The same four optional Chatterbox gaps remain. Rust reported nine
+informational advisories, five reachable on Windows.
+
+### Timing margin and local follow-up
+
+| Hosted measurement on `abef7a6` | Windows | Ubuntu |
+| --- | ---: | ---: |
+| EPUB suite elapsed | 96.30s | 111.86s |
+| Matrix file elapsed, 162 cases | 95.23s | 110.63s |
+| Longest of three concurrent VF-0051 cases, 60s limit | 49.568s | 59.677s |
+| Longest of 15 R7-05 cases, 30s limit | 13.003s | 16.495s |
+
+The three Ubuntu VF-0051 cases took 59.109s, 59.372s and 59.677s.
+Their sum of 178.158s includes overlapping waits. The narrowest margin
+was 323ms. All passed, but small scheduling delays could exhaust it.
+After the pre-edit regression review the worker restored only VF-0051
+to the serial registration from `04c79e2` on both platforms. This avoids
+a platform exception and keeps the real scheduler, 60s deadline, all
+inputs, cancellation, ordered traversal, cold resume and cleanup. R7-05
+retains concurrency with more than 13s of margin on both hosts. The short
+route already ran just one VF-0051 case.
+
+On local Windows with Node 24.18.0, pnpm 11.15.1 and Vitest 5.0.5,
+`vitest run src/integration/narration-preparation-matrix.test.ts -t 'VF-0051 drains' --reporter=verbose --logHeapUsage`
+passed all three targeted cases in 89.06s including startup. Durations
+were 29.582s, 29.483s and 29.625s. Vitest reported 84, 85 and 87 MB of
+heap at the end of each case. Hosted logs did not report peak memory.
+No CPU or peak memory saving is established.
+
+Dynamic collection matched the preserved 1,146 full and 1,144 short
+names and multiplicities, including 15 R7-05 cases in each. The saved
+UTF-8 text represented two lone surrogates as replacement characters.
+The comparison restored the two original test names from the unchanged
+archive path and OCF fixtures. EPUB test types, scoped ESLint and Prettier
+passed. The same regression controller confirmed the serial block matches
+`04c79e2` and R7-05 is unchanged from `abef7a6`.
+
+**Estimate only.** Substituting the milestone 3 Windows serial sum
+(92.37s) for the longest concurrent case (49.57s) would add about 43s to
+the critical path if everything else stayed constant, or about 13m36s
+including the observed queue. This assumes the three concurrent cases
+started together. The 12m53s result belongs only to `abef7a6`. The
+follow-up has no hosted elapsed or runner-time measurement.
+
+### Acceptance of the local follow-up on 2026-12-13
+
+Independent patch and integrated final reviews both returned **APPROVE**
+for the local scope. The coordinator verified the reviewed matrix
+(`77964e2`) and plan (`2a164cb`) before and after review, then updated
+only this record. Evidence, whitespace and all 20 local plan references
+passed. After local acceptance the maintainer authorized one commit and
+push of the matrix correction and this plan, followed by one manual
+Foundation run. Compare the four Foundation jobs separately from the
+earlier totals that also include the release audit.
