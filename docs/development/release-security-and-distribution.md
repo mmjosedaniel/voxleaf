@@ -47,6 +47,10 @@ activate the package.
 
 ## Minimum distributable MVP
 
+Before distribution, require successful [full Foundation and Release audit
+runs](testing.md#request-a-full-run) on the exact candidate commit. Match
+both run SHAs to the source used for the package.
+
 1. [Build the Windows package](setup.md#build-the-windows-package). Include
    the [third-party notices](../../services/tts/release/core/THIRD-PARTY-NOTICES.md)
    and [Piper source fulfilment](../../services/tts/release/core/PIPER-SOURCE-FULFILLMENT.md)

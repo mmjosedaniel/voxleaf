@@ -786,7 +786,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.each(
+  it.concurrent.for(
     (
       [
         ["narration-v1", "und"],
@@ -802,7 +802,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     ),
   )(
     "R7-05 carries quotation context through public batches/windows: %s/%s/quote-%s",
-    async (profile, language, quotationKind) => {
+    { timeout: 30_000 },
+    async ([profile, language, quotationKind], { expect }) => {
       const sentence =
         "A simple synthetic sentence with several ordinary words continues through a quiet passage and reaches the same clearly described destination at the end. ";
       const pairs = [
@@ -861,7 +862,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         await opened.publication.close();
       }
     },
-    30_000,
   );
 
   it.each([

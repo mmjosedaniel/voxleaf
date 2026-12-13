@@ -133,7 +133,7 @@ Benchmark environments remain separate from both distributions.
 - The Tauri CLI and `tauri-build` build the native shell. Cargo, Clippy and
   rustfmt come from the [Rust toolchain](../../rust-toolchain.toml).
   [Native smoke tests](setup.md#native-smoke-prerequisites) use `tauri-driver`
-  and a matching signed EdgeDriver. The [Windows job](../../.github/workflows/foundation-checks.yml)
+  and a matching signed EdgeDriver. The [native Windows job](../../.github/workflows/foundation-checks.yml)
   pins driver tooling and verifies the downloaded driver.
 - The Python project declares Ruff, mypy, pytest and `types-jsonschema` for
   development. Its isolated build backend is `uv_build`. Check the

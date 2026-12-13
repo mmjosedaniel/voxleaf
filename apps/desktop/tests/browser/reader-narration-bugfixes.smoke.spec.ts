@@ -747,124 +747,128 @@ test("RCF-02/07/09 inactive incremental list placement gates Play", async ({
   await page.locator('[data-narration-action="stop"]').click();
 });
 
-test("VF-0136 persists trusted PageDown from a focused publication link after Stop", async ({
-  page,
-}) => {
-  await installSyntheticService(page, false, false, false, true);
-  await page.setViewportSize({ width: 900, height: 650 });
-  await page.goto("/");
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
-  });
-  const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><body><p>Synthetic opening <a href="#target">Jump to ending</a>.</p>${"<p>Synthetic inspection paragraph.</p>".repeat(60)}<h1 id="target">Ending destination</h1></body></html>`;
-  const file = {
-    name: "synthetic-link-inspection.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (await fixtures()).buildMinimalEpubFixture({ chapterDocument }),
-    ),
-  };
-  const open = () => page.getByLabel("Open a book").setInputFiles(file);
-  await open();
-  await page.locator('[data-narration-action="play"]').click();
-  await expect(page.locator(".product-narration")).toHaveAttribute(
-    "data-narration-phase",
-    "playing",
-  );
-  const stored = () =>
-    page.evaluate(() => {
-      const envelope = JSON.parse(
-        localStorage.getItem("voxleaf.reader.positions") ?? "{}",
-      );
-      return envelope.states?.[0]?.locator?.anchor.anchorIndex;
+test(
+  "VF-0136 persists trusted PageDown from a focused publication link after Stop",
+  { tag: "@ci-short-stop-reopen" },
+  async ({ page }) => {
+    await installSyntheticService(page, false, false, false, true);
+    await page.setViewportSize({ width: 900, height: 650 });
+    await page.goto("/");
+    await page.evaluate(() => {
+      Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
     });
-  await expect.poll(stored).toBe(0);
-  await page.locator('[data-narration-action="stop"]').click();
-  const viewport = page.getByRole("region", {
-    name: "Publication reading viewport",
-  });
-  const link = page.getByRole("button", { name: "Jump to ending" });
-  await link.evaluate((button) => button.focus({ preventScroll: true }));
-  expect(await stored()).toBe(0);
-  const beforeScroll = await viewport.evaluate(async (root) => {
-    // Wait past the restoration frame bound before measuring the keyboard
-    // action. Otherwise the Stop layout can still return to its settled line.
-    for (let frame = 0; frame < 14; frame += 1)
-      await new Promise(requestAnimationFrame);
-    return root.scrollTop;
-  });
-  await page.keyboard.press("PageDown");
-  await expect
-    .poll(() => viewport.evaluate((root) => root.scrollTop))
-    .toBeGreaterThan(beforeScroll + 100);
-  await expect(link).toBeFocused();
-  await expect.poll(stored).toBeGreaterThan(0);
-  const inspected = await stored();
-  await open();
-  await expect(page.getByRole("status")).toHaveText(
-    "Reading position restored.",
-  );
-  expect(await stored()).toBe(inspected);
-  await link.focus();
-  await page.keyboard.press("Space");
-  await expect(
-    page.getByRole("heading", { name: "Ending destination" }),
-  ).toBeFocused();
-});
+    const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><body><p>Synthetic opening <a href="#target">Jump to ending</a>.</p>${"<p>Synthetic inspection paragraph.</p>".repeat(60)}<h1 id="target">Ending destination</h1></body></html>`;
+    const file = {
+      name: "synthetic-link-inspection.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from(
+        await (await fixtures()).buildMinimalEpubFixture({ chapterDocument }),
+      ),
+    };
+    const open = () => page.getByLabel("Open a book").setInputFiles(file);
+    await open();
+    await page.locator('[data-narration-action="play"]').click();
+    await expect(page.locator(".product-narration")).toHaveAttribute(
+      "data-narration-phase",
+      "playing",
+    );
+    const stored = () =>
+      page.evaluate(() => {
+        const envelope = JSON.parse(
+          localStorage.getItem("voxleaf.reader.positions") ?? "{}",
+        );
+        return envelope.states?.[0]?.locator?.anchor.anchorIndex;
+      });
+    await expect.poll(stored).toBe(0);
+    await page.locator('[data-narration-action="stop"]').click();
+    const viewport = page.getByRole("region", {
+      name: "Publication reading viewport",
+    });
+    const link = page.getByRole("button", { name: "Jump to ending" });
+    await link.evaluate((button) => button.focus({ preventScroll: true }));
+    expect(await stored()).toBe(0);
+    const beforeScroll = await viewport.evaluate(async (root) => {
+      // Wait past the restoration frame bound before measuring the keyboard
+      // action. Otherwise the Stop layout can still return to its settled line.
+      for (let frame = 0; frame < 14; frame += 1)
+        await new Promise(requestAnimationFrame);
+      return root.scrollTop;
+    });
+    await page.keyboard.press("PageDown");
+    await expect
+      .poll(() => viewport.evaluate((root) => root.scrollTop))
+      .toBeGreaterThan(beforeScroll + 100);
+    await expect(link).toBeFocused();
+    await expect.poll(stored).toBeGreaterThan(0);
+    const inspected = await stored();
+    await open();
+    await expect(page.getByRole("status")).toHaveText(
+      "Reading position restored.",
+    );
+    expect(await stored()).toBe(inspected);
+    await link.focus();
+    await page.keyboard.press("Space");
+    await expect(
+      page.getByRole("heading", { name: "Ending destination" }),
+    ).toBeFocused();
+  },
+);
 
-test("RCF-17 paused manual inspection survives typography and Resume follows", async ({
-  page,
-}) => {
-  await installSyntheticService(page, false, false, false, true);
-  await page.setViewportSize({ width: 700, height: 500 });
-  await page.goto("/");
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
-  });
-  await page.getByLabel("Open a book").setInputFiles({
-    name: "rcf-inspection.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (
-        await fixtures()
-      ).buildMinimalEpubFixture({
-        chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Inspection</title></head><body>${Array.from({ length: 60 }, (_, index) => `<p>Synthetic inspection paragraph ${index}. Ordinary text for stable reading.</p>`).join("")}</body></html>`,
-      }),
-    ),
-  });
-  await page.locator('[data-narration-action="play"]').click();
-  await expect(page.locator(".product-narration")).toHaveAttribute(
-    "data-narration-phase",
-    "playing",
-  );
-  await page.locator('[data-narration-action="pause"]').click();
-  const viewport = page.locator(".reader-viewport");
-  await viewport.hover();
-  await page.mouse.wheel(0, 900);
-  await expect
-    .poll(() => viewport.evaluate((element) => element.scrollTop))
-    .toBeGreaterThan(500);
-  await page.waitForTimeout(150);
-  const visibleParagraph = () =>
-    page.evaluate(() => {
-      const top = document
-        .querySelector(".reader-viewport")!
-        .getBoundingClientRect().top;
-      return [...document.querySelectorAll(".semantic-document p")].find(
-        (element) => element.getBoundingClientRect().bottom > top + 10,
-      )?.textContent;
+test(
+  "RCF-17 paused manual inspection survives typography and Resume follows",
+  { tag: "@ci-short-pause-resume" },
+  async ({ page }) => {
+    await installSyntheticService(page, false, false, false, true);
+    await page.setViewportSize({ width: 700, height: 500 });
+    await page.goto("/");
+    await page.evaluate(() => {
+      Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
     });
-  const inspected = await visibleParagraph();
-  const settings = await openSettings(page);
-  await settings.getByLabel("Text size").selectOption("large");
-  await closeSettings(page, settings);
-  await expect.poll(visibleParagraph).toBe(inspected);
-  await page.locator('[data-narration-action="resume"]').click();
-  await expect
-    .poll(() => viewport.evaluate((element) => element.scrollTop))
-    .toBeLessThan(100);
-  await page.locator('[data-narration-action="stop"]').click();
-});
+    await page.getByLabel("Open a book").setInputFiles({
+      name: "rcf-inspection.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from(
+        await (
+          await fixtures()
+        ).buildMinimalEpubFixture({
+          chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Inspection</title></head><body>${Array.from({ length: 60 }, (_, index) => `<p>Synthetic inspection paragraph ${index}. Ordinary text for stable reading.</p>`).join("")}</body></html>`,
+        }),
+      ),
+    });
+    await page.locator('[data-narration-action="play"]').click();
+    await expect(page.locator(".product-narration")).toHaveAttribute(
+      "data-narration-phase",
+      "playing",
+    );
+    await page.locator('[data-narration-action="pause"]').click();
+    const viewport = page.locator(".reader-viewport");
+    await viewport.hover();
+    await page.mouse.wheel(0, 900);
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(500);
+    await page.waitForTimeout(150);
+    const visibleParagraph = () =>
+      page.evaluate(() => {
+        const top = document
+          .querySelector(".reader-viewport")!
+          .getBoundingClientRect().top;
+        return [...document.querySelectorAll(".semantic-document p")].find(
+          (element) => element.getBoundingClientRect().bottom > top + 10,
+        )?.textContent;
+      });
+    const inspected = await visibleParagraph();
+    const settings = await openSettings(page);
+    await settings.getByLabel("Text size").selectOption("large");
+    await closeSettings(page, settings);
+    await expect.poll(visibleParagraph).toBe(inspected);
+    await page.locator('[data-narration-action="resume"]').click();
+    await expect
+      .poll(() => viewport.evaluate((element) => element.scrollTop))
+      .toBeLessThan(100);
+    await page.locator('[data-narration-action="stop"]').click();
+  },
+);
 
 test("RCF-19 future idle worklet failure keeps direct audio and recovers the next rate", async ({
   page,

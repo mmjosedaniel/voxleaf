@@ -96,10 +96,11 @@ The root commands must call the same focused checks rather than define weaker du
 
 ### Continuous integration
 
-The [CI workflow](../../../.github/workflows/foundation-checks.yml) assigns
-`check` and the native production build to the required Windows job.
-Ubuntu runs `check:portable` and a separate native job. Desktop integration
-still requires Windows evidence.
+The [CI workflow](../../../.github/workflows/foundation-checks.yml) originally
+assigned `check` and the native production build to one Windows job.
+[ADR-0081](ADR-0081-independent-windows-ci-jobs.md) supersedes that assignment
+and describes the split between two Windows jobs. Ubuntu retains the portable
+and native jobs. Desktop integration still requires Windows evidence.
 
 - Pin actions to full commit SHAs and tools to exact releases. Keep changes
   to [runner images](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)

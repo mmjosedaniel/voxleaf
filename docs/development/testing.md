@@ -72,6 +72,82 @@ Git checkout with a committed HEAD. Use full history when comparing new
 revisions. See [source provenance](../architecture/decisions/ADR-0080-standalone-source-provenance.md)
 for earlier measurements.
 
+## CI selection
+
+[Foundation](../../.github/workflows/foundation-checks.yml) and
+[Release audit](../../.github/workflows/release-audit.yml) run for PRs into
+`main` and pushes to `main`. Open the **Select checks by impact** step in
+each of the five jobs to see why work ran or was skipped. Each job starts
+independently. A failed selector or selected command fails its job.
+
+On a complete run, the [two Windows jobs](../architecture/decisions/ADR-0081-independent-windows-ci-jobs.md)
+cover the local `pnpm.cmd check` commands together. **Windows native foundation**
+runs the evidence, Rust and Python checks, builds Tauri and exercises that
+executable in WebView2. **Windows frontend foundation** runs TypeScript,
+desktop Node, compiled NSIS and Chromium tests. Both start with separate
+checkouts. Check both results alongside **Ubuntu portable foundation**,
+**Ubuntu Rust foundation** and **Production dependency graphs**.
+
+The [selector](../../scripts/ci-impact.mjs) compares the PR merge base with
+its head, or the push's previous and new commits. It considers deletions and
+both names of a move. The most comprehensive matching row wins, including
+for bot PRs. Every route checks evidence and Markdown privacy on Ubuntu.
+
+| Selection | Changes | Additional checks |
+| --- | --- | --- |
+| Editorial | Root README, CONTRIBUTING, SECURITY or AGENTS Markdown, `docs/README.md`, Markdown directly in `docs/{development,plans,portfolio,product}` except the distribution policy, both architecture system diagrams and the portfolio assets `reader.jpg` and `voxleaf-cover.png` | None |
+| Short | Portfolio sample sources and tooling, isolated reader, EPUB and desktop speech unit tests, and the listed desktop test files in the selector | Ubuntu formatting, lint, TypeScript builds and types, generated contracts, EPUB, desktop and tooling tests, Vite build. Windows Chromium opens an EPUB 2 navigation target, restores saved progress after Stop and reopen (VF-0136), and checks Pause and Resume through a layout change (RCF-17). |
+| Reader | Reader, styles and known EPUB modules outside the native and narration paths below, the dense matrix itself or browser smoke specs | Same frontend checks with every EPUB and Chromium case |
+| Foundation | Production EPUB narration and desktop speech TypeScript, native Rust source, Python benchmark modules and production code on the WebView2 paths below | Windows and Ubuntu suites including Python, shared tests, both Rust configurations, compiled NSIS checks and WebView2 on the built executable. Chromium runs in full except for the isolated changes below. |
+| Full | Everything else, including shared contracts, release and dependency inputs, the distribution policy, the bundled Windows guide, CI policy, unknown paths or incomplete history | Foundation plus the production audits and inventory check. Inventory still runs after a graph failure. |
+
+The WebView2 paths cover desktop file ingress, publication, persistence,
+reader images, `ReaderPublication`, `SemanticDocument` and reflow restoration.
+They include EPUB resources, opening a publication, XHTML projection and
+ingestion policy. These paths exercise physical files, local Blob decoding
+under the packaged security policy and restoration after restart. Isolated
+unit tests in these areas take the short route. This also applies to
+`.test.ts` files under `packages/epub/src/narration` and `.test.ts` or
+`.test.tsx` files under `apps/desktop/src/tts`. A change to the dense
+integration matrix itself always selects at least the reader route.
+
+On a PR or push, **only Chromium** takes the short route when every
+changed path belongs to the following list.
+
+- Rust files under `apps/desktop/src-tauri/src/`
+- `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/src-tauri/Cargo.lock`
+- Python files under `services/tts/benchmarks/` and `services/tts/uv.lock`
+
+The Vite preview uses simulated IPC. These changes still exercise the
+actual Windows executable and the complete EPUB suite. Cargo and service
+lock changes keep the production audits and inventory check. The selector
+reports `shortChromium` separately from the short EPUB flag. Mixing these
+paths with any other input restores the full browser run. Manual and
+weekly runs always include every browser case.
+
+The three short journeys have Playwright tags beginning with `@ci-short-`.
+After building the workspace packages, list them without launching a browser.
+
+```powershell
+pnpm.cmd --filter @voxleaf/desktop exec playwright test --list --grep "@ci-short-"
+```
+
+Only the short EPUB run omits the two unquoted VF-0051 variants. It keeps
+the quoted 1,365-item case with the later window. Full Chromium includes
+VF-0048, RCF-16 and the real lazy-image delay. Keep the browser at one
+worker. The desktop Node tests use the locked Python environment even on
+frontend runs. The full commands above build shared and EPUB packages during
+type checking, then reuse those outputs for tests and builds within the same
+job. Standalone commands still prepare their own inputs as described above.
+
+### Request a full run
+
+Both workflows run in full on Sundays at 06:17 UTC. To verify a specific
+candidate, use **Actions → Run workflow** separately for **Foundation checks**
+and **Release dependency audit** on the candidate ref. Check that both
+completed successfully on the same intended commit SHA. A scoped green PR
+alone cannot establish [release readiness](release-security-and-distribution.md#minimum-distributable-mvp).
+
 ## Regression and preservation cases
 
 Reproduce defects with synthetic input. Check existing coverage and add

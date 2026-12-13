@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import test from "node:test";
+import test, { after, before, describe } from "node:test";
 
 import { checkEvidence } from "./check-evidence.mjs";
 
@@ -202,31 +202,42 @@ test("fails closed outside a Git repository", (t) => {
   assert.throws(repo.check, /Cannot read Git/);
 });
 
-for (const [name, personalPath] of [
-  ["Windows", String.raw`C:\Users\privacy-canary\project`],
-  ["escaped Windows", String.raw`C:\\Users\\privacy-canary\\project`],
-  ["Windows forward slashes", "c:/users/privacy-canary/project"],
-  ["Windows name with spaces", String.raw`D:\Users\Privacy Canary\project`],
-  ["macOS", "/Users/privacy-canary/project"],
-  ["Linux", "/home/privacy-canary/project"],
-  ["file URL", "file:///home/privacy-canary/project"],
-  ["emphasized Windows", String.raw`_C:\Users\privacy-canary\project_`],
-  ["emphasized Linux", "_/home/privacy-canary/project_"],
-  ["strongly emphasized macOS", "__/Users/privacy-canary/project__"],
-]) {
-  test(`rejects an untracked Markdown ${name} home path without echoing it`, (t) => {
-    const repo = repository(t);
-    const path = "docs/plans/evidence/run with spaces/report.MD";
-    repo.write(path, `# Result\n\nCommand ran from ${personalPath}.\n`);
-    assert.throws(repo.check, (error) => {
-      assert.match(error.message, /Personal home paths/);
-      assert.ok(error.message.includes(`${path}:3 (worktree)`));
-      assert.ok(!error.message.includes(personalPath));
-      assert.ok(!error.message.includes("privacy-canary"));
-      return true;
+describe("untracked Markdown privacy", { concurrency: false }, () => {
+  let repo;
+  let cleanup;
+  before(() => {
+    repo = repository({
+      after(fn) {
+        cleanup = fn;
+      },
     });
   });
-}
+  after(() => cleanup?.());
+  for (const [name, personalPath] of [
+    ["Windows", String.raw`C:\Users\privacy-canary\project`],
+    ["escaped Windows", String.raw`C:\\Users\\privacy-canary\\project`],
+    ["Windows forward slashes", "c:/users/privacy-canary/project"],
+    ["Windows name with spaces", String.raw`D:\Users\Privacy Canary\project`],
+    ["macOS", "/Users/privacy-canary/project"],
+    ["Linux", "/home/privacy-canary/project"],
+    ["file URL", "file:///home/privacy-canary/project"],
+    ["emphasized Windows", String.raw`_C:\Users\privacy-canary\project_`],
+    ["emphasized Linux", "_/home/privacy-canary/project_"],
+    ["strongly emphasized macOS", "__/Users/privacy-canary/project__"],
+  ]) {
+    test(`rejects an untracked Markdown ${name} home path without echoing it`, () => {
+      const path = "docs/plans/evidence/run with spaces/report.MD";
+      repo.write(path, `# Result\n\nCommand ran from ${personalPath}.\n`);
+      assert.throws(repo.check, (error) => {
+        assert.match(error.message, /Personal home paths/);
+        assert.ok(error.message.includes(`${path}:3 (worktree)`));
+        assert.ok(!error.message.includes(personalPath));
+        assert.ok(!error.message.includes("privacy-canary"));
+        return true;
+      });
+    });
+  }
+});
 
 test("accepts placeholders, web links and synthetic source fixtures", (t) => {
   const repo = repository(t);
