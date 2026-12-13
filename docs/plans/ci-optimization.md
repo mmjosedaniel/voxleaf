@@ -1,8 +1,7 @@
 # ExecPlan — Faster VoxLeaf CI with essential regression coverage
 
-**Status — All five hosted jobs passed on `abef7a6` in 12m53s. The
-VF-0051 timing correction is accepted locally. Nineteen of twenty
-items are complete. Hosted follow-up remains open.**
+**Status — Foundation passed on `c2a6477` in 15m57s with the VF-0051
+correction. Narrower routes and hosted peak memory remain unmeasured.**
 Implementation and focused local checks were authorized on
 `codex/ci-optimization`, initially clean at `066450c9a3dd7de8dc487640e973f4e07c67eef4`.
 On 2026-12-13 the maintainer authorized commit, push and hosted checks
@@ -102,11 +101,11 @@ block acceptance. A skipped suite has an explicit reason.
   rules and how to request a full run.
 - [x] Verify the milestone 3 candidate with full Windows, Ubuntu,
   Chromium and release checks. Compare cases and outcomes.
-- [x] Compare both manual full runs by runner. Record sample sizes, median
-  elapsed time, runner minutes, queue time, failures and timing margins.
-- [ ] Measure the VF-0051 correction on the host and compare matching
-  runs for narrower change types when available. Check peak memory under
-  hosted load if telemetry is available.
+- [x] Compare the manual full runs by runner, including the Foundation
+  follow-up for VF-0051. Record sample sizes, median elapsed time, runner
+  minutes, queue time, failures and timing margins.
+- [ ] Compare matching runs for narrower change types when available.
+  Check peak memory under hosted load if telemetry is available.
 
 **Exit** — Demonstrate lower cost or latency for routine changes without
 lost regression coverage. If a route misses a required check, restore full
@@ -661,7 +660,7 @@ passed. The same regression controller confirmed the serial block matches
 the critical path if everything else stayed constant, or about 13m36s
 including the observed queue. This assumes the three concurrent cases
 started together. The 12m53s result belongs only to `abef7a6`. The
-follow-up has no hosted elapsed or runner-time measurement.
+estimate predates the Foundation measurement below.
 
 ### Acceptance of the local follow-up on 2026-12-13
 
@@ -673,3 +672,33 @@ passed. After local acceptance the maintainer authorized one commit and
 push of the matrix correction and this plan, followed by one manual
 Foundation run. Compare the four Foundation jobs separately from the
 earlier totals that also include the release audit.
+
+### Hosted VF-0051 follow-up on 2026-12-13
+
+[Foundation](https://github.com/mmjosedaniel/voxleaf/actions/runs/49117424777)
+passed on `c2a6477c61b39d20a88111edd7443dada5ffded9` on the first manual
+attempt. All four jobs selected full. Elapsed time was **15m57s** from
+13:47:46 to 14:03:43 UTC. The longest job exceeded the 15-minute guide
+by 53s excluding its 4s queue. Release audit was outside this dispatch.
+
+| Foundation job | Queue | Job time | Change from `abef7a6` |
+| --- | ---: | ---: | ---: |
+| [Windows native](https://github.com/mmjosedaniel/voxleaf/actions/runs/49117424777/job/151090798989) | 4s | 15m53s | +3m12s |
+| [Windows frontend](https://github.com/mmjosedaniel/voxleaf/actions/runs/49117424777/job/151090798645) | 4s | 14m14s | +1m27s |
+| [Ubuntu portable](https://github.com/mmjosedaniel/voxleaf/actions/runs/49117424777/job/151090799075) | 3s | 4m32s | −1m04s |
+| [Ubuntu Rust](https://github.com/mmjosedaniel/voxleaf/actions/runs/49117424777/job/151090798950) | 4s | 3m50s | +19s |
+
+Foundation finished 9m28s earlier than the original push (37.2%) and
+3m04s later than `abef7a6`. The four jobs summed to 38m29s versus 34m35s
+on `abef7a6` (+11.3%). Each revision has a single observation. The
+13m36s estimate assumed other work would stay constant. Windows native
+finished last and does not run the EPUB tests. Its Rust and Python checks
+took 7m05s (+78s) and its build took 5m16s (+72s). WebView2 passed on the
+new executable. Chromium passed all 115 cases on Windows frontend.
+
+Both hosts passed all 1,146 EPUB cases. The longest serial VF-0051 case
+took 20.905s on Ubuntu and 34.262s on Windows, leaving 39.095s and
+25.738s respectively under the unchanged 60s limit. The three cases
+summed to 51.102s and 98.107s respectively. The concurrent R7-05 group
+retained all 15 cases, with maxima of 11.816s and 15.826s against 30s.
+The logs contained no peak memory measurement.
