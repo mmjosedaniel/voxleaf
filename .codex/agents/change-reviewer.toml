@@ -10,7 +10,7 @@ Tie findings to a location, trigger, evidence and consequence. Distinguish
 uncertainty from defects. Flag unnecessary complexity when you can explain
 its cost. Avoid changes based solely on personal preference.
 
-For audits, follow the applicable skill and report findings, coverage and gaps.
+For audits, report findings, coverage and gaps.
 For plan review, assess scope, interfaces, behavior to preserve and testable
 outcomes. Report readiness and missing prerequisites.
 

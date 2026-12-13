@@ -1,8 +1,7 @@
 # Safe refactoring
 
-Use [safe-refactor](../../.agents/skills/safe-refactor/SKILL.md) for
-maintainability work and the [shared workflow](agentic-change-review.md)
-for delegation and review. Audits stay read-only.
+Use the [shared workflow](agentic-change-review.md) for delegation and
+review. Audits stay read-only.
 
 ## Preserve behavior
 
@@ -21,7 +20,7 @@ baseline. Checks of the edited version alone cannot establish preservation.
 
 | Change | Evidence |
 | --- | --- |
-| Documentation and agent configuration | Check links, command names, TOML, skill metadata and relevant workflow scenarios. Build the product only if affected. |
+| Documentation and agent configuration | Check links, command names, TOML and relevant workflow scenarios. Build the product only if affected. |
 | Shared contracts or EPUB | Build dependencies and check affected types and tests. Verify generated contracts with `pnpm.cmd --filter @voxleaf/shared generate:check` when affected. Use the relevant [ingestion](../architecture/decisions/ADR-0007-secure-epub-ingestion-boundary.md), [preparation](../architecture/decisions/ADR-0012-bounded-narration-preparation.md), [original](../architecture/narration-normalization-v1.md) and [bilingual](../architecture/narration-normalization-v2.md) fixtures. |
 | Reader and tooling | Follow actual callers. Exercise rendered behavior in the browser and affected Windows integration on WebView2. |
 | Speech and native processes | Check the affected runtime, lifecycle, profile, package or hardware. Cover both Rust configurations when Rust is affected. |
