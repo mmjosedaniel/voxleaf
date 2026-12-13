@@ -2586,10 +2586,8 @@ describe("desktop reader lifecycle surface", () => {
           },
         }),
       });
-      const saved = decodeReadingLocatorV1({
-        ...TEST_LOCATED_BLOCK.startLocator,
-        textOffsetCodePoints: 3,
-      });
+      const saved = testLocatorAt(2);
+      const repaired = testLocatorAt(3);
       await repository.writePosition(persistedState(saved));
       if (failure === "malformed")
         values.set(READER_POSITIONS_STORAGE_KEY, "{malformed-current-envelope");
@@ -2618,32 +2616,31 @@ describe("desktop reader lifecycle surface", () => {
           ReadyPublicationContent={ControlledReader}
         />,
       );
-      selectEpub();
-      await screen.findByRole("article", { name: "VF-0044 reader" });
-      await act(async () => {
+      await act(async () => selectEpub());
+      expect(
+        screen.getByRole("article", { name: "VF-0044 reader" }),
+      ).toBeInTheDocument();
+      expect(reader?.initialLocator).toBeUndefined();
+      act(() => {
         reader?.onActiveLocatorChange?.(TEST_LOCATED_BLOCK.startLocator);
         window.dispatchEvent(new Event("pagehide"));
-        for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
       });
       expect(values.get(READER_POSITIONS_STORAGE_KEY)).toBe(original);
       const firstPublication = reader!.publication;
-      selectEpub("same-synthetic.epub");
-      await waitFor(() =>
-        expect(reader?.publication).not.toBe(firstPublication),
-      );
+      await act(async () => selectEpub("same-synthetic.epub"));
+      expect(reader!.publication).not.toBe(firstPublication);
       expect(reader?.initialLocator).toEqual(
         failure === "unavailable" ? saved : undefined,
       );
       expect(values.get(READER_POSITIONS_STORAGE_KEY)).toBe(original);
-      await act(async () => {
-        if (proof === "manual") reader?.onActiveLocatorChange?.(saved, true);
-        else reader?.onSettledLocatorChange?.(saved, "chapter-navigation");
+      act(() => {
+        if (proof === "manual") reader?.onActiveLocatorChange?.(repaired, true);
+        else reader?.onSettledLocatorChange?.(repaired, "chapter-navigation");
         window.dispatchEvent(new Event("pagehide"));
-        for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
       });
       expect(await repository.readPosition(saved.bookIdentity)).toMatchObject({
         status: "ready",
-        state: { locator: saved },
+        state: { locator: repaired },
       });
     },
   );
