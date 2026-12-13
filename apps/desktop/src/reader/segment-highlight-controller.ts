@@ -8,7 +8,12 @@ import type {
 } from "../tts/product-narration-coordinator";
 import type { ActiveVisualLocatorResumeOptions } from "./active-visual-locator";
 import { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
-import { SYNCHRONIZATION_AUTHORITY_V1 } from "./synchronization-authority";
+import {
+  isFiniteSynchronizationRect,
+  SYNCHRONIZATION_AUTHORITY_V1,
+  synchronizationFollowGeometry,
+  type SynchronizationRect,
+} from "./synchronization-authority";
 
 const NOOP = (): void => undefined;
 const FOLLOW_LAYOUT_CORRECTION_LIMIT = 1;
@@ -35,10 +40,7 @@ export interface ReaderNarrationSource {
   ): boolean | void;
 }
 
-export interface SegmentHighlightRect {
-  readonly top: number;
-  readonly bottom: number;
-}
+export type SegmentHighlightRect = SynchronizationRect;
 
 export interface SegmentHighlightEnvironment {
   replaceHighlight(name: string, range: Range): boolean;
@@ -71,13 +73,10 @@ interface ActiveSegmentProjection {
   completed: boolean;
 }
 
-function finiteRect(value: {
-  readonly top: number;
-  readonly bottom: number;
-}): SegmentHighlightRect | undefined {
-  return Number.isFinite(value.top) &&
-    Number.isFinite(value.bottom) &&
-    value.bottom >= value.top
+function finiteRect(
+  value: SegmentHighlightRect,
+): SegmentHighlightRect | undefined {
+  return isFiniteSynchronizationRect(value)
     ? Object.freeze({ top: value.top, bottom: value.bottom })
     : undefined;
 }
@@ -322,8 +321,6 @@ export class SegmentHighlightController {
       active.completed = true;
       active.followEligible = false;
       if (settleEnd) {
-        this.#cancelScheduledSettle?.();
-        this.#cancelScheduledSettle = undefined;
         this.#settleActive(observation.sourceRange.end);
       }
       return;
@@ -440,26 +437,19 @@ export class SegmentHighlightController {
       return;
     }
 
-    const viewport = this.#environment.viewportRect(root);
-    const rect = this.#environment.rangeRect(range);
-    if (viewport === undefined || rect === undefined) {
+    const geometry = this.#followGeometry(root, range);
+    if (geometry === undefined) {
       this.#cancelPendingFollow();
       return;
     }
-    const comfortTop =
-      viewport.top + SYNCHRONIZATION_AUTHORITY_V1.following.comfortInsetPx;
-    const comfortBottom =
-      viewport.bottom - SYNCHRONIZATION_AUTHORITY_V1.following.comfortInsetPx;
-    const outsideComfortRegion =
-      rect.bottom < comfortTop || rect.top > comfortBottom;
-    if (!outsideComfortRegion) {
+    if (geometry.scrollBy === 0) {
       this.#settleActive(start);
       return;
     }
 
     this.#ensureVisualSamplingSuspended();
     this.#cancelScheduledSettle?.();
-    this.#scrollFollow(root, rect.top - comfortTop, start);
+    this.#scrollFollow(root, geometry.scrollBy, start);
     const expectedKey = this.#activeKey;
     this.#scheduleFollowSettlement(
       root,
@@ -498,6 +488,13 @@ export class SegmentHighlightController {
     this.#resumeVisualSampling ??= this.#callbacks?.suspendVisualSampling();
   }
 
+  #followGeometry(root: HTMLElement, range: Range) {
+    return synchronizationFollowGeometry(
+      this.#environment.viewportRect(root),
+      this.#environment.rangeRect(range),
+    );
+  }
+
   #scrollFollow(
     root: HTMLElement,
     top: number,
@@ -526,36 +523,23 @@ export class SegmentHighlightController {
         this.manualInspection();
         return;
       }
-      const viewport = this.#environment.viewportRect(root);
-      const rect = this.#environment.rangeRect(range);
-      if (
-        correctionsRemaining > 0 &&
-        viewport !== undefined &&
-        rect !== undefined
-      ) {
-        const comfortTop =
-          viewport.top + SYNCHRONIZATION_AUTHORITY_V1.following.comfortInsetPx;
-        const comfortBottom =
-          viewport.bottom -
-          SYNCHRONIZATION_AUTHORITY_V1.following.comfortInsetPx;
-        if (rect.bottom < comfortTop || rect.top > comfortBottom) {
-          this.#scrollFollow(root, rect.top - comfortTop, locator);
-          this.#scheduleFollowSettlement(
-            root,
-            range,
-            locator,
-            expectedKey,
-            correctionsRemaining - 1,
-          );
-          return;
-        }
+      const geometry = this.#followGeometry(root, range);
+      if (geometry === undefined) {
+        this.#cancelPendingFollow();
+        return;
       }
-      if (
-        viewport !== undefined &&
-        rect !== undefined &&
-        rect.bottom > viewport.top &&
-        rect.top < viewport.bottom
-      ) {
+      if (correctionsRemaining > 0 && geometry.scrollBy !== 0) {
+        this.#scrollFollow(root, geometry.scrollBy, locator);
+        this.#scheduleFollowSettlement(
+          root,
+          range,
+          locator,
+          expectedKey,
+          correctionsRemaining - 1,
+        );
+        return;
+      }
+      if (geometry.visible) {
         this.#settleActive(locator);
       } else {
         this.#cancelPendingFollow();
@@ -564,6 +548,8 @@ export class SegmentHighlightController {
   }
 
   #settleActive(locator: ReadingLocatorV1): void {
+    this.#cancelScheduledSettle?.();
+    this.#cancelScheduledSettle = undefined;
     if (this.#active !== undefined) this.#active.followMeasured = true;
     this.#callbacks?.settleLocator(locator);
     const resume = this.#resumeVisualSampling;

@@ -17,7 +17,7 @@ import {
   selectNarrationPlaybackRateV3,
   type NarrationPlaybackRatePercentV3,
   type NarrationPlaybackRateStateV3,
-} from "./reader-settings-playback-authority-v3";
+} from "./narration-playback-rate";
 
 const BYTES_PER_SAMPLE =
   ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.bytesPerSample;

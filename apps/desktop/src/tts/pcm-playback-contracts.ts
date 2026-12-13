@@ -1,4 +1,4 @@
-import type { NarrationPlaybackRatePercentV3 } from "./reader-settings-playback-authority-v3";
+import type { NarrationPlaybackRatePercentV3 } from "./narration-playback-rate";
 
 export type PcmPlaybackErrorCode =
   "invalid-state" | "invalid-volume" | "playback-failure" | "unsupported-rate";

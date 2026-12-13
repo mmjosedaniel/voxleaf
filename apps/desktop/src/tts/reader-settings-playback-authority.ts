@@ -1,7 +1,4 @@
-import {
-  ADAPTIVE_BUFFER_AUTHORITY_V1,
-  playableMillisecondsFromSampleFrames,
-} from "./adaptive-buffer-authority";
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 import {
   CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID,
@@ -9,6 +6,12 @@ import {
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "./hardware-profile-registry";
+import {
+  effectiveListeningMillisecondsAtRate,
+  minimumSourceSampleFramesAtRate,
+} from "./narration-playback-rate";
+
+export { sourceMediaMillisecondsFromSampleFramesV3 as sourceMediaMillisecondsFromSampleFramesV1 } from "./narration-playback-rate";
 
 export type ReaderSettingsViewportBandV1 = "narrow" | "compact" | "wide";
 export type ReaderSettingsPresentationV1 = "full-width-sheet" | "right-drawer";
@@ -437,32 +440,13 @@ export function readerSettingsLayoutForViewportWidthV1(
   return NARROW_LAYOUT;
 }
 
-function assertBoundedSourceSampleFrames(sampleFrames: number): void {
-  if (
-    !Number.isSafeInteger(sampleFrames) ||
-    sampleFrames < 0 ||
-    sampleFrames > ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames
-  ) {
-    throw new RangeError("Invalid bounded source sample-frame count.");
-  }
-}
-
-export function sourceMediaMillisecondsFromSampleFramesV1(
-  sampleFrames: number,
-): number {
-  assertBoundedSourceSampleFrames(sampleFrames);
-  return playableMillisecondsFromSampleFrames(sampleFrames);
-}
-
 export function effectiveListeningMillisecondsFromSampleFramesV1(
   sampleFrames: number,
   playbackRatePercent: NarrationPlaybackRatePercentV1,
 ): number {
-  assertBoundedSourceSampleFrames(sampleFrames);
-  const rate = narrationPlaybackRateForPercentV1(playbackRatePercent);
-  const sampleRateHz = ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.sampleRateHz;
-  return Math.floor(
-    (sampleFrames * 1_000 * rate.denominator) / (sampleRateHz * rate.numerator),
+  return effectiveListeningMillisecondsAtRate(
+    sampleFrames,
+    narrationPlaybackRateForPercentV1(playbackRatePercent),
   );
 }
 
@@ -470,22 +454,8 @@ export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV1(
   effectiveListeningMilliseconds: number,
   playbackRatePercent: NarrationPlaybackRatePercentV1,
 ): number {
-  const rate = narrationPlaybackRateForPercentV1(playbackRatePercent);
-  const maximumEffectiveListeningMilliseconds =
-    effectiveListeningMillisecondsFromSampleFramesV1(
-      ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
-      playbackRatePercent,
-    );
-  if (
-    !Number.isSafeInteger(effectiveListeningMilliseconds) ||
-    effectiveListeningMilliseconds <= 0 ||
-    effectiveListeningMilliseconds > maximumEffectiveListeningMilliseconds
-  ) {
-    throw new RangeError("Invalid effective listening duration.");
-  }
-  const sampleRateHz = ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.sampleRateHz;
-  return Math.ceil(
-    (effectiveListeningMilliseconds * sampleRateHz * rate.numerator) /
-      (1_000 * rate.denominator),
+  return minimumSourceSampleFramesAtRate(
+    effectiveListeningMilliseconds,
+    narrationPlaybackRateForPercentV1(playbackRatePercent),
   );
 }

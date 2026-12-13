@@ -224,6 +224,111 @@ afterEach(() => {
 });
 
 describe("segment highlight controller", () => {
+  it.each([
+    { height: 40, top: 15, bottom: 23, scroll: undefined },
+    { height: 40, top: 10, bottom: 19.5, scroll: undefined },
+    { height: 40, top: 20.5, bottom: 30, scroll: undefined },
+    { height: 40, top: 30, bottom: 38, scroll: 10.5 },
+    { height: 49, top: 30, bottom: 38, scroll: 6 },
+  ])(
+    "follows short viewports using the measured inset at height $height for $top–$bottom",
+    ({ height, top, bottom, scroll }) => {
+      const located = locatedBlock(0, paragraph("Geometry"), 8);
+      const mapper = new SemanticDomRangeMapper();
+      const element = document.createElement("p");
+      element.textContent = "Geometry";
+      document.body.append(element);
+      mapper.registerBlock(element, located);
+      const environment = new ManualHighlightEnvironment();
+      environment.viewport = { top: 0, bottom: height };
+      environment.range = { top, bottom };
+      const settleLocator = vi.fn();
+      const controller = new SegmentHighlightController(
+        [located],
+        mapper,
+        {
+          navigateToLocator: vi.fn(),
+          settleLocator,
+          suspendVisualSampling: () => vi.fn(),
+        },
+        environment,
+      );
+      try {
+        controller.setRoot(element);
+        const range = sourceRange(located, 0, 8);
+        controller.accept(observation("segment-started", range));
+        if (scroll === undefined) {
+          expect(environment.scrolls).toEqual([]);
+        } else {
+          expect(environment.scrolls).toEqual([scroll]);
+          // Reflow moves the viewport and leaves the range above its new inset.
+          environment.viewport = { top: 10, bottom: 40 };
+          environment.range = { top: 12, bottom: 18 };
+          environment.flush();
+          expect(environment.scrolls).toEqual([scroll, -12.5]);
+          expect(settleLocator).not.toHaveBeenCalled();
+          environment.flush();
+        }
+        expect(environment.scheduled).toHaveLength(0);
+        expect(settleLocator).toHaveBeenCalledExactlyOnceWith(range.start);
+        controller.accept(observation("segment-completed", range));
+        expect(settleLocator).toHaveBeenLastCalledWith(range.end);
+      } finally {
+        controller.close();
+        mapper.close();
+        element.remove();
+      }
+    },
+  );
+
+  it("retires the pending correction when refresh settles the same segment", () => {
+    const located = locatedBlock(0, paragraph("Geometry"), 8);
+    const mapper = new SemanticDomRangeMapper();
+    const element = document.createElement("p");
+    element.textContent = "Geometry";
+    document.body.append(element);
+    mapper.registerBlock(element, located);
+    const environment = new ManualHighlightEnvironment();
+    environment.viewport = { top: 0, bottom: 40 };
+    environment.range = { top: 30, bottom: 38 };
+    const settleLocator = vi.fn();
+    const resume = vi.fn();
+    const controller = new SegmentHighlightController(
+      [located],
+      mapper,
+      {
+        navigateToLocator: vi.fn(),
+        settleLocator,
+        suspendVisualSampling: () => resume,
+      },
+      environment,
+    );
+    try {
+      controller.setRoot(element);
+      const range = sourceRange(located, 0, 8);
+      controller.accept(observation("segment-started", range));
+      expect(environment.scrolls).toEqual([10.5]);
+      expect(environment.scheduled).toHaveLength(1);
+      expect(settleLocator).not.toHaveBeenCalled();
+
+      environment.range = { top: 15, bottom: 23 };
+      controller.refresh();
+      expect.soft(environment.scheduled).toHaveLength(0);
+      environment.flush();
+      expect(environment.scheduled).toHaveLength(0);
+      expect(environment.scrolls).toEqual([10.5]);
+      expect(settleLocator).toHaveBeenCalledExactlyOnceWith(range.start);
+      expect(resume).toHaveBeenCalledExactlyOnceWith({ requestSample: false });
+
+      controller.accept(observation("segment-completed", range));
+      expect(settleLocator.mock.calls).toEqual([[range.start], [range.end]]);
+    } finally {
+      controller.close();
+      mapper.close();
+      element.remove();
+    }
+  });
+
   it.each(["missing", "lost", "recovered"] as const)(
     "VF-0035 completion requires measured follow in the current epoch: %s",
     (geometry) => {

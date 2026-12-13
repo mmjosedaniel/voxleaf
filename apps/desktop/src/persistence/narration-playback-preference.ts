@@ -1,7 +1,7 @@
 import {
   isNarrationPlaybackRatePercentV3,
   type NarrationPlaybackRatePercentV3,
-} from "../tts/reader-settings-playback-authority-v3";
+} from "../tts/narration-playback-rate";
 
 export const NARRATION_PLAYBACK_PREFERENCE_V1 = Object.freeze({
   storageKey: "voxleaf.narration.playback-preference",

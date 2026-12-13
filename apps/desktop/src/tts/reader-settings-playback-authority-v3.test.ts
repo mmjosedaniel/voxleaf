@@ -6,8 +6,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
-import { READER_SETTINGS_PLAYBACK_AUTHORITY_V1 } from "./reader-settings-playback-authority";
-import { READER_SETTINGS_PLAYBACK_AUTHORITY_V2 } from "./reader-settings-playback-authority-v2";
 import {
   activateNarrationPlaybackRateAtBoundaryV3,
   effectiveListeningMillisecondsFromSampleFramesV3,
@@ -16,11 +14,13 @@ import {
   minimumSourceSampleFramesForEffectiveListeningMillisecondsV3,
   narrationPlaybackRateForPercentV3,
   NARRATION_PLAYBACK_RATES_V3,
-  READER_SETTINGS_PLAYBACK_AUTHORITY_V3,
   selectNarrationPlaybackRateV3,
   sourceMediaMillisecondsFromSampleFramesV3,
   type NarrationPlaybackRatePercentV3,
-} from "./reader-settings-playback-authority-v3";
+} from "./narration-playback-rate";
+import { READER_SETTINGS_PLAYBACK_AUTHORITY_V1 } from "./reader-settings-playback-authority";
+import { READER_SETTINGS_PLAYBACK_AUTHORITY_V2 } from "./reader-settings-playback-authority-v2";
+import { READER_SETTINGS_PLAYBACK_AUTHORITY_V3 } from "./reader-settings-playback-authority-v3";
 
 const REPOSITORY_ROOT = resolve(import.meta.dirname, "../../../..");
 
@@ -46,6 +46,14 @@ describe("reader settings and playback authority v3", () => {
       100, 95, 90, 85, 80, 75,
     ]);
     expect(NARRATION_PLAYBACK_RATES_V3).not.toBe(
+      READER_SETTINGS_PLAYBACK_AUTHORITY_V2.playback.rates,
+    );
+    const historicalRates =
+      READER_SETTINGS_PLAYBACK_AUTHORITY_V3.playback.rates;
+    expect(Object.isFrozen(historicalRates)).toBe(true);
+    expect(historicalRates).toEqual(NARRATION_PLAYBACK_RATES_V3);
+    expect(historicalRates).not.toBe(NARRATION_PLAYBACK_RATES_V3);
+    expect(historicalRates).not.toBe(
       READER_SETTINGS_PLAYBACK_AUTHORITY_V2.playback.rates,
     );
 

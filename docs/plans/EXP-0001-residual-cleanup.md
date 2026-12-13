@@ -1,6 +1,6 @@
 # ExecPlan EXP-0001 — Remove unused code and simplify reader playback
 
-**2026-12-13. Stage 1 accepted locally. Stage 2 pending.**
+**2026-12-13. Both stages accepted locally on the planning branch.**
 
 The planning branch is `codex/exp-0001-residual-cleanup`, based on
 `34e0be194428a9652f1321f9df3ab887536233c5` on `main`. The findings below
@@ -106,14 +106,14 @@ Build before and after with the same toolchain and inputs using
 across all production chunks, including lazy chunks. Confirm the four
 structures are absent by tracing imports and inspecting their distinctive
 contents. Report the total JS bytes and delta on like-for-like builds.
-The earlier sample contained 23,191 bytes of these structures in a
-1,137,967-byte entry chunk. Actual savings remain unmeasured.
+The earlier sample attributed 23,191 bytes to these structures in a
+1,137,967-byte entry chunk. See the measured change in the execution record.
 
 ### Reader geometry
 
-The [controller](../../apps/desktop/src/reader/segment-highlight-controller.ts)
-uses a fixed 24 px inset in both `refresh` and `#scheduleFollowSettlement`.
-Only the isolated decision helper caps that inset on short viewports.
+The original [controller](../../apps/desktop/src/reader/segment-highlight-controller.ts)
+used a fixed 24 px inset in both `refresh` and `#scheduleFollowSettlement`.
+Only the isolated decision helper capped that inset on short viewports.
 Use one geometry calculation for the decision and the scroll offset in
 both paths. For positive height `h`, cap the configured inset at
 `max(0, (h - 1) / 2)`. Keep intersecting ranges in place, including exact
@@ -171,7 +171,7 @@ On resumption verify the last accepted snapshot and update the status below.
 | Stage | Status | Evidence and gaps |
 | --- | --- | --- |
 | 1. Residual code | Accepted locally | Focused checks passed and patch approved |
-| 2. Playback and reader | Pending | Awaiting comparable builds and reader checks |
+| 2. Playback and reader | Accepted locally | Corrected patch and integrated review approved |
 
 ## Execution record
 
@@ -221,3 +221,101 @@ The independent patch reviewer returned APPROVE for SHA-256
 The coordinator rechecked that diff, then added this acceptance record.
 The recoverable Stage 1 baseline is `stage1.patch` in the local evidence
 folder, with the exact changed files and a deletion record.
+
+### Stage 2
+
+The regression controller traced rate selection, playback, manual
+inspection and follow settlement on the accepted Stage 1 baseline
+(`stage1.patch`, SHA-256
+`b4d050fbda5c1bf89e8bcd253536110f45cd1c313867812f52c3be82fc8f46a8`).
+Moved the six supported rates, validation, arithmetic and activation into
+[narration-playback-rate.ts](../../apps/desktop/src/tts/narration-playback-rate.ts).
+V1 shares the duration formulas. Removed two V2 forwarding functions with
+no remaining callers. Kept all three historical comparisons at their
+original paths. The V3 comparison still copies the frozen V2 rates so
+later runtime edits cannot alter its history. Isolated the
+[transition table](../../apps/desktop/src/reader/synchronization-transitions.ts)
+for the authority tests.
+
+Compared the four frozen objects with the baseline by deep equality and
+SHA-256 of their JSON values. All matched. Tracing runtime imports and
+re-exports from `main.tsx`, including the worklet, found none of the four
+in the candidate. The three freeze labels, comparison identifiers and
+transition row markers disappeared from the emitted JavaScript.
+
+| Vite 8.3.4 production build | Stage 1 bytes | Stage 2 bytes |
+| --- | ---: | ---: |
+| Entry | 1,137,967 | 1,112,315 |
+| Audio worklet | 4,082 | 4,082 |
+| All JavaScript | 1,142,049 | 1,116,397 |
+
+The corrected build saved **25,652 bytes (2.25%)** after minification,
+before compression. No other JS chunks were emitted. Package manifests,
+lockfile, Vite configuration, HTML and shared and EPUB package entry points
+matched. The worklet was byte-identical. The native rebuild reproduced
+both candidate chunks. The existing Vite size warning remains.
+
+Both follow paths now measure the [same comfort region](../architecture/synchronization-authority-v1.md#highlighting-and-following).
+Five new controller cases failed before the fix. The 15–23 px range
+scrolled by −9 px in a 40 px viewport. Both exact edges moved too.
+An outside range scrolled by 6 instead of 10.5 px. At 49 px, the first
+placement was correct but reflow to 30 px moved by −22 instead of −12.5 px.
+The identical cases now pass through settlement and segment completion.
+The controller covers the keep-visible cases. The isolated geometry test
+became two focused checks for offsets, visibility and malformed input.
+All event and rate assertions remain.
+
+The first Stage 2 patch (`review2.patch`, SHA-256
+`c25da7afccc869a5cf8decef07510b76eeefdc1eb714ed0ceeadcedc6fe9a930`)
+passed 74 cases across seven files and produced 1,116,399 JS bytes.
+Regression and independent review found a pending correction could survive
+a refresh of the same segment (REQUEST_CHANGES). A new test reproduced
+one pending callback and two start settlements when 30–38 px moved to
+15–23 px before the scheduled frame. Settlement now cancels the previous
+callback before notifying the reader. The same test passed through a
+single start, a single sampling resume and the correct segment end.
+Kept the frame schedulers unchanged. Reran the controller and V3 tests
+(33 passed), reusing the 42 unaffected cases in the other five files.
+
+| Focused check | Stage 1 | Stage 2 |
+| --- | --- | --- |
+| Vitest on playback authorities V1–V3, V3 results, preference, synchronization and highlight controller | 68 passed | 75 passed including reuse |
+| Deferred rate in PCM plus three applicable Stage 1 transition cases | 1 passed and 3 reused | 4 passed |
+| RCF-17 in Playwright Chromium | Passed | Passed |
+| RCF-17 on Windows WebView2 158.0.4370.61 | Passed | Passed |
+
+Repeated typecheck, focused ESLint and Prettier, both host checks,
+the build comparison, the import trace and the historical value comparison
+after correction. All passed. The Windows check used
+`pnpm.cmd --filter @voxleaf/desktop tauri build --no-bundle`
+and a local Playwright probe (`native-rcf.cjs`) with isolated WebView2
+profiles, the RCF-17 fixture, synthetic IPC and controlled playback.
+Two setup attempts located the profile's nested port file and exposed a
+pause before the first highlight. The matched runs waited for that
+highlight before pausing. They kept the inspected paragraph across a
+typography change, resumed at the audible passage with one start and no
+cancellation, and returned to Play after Stop. Test profiles were removed.
+
+The reading area measured 64 CSS pixels at 700 × 500 and at 320 × 480
+after Stop. The 40 px case remains synthetic. These checks establish
+reader behavior with simulated narration. They do not assess physical
+listening, model inference, installers or the immediate pause race.
+No model, voice package, host firewall rule, frozen artifact, dependency
+or CI configuration changed.
+
+### Acceptance and handoff
+
+The same regression controller confirmed the correction. A fresh patch
+reviewer returned APPROVE for the corrected Stage 2 diff (`review2b.patch`,
+SHA-256 `630c95d1a50ce3efd73b4e686631ddd3615ac4cb32221172aab8ba329cc5dc4c`).
+The independent integrated reviewer returned APPROVE for both stages.
+The coordinator verified all 36 paths, including both new files and the
+deletion, before and after review. Only this acceptance record and status
+changed afterward.
+
+Local handoff files are in ignored `tmp/evidence/exp-0001/`. Use
+`stage1.patch` on the execution base and `stage2.patch` on Stage 1.
+Both passed `git apply --check` on copies of their respective inputs.
+The patches overlap only in this plan and the V3 authority module.
+The local `check-inputs.json` identifies the focused commands and logs.
+No changes were staged, committed or published.
