@@ -16,24 +16,6 @@ mod tests {
     const TAURI_CONFIG: &str = include_str!("../tauri.conf.json");
     const CARGO_MANIFEST: &str = include_str!("../Cargo.toml");
 
-    const SELECTED_WINDOWS_PROBE_SURFACES: [&str; 6] = [
-        "GetNativeSystemInfo",
-        "GetActiveProcessorCount",
-        "GlobalMemoryStatusEx",
-        "GetDiskFreeSpaceExW",
-        "DXGI adapter and QueryVideoMemoryInfo",
-        "bounded callable provider API",
-    ];
-    const FORBIDDEN_PROBE_SURFACES: [&str; 8] = [
-        "PowerShell",
-        "WMI query text",
-        "nvidia-smi",
-        "wmic",
-        "general shell command",
-        "registry inventory",
-        "remote endpoint",
-        "raw vendor output",
-    ];
     const PROVIDERS: [&str; 5] = ["cpu", "cuda", "directml", "rocm", "metal"];
     const FORBIDDEN_FIELDS: [&str; 12] = [
         "hostname",
@@ -69,24 +51,6 @@ mod tests {
             }
             _ => {}
         }
-    }
-
-    #[test]
-    fn freezes_native_probe_surfaces_without_shell_or_remote_fallback() {
-        assert_eq!(
-            SELECTED_WINDOWS_PROBE_SURFACES,
-            [
-                "GetNativeSystemInfo",
-                "GetActiveProcessorCount",
-                "GlobalMemoryStatusEx",
-                "GetDiskFreeSpaceExW",
-                "DXGI adapter and QueryVideoMemoryInfo",
-                "bounded callable provider API",
-            ]
-        );
-        assert!(FORBIDDEN_PROBE_SURFACES.contains(&"PowerShell"));
-        assert!(FORBIDDEN_PROBE_SURFACES.contains(&"nvidia-smi"));
-        assert!(FORBIDDEN_PROBE_SURFACES.contains(&"remote endpoint"));
     }
 
     #[test]

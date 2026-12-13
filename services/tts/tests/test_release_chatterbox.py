@@ -12,7 +12,7 @@ from urllib import request as urllib_request
 import pytest
 
 from voxleaf_tts import release_chatterbox
-from voxleaf_tts.packaging import chatterbox_authority, chatterbox_integrity, chatterbox_sources
+from voxleaf_tts.packaging import chatterbox_authority, chatterbox_sources
 from voxleaf_tts.release_chatterbox import (
     PACKAGE_DIRECTORY_NAME,
     SUCCESSOR_BUILD_COMMIT,
@@ -792,25 +792,6 @@ def _manifest(files: dict[str, bytes]) -> dict[str, object]:
     }
 
 
-def test_extracted_helpers_share_facade_bindings_class_identity_and_repository_root() -> None:
-    assert repository_root() == Path(__file__).resolve().parents[3]
-    for name in (
-        "PackageVersion",
-        "PackageLayout",
-        "ReleaseChatterboxError",
-        "repository_root",
-        "build_runtime_manifest",
-        "verify_package_tree",
-    ):
-        assert getattr(release_chatterbox, name) is getattr(chatterbox_integrity, name)
-    for name in ("load_source_manifest", "load_acquisition_manifest", "successor_runtime_evidence"):
-        assert getattr(release_chatterbox, name) is getattr(chatterbox_authority, name)
-    for cls in (PackageLayout, ReleaseChatterboxError):
-        assert cls.__module__ == "voxleaf_tts.release_chatterbox"
-        assert cls.__qualname__ == cls.__name__
-        assert getattr(chatterbox_authority, cls.__name__) is cls
-
-
 @pytest.mark.parametrize("package_version", ["2", "3"])
 def test_runtime_module_copy_keeps_the_current_allowlist_and_excludes_nested_helpers(
     tmp_path: Path, package_version: PackageVersion, monkeypatch: pytest.MonkeyPatch
@@ -1339,8 +1320,10 @@ def test_rcf_04_recovers_only_coherent_missing_archive_parts(tmp_path: Path) -> 
     )
 
 
-@pytest.mark.parametrize("retired_index", [2, 3, 4])
-@pytest.mark.parametrize("version", ["2", "3", "6"])
+@pytest.mark.parametrize(
+    "version,retired_index",
+    [("2", 2), ("3", 4), ("6", 2), ("6", 3), ("6", 4)],
+)
 def test_raf_11_late_retired_backup_cleanup_retry_preserves_committed_set(
     ncc_package_builder: Path,
     monkeypatch: pytest.MonkeyPatch,

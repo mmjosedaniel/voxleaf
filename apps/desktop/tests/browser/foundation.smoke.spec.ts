@@ -1,4 +1,3 @@
-import { pngExifChunk, syntheticPngBytes } from "../fixtures/png-fixture";
 import {
   jpegDensityExifSegment,
   syntheticJpegBytes,
@@ -601,31 +600,57 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       .toBe("light");
 
     await page.emulateMedia({ forcedColors: "active" });
-    await readerSettings.getByLabel("Text size").focus();
-    const forcedColorFocus = await page
-      .getByRole("dialog", { name: "Settings" })
-      .getByLabel("Text size")
-      .evaluate((element) => ({
-        forcedColors: matchMedia("(forced-colors: active)").matches,
-        outlineStyle: getComputedStyle(element).outlineStyle,
-        outlineWidth: Number.parseFloat(getComputedStyle(element).outlineWidth),
-      }));
-    expect(forcedColorFocus.forcedColors).toBe(true);
-    expect(forcedColorFocus.outlineStyle).not.toBe("none");
-    expect(forcedColorFocus.outlineWidth).toBeGreaterThan(0);
-    await readerSettings
-      .getByRole("button", { name: "Check compatibility again" })
-      .focus();
-    const compatibilityForcedColorFocus = await readerSettings
-      .getByRole("button", { name: "Check compatibility again" })
-      .evaluate((element) => ({
-        forcedColors: matchMedia("(forced-colors: active)").matches,
-        outlineStyle: getComputedStyle(element).outlineStyle,
-        outlineWidth: Number.parseFloat(getComputedStyle(element).outlineWidth),
-      }));
-    expect(compatibilityForcedColorFocus.forcedColors).toBe(true);
-    expect(compatibilityForcedColorFocus.outlineStyle).not.toBe("none");
-    expect(compatibilityForcedColorFocus.outlineWidth).toBeGreaterThan(0);
+    const recheck = readerSettings.getByRole("button", {
+      name: "Check compatibility again",
+    });
+    const reasons = readerSettings.getByText("Measured profile reasons", {
+      exact: true,
+    });
+    for (const control of [
+      readerSettings.getByLabel("Text size"),
+      recheck,
+      reasons,
+    ]) {
+      await control.focus();
+      await expect(control).toBeFocused();
+      const focus = await control.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          forcedColors: matchMedia("(forced-colors: active)").matches,
+          outlineStyle: style.outlineStyle,
+          outlineWidth: Number.parseFloat(style.outlineWidth),
+        };
+      });
+      expect(focus.forcedColors).toBe(true);
+      expect(focus.outlineStyle).not.toBe("none");
+      expect(focus.outlineWidth).toBeGreaterThan(0);
+    }
+
+    // Give the summary non-default motion so a missing media rule fails.
+    await page.emulateMedia({
+      forcedColors: "active",
+      reducedMotion: "no-preference",
+    });
+    const originalStyle = await reasons.evaluate((element: HTMLElement) => {
+      const previous = element.style.cssText;
+      element.style.transition = "opacity 1s";
+      element.style.scrollBehavior = "smooth";
+      return previous;
+    });
+    try {
+      await expect(reasons).toHaveCSS("transition-duration", "1s");
+      await expect(reasons).toHaveCSS("scroll-behavior", "smooth");
+      await page.emulateMedia({
+        forcedColors: "active",
+        reducedMotion: "reduce",
+      });
+      await expect(reasons).toHaveCSS("transition-duration", "0s");
+      await expect(reasons).toHaveCSS("scroll-behavior", "auto");
+    } finally {
+      await reasons.evaluate((element: HTMLElement, style) => {
+        element.style.cssText = style;
+      }, originalStyle);
+    }
     await closeSettings(page, readerSettings);
     await page.evaluate(() => {
       const root = document.querySelector(".reader-content");
@@ -951,29 +976,5 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       );
     }
     await context.unroute("**/*");
-  }
-});
-
-test("R8-01 observes actual PNG eXIf decoder dimensions", async ({ page }) => {
-  await page.goto("/");
-  for (const littleEndian of [true, false]) {
-    const dimensions = await page.evaluate(
-      async (bytes) => {
-        const url = URL.createObjectURL(
-          new Blob([new Uint8Array(bytes)], { type: "image/png" }),
-        );
-        const image = new Image();
-        try {
-          image.src = url;
-          await image.decode();
-          return [image.naturalWidth, image.naturalHeight];
-        } finally {
-          image.removeAttribute("src");
-          URL.revokeObjectURL(url);
-        }
-      },
-      Array.from(syntheticPngBytes(pngExifChunk(6, littleEndian))),
-    );
-    expect(dimensions).toEqual([2, 3]);
   }
 });

@@ -1,5 +1,5 @@
 import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   NARRATION_NORMALIZATION_CORPUS,
@@ -125,7 +125,8 @@ it.each(["1", "+", "-"])(
   },
 );
 
-it.each(["ø8", "8ø", "字8", "8字", "𐐀8", "8𐐀", "8"])(
+// F4-01 also exercises SFA-02 (ø8, 8字), MAF-08 (8\u0301) and the plain 8 control.
+it.each(["8ø", "字8", "𐐀8", "8𐐀"])(
   "SFA-02 protects Unicode lexical adjacency: %s",
   (source) => {
     const leaf = singleTextFixture(source, false);
@@ -133,7 +134,7 @@ it.each(["ø8", "8ø", "字8", "8字", "𐐀8", "8𐐀", "8"])(
       leaf.sourceTokens,
       "en",
     );
-    expect(normalized.text).toBe(source === "8" ? "eight" : source);
+    expect(normalized.text).toBe(source);
     assertSourceMapping(
       leaf,
       normalized as unknown as NarrationNormalizedStream,
@@ -141,22 +142,15 @@ it.each(["ø8", "8ø", "字8", "8字", "𐐀8", "8𐐀", "8"])(
   },
 );
 
-it.each([
-  ["cafe\u03018", "cafe\u03018"],
-  ["café8", "café8"],
-  ["8\u0301", "8\u0301"],
-  ["か\u30998", "か\u30998"],
-  ["8\u20dd", "8\u20dd"],
-  ["8", "eight"],
-])(
+it.each(["cafe\u03018", "café8", "か\u30998", "8\u20dd"])(
   "MAF-08 preserves numeric tokens adjacent to Unicode marks: %s",
-  (source, expected) => {
+  (source) => {
     const leaf = singleTextFixture(source, false);
     const normalized = normalizeBilingualNarrationSourceTokens(
       leaf.sourceTokens,
       "en",
     );
-    expect(normalized.text).toBe(expected);
+    expect(normalized.text).toBe(source);
     assertSourceMapping(
       leaf,
       normalized as unknown as NarrationNormalizedStream,
@@ -412,10 +406,8 @@ describe("narration normalization", () => {
     ["DCR-09", "en", "20 °C--5 °C", "20 °C--5 °C"],
     ["DCR-09", "es", "25,5 °C–20 °C", "25,5 °C–20 °C"],
     ["DCR-09", "en", "−5 °C – 20 °C", "−5 °C – 20 °C"],
-    ["five-pass 1.4", "es", "18–20 °C", "18–20 °C"],
     ["five-pass 1.4", "en", "18–20 °C", "18–20 °C"],
     ["five-pass 1.4", "es", "18 - 20 °C", "18 - 20 °C"],
-    ["five-pass 1.4", "en", "18 - 20 °C", "18 - 20 °C"],
     ["five-pass 1.4", "en", "8 – 20 °C", "8 – 20 °C"],
     ["five-pass 1.4", "es", "21 - 20 °C", "21 - 20 °C"],
     ["five-pass 1.4", "en", "𝟙–20 °C", "𝟙–20 °C"],
@@ -804,21 +796,7 @@ describe("narration normalization", () => {
       ["en-u-ca-u-nu", "en", "8", "8"],
       ["es-x-a", "es", "21", "veintiuno"],
       ["en-u-ca-x-a", "en", "8", "eight"],
-    ] as const)(
-      "CAF-R8.3 validates language structure %s",
-      (tag, language, source, expected) => {
-        const leaf = leafFor(paragraph([text(source, tag)]));
-        const result = normalizeBilingualNarrationSourceTokens(
-          leaf.sourceTokens,
-          language,
-        );
-        expect(result.text).toBe(expected);
-        assertSourceMapping(
-          leaf,
-          result as unknown as NarrationNormalizedStream,
-        );
-      },
-    );
+    ] as const)("CAF-R8.3 validates language structure %s", assertLanguageTag);
 
     it.each([
       ["en-12", "en", "8", "8"],
@@ -844,19 +822,7 @@ describe("narration normalization", () => {
       ],
     ] as const)(
       "five-pass 2.5 checks structural language tag %s",
-      (tag, language, source, expected) => {
-        const leaf = leafFor(paragraph([text(source, tag)]));
-        const result = normalizeBilingualNarrationSourceTokens(
-          leaf.sourceTokens,
-          language,
-        );
-        expect(result.text).toBe(expected);
-        expect(result.units[0]?.textContext.language).toBe(tag);
-        assertSourceMapping(
-          leaf,
-          result as unknown as NarrationNormalizedStream,
-        );
-      },
+      assertLanguageTag,
     );
 
     it("preserves conflicting and unsupported semantic language spans", () => {
@@ -1092,23 +1058,7 @@ describe("narration normalization", () => {
 
   describe("accepted Task 3.2 punctuation and symbol policy", () => {
     for (const corpusCase of TASK_3_2_CORPUS) {
-      it(corpusCase.id, () => {
-        const fixture = corpusFixture(corpusCase);
-        const before = JSON.stringify(fixture.block);
-
-        const normalized = normalizeNarrationSourceTokens(
-          fixture.leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-
-        expect(normalized.text).toBe(corpusCase.expected.narrationText);
-        expect(normalizedBoundaryProtections(normalized)).toEqual(
-          [...corpusCase.expected.boundaryProtections].sort(),
-        );
-        expect(JSON.stringify(fixture.block)).toBe(before);
-        assertSourceMapping(fixture.leaf, normalized);
-        assertDeepFrozen(normalized);
-      });
+      it(corpusCase.id, () => assertNormalizedCorpusCase(corpusCase));
     }
 
     it("is deterministic and idempotent for accepted punctuation and symbols", () => {
@@ -1271,43 +1221,11 @@ describe("narration normalization", () => {
         ),
       ).toBe(true);
     });
-
-    it("keeps every expansion within the accepted per-source ceiling", () => {
-      for (const corpusCase of TASK_3_2_CORPUS) {
-        const normalized = normalizeNarrationSourceTokens(
-          corpusFixture(corpusCase).leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-        for (const unit of normalized.units) {
-          if (unit.kind === "text") {
-            expect(Array.from(String(unit.text)).length).toBeLessThanOrEqual(
-              NARRATION_V1_SOURCE_WINDOW_POLICY.normalizationExpansionCodePointsHardMaximum,
-            );
-          }
-        }
-      }
-    });
   });
 
   describe("accepted Task 3.3 Spanish lexical and numeric policy", () => {
     for (const corpusCase of TASK_3_3_CORPUS) {
-      it(corpusCase.id, () => {
-        const fixture = corpusFixture(corpusCase);
-        const before = JSON.stringify(fixture.block);
-
-        const normalized = normalizeNarrationSourceTokens(
-          fixture.leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-
-        expect(normalized.text).toBe(corpusCase.expected.narrationText);
-        expect(normalizedBoundaryProtections(normalized)).toEqual(
-          [...corpusCase.expected.boundaryProtections].sort(),
-        );
-        expect(JSON.stringify(fixture.block)).toBe(before);
-        assertSourceMapping(fixture.leaf, normalized);
-        assertDeepFrozen(normalized);
-      });
+      it(corpusCase.id, () => assertNormalizedCorpusCase(corpusCase));
     }
 
     it("is deterministic and text-idempotent for every accepted form", () => {
@@ -1461,22 +1379,6 @@ describe("narration normalization", () => {
         "resource-limit-exceeded",
       );
     });
-
-    it("keeps every lexical expansion within the per-source ceiling", () => {
-      for (const corpusCase of TASK_3_3_CORPUS) {
-        const normalized = normalizeNarrationSourceTokens(
-          corpusFixture(corpusCase).leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-        for (const unit of normalized.units) {
-          if (unit.kind === "text") {
-            expect(Array.from(String(unit.text)).length).toBeLessThanOrEqual(
-              NARRATION_V1_SOURCE_WINDOW_POLICY.normalizationExpansionCodePointsHardMaximum,
-            );
-          }
-        }
-      }
-    });
   });
 
   describe("Task 3.4 composed invariants and privacy", () => {
@@ -1611,12 +1513,6 @@ describe("narration normalization", () => {
         canary,
       );
     });
-  });
-
-  it("keeps normalized unit unions closed", () => {
-    expectTypeOf<NarrationNormalizedUnit["kind"]>().toEqualTypeOf<
-      "omission" | "text"
-    >();
   });
 });
 
@@ -1906,6 +1802,42 @@ function assertNormalizedTextMatchesUnits(
     }
   }
   expect(textParts.join("")).toBe(normalized.text);
+}
+
+function assertLanguageTag(
+  tag: string,
+  language: "en" | "es",
+  source: string,
+  expected: string,
+): void {
+  const leaf = leafFor(paragraph([text(source, tag)]));
+  const result = normalizeBilingualNarrationSourceTokens(
+    leaf.sourceTokens,
+    language,
+  );
+  expect(result.text).toBe(expected);
+  expect(result.units[0]?.textContext.language).toBe(tag);
+  assertSourceMapping(leaf, result as unknown as NarrationNormalizedStream);
+}
+
+function assertNormalizedCorpusCase(
+  corpusCase: NarrationNormalizationCorpusCase,
+): void {
+  const fixture = corpusFixture(corpusCase);
+  const before = JSON.stringify(fixture.block);
+
+  const normalized = normalizeNarrationSourceTokens(
+    fixture.leaf.sourceTokens,
+    corpusCase.defaultLanguage,
+  );
+
+  expect(normalized.text).toBe(corpusCase.expected.narrationText);
+  expect(normalizedBoundaryProtections(normalized)).toEqual(
+    [...corpusCase.expected.boundaryProtections].sort(),
+  );
+  expect(JSON.stringify(fixture.block)).toBe(before);
+  assertSourceMapping(fixture.leaf, normalized);
+  assertDeepFrozen(normalized);
 }
 
 function assertNormalizedExpansionBound(

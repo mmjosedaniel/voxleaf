@@ -5,7 +5,8 @@
 Implemented for benchmark v14. The original model-free review covered
 cancellation proof and observation ownership. It did not measure hardware
 performance or establish engine viability. See [ADR-0076](ADR-0076-prospective-benchmark-safety-evidence.md) for the
-companion evidence required by new runs.
+companion evidence that was required for these runs. The runner was retired
+by [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md).
 
 ## Context
 

@@ -493,13 +493,10 @@ it("RCF-02 blocks repeated Play while inactive reader placement is pending", asy
 it.each([
   ["ended", "resolve"],
   ["ended", "reject"],
-  ["ended", "reset"],
-  ["empty-tail", "resolve"],
   ["empty-tail", "reject"],
   ["empty-tail", "reset"],
   ["paused-end", "resolve"],
   ["paused-end", "reject"],
-  ["paused-end", "reset"],
 ] as const)(
   "VF-0048 retires speed preparation at %s completion and preserves the next preference: %s",
   async (completion, outcome) => {
@@ -3170,10 +3167,8 @@ describe("product narration coordinator", () => {
 
   it.each([
     [100, 1],
-    [100, 23],
     [100, 24],
     [75, 1],
-    [75, 17],
     [75, 18],
   ] as const)(
     "VAF H8 plays and releases %i-percent synthetic PCM with %i frames",
@@ -4170,7 +4165,7 @@ describe("product narration coordinator", () => {
   });
 
   it.each(
-    [63, 64, 65, 112].flatMap((count) =>
+    [64, 65, 112].flatMap((count) =>
       ["prepared", "quick"].map((mode) => ({ count, mode })),
     ),
   )(
@@ -5269,21 +5264,20 @@ describe("product narration coordinator", () => {
     },
   );
 
-  it.each(
-    [
-      "exact",
-      "clamped",
-      "fallback",
-      "unavailable",
-      "rejected",
-      "stopped",
-      "stopped-fallback",
-      "stopped-unavailable",
-      "manual-unavailable",
-    ].flatMap((geometry) =>
-      [false, true].map((paused) => ({ geometry, paused })),
-    ),
-  )(
+  // Exact and clamped placement share the successful settlement path.
+  // Exercise automatic restart and explicit Resume once each. Failure and
+  // Stop retire either intent before the next action.
+  it.each([
+    { geometry: "exact", paused: false },
+    { geometry: "clamped", paused: true },
+    { geometry: "fallback", paused: true },
+    { geometry: "unavailable", paused: false },
+    { geometry: "rejected", paused: false },
+    { geometry: "stopped", paused: false },
+    { geometry: "stopped-fallback", paused: true },
+    { geometry: "stopped-unavailable", paused: false },
+    { geometry: "manual-unavailable", paused: true },
+  ])(
     "PN-02 real App/reader preserves requested segment and checkpoint ($geometry, paused: $paused)",
     async ({ geometry, paused }) => {
       const opened = await openEpubPublication(

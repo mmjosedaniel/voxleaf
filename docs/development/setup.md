@@ -248,8 +248,8 @@ $env:VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT = (Resolve-Path "models/chatterbox_multil
 ### Qwen for development only
 
 Serena and Aiden share this environment. The selected language and profile
-determine the voice. For model evaluations see the
-[benchmark guide](../../benchmarks/tts/README.md).
+determine the voice. For the historical model evaluations see the
+[TTS archive](../../benchmarks/tts/README.md).
 
 ```powershell
 $env:VOXLEAF_TTS_DEV_ENABLED = "1"

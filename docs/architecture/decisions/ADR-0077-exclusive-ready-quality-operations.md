@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted for operations on existing quality sessions. The lock belongs
-to the [benchmark tools](../../../services/tts/benchmarks/quality_operation.py).
+Accepted for operations on existing quality sessions. [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md)
+retired the quality tools. Use the [recovery guide](../../development/benchmark-safety-v1.md)
+for sessions that still require cleanup.
 
 ## Context
 

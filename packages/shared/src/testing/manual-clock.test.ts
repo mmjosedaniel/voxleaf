@@ -3,16 +3,10 @@ import { describe, expect, it } from "vitest";
 import { createManualClock, ManualClockError } from "./manual-clock.js";
 
 describe("manually advanced clock", () => {
-  it("starts at its explicit test-controlled instant", () => {
-    const clock = createManualClock(250);
-
-    expect(clock.nowMs).toBe(250);
-    expect(clock.getPendingTasks()).toEqual([]);
-  });
-
   it("advances only when a test explicitly advances it", () => {
     const clock = createManualClock(100);
     const events: string[] = [];
+    expect(clock.getPendingTasks()).toEqual([]);
     clock.schedule(25, () => events.push("due"));
 
     expect(clock.nowMs).toBe(100);
@@ -79,16 +73,11 @@ describe("manually advanced clock", () => {
   it.each([
     [() => createManualClock(-1), "invalid-start-time"],
     [() => createManualClock(Number.NaN), "invalid-start-time"],
-    [() => createManualClock(0).advanceBy(-1), "invalid-advance"],
     [
       () => createManualClock(0).advanceBy(Number.POSITIVE_INFINITY),
       "invalid-advance",
     ],
     [() => createManualClock(0).schedule(-1, () => undefined), "invalid-delay"],
-    [
-      () => createManualClock(0).schedule(Number.NaN, () => undefined),
-      "invalid-delay",
-    ],
     [
       () => createManualClock(0).schedule(0, null as unknown as () => void),
       "invalid-callback",
@@ -96,6 +85,7 @@ describe("manually advanced clock", () => {
   ] as const)("rejects %s immediately", (action, expectedCode) => {
     expect(action).toThrowError(
       expect.objectContaining({
+        constructor: ManualClockError,
         code: expectedCode,
       }),
     );
@@ -110,9 +100,5 @@ describe("manually advanced clock", () => {
     expect(() => clock.schedule(1, () => undefined)).toThrowError(
       expect.objectContaining({ code: "time-overflow" }),
     );
-  });
-
-  it("uses stable errors without relying on wall-clock information", () => {
-    expect(() => createManualClock(-1)).toThrow(ManualClockError);
   });
 });

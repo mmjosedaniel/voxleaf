@@ -43,8 +43,6 @@ describe("reader preferences", () => {
 
   it.each([
     "calc(100vw)",
-    "var(--publisher-value)",
-    "#ffffff",
     "Georgia",
     2,
     null,

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -169,8 +168,9 @@ def test_nearest_rank_p95_is_closed_and_deterministic() -> None:
 
 
 def test_every_committed_service_handoff_result_is_valid() -> None:
-    for path in sorted(
-        (REPOSITORY_ROOT / "benchmarks/tts").glob("service-handoff-result-v1-*.json")
-    ):
+    directory = REPOSITORY_ROOT / "benchmarks/tts"
+    paths = sorted(directory.glob("service-handoff-result-v1-*.json"))
+    assert directory / "service-handoff-result-v1-exact-host.json" in paths
+    for path in paths:
         value = json.loads(path.read_text(encoding="utf-8"))
-        validate_service_handoff_result(REPOSITORY_ROOT, copy.deepcopy(value))
+        validate_service_handoff_result(REPOSITORY_ROOT, value)

@@ -40,8 +40,9 @@ environment, toolchain, configuration, tests, fixtures, dependencies and
 artifacts match. Keep distinct Windows and Linux coverage. Repeat affected
 checks when uncertain and report only what ran.
 
-For stateful checks, follow [benchmark safety](benchmark-safety-v1.md) where
-applicable. Isolate outputs, identify owned processes by executable, creation
+For interrupted historical experiments, follow the
+[recovery guide](benchmark-safety-v1.md). For stateful checks,
+isolate outputs, identify owned processes by executable, creation
 time and PID, and restore only task-owned host changes, including firewall
 rules. Verify cleanup after success, failure or interruption. Incomplete
 restoration blocks acceptance.

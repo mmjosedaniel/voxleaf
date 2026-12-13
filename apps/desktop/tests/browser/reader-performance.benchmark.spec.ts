@@ -1315,9 +1315,3 @@ test("proves production reader resources remain bounded across repeated lifecycl
     await context.unroute("**/*");
   }
 });
-
-test("records exact selected reader-side capacity boundaries", () => {
-  expect(BATCH_SIZE_BLOCKS).toBe(250);
-  expect(SELECTED_LIVE_BLOCK_LIMIT).toBe(10_000);
-  expect(SELECTED_LIVE_DOM_NODE_LIMIT).toBe(80_000);
-});

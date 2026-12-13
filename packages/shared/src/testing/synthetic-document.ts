@@ -6,8 +6,7 @@ import type {
   LocalResourcePath,
   ReadingLocatorV1,
 } from "../contracts/index.js";
-import { createCount } from "../primitives/index.js";
-import type { Count, Index, SpineItemId } from "../primitives/index.js";
+import type { Index, SpineItemId } from "../primitives/index.js";
 
 export type SyntheticDocumentBlockKind =
   "heading" | "paragraph" | "dialogue" | "scene-boundary";
@@ -74,35 +73,6 @@ export interface InvalidSyntheticDocumentFixture {
     | "malformed-book-structure";
   readonly bookInput?: unknown;
   readonly locatorInput?: unknown;
-}
-
-export type FakeDocumentSourceStep =
-  | {
-      readonly kind: "success";
-      readonly fixture: SyntheticDocumentFixture;
-    }
-  | {
-      readonly kind: "failure";
-      readonly code: "scripted-failure";
-    };
-
-export type FakeDocumentSourceErrorCode =
-  "scripted-failure" | "script-exhausted";
-
-export class FakeDocumentSourceError extends Error {
-  public readonly code: FakeDocumentSourceErrorCode;
-
-  public constructor(code: FakeDocumentSourceErrorCode) {
-    super("Fake document source could not provide a fixture.");
-    this.name = "FakeDocumentSourceError";
-    this.code = code;
-  }
-}
-
-export interface FakeDocumentSource {
-  load(): SyntheticDocumentFixture;
-  getLoadCount(): Count;
-  getRemainingStepCount(): Count;
 }
 
 const SYNTHETIC_BOOK_IDENTITY = Object.freeze({
@@ -385,46 +355,4 @@ export function findSyntheticDocumentBlock(
       block.locator.anchor.value === locator.anchor.value &&
       block.locator.anchor.anchorIndex === locator.anchor.anchorIndex,
   );
-}
-
-class ScriptedFakeDocumentSource implements FakeDocumentSource {
-  #steps: readonly FakeDocumentSourceStep[];
-  #loadCount = 0;
-
-  public constructor(steps: readonly FakeDocumentSourceStep[]) {
-    this.#steps = Object.freeze([...steps]);
-  }
-
-  public load(): SyntheticDocumentFixture {
-    const step = this.#steps[this.#loadCount];
-    this.#loadCount += 1;
-
-    if (step === undefined) {
-      throw new FakeDocumentSourceError("script-exhausted");
-    }
-
-    if (step.kind === "failure") {
-      throw new FakeDocumentSourceError(step.code);
-    }
-
-    return step.fixture;
-  }
-
-  public getLoadCount(): Count {
-    return createCount(this.#loadCount);
-  }
-
-  public getRemainingStepCount(): Count {
-    return createCount(Math.max(0, this.#steps.length - this.#loadCount));
-  }
-}
-
-/**
- * Creates a deterministic, in-memory source of prebuilt synthetic document
- * fixtures. It does not read files, archives, the network, or a DOM.
- */
-export function createFakeDocumentSource(
-  steps: readonly FakeDocumentSourceStep[],
-): FakeDocumentSource {
-  return new ScriptedFakeDocumentSource(steps);
 }

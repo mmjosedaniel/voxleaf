@@ -10,7 +10,7 @@ through the [wire protocol](../architecture/tts-service-protocol-v1.md).
 | Run a voice in development | [Select the profile](../architecture/tts-support-matrix-v2.md) and [configure its interpreter](setup.md#optional-local-speech-profiles). |
 | Diagnose a failed start | [Check the launch mode and device](troubleshooting.md#narration-controls-are-unavailable) before changing an adapter. |
 | Change a speech adapter | [Locate the runtime code](#runtime-and-maintainer-tooling) and check [which files ship](#distribution-inclusion-policies). |
-| Reproduce an experiment | Use the [benchmark tooling](#benchmark-tooling) and the interpreter for that experiment. |
+| Check historical results or the native service boundary | See the [remaining benchmark tooling](#benchmark-tooling). |
 
 ## Runtime and maintainer tooling
 
@@ -34,19 +34,16 @@ respective builders. Neither installed service needs Git or a checkout.
 
 ## Benchmark tooling
 
-[Benchmark commands and fixtures](../../benchmarks/tts/README.md) are
-separate from the runtime. Under [benchmarks](../../services/tts/benchmarks/),
-`harness.py` coordinates adapters, requests and observations.
-`harness_corpus.py` loads and validates corpora and `harness_errors.py`
-defines shared failures.
+The [TTS archive](../../benchmarks/tts/README.md) records earlier experiments.
+The [remaining modules](../../services/tts/benchmarks/) verify historical
+profiles and results and support the native handoff observer. The isolated
+candidate locks also identify development environments used by the supervisor.
 
-- `quality.py` manages disposable listening sessions. `quality_presentation.py`
-  and `quality_scoring.py` produce the evaluator view and aggregate scores.
-  `quality_operation.py` controls [exclusive session access](../architecture/decisions/ADR-0077-exclusive-ready-quality-operations.md).
-- `benchmark_safety_cli.py`, `benchmark_safety.py` and `power_observation.py`
-  implement the [official measurement procedure](benchmark-safety-v1.md).
-- `dual_worker_trials.py` records cancellation observations.
-  `dual_worker_controller.py` owns scheduling and execution state.
+The `test:tts:handoff-host` command builds the desktop host and runs
+[`service_handoff_cli.py`](../../services/tts/benchmarks/service_handoff_cli.py).
+Its Windows firewall and process memory observations remain part of that
+host check. Use the [testing guide](testing.md) for local service checks and
+the [recovery guide](benchmark-safety-v1.md) for old private sessions.
 
 ## Distribution inclusion policies
 

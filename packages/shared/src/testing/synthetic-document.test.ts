@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import { BookContractError, decodeBookV1 } from "../contracts/book.js";
 import { decodeReadingLocatorV1 } from "../contracts/locator.js";
 import {
-  FakeDocumentSourceError,
   INVALID_SYNTHETIC_DOCUMENT_FIXTURES,
   VALID_SYNTHETIC_DOCUMENT_FIXTURE,
-  createFakeDocumentSource,
   findSyntheticDocumentBlock,
 } from "./synthetic-document.js";
 
@@ -84,36 +82,5 @@ describe("synthetic document fixtures", () => {
     expect(
       findSyntheticDocumentBlock(VALID_SYNTHETIC_DOCUMENT_FIXTURE, locator),
     ).toMatchObject({ kind: "paragraph", id: "arrival-paragraph" });
-  });
-});
-
-describe("scripted fake document source", () => {
-  it("returns scripted successes and failures in order with observable counts", () => {
-    const source = createFakeDocumentSource([
-      { kind: "success", fixture: VALID_SYNTHETIC_DOCUMENT_FIXTURE },
-      { kind: "failure", code: "scripted-failure" },
-    ]);
-
-    expect(source.getLoadCount()).toBe(0);
-    expect(source.getRemainingStepCount()).toBe(2);
-    expect(source.load()).toBe(VALID_SYNTHETIC_DOCUMENT_FIXTURE);
-    expect(source.getLoadCount()).toBe(1);
-    expect(source.getRemainingStepCount()).toBe(1);
-    expect(() => source.load()).toThrowError(
-      expect.objectContaining({ code: "scripted-failure" }),
-    );
-    expect(source.getLoadCount()).toBe(2);
-    expect(source.getRemainingStepCount()).toBe(0);
-  });
-
-  it("fails deterministically when its script is exhausted", () => {
-    const source = createFakeDocumentSource([]);
-
-    expect(() => source.load()).toThrowError(
-      expect.objectContaining({ code: "script-exhausted" }),
-    );
-    expect(source.getLoadCount()).toBe(1);
-    expect(source.getRemainingStepCount()).toBe(0);
-    expect(() => source.load()).toThrow(FakeDocumentSourceError);
   });
 });

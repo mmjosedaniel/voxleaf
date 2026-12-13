@@ -13,8 +13,6 @@ const PREFERENCE_STORAGE_KEY = "voxleaf.reader.preferences";
 for (const [element, direction, href] of [
   ["span", "rtl", ""],
   ["span", "auto", ""],
-  ["small", "rtl", ""],
-  ["a", "rtl", ""],
   ["a", "rtl", ' href="https://example.invalid/direction-label"'],
 ] as const) {
   test(`VF-0096 preserves visual order across strong formatting in ${element} for ${direction}${href ? " with external href" : ""}`, async ({

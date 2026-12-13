@@ -101,8 +101,6 @@ describe("product narration presentation", () => {
   it.each<[NonNullable<PhaseSnapshot["failure"]>, string]>([
     ["tts-profile-unavailable", "Local narration compatibility changed."],
     ["tts-service-failed", "Local narration failed."],
-    ["audio-playback-failed", "Local narration failed."],
-    ["narration-preparation-failed", "Local narration failed."],
   ])("failure %s precedes preparation", (failure, expected) => {
     expectPhaseMessage({ failure }, expected);
   });

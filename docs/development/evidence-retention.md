@@ -9,7 +9,7 @@ result if a later correction changes the outcome.
 | --- | --- |
 | A routine check | Record the result directly. A separate log is usually unnecessary. |
 | A failure under investigation | Keep needed raw logs, captures and scratch files in ignored `tmp/evidence/` or restricted CI artifacts. |
-| Evidence for recovery, reuse, release, security, licensing, human evaluation or hardware claims | Retain the required evidence with the exact inputs it covers. Follow the [benchmark procedure](../../benchmarks/tts/README.md#source-provenance) for private measurements. |
+| Evidence for recovery, reuse, release, security, licensing, human evaluation or hardware claims | Retain the required evidence with the exact inputs it covers. Preserve the [provenance of historical TTS measurements](../../benchmarks/tts/README.md#source-provenance). |
 | Redundant temporary files | Remove only disposable files you own. Preserve active work and unresolved failures. |
 
 Keep private content and host-specific paths out of public summaries.

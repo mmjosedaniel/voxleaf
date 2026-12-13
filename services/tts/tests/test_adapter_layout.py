@@ -41,7 +41,8 @@ def test_copied_entrypoints_are_lazy_and_resolve_only_the_copied_package(
         "modules={name:str(module.__file__) for name,module in sys.modules.items() "
         "if name.startswith('voxleaf_tts') and getattr(module,'__file__',None)};"
         "print(json.dumps({'modules':modules,'optional':[name for name in sys.modules "
-        "if name.split('.')[0] in {'piper','chatterbox','qwen_tts','torch','numpy'}]}))"
+        "if name.split('.')[0] in "
+        "{'piper','chatterbox','qwen_tts','torch','numpy','onnxruntime'}]}))"
     )
     completed = subprocess.run(
         [sys.executable, "-I", "-B", "-c", script],

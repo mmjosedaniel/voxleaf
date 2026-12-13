@@ -1723,72 +1723,70 @@ describe("App preference connection characterization", () => {
     };
   }
 
-  it.each([
-    "ready",
-    "missing",
-    "malformed",
-    "over-limit",
-    "unavailable",
-    "unsupported-version",
-  ] as const)("preserves resolved %s status without writes", async (status) => {
-    const f = pendingPreferences();
-    const settings = observeSettings();
-    const sink = vi.spyOn(
-      ReaderPositionRestoreCoordinator.prototype,
-      "setPreferences",
-    );
-    render(
-      <App
-        readerPositionRepository={f.reader}
-        narrationStartPreferenceRepository={f.narration}
-      />,
-    );
-    expect(settings.current()).toMatchObject({
-      readerPreferences: DEFAULT_READER_PREFERENCES,
-      readerPreferencesStatus: "loading",
-      canPersistReaderPreferences: true,
-      fallbackNarrationStart: {
-        selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-        status: "loading",
-        canPersist: true,
-      },
-    });
-    expect(vi.mocked(f.reader.readPreferences).mock.contexts).toEqual([
-      f.reader,
-    ]);
-    expect(vi.mocked(f.narration.read).mock.contexts).toEqual([f.narration]);
-    expect(
-      vi.mocked(f.reader.readPreferences).mock.invocationCallOrder[0],
-    ).toBeLessThan(vi.mocked(f.narration.read).mock.invocationCallOrder[0]!);
-    await act(async () => {
-      f.readerRead.resolve(
-        status === "ready"
-          ? { status, preferences: savedReaderPreferences }
-          : { status },
+  it.each(["ready", "unavailable", "unsupported-version"] as const)(
+    "preserves resolved %s status without writes",
+    async (status) => {
+      const f = pendingPreferences();
+      const settings = observeSettings();
+      const sink = vi.spyOn(
+        ReaderPositionRestoreCoordinator.prototype,
+        "setPreferences",
       );
-      f.narrationRead.resolve({ status, selection: savedSelection });
-    });
-    const preferences =
-      status === "ready" ? savedReaderPreferences : DEFAULT_READER_PREFERENCES;
-    expect(settings.current()).toMatchObject({
-      readerPreferences: preferences,
-      readerPreferencesStatus: status,
-      canPersistReaderPreferences: status !== "unsupported-version",
-      fallbackNarrationStart: {
-        selection: savedSelection,
-        status,
-        canPersist: status !== "unsupported-version",
-      },
-    });
-    expect(sink).toHaveBeenCalledExactlyOnceWith(preferences, status);
-    expect(sink.mock.invocationCallOrder[0]).toBeLessThan(
-      settings.observer.mock.invocationCallOrder.at(-1)!,
-    );
-    expect(f.reader.writePreferences).not.toHaveBeenCalled();
-    expect(f.reader.writePosition).not.toHaveBeenCalled();
-    expect(f.narration.write).not.toHaveBeenCalled();
-    expect(f.narration.reset).not.toHaveBeenCalled();
-  });
+      render(
+        <App
+          readerPositionRepository={f.reader}
+          narrationStartPreferenceRepository={f.narration}
+        />,
+      );
+      expect(settings.current()).toMatchObject({
+        readerPreferences: DEFAULT_READER_PREFERENCES,
+        readerPreferencesStatus: "loading",
+        canPersistReaderPreferences: true,
+        fallbackNarrationStart: {
+          selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
+          status: "loading",
+          canPersist: true,
+        },
+      });
+      expect(vi.mocked(f.reader.readPreferences).mock.contexts).toEqual([
+        f.reader,
+      ]);
+      expect(vi.mocked(f.narration.read).mock.contexts).toEqual([f.narration]);
+      expect(
+        vi.mocked(f.reader.readPreferences).mock.invocationCallOrder[0],
+      ).toBeLessThan(vi.mocked(f.narration.read).mock.invocationCallOrder[0]!);
+      await act(async () => {
+        f.readerRead.resolve(
+          status === "ready"
+            ? { status, preferences: savedReaderPreferences }
+            : { status },
+        );
+        f.narrationRead.resolve({ status, selection: savedSelection });
+      });
+      const preferences =
+        status === "ready"
+          ? savedReaderPreferences
+          : DEFAULT_READER_PREFERENCES;
+      expect(settings.current()).toMatchObject({
+        readerPreferences: preferences,
+        readerPreferencesStatus: status,
+        canPersistReaderPreferences: status !== "unsupported-version",
+        fallbackNarrationStart: {
+          selection: savedSelection,
+          status,
+          canPersist: status !== "unsupported-version",
+        },
+      });
+      expect(sink).toHaveBeenCalledExactlyOnceWith(preferences, status);
+      expect(sink.mock.invocationCallOrder[0]).toBeLessThan(
+        settings.observer.mock.invocationCallOrder.at(-1)!,
+      );
+      expect(f.reader.writePreferences).not.toHaveBeenCalled();
+      expect(f.reader.writePosition).not.toHaveBeenCalled();
+      expect(f.narration.write).not.toHaveBeenCalled();
+      expect(f.narration.reset).not.toHaveBeenCalled();
+    },
+  );
 
   it("SAC-15 keeps future preferences protected after hydration and book open", async () => {
     const future = '{"schemaVersion":2,"futureSetting":"preserved"}';
@@ -2247,114 +2245,91 @@ describe("App preference connection characterization", () => {
     },
   );
 
-  it.each(["resolve", "reject"] as const)(
-    "ignores outstanding %s handlers after unmount",
-    async (outcome) => {
-      const f = pendingPreferences();
-      const settings = observeSettings();
-      const sink = vi.spyOn(
-        ReaderPositionRestoreCoordinator.prototype,
-        "setPreferences",
-      );
-      const view = render(
+  it("ignores outstanding resolve handlers after unmount", async () => {
+    const f = pendingPreferences();
+    const settings = observeSettings();
+    const sink = vi.spyOn(
+      ReaderPositionRestoreCoordinator.prototype,
+      "setPreferences",
+    );
+    const view = render(
+      <App
+        readerPositionRepository={f.reader}
+        narrationStartPreferenceRepository={f.narration}
+      />,
+    );
+    view.unmount();
+    const renders = settings.observer.mock.calls.length;
+    await act(async () => {
+      f.readerRead.resolve({
+        status: "ready",
+        preferences: savedReaderPreferences,
+      });
+      f.narrationRead.resolve({
+        status: "ready",
+        selection: savedSelection,
+      });
+    });
+    expect(sink).not.toHaveBeenCalled();
+    expect(settings.observer).toHaveBeenCalledTimes(renders);
+    expect(f.reader.writePreferences).not.toHaveBeenCalled();
+    expect(f.narration.write).not.toHaveBeenCalled();
+  });
+
+  it("StrictMode ignores obsolete reject while current reads remain effective", async () => {
+    const f = pendingPreferences();
+    const oldReader = deferred<ReaderPreferencesReadResult>();
+    const oldNarration = deferred<NarrationStartPreferenceReadResult>();
+    vi.mocked(f.reader.readPreferences)
+      .mockReturnValueOnce(oldReader.promise)
+      .mockReturnValueOnce(f.readerRead.promise);
+    vi.mocked(f.narration.read)
+      .mockReturnValueOnce(oldNarration.promise)
+      .mockReturnValueOnce(f.narrationRead.promise);
+    const settings = observeSettings();
+    const sink = vi.spyOn(
+      ReaderPositionRestoreCoordinator.prototype,
+      "setPreferences",
+    );
+    render(
+      <StrictMode>
         <App
           readerPositionRepository={f.reader}
           narrationStartPreferenceRepository={f.narration}
-        />,
-      );
-      view.unmount();
-      const renders = settings.observer.mock.calls.length;
-      await act(async () => {
-        if (outcome === "resolve") {
-          f.readerRead.resolve({
-            status: "ready",
-            preferences: savedReaderPreferences,
-          });
-          f.narrationRead.resolve({
-            status: "ready",
-            selection: savedSelection,
-          });
-        } else {
-          f.readerRead.reject(new Error("Synthetic obsolete reader failure"));
-          f.narrationRead.reject(
-            new Error("Synthetic obsolete narration failure"),
-          );
-        }
-      });
-      expect(sink).not.toHaveBeenCalled();
-      expect(settings.observer).toHaveBeenCalledTimes(renders);
-      expect(f.reader.writePreferences).not.toHaveBeenCalled();
-      expect(f.narration.write).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(["resolve", "reject"] as const)(
-    "StrictMode ignores obsolete %s while current reads remain effective",
-    async (outcome) => {
-      const f = pendingPreferences();
-      const oldReader = deferred<ReaderPreferencesReadResult>();
-      const oldNarration = deferred<NarrationStartPreferenceReadResult>();
-      vi.mocked(f.reader.readPreferences)
-        .mockReturnValueOnce(oldReader.promise)
-        .mockReturnValueOnce(f.readerRead.promise);
-      vi.mocked(f.narration.read)
-        .mockReturnValueOnce(oldNarration.promise)
-        .mockReturnValueOnce(f.narrationRead.promise);
-      const settings = observeSettings();
-      const sink = vi.spyOn(
-        ReaderPositionRestoreCoordinator.prototype,
-        "setPreferences",
-      );
-      render(
-        <StrictMode>
-          <App
-            readerPositionRepository={f.reader}
-            narrationStartPreferenceRepository={f.narration}
-          />
-        </StrictMode>,
-      );
-      expect(f.reader.readPreferences).toHaveBeenCalledTimes(2);
-      expect(f.narration.read).toHaveBeenCalledTimes(2);
-      await act(async () => {
-        if (outcome === "resolve") {
-          oldReader.resolve({
-            status: "ready",
-            preferences: savedReaderPreferences,
-          });
-          oldNarration.resolve({ status: "ready", selection: savedSelection });
-        } else {
-          oldReader.reject(new Error("Synthetic obsolete reader failure"));
-          oldNarration.reject(
-            new Error("Synthetic obsolete narration failure"),
-          );
-        }
-      });
-      expect(sink).not.toHaveBeenCalled();
-      expect(settings.current().readerPreferencesStatus).toBe("loading");
-      expect(settings.current().fallbackNarrationStart.status).toBe("loading");
-      await act(async () => {
-        f.readerRead.resolve({
-          status: "ready",
-          preferences: savedReaderPreferences,
-        });
-        f.narrationRead.resolve({ status: "ready", selection: savedSelection });
-      });
-      expect(sink).toHaveBeenCalledExactlyOnceWith(
-        savedReaderPreferences,
-        "ready",
-      );
-      expect(settings.current().readerPreferences).toEqual(
-        savedReaderPreferences,
-      );
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: savedSelection,
+        />
+      </StrictMode>,
+    );
+    expect(f.reader.readPreferences).toHaveBeenCalledTimes(2);
+    expect(f.narration.read).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      oldReader.reject(new Error("Synthetic obsolete reader failure"));
+      oldNarration.reject(new Error("Synthetic obsolete narration failure"));
+    });
+    expect(sink).not.toHaveBeenCalled();
+    expect(settings.current().readerPreferencesStatus).toBe("loading");
+    expect(settings.current().fallbackNarrationStart.status).toBe("loading");
+    await act(async () => {
+      f.readerRead.resolve({
         status: "ready",
-        canPersist: true,
+        preferences: savedReaderPreferences,
       });
-      expect(f.reader.writePreferences).not.toHaveBeenCalled();
-      expect(f.narration.write).not.toHaveBeenCalled();
-    },
-  );
+      f.narrationRead.resolve({ status: "ready", selection: savedSelection });
+    });
+    expect(sink).toHaveBeenCalledExactlyOnceWith(
+      savedReaderPreferences,
+      "ready",
+    );
+    expect(settings.current().readerPreferences).toEqual(
+      savedReaderPreferences,
+    );
+    expect(settings.current().fallbackNarrationStart).toMatchObject({
+      selection: savedSelection,
+      status: "ready",
+      canPersist: true,
+    });
+    expect(f.reader.writePreferences).not.toHaveBeenCalled();
+    expect(f.narration.write).not.toHaveBeenCalled();
+  });
 
   it("disconnects replaced narrators and preserves fallback while no coordinator exists", async () => {
     const f = pendingPreferences();

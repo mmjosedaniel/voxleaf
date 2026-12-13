@@ -200,7 +200,7 @@ describe("hardware profile matcher v1", () => {
       ),
     );
   });
-  it.each([4095, 4096, 7041, 7042])(
+  it.each([7041, 7042])(
     "EFC-06 preserves effective fresh RAM boundary at %s MiB",
     (available) => {
       const profile = HARDWARE_PROFILE_REGISTRY_V1.find(

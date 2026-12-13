@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, cast
 
+from jsonschema import Draft202012Validator
+
 PROFILE_RELATIVE_PATH: Final = Path("benchmarks/tts/profile-v5.json")
 CORPUS_RELATIVE_PATH: Final = Path("benchmarks/tts/corpus-v5.json")
 BASE_CORPUS_RELATIVE_PATH: Final = Path("benchmarks/tts/corpus-v4.json")
@@ -26,11 +28,6 @@ AUTHORITY_COMMIT_SHA: Final = "fad271150303936625a7c4be348742f36a75f21b"
 GPU_PROFILE_ID: Final = "qwen3-serena-v5-gpu-primary"
 CPU_PROFILE_ID: Final = "qwen3-serena-v5-cpu-support"
 ARMS: Final = ("cpu-solo", "gpu-solo", "concurrent")
-RESULT_RELATIVE_PATHS: Final = {
-    "cpu-solo": Path("benchmarks/tts/dual-worker-result-v5-cpu-solo.json"),
-    "gpu-solo": Path("benchmarks/tts/dual-worker-result-v5-gpu-solo.json"),
-    "concurrent": Path("benchmarks/tts/dual-worker-result-v5-concurrent.json"),
-}
 BASE_UNIT_ORDER: Final = (
     "es-v4-arrival",
     "es-v4-dialogue",
@@ -373,11 +370,7 @@ def _verify_corpus(
         raise _fail("duration-policy")
 
 
-def load_frozen_v5_authority(
-    repository_root: Path,
-    *,
-    validate_schemas: bool = True,
-) -> FrozenV5Authority:
+def load_frozen_v5_authority(repository_root: Path) -> FrozenV5Authority:
     """Load the exact byte-frozen v5 authority without importing a candidate."""
 
     _verify_file_hashes(repository_root)
@@ -397,25 +390,12 @@ def load_frozen_v5_authority(
     _verify_workers(profile)
     _verify_execution_and_gates(profile)
     _verify_corpus(corpus, base_corpus)
-    if validate_schemas:
-        from jsonschema import Draft202012Validator
-
-        for schema in (raw_schema, summary_schema):
-            try:
-                Draft202012Validator.check_schema(cast(JsonSchema, schema))
-            except Exception as error:
-                raise _fail("invalid-schema") from error
+    for schema in (raw_schema, summary_schema):
+        try:
+            Draft202012Validator.check_schema(cast(JsonSchema, schema))
+        except Exception as error:
+            raise _fail("invalid-schema") from error
     return FrozenV5Authority(profile, corpus, base_corpus, raw_schema, summary_schema)
-
-
-def assert_no_v5_official_results(repository_root: Path) -> None:
-    """Reject result-before-authority at the pre-result freeze checkpoint."""
-
-    existing = [
-        path for path in RESULT_RELATIVE_PATHS.values() if (repository_root / path).exists()
-    ]
-    if existing:
-        raise _fail("result-before-authority")
 
 
 def _expected_occurrences(arm: str) -> list[tuple[str, str, int, int]]:
@@ -620,45 +600,10 @@ def validate_v5_raw_result(
 ) -> None:
     """Validate a private raw arm against frozen v5 authority."""
 
-    _validate_raw_result(
-        repository_root,
-        value,
-        ancestry_checker=ancestry_checker,
-        authority_tree_checker=authority_tree_checker,
-    )
-
-
-def validate_v5_safety_raw(repository_root: Path, value: object) -> None:
-    """Validate the distinct prospective raw identity without changing frozen readers."""
-    _validate_raw_result(repository_root, value, safety_raw=True)
-
-
-def _validate_raw_result(
-    repository_root: Path,
-    value: object,
-    *,
-    ancestry_checker: Callable[[str, str], bool] | None = None,
-    authority_tree_checker: Callable[[str], bool] | None = None,
-    safety_raw: bool = False,
-) -> None:
-
-    from jsonschema import Draft202012Validator
-
     authority = load_frozen_v5_authority(repository_root)
     result = _mapping(value, "result")
-    schema = dict(authority.raw_schema)
-    if safety_raw:
-        from copy import deepcopy
-
-        from benchmarks.benchmark_safety import DUAL_RAW_VERSION
-
-        schema = deepcopy(schema)
-        cast(dict[str, object], schema["properties"])["schemaVersion"] = {"const": DUAL_RAW_VERSION}
-        cleanup = cast(dict[str, object], cast(dict[str, object], schema["$defs"])["cleanup"])
-        cast(dict[str, object], cleanup["properties"])["sleepSettingRestored"] = {"const": False}
-        cast(dict[str, object], cleanup["properties"])["rawSessionRemoved"] = {"const": False}
     errors = sorted(
-        Draft202012Validator(cast(JsonSchema, schema)).iter_errors(value),
+        Draft202012Validator(cast(JsonSchema, authority.raw_schema)).iter_errors(value),
         key=lambda error: tuple(str(part) for part in error.absolute_path),
     )
     if errors:
@@ -814,8 +759,6 @@ def validate_v5_summary_result(
     authority_tree_checker: Callable[[str], bool] | None = None,
 ) -> None:
     """Validate a content-safe arm summary against frozen v5 authority."""
-
-    from jsonschema import Draft202012Validator
 
     authority = load_frozen_v5_authority(repository_root)
     result = _mapping(value, "result")

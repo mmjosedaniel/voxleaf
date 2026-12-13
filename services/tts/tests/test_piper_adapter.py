@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import struct
-import sys
 import threading
 import tomllib
 from collections.abc import Iterator
@@ -293,10 +292,15 @@ def _segment(text: str = "Texto sintético local.") -> dict[str, object]:
     }
 
 
-@pytest.mark.parametrize("profile", [SPANISH_PROFILE, ENGLISH_PROFILE])
 @pytest.mark.parametrize(
-    "text",
-    ["[[literal]]", "Before [[literal]] after.", "An unmatched [[ delimiter.", "Ordinary prose."],
+    "profile,text",
+    [
+        (SPANISH_PROFILE, "[[literal]]"),
+        (SPANISH_PROFILE, "Before [[literal]] after."),
+        (SPANISH_PROFILE, "An unmatched [[ delimiter."),
+        (SPANISH_PROFILE, "Ordinary prose."),
+        (ENGLISH_PROFILE, "[[literal]]"),
+    ],
 )
 def test_saf_literal_phonemization_preserves_text_voice_options_and_shared_lock(
     tmp_path: Path,
@@ -723,8 +727,3 @@ def test_engine_failure_is_content_free_and_cleanup_is_idempotent(
     assert "private" not in str(failure.value)
     adapter.cleanup()
     adapter.cleanup()
-
-
-def test_importing_adapter_does_not_import_piper_or_onnxruntime() -> None:
-    assert "piper.voice" not in sys.modules
-    assert "onnxruntime" not in sys.modules

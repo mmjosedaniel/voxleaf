@@ -3,8 +3,8 @@
 ## Status
 
 Implemented for the opt-in v3 screen with synthetic coverage.
-The speaker evaluation is pending. The [benchmark guide](../../../benchmarks/tts/README.md)
-describes the default v2 screen and explicit v3 selection.
+The speaker evaluation remained pending when [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md)
+retired the standalone screens.
 
 ## Decision
 

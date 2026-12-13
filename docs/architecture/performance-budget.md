@@ -195,9 +195,9 @@ Keep their results separate from new runs using the settled-locator endpoint.
 
 Keep [content-safe summaries](../development/evidence-retention.md) tied
 to the measured artifacts and host. Exclude book text, generated audio,
-model weights, private paths and raw traces. Follow the
-[benchmark safety procedure](../development/benchmark-safety-v1.md)
-for new official batch and dual-worker runs.
+model weights, private paths and raw traces. The standalone batch and
+dual-worker runners are retired. See [recovery](../development/benchmark-safety-v1.md)
+for an interrupted historical session.
 
 For historical results use the [TTS experiments](../../benchmarks/tts/README.md#find-an-experiment)
 and [playback comparison](../../benchmarks/playback/boundary-deferred-v3-result.json).

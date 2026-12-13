@@ -22,11 +22,13 @@ compiled `@voxleaf/shared` output. The reader consumes both packages.
 | Area | Command |
 | --- | --- |
 | EPUB parser and narration preparation | `pnpm.cmd --filter @voxleaf/epub test` |
+| EPUB public signatures, readonly collections, nominal IDs and closed unions | `pnpm.cmd --filter @voxleaf/epub typecheck` includes [compile-only examples](../../packages/epub/test-support/contracts.ts) outside the emitted package |
 | Process contracts | `pnpm.cmd --filter @voxleaf/shared test` |
+| Shared IDs and measurement units | `pnpm.cmd --filter @voxleaf/shared typecheck` includes [incompatible type examples](../../packages/shared/test-support/contracts.ts) outside the emitted package |
 | Reader and native test tooling (no WebView2 session) | `pnpm.cmd --filter @voxleaf/desktop test` |
 | Original demo EPUB | `pnpm.cmd test:portfolio-sample` |
 | Windows process ownership and both runtime configurations | `pnpm.cmd test:rust` |
-| Local speech, tooling and benchmarks | `pnpm.cmd test:python` |
+| Local speech, packaging, handoff and archived TTS records | `pnpm.cmd test:python` |
 | Frozen runtime sources and v9 admission | `pnpm.cmd test:chatterbox:v9:preparation` |
 | Evidence hygiene | `pnpm.cmd check:evidence` and `pnpm.cmd test:evidence` |
 | Production dependency graphs | `pnpm.cmd audit:release` with network access, [uvx](setup.md#prerequisite-version-matrix) and [cargo-audit 0.22.2](../../services/tts/release/audit-policy.json) on `PATH` |
@@ -37,6 +39,13 @@ registry or the Chatterbox sources with the corresponding command.
 ```powershell
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/hardware-profile-registry.test.ts
 uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py
+```
+
+For the frozen bilingual v7 intake, include the v8 supersession and archived
+result checks. The full Python suite already collects both modules.
+
+```powershell
+uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_v7_authority.py services/tts/tests/test_benchmark_v8_authority.py
 ```
 
 ## Integration checks
@@ -59,9 +68,10 @@ a working voice or GPU performance.
   for the recipe and `pnpm.cmd package:chatterbox-optional:v9:check-acquisition`
   for local acquisition metadata. Live download, loading, emitted audio and
   listening quality need separate evidence.
-- For performance and model evaluations, use the [benchmark protocol](../../benchmarks/tts/README.md),
-  the correct hardware and any [operator safety gates](benchmark-safety-v1.md).
-  Identify the engine, artifact, host, task and measurement window.
+- For [reader measurements](../architecture/performance-budget.md#measuring-the-reader)
+  and authorized speech host checks, identify the engine, artifact, host,
+  task and measurement window. The [TTS archive](../../benchmarks/tts/README.md)
+  documents retired experiments and the checks for their original results.
 
 ### Full checks
 
@@ -97,7 +107,7 @@ for bot PRs. Every route checks evidence and Markdown privacy on Ubuntu.
 | --- | --- | --- |
 | Editorial | Root README, CONTRIBUTING, SECURITY or AGENTS Markdown, `docs/README.md`, Markdown directly in `docs/{development,plans,portfolio,product}` except the distribution policy, both architecture system diagrams and the portfolio assets `reader.jpg` and `voxleaf-cover.png` | None |
 | Short | Portfolio sample sources and tooling, isolated reader, EPUB and desktop speech unit tests, and the listed desktop test files in the selector | Ubuntu formatting, lint, TypeScript builds and types, generated contracts, EPUB, desktop and tooling tests, Vite build. Windows Chromium opens an EPUB 2 navigation target, restores saved progress after Stop and reopen (VF-0136), and checks Pause and Resume through a layout change (RCF-17). |
-| Reader | Reader, styles and known EPUB modules outside the native and narration paths below, the dense matrix itself or browser smoke specs | Same frontend checks with every EPUB and Chromium case |
+| Reader | Reader, styles and known EPUB modules outside the native and narration paths below, the dense matrix itself or browser smoke specs | Same frontend checks with full EPUB and Chromium, subject to the two isolated PR cases below |
 | Foundation | Production EPUB narration and desktop speech TypeScript, native Rust source, Python benchmark modules and production code on the WebView2 paths below | Windows and Ubuntu suites including Python, shared tests, both Rust configurations, compiled NSIS checks and WebView2 on the built executable. Chromium runs in full except for the isolated changes below. |
 | Full | Everything else, including shared contracts, release and dependency inputs, the distribution policy, the bundled Windows guide, CI policy, unknown paths or incomplete history | Foundation plus the production audits and inventory check. Inventory still runs after a graph failure. |
 
@@ -132,10 +142,25 @@ After building the workspace packages, list them without launching a browser.
 pnpm.cmd --filter @voxleaf/desktop exec playwright test --list --grep "@ci-short-"
 ```
 
-Only the short EPUB run omits the two unquoted VF-0051 variants. It keeps
-the quoted 1,365-item case with the later window. Full Chromium includes
-VF-0048, RCF-16 and the real lazy-image delay. Keep the browser at one
-worker. The desktop Node tests use the locked Python environment even on
+The `short` output controls the EPUB filter on Ubuntu. It omits just the
+two unquoted VF-0051 cases and keeps the quoted 1,365-item later window.
+For a reader-level PR the selector also applies that filter in two cases.
+
+- **Presentation only.** All paths are the CSS entry point, the five named
+  stylesheets, `ParagraphLeaf.tsx`, `ReaderErrorBoundary.tsx` or
+  `ReaderPreferences.tsx`. Chromium runs in full to check real layout.
+- **Independent browser specs only.** All paths belong to the selector's
+  `independentSpecs` list. Here `omitLongChromium` also omits the three
+  tagged journeys owned by `reader-narration-bugfixes.smoke.spec.ts`.
+  They exercise the real delayed image, VF-0048 restart and RCF-16 heard
+  checkpoint. To list this selection locally use
+  `pnpm.cmd --filter @voxleaf/desktop exec playwright test --list --grep-invert '@ci-long-(lazy-image|vf-0048|rcf-16)( |$)'`.
+
+These extra filters do not apply on pushes, to mixed changes, new specs,
+the owner of the tagged cases, shared helpers or the dense matrix itself.
+When adding an import between specs, reassess their independence in the
+selector. Keep the browser at one worker.
+The desktop Node tests use the locked Python environment even on
 frontend runs. The full commands above build shared and EPUB packages during
 type checking, then reuse those outputs for tests and builds within the same
 job. Standalone commands still prepare their own inputs as described above.

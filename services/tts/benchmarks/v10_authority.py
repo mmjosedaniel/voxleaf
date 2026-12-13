@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, NoReturn, cast
@@ -228,64 +227,3 @@ def load_frozen_v10_authority(repository_root: Path) -> FrozenV10Authority:
     Draft202012Validator.check_schema(raw_schema)
     Draft202012Validator.check_schema(summary_schema)
     return FrozenV10Authority(base, profile, candidates, raw_schema, summary_schema)
-
-
-def _git_is_strict_ancestor(repository_root: Path, ancestor: str, descendant: str) -> bool:
-    if ancestor == descendant:
-        return False
-    try:
-        completed = subprocess.run(
-            ("git", "merge-base", "--is-ancestor", ancestor, descendant),
-            cwd=repository_root,
-            check=False,
-            capture_output=True,
-            timeout=20,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return completed.returncode == 0
-
-
-def validate_v10_summary_result(
-    repository_root: Path,
-    value: object,
-    *,
-    ancestry_checker: Callable[[str, str], bool] | None = None,
-) -> None:
-    """Validate one content-safe, decision-pending Chatterbox v10 summary."""
-
-    from jsonschema import Draft202012Validator
-
-    authority = load_frozen_v10_authority(repository_root)
-    errors = tuple(Draft202012Validator(authority.summary_schema).iter_errors(value))
-    if errors or not isinstance(value, dict):
-        _fail("result-schema")
-    result = cast(Mapping[str, object], value)
-    if (
-        result.get("candidateId") != CANDIDATE_ID
-        or tuple(cast(Sequence[object], result.get("languagesEvaluated"))) != EXPECTED_LANGUAGES
-        or result.get("profileSha256") != PROFILE_SHA256
-        or result.get("candidateManifestSha256") != CANDIDATES_SHA256
-        or result.get("corpusSha256") != v7_authority.CORPUS_SHA256
-        or result.get("dependencyLockSha256") != LOCK_SHA256
-    ):
-        _fail("result-authority")
-    authority_commit = result.get("authorityCommitSha")
-    execution_commit = result.get("executionCommitSha")
-    if not isinstance(authority_commit, str) or not isinstance(execution_commit, str):
-        _fail("result-authority")
-    check = ancestry_checker or (
-        lambda ancestor, descendant: _git_is_strict_ancestor(
-            repository_root,
-            ancestor,
-            descendant,
-        )
-    )
-    if not check(authority_commit, execution_commit):
-        _fail("result-before-authority")
-    decision = _mapping(result.get("decision"), "result-decision")
-    if (
-        decision.get("state") != "pending-maintainer-decision"
-        or decision.get("rejectionRecorded") is not False
-    ):
-        _fail("result-decision")

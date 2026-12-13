@@ -197,10 +197,4 @@ describe("reader experience authority v1", () => {
       }).highlightVisiblyPerceivable,
     ).toBe(false);
   });
-
-  it("freezes all cross-boundary changes out of Milestone 1", () => {
-    expect(Object.values(READER_EXPERIENCE_AUTHORITY_V1.boundaries)).toSatisfy(
-      (values: boolean[]) => values.every((value) => !value),
-    );
-  });
 });

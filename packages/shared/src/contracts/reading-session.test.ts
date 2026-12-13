@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { GenerationId } from "../primitives/index.js";
 import {
   ReadingSessionContractError,
   classifyGenerationWorkEligibility,
@@ -31,18 +30,6 @@ describe("reading session contract", () => {
     expect(JSON.parse(JSON.stringify(session))).toEqual(input);
     expect(session).not.toHaveProperty("locator");
     expect(session).not.toHaveProperty("bookText");
-  });
-
-  it("keeps session and generation identities distinct at compile time", () => {
-    const session = decodeReadingSessionV1(createReadingSessionInput());
-    const acceptGenerationId = (value: GenerationId): void => {
-      void value;
-    };
-
-    // @ts-expect-error A SessionId must not be accepted where a GenerationId is required.
-    acceptGenerationId(session.sessionId);
-
-    expect(session.generationId).toBe("generation:synthetic-1");
   });
 
   it("rejects malformed identities and undeclared content fields", () => {

@@ -1,1 +1,1 @@
-"""Candidate-neutral, benchmark-only local TTS evaluation support."""
+"""Frozen TTS evidence verification and the native service handoff observer."""

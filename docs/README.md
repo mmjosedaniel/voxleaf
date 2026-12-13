@@ -22,7 +22,7 @@
 | Run or debug the app | [Run from source](development/setup.md#run-the-reader-from-source) | [Focused checks](development/testing.md), [troubleshooting](development/troubleshooting.md) |
 | Trace a change | [Compact diagram](architecture/system-diagram-compact.md) | [Component owners](architecture/overview.md#component-boundaries), [trust boundaries](architecture/system-diagram.md#component-and-trust-boundary-map), [current decisions](architecture/decisions/README.md#current-decisions) |
 | Work on speech | [Profiles and hardware](architecture/tts-support-matrix-v2.md) | [TTS service](development/tts-service-organization.md), [audio budget](product/mvp.md#performance) |
-| Measure performance | [Reader measurements](architecture/performance-budget.md#measuring-the-reader) | [Speech benchmarks](../benchmarks/tts/README.md), [operator procedure](development/benchmark-safety-v1.md) |
+| Measure performance | [Reader measurements](architecture/performance-budget.md#measuring-the-reader) | [Historical speech results](../benchmarks/tts/README.md), [interrupted session recovery](development/benchmark-safety-v1.md) |
 | Review a release | [Release status and requirements](development/release-security-and-distribution.md#current-assessment) | [Dependencies](development/dependencies.md), [security](../SECURITY.md) |
 
 ## Contributor workflow

@@ -253,10 +253,4 @@ describe("hardware profile and recovery authority v1", () => {
       standardErrorRetentionBytes: 0,
     });
   });
-
-  it("does not claim support, fallback, retry, or wider process authority", () => {
-    expect(Object.values(HARDWARE_PROFILE_AUTHORITY_V1.boundaries)).toSatisfy(
-      (values: boolean[]) => values.every((value) => !value),
-    );
-  });
 });

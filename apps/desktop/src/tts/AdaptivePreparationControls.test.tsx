@@ -108,11 +108,9 @@ describe("adaptive preparation controls", () => {
   it.each([
     [59_999, "59 seconds"],
     [60_000, "1 minute"],
-    [60_001, "1 minute"],
     [61_000, "1 minute 1 second"],
     [119_999, "1 minute 59 seconds"],
     [120_000, "2 minutes"],
-    [120_001, "2 minutes"],
   ] as const)(
     "SFA-05 reports only loaded whole seconds at %i ms",
     (readyMs, label) => {

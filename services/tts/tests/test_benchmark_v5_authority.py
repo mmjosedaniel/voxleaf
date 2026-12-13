@@ -4,15 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final, cast
 
 import pytest
 
-import benchmarks.v5_authority as v5_authority
-from benchmarks.dual_worker_result import derive_v5_summary
 from benchmarks.v5_authority import (
     AUTHORITY_COMMIT_SHA,
     CORPUS_SHA256,
@@ -508,16 +505,6 @@ def test_committed_v5_summaries_are_schema_valid() -> None:
         )
 
 
-def test_v5_execution_authority_can_skip_optional_schema_library(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setitem(sys.modules, "jsonschema", None)
-
-    authority = load_frozen_v5_authority(REPOSITORY_ROOT, validate_schemas=False)
-
-    assert authority.profile["profileVersion"] == "tts-dual-worker-profile-v5"
-
-
 def test_v5_raw_accepts_exact_arms_and_rejects_identity_order_or_retry() -> None:
     for arm in ("cpu-solo", "gpu-solo", "concurrent"):
         _validate_raw(_raw_fixture(arm))
@@ -645,29 +632,3 @@ def test_v5_authority_drift_fails_closed(tmp_path: Path) -> None:
     profile_path.write_text(json.dumps(profile), encoding="utf-8")
     with pytest.raises(V5AuthorityError, match="authority-drift"):
         load_frozen_v5_authority(repository)
-
-
-def test_v5_cpu_raw_derives_a_schema_valid_content_safe_summary(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    raw = _raw_fixture("cpu-solo")
-    raw["authorityCommitSha"] = AUTHORITY_COMMIT_SHA
-    raw["executionCommitSha"] = EXECUTION_COMMIT
-    monkeypatch.setattr(
-        v5_authority,
-        "_git_is_strict_ancestor",
-        lambda _repository, authority, execution: (
-            authority == AUTHORITY_COMMIT_SHA and execution == EXECUTION_COMMIT
-        ),
-    )
-
-    summary = derive_v5_summary(REPOSITORY_ROOT, raw)
-
-    assert summary["arm"] == "cpu-solo"
-    assert cast(dict[str, object], summary["counts"])["measuredUnits"] == 8
-    assert cast(dict[str, object], summary["conclusions"])["cpuSoloAdmission"] == {
-        "outcome": "pass",
-        "allRequiredGatesPassed": True,
-        "failedGateCodes": [],
-    }
-    assert "sourceText" not in json.dumps(summary)

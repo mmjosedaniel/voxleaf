@@ -1,17 +1,14 @@
-"""Process-attributed memory sampling for native Windows benchmark runs."""
+"""Windows process-tree and GPU sampling for native service handoff."""
 
 from __future__ import annotations
 
 import ctypes
 import os
 import re
-import threading
 import time
 from ctypes import wintypes
 from dataclasses import dataclass
 from typing import Final, Protocol, cast
-
-from benchmarks.contracts import MemoryObservation
 
 RAM_SAMPLING_INTERVAL_MILLISECONDS: Final = 50
 PROCESS_VRAM_SAMPLING_INTERVAL_MILLISECONDS: Final = 1_000
@@ -99,11 +96,6 @@ class ProcessResourceSample:
     gpu_provider_allocations: int
 
 
-class ProcessResourceSampler(Protocol):
-    def sample(self, root_pid: int) -> ProcessResourceSample:
-        """Return numeric resources for descendants of one known owner PID."""
-
-
 class ProcessVramSampler(Protocol):
     def sample(self, process_ids: frozenset[int]) -> tuple[int | None, int]:
         """Return process-attributed VRAM and the number of allocating PIDs."""
@@ -113,39 +105,6 @@ class CpuOnlyVramSampler:
     def sample(self, process_ids: frozenset[int]) -> tuple[None, int]:
         del process_ids
         return None, 0
-
-
-class FrameworkVramTracker:
-    """Retain only the maximum allocator byte count returned by child workers."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._peak_bytes = 0
-        self._available = True
-        self._observed = False
-
-    def reset(self) -> None:
-        with self._lock:
-            self._peak_bytes = 0
-            self._available = True
-            self._observed = False
-
-    def observe(self, value: int | None) -> None:
-        with self._lock:
-            self._observed = True
-            if value is None:
-                self._available = False
-                return
-            if value < 0:
-                self._available = False
-                return
-            self._peak_bytes = max(self._peak_bytes, value)
-
-    def peak_bytes(self) -> int | None:
-        with self._lock:
-            if not self._observed or not self._available:
-                return None
-            return self._peak_bytes
 
 
 class WindowsGpuProcessMemorySampler:
@@ -416,135 +375,4 @@ class WindowsProcessResourceSampler:
             process_tree_ram_bytes=ram_bytes,
             process_tree_vram_bytes=vram_bytes,
             gpu_provider_allocations=allocations,
-        )
-
-
-class ProcessTreeMemoryProbe:
-    """Sample one runner's child process tree every frozen 50 milliseconds."""
-
-    def __init__(
-        self,
-        *,
-        root_pid: int,
-        sampler: ProcessResourceSampler,
-        require_vram: bool,
-        process_vram_sampling_interval_milliseconds: int | None = None,
-        framework_vram_tracker: FrameworkVramTracker | None = None,
-    ) -> None:
-        if root_pid <= 0:
-            raise ValueError("tts-benchmark-memory:invalid-root")
-        self._root_pid = root_pid
-        self._sampler = sampler
-        self._require_vram = require_vram
-        if require_vram and (
-            process_vram_sampling_interval_milliseconds is None
-            or process_vram_sampling_interval_milliseconds <= 0
-            or framework_vram_tracker is None
-        ):
-            raise ValueError("tts-benchmark-memory:vram-configuration")
-        self._process_vram_sampling_interval_milliseconds = (
-            process_vram_sampling_interval_milliseconds
-        )
-        self._framework_vram_tracker = framework_vram_tracker
-        self._stop_event = threading.Event()
-        self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
-        self._baseline: ProcessResourceSample | None = None
-        self._peak_ram_bytes = 0
-        self._peak_vram_bytes = 0
-        self._peak_gpu_allocations = 0
-        self._vram_available = True
-        self._sampling_failed = False
-
-    def _observe(self, sample: ProcessResourceSample) -> None:
-        self._peak_ram_bytes = max(self._peak_ram_bytes, sample.process_tree_ram_bytes)
-        self._peak_gpu_allocations = max(
-            self._peak_gpu_allocations,
-            sample.gpu_provider_allocations,
-        )
-        if sample.process_tree_vram_bytes is None:
-            self._vram_available = False
-        else:
-            self._peak_vram_bytes = max(
-                self._peak_vram_bytes,
-                sample.process_tree_vram_bytes,
-            )
-
-    def _sample_once(self) -> None:
-        with self._lock:
-            try:
-                self._observe(self._sampler.sample(self._root_pid))
-            except Exception:
-                self._sampling_failed = True
-
-    def _sample_until_stopped(self) -> None:
-        while not self._stop_event.wait(RAM_SAMPLING_INTERVAL_MILLISECONDS / 1_000):
-            self._sample_once()
-
-    def start(self) -> None:
-        if self._thread is not None:
-            raise RuntimeError("tts-benchmark-memory:already-active")
-        if self._framework_vram_tracker is not None:
-            self._framework_vram_tracker.reset()
-        baseline = self._sampler.sample(self._root_pid)
-        if self._require_vram and baseline.process_tree_vram_bytes is None:
-            raise RuntimeError("tts-benchmark-memory:vram-unavailable")
-        self._baseline = baseline
-        self._observe(baseline)
-        self._stop_event.clear()
-        thread = threading.Thread(
-            target=self._sample_until_stopped,
-            name="voxleaf-tts-memory-sampler",
-            daemon=True,
-        )
-        self._thread = thread
-        thread.start()
-
-    def stop(self) -> MemoryObservation:
-        thread = self._thread
-        baseline = self._baseline
-        if thread is None or baseline is None:
-            raise RuntimeError("tts-benchmark-memory:not-active")
-        self._sample_once()
-        self._stop_event.set()
-        thread.join(timeout=1)
-        self._thread = None
-        self._baseline = None
-        if thread.is_alive() or self._sampling_failed:
-            raise RuntimeError("tts-benchmark-memory:sampling-failed")
-        baseline_vram = baseline.process_tree_vram_bytes
-        peak_process_vram: int | None
-        peak_framework_vram: int | None
-        peak_vram: int | None
-        if not self._require_vram:
-            peak_process_vram = None
-            peak_framework_vram = None
-            peak_vram = None
-        elif not self._vram_available or baseline_vram is None:
-            raise RuntimeError("tts-benchmark-memory:vram-unavailable")
-        else:
-            peak_process_vram = max(0, self._peak_vram_bytes - baseline_vram)
-            tracker = self._framework_vram_tracker
-            peak_framework_vram = tracker.peak_bytes() if tracker is not None else None
-            if peak_process_vram <= 0 or not peak_framework_vram:
-                raise RuntimeError("tts-benchmark-memory:vram-unavailable")
-            peak_vram = max(peak_process_vram, peak_framework_vram)
-        return MemoryObservation(
-            ram_sampling_interval_milliseconds=RAM_SAMPLING_INTERVAL_MILLISECONDS,
-            process_vram_sampling_interval_milliseconds=(
-                self._process_vram_sampling_interval_milliseconds if self._require_vram else None
-            ),
-            vram_measurement_method=(
-                "wddm-dedicated-plus-pytorch-reserved"
-                if self._require_vram
-                else "unavailable-cpu-role"
-            ),
-            peak_process_tree_ram_bytes=max(
-                0,
-                self._peak_ram_bytes - baseline.process_tree_ram_bytes,
-            ),
-            peak_process_vram_bytes=peak_process_vram,
-            peak_framework_vram_bytes=peak_framework_vram,
-            peak_vram_bytes=peak_vram,
-            gpu_provider_allocations=self._peak_gpu_allocations,
         )
