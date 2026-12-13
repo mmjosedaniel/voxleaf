@@ -310,8 +310,7 @@ describe("reader settings and playback authority v1", () => {
     }
   });
 
-  // Current rates pass through v3 and v2 into v1. Only the legacy rates
-  // below 75 percent need a separate arithmetic check here.
+  // V3 covers the shared arithmetic at 75–100 percent. Check the legacy rates here.
   it.each(RATE_EXPECTATIONS.filter(([percent]) => percent < 75))(
     "uses exact source/effective arithmetic at %s percent",
     (percent, _label, quickStartSourceFrames, maximumEffectiveListeningMs) => {

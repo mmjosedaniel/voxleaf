@@ -1,32 +1,6 @@
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
-import {
-  READER_SETTINGS_PLAYBACK_AUTHORITY_V1,
-  sourceMediaMillisecondsFromSampleFramesV1,
-} from "./reader-settings-playback-authority";
-import {
-  effectiveListeningMillisecondsFromSampleFramesV2,
-  minimumSourceSampleFramesForEffectiveListeningMillisecondsV2,
-  NARRATION_PLAYBACK_RATES_V2,
-  narrationPlaybackRateForPercentV2,
-  type NarrationPlaybackRateAuthorityV2,
-  type NarrationPlaybackRatePercentV2,
-} from "./reader-settings-playback-authority-v2";
-
-export type NarrationPlaybackRatePercentV3 = NarrationPlaybackRatePercentV2;
-export type NarrationPlaybackRateAuthorityV3 = NarrationPlaybackRateAuthorityV2;
-
-export type NarrationPlaybackBoundaryV3 =
-  "initial-unit-start" | "after-complete-unit-ended-before-successor-start";
-
-export interface NarrationPlaybackRateStateV3 {
-  readonly selectedRatePercent: NarrationPlaybackRatePercentV3;
-  readonly activeRatePercent: NarrationPlaybackRatePercentV3 | null;
-  readonly pendingRatePercent: NarrationPlaybackRatePercentV3 | null;
-}
-
-export const NARRATION_PLAYBACK_RATES_V3 = Object.freeze(
-  NARRATION_PLAYBACK_RATES_V2.map((rate) => rate),
-);
+import { READER_SETTINGS_PLAYBACK_AUTHORITY_V1 } from "./reader-settings-playback-authority";
+import { NARRATION_PLAYBACK_RATES_V2 } from "./reader-settings-playback-authority-v2";
 
 const BASELINE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src ipc: http://ipc.localhost";
@@ -64,7 +38,7 @@ export const READER_SETTINGS_PLAYBACK_AUTHORITY_V3 = Object.freeze({
     sourceMediaDurationFormula: "floor(sourceFrames*1000/24000)" as const,
     effectiveListeningDurationFormula:
       "floor(sourceFrames*1000*100/(24000*ratePercent))" as const,
-    rates: NARRATION_PLAYBACK_RATES_V3,
+    rates: Object.freeze([...NARRATION_PLAYBACK_RATES_V2]),
     defaultRatePercent: 100 as const,
     persistedOrRuntimeValuesOutsideClosedSet: "reject" as const,
     rateState: Object.freeze({
@@ -278,91 +252,3 @@ export const READER_SETTINGS_PLAYBACK_AUTHORITY_V3 = Object.freeze({
     runtimePlaybackChange: false,
   }),
 });
-
-export function isNarrationPlaybackRatePercentV3(
-  value: unknown,
-): value is NarrationPlaybackRatePercentV3 {
-  return (
-    typeof value === "number" &&
-    NARRATION_PLAYBACK_RATES_V3.some((rate) => rate.percent === value)
-  );
-}
-
-export function narrationPlaybackRateForPercentV3(
-  value: unknown,
-): NarrationPlaybackRateAuthorityV3 {
-  if (!isNarrationPlaybackRatePercentV3(value)) {
-    throw new RangeError("Unsupported v3 narration playback rate.");
-  }
-  return narrationPlaybackRateForPercentV2(value);
-}
-
-export function initialNarrationPlaybackRateStateV3(): NarrationPlaybackRateStateV3 {
-  return Object.freeze({
-    selectedRatePercent: 100,
-    activeRatePercent: null,
-    pendingRatePercent: null,
-  });
-}
-
-export function selectNarrationPlaybackRateV3(
-  state: NarrationPlaybackRateStateV3,
-  value: unknown,
-): NarrationPlaybackRateStateV3 {
-  const selectedRate = narrationPlaybackRateForPercentV3(value).percent;
-  const pendingRate =
-    state.activeRatePercent === selectedRate ? null : selectedRate;
-  return Object.freeze({
-    selectedRatePercent: selectedRate,
-    activeRatePercent: state.activeRatePercent,
-    pendingRatePercent: pendingRate,
-  });
-}
-
-export function activateNarrationPlaybackRateAtBoundaryV3(
-  state: NarrationPlaybackRateStateV3,
-  boundary: unknown,
-): NarrationPlaybackRateStateV3 {
-  const initialStart = boundary === "initial-unit-start";
-  const successorStart =
-    boundary === "after-complete-unit-ended-before-successor-start";
-  if (
-    (!initialStart && !successorStart) ||
-    (initialStart && state.activeRatePercent !== null) ||
-    (successorStart && state.activeRatePercent === null)
-  ) {
-    throw new RangeError("Unsupported v3 playback-rate activation boundary.");
-  }
-
-  return Object.freeze({
-    selectedRatePercent: state.selectedRatePercent,
-    activeRatePercent: state.pendingRatePercent ?? state.selectedRatePercent,
-    pendingRatePercent: null,
-  });
-}
-
-export function sourceMediaMillisecondsFromSampleFramesV3(
-  sampleFrames: number,
-): number {
-  return sourceMediaMillisecondsFromSampleFramesV1(sampleFrames);
-}
-
-export function effectiveListeningMillisecondsFromSampleFramesV3(
-  sampleFrames: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV3,
-): number {
-  return effectiveListeningMillisecondsFromSampleFramesV2(
-    sampleFrames,
-    playbackRatePercent,
-  );
-}
-
-export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-  effectiveListeningMilliseconds: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV3,
-): number {
-  return minimumSourceSampleFramesForEffectiveListeningMillisecondsV2(
-    effectiveListeningMilliseconds,
-    playbackRatePercent,
-  );
-}

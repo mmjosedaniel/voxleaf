@@ -10,7 +10,7 @@ import {
 import {
   isNarrationPlaybackRatePercentV3,
   type NarrationPlaybackRatePercentV3,
-} from "../reader-settings-playback-authority-v3";
+} from "../narration-playback-rate";
 import {
   createIncrementalWsolaV3Node,
   type IncrementalWsolaV3Node,

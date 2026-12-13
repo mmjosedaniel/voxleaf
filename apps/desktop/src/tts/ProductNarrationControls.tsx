@@ -13,7 +13,7 @@ import {
 import {
   isNarrationPlaybackRatePercentV3,
   NARRATION_PLAYBACK_RATES_V3,
-} from "./reader-settings-playback-authority-v3";
+} from "./narration-playback-rate";
 import { useProductNarrationSnapshot } from "./use-product-narration-snapshot";
 
 export interface ProductNarrationControlsProps {

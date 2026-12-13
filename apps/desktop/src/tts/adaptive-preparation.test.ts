@@ -1,4 +1,3 @@
-import { createManualClock } from "@voxleaf/shared/testing";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +7,6 @@ import {
 } from "./adaptive-buffer-authority";
 import type { AdaptiveBufferSchedulerObservation } from "./adaptive-buffer-scheduler";
 import {
-  AdaptiveBoundaryWaitCoordinator,
   AdaptivePreparationError,
   AdaptivePreparationEstimator,
   createAdaptivePreparationUiState,
@@ -158,81 +156,6 @@ describe("adaptive preparation estimate", () => {
         message: "Adaptive preparation operation failed.",
       });
     }
-  });
-});
-
-describe("adaptive semantic-boundary waits", () => {
-  it("stays disabled by default and admits only low positive playable lead", () => {
-    const clock = createManualClock(0);
-    const disabled = new AdaptiveBoundaryWaitCoordinator(clock);
-    expect(
-      disabled.begin({
-        boundary: "paragraph",
-        playbackState: "playing",
-        playableDurationMs: 10_000,
-        moreAudioExpected: true,
-      }),
-    ).toBe(false);
-
-    const enabled = new AdaptiveBoundaryWaitCoordinator(clock, 2_000);
-    expect(
-      enabled.begin({
-        boundary: "paragraph",
-        playbackState: "playing",
-        playableDurationMs: 0,
-        moreAudioExpected: true,
-      }),
-    ).toBe(false);
-    expect(
-      enabled.begin({
-        boundary: "chapter",
-        playbackState: "playing",
-        playableDurationMs: 10_001,
-        moreAudioExpected: true,
-      }),
-    ).toBe(false);
-    expect(
-      enabled.begin({
-        boundary: "paragraph",
-        playbackState: "playing",
-        playableDurationMs: 8_000,
-        moreAudioExpected: true,
-      }),
-    ).toBe(true);
-    expect(enabled.observe()).toMatchObject({
-      active: true,
-      remainingMs: 2_000,
-      completedWaitCount: 0,
-      interruptedWaitCount: 0,
-    });
-
-    clock.advanceBy(2_000);
-    expect(enabled.observe()).toMatchObject({
-      active: false,
-      remainingMs: 0,
-      completedWaitCount: 1,
-    });
-  });
-
-  it("interrupts an active wait immediately for pause, stop, or invalidation", () => {
-    const clock = createManualClock(0);
-    const coordinator = new AdaptiveBoundaryWaitCoordinator(clock, 3_000);
-    expect(
-      coordinator.begin({
-        boundary: "chapter",
-        playbackState: "playing",
-        playableDurationMs: 1,
-        moreAudioExpected: true,
-      }),
-    ).toBe(true);
-
-    coordinator.interrupt();
-    expect(coordinator.observe()).toMatchObject({
-      active: false,
-      remainingMs: 0,
-      completedWaitCount: 0,
-      interruptedWaitCount: 1,
-    });
   });
 });
 

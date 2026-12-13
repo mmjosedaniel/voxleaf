@@ -13,6 +13,8 @@ import test, { after, before, describe } from "node:test";
 
 import { checkEvidence } from "./check-evidence.mjs";
 
+const ignoreRules = readFileSync(new URL("../.gitignore", import.meta.url));
+
 // Prevent a caller's Git overrides from targeting its actual repository/index.
 const env = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -65,14 +67,23 @@ for (const name of ["bad.log", "bad.log.txt", "bad.json.txt", "plain.txt"]) {
   });
 }
 
-test("rejects a forced staged addition despite ignore rules", (t) => {
+test("ignores former evidence exceptions and rejects forced additions", (t) => {
   const repo = repository(t);
-  repo.write(".gitignore", "docs/plans/evidence/**/*.log.txt\n");
-  const path = "docs/plans/evidence/run/forced.log.txt";
-  repo.write(path);
-  assert.throws(() => repo.git("add", "--", path));
-  repo.git("add", "-f", "--", path);
-  assert.throws(repo.check, /forced\.log\.txt/);
+  repo.write(".gitignore", ignoreRules);
+  const paths = [
+    "docs/plans/evidence/native-rust-test-layout/initial-inventory.json.txt",
+    "docs/plans/evidence/linux-rust-test-repair/review-input.json.txt",
+    "docs/plans/evidence/chatterbox-security-refresh/review-identities-01.txt",
+    "docs/plans/evidence/chatterbox-security-refresh/integration-review-identities-01.txt",
+  ];
+  for (const path of paths) {
+    repo.write(path);
+    assert.throws(() => repo.git("add", "--", path));
+  }
+  repo.git("add", "-f", "--", ...paths);
+  assert.throws(repo.check, (error) =>
+    paths.every((path) => error.message.includes(path)),
+  );
 });
 
 test("preserves NUL-delimited paths containing spaces", (t) => {
@@ -83,28 +94,17 @@ test("preserves NUL-delimited paths containing spaces", (t) => {
   assert.throws(repo.check, (error) => error.message.includes(path));
 });
 
-test("accepts Markdown, all four curated identities and fixtures outside evidence", (t) => {
+test("accepts Markdown reports and fixtures outside evidence", (t) => {
   const repo = repository(t);
+  repo.write(".gitignore", ignoreRules);
   for (const path of [
     "docs/plans/evidence/run with spaces/report.md",
-    "docs/plans/evidence/native-rust-test-layout/initial-inventory.json.txt",
-    "docs/plans/evidence/linux-rust-test-repair/review-input.json.txt",
-    "docs/plans/evidence/chatterbox-security-refresh/review-identities-01.txt",
-    "docs/plans/evidence/chatterbox-security-refresh/integration-review-identities-01.txt",
     "packages/shared/fixtures/contracts/example.json",
   ]) {
     repo.write(path);
     repo.git("add", "--", path);
   }
   assert.doesNotThrow(repo.check);
-});
-
-test("curated exceptions allow only their exact paths", (t) => {
-  const repo = repository(t);
-  const path = "docs/plans/evidence/other/initial-inventory.json.txt";
-  repo.write(path);
-  repo.git("add", "--", path);
-  assert.throws(repo.check, /other\/initial-inventory\.json\.txt/);
 });
 
 function commitHistoricalRaw(repo, path) {
@@ -342,24 +342,25 @@ test("checks emphasized staged modifications when their worktree correction is c
   });
 });
 
-test("exempts only the exact historical synthetic-canary sentence", (t) => {
+test("rejects and redacts the historical sentence even after cleanup", (t) => {
   const repo = repository(t);
   const path =
     "docs/plans/completed/M006-001-local-tts-profile-blocker-resolution.md";
   const canary =
     "  one home-style match is the deliberate `/home/private/voice` privacy canary.";
   repo.write(path, `${canary}\n`);
-  assert.doesNotThrow(repo.check);
-  repo.write(path, `${canary}\n/home/privacy-canary/project\n`);
   assert.throws(repo.check, (error) => {
-    assert.ok(error.message.includes(`${path}:2 (worktree)`));
+    assert.ok(error.message.includes(`${path}:1 (worktree)`));
+    assert.ok(!error.message.includes("/home/private/voice"));
     return true;
   });
-  repo.write(path, `${canary} /home/privacy-canary/project\n`);
-  assert.throws(repo.check, /Personal home paths/);
-  repo.write(path, `${canary}\n`);
-  repo.write("docs/other.md", `${canary}\n`);
-  assert.throws(repo.check, /docs\/other\.md:1 \(worktree\)/);
+  repo.git("add", "--", path);
+  repo.write(path, "<repo-root>");
+  assert.throws(repo.check, (error) => {
+    assert.ok(error.message.includes(`${path}:1 (staged)`));
+    assert.ok(!error.message.includes("/home/private/voice"));
+    return true;
+  });
 });
 
 test("fails closed when a tracked Markdown file cannot be read", (t) => {

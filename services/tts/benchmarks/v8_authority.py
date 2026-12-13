@@ -459,7 +459,6 @@ def _verify_result_authority(
     repository_root: Path,
     result: Mapping[str, object],
     *,
-    summary: bool,
     ancestry_checker: Callable[[str, str], bool] | None,
     authority_tree_checker: Callable[[str], bool] | None,
 ) -> None:
@@ -484,8 +483,7 @@ def _verify_result_authority(
         raise _fail("result-before-authority")
     # load_frozen_v8_authority has already rehashed all 16 v7/v8 authority files.
     if (
-        summary
-        and authority_tree_checker is None
+        authority_tree_checker is None
         and ancestry_checker is None
         and execution_commit in ARCHIVED_SUMMARIES
     ):
@@ -509,53 +507,6 @@ def _verify_result_authority(
         raise _fail("result-before-authority")
 
 
-def _validate_result(
-    repository_root: Path,
-    value: object,
-    *,
-    summary: bool,
-    ancestry_checker: Callable[[str, str], bool] | None,
-    authority_tree_checker: Callable[[str], bool] | None,
-) -> None:
-    from jsonschema import Draft202012Validator
-
-    authority = load_frozen_v8_authority(repository_root)
-    result = _mapping(value, "result")
-    schema = authority.summary_schema if summary else authority.raw_schema
-    errors = sorted(
-        Draft202012Validator(cast(JsonSchema, schema)).iter_errors(value),
-        key=lambda error: tuple(str(part) for part in error.absolute_path),
-    )
-    if errors:
-        raise _fail("result-schema")
-    _reject_private_content(value, authority)
-    _verify_result_authority(
-        repository_root,
-        result,
-        summary=summary,
-        ancestry_checker=ancestry_checker,
-        authority_tree_checker=authority_tree_checker,
-    )
-
-
-def validate_v8_raw_result(
-    repository_root: Path,
-    value: object,
-    *,
-    ancestry_checker: Callable[[str, str], bool] | None = None,
-    authority_tree_checker: Callable[[str], bool] | None = None,
-) -> None:
-    """Validate one private raw result against frozen v8 authority."""
-
-    _validate_result(
-        repository_root,
-        value,
-        summary=False,
-        ancestry_checker=ancestry_checker,
-        authority_tree_checker=authority_tree_checker,
-    )
-
-
 def validate_v8_summary_result(
     repository_root: Path,
     value: object,
@@ -565,10 +516,20 @@ def validate_v8_summary_result(
 ) -> None:
     """Validate one content-safe result against frozen v8 authority."""
 
-    _validate_result(
+    from jsonschema import Draft202012Validator
+
+    authority = load_frozen_v8_authority(repository_root)
+    result = _mapping(value, "result")
+    errors = sorted(
+        Draft202012Validator(cast(JsonSchema, authority.summary_schema)).iter_errors(value),
+        key=lambda error: tuple(str(part) for part in error.absolute_path),
+    )
+    if errors:
+        raise _fail("result-schema")
+    _reject_private_content(value, authority)
+    _verify_result_authority(
         repository_root,
-        value,
-        summary=True,
+        result,
         ancestry_checker=ancestry_checker,
         authority_tree_checker=authority_tree_checker,
     )

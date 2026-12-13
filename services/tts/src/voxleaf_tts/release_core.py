@@ -782,16 +782,6 @@ def package_evidence(
     }
 
 
-def write_package_evidence(root: Path, measurement: PackageMeasurement) -> None:
-    path = root / "services/tts/release/core" / PACKAGE_EVIDENCE_NAME
-    temporary = path.with_name(f".{path.name}.partial-{os.getpid()}")
-    try:
-        temporary.write_bytes(render_manifest(package_evidence(root, measurement)))
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
 def check_tracked_manifest() -> None:
     root = repository_root()
     target = root / "services/tts/release/core/dist" / PACKAGE_DIRECTORY_NAME

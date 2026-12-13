@@ -38,9 +38,10 @@ Synchronization is segment-level:
 
 ## Frozen transition table
 
-The executable table is
-`apps/desktop/src/reader/synchronization-authority.ts`. Every event has one
-closed row:
+The [transition table](../../apps/desktop/src/reader/synchronization-transitions.ts)
+provides one row per event for the authority tests. The reader imports
+[runtime policy and geometry](../../apps/desktop/src/reader/synchronization-authority.ts)
+separately.
 
 | Event                                                 | Resulting phase | Position/persistence authority      | Highlight/follow                                  | Work             |
 | ----------------------------------------------------- | --------------- | ----------------------------------- | ------------------------------------------------- | ---------------- |
@@ -85,9 +86,15 @@ The selected decoration is the CSS Custom Highlight API using the fixed name
 wrapping, replacing, or annotating publication nodes. The application owns the
 style and registry entry; it clears the entry on invalidation and cleanup.
 
-The reader follows only when the audible range is outside the viewport's
-24-pixel top/bottom comfort inset. Placement uses `behavior: "auto"`, preserves
-the current focus and user selection, and suspends passive visual sampling
+The reader follows only when the audible range lies entirely outside the
+comfort region. Touching either edge keeps the range in place. Both initial
+placement and layout correction measure the current viewport. At heights
+of 49 CSS pixels or more, each inset is 24 pixels. For a shorter positive
+height `h`, each inset is `max(0, (h - 1) / 2)`. Scrolling aligns the
+range's top with the measured upper edge.
+
+Placement uses `behavior: "auto"`, preserves focus and selection, and
+suspends passive visual sampling
 until placement settles. If usable geometry is unavailable, VoxLeaf keeps the
 highlight but does not scroll.
 

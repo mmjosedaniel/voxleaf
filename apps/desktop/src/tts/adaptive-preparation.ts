@@ -14,7 +14,7 @@ const ESTIMATE_OBSERVATION_LIMIT = 8;
 const EXACT_HOST_RESTART_PREPARE_ESTIMATE_MS = 16_610;
 
 export type AdaptivePreparationErrorCode =
-  "invalid-boundary-wait" | "invalid-estimate-observation" | "invalid-ui-state";
+  "invalid-estimate-observation" | "invalid-ui-state";
 
 export class AdaptivePreparationError extends Error {
   public readonly code: AdaptivePreparationErrorCode;
@@ -134,113 +134,6 @@ export class AdaptivePreparationEstimator {
 
   public reset(): void {
     this.#observations.splice(0);
-  }
-}
-
-export type AdaptiveBoundaryKind = "chapter" | "paragraph";
-
-export interface AdaptiveBoundaryWaitClock {
-  readonly nowMs: number;
-}
-
-export interface AdaptiveBoundaryWaitRequest {
-  readonly boundary: AdaptiveBoundaryKind;
-  readonly playbackState: AdaptiveBufferPlaybackState;
-  readonly playableDurationMs: number;
-  readonly moreAudioExpected: boolean;
-}
-
-export interface AdaptiveBoundaryWaitObservation {
-  readonly active: boolean;
-  readonly configuredDurationMs: 0 | 1_000 | 2_000 | 3_000;
-  readonly remainingMs: number;
-  readonly completedWaitCount: number;
-  readonly interruptedWaitCount: number;
-}
-
-/**
- * Decides whether one optional semantic-boundary wait is eligible. The caller
- * remains responsible for pausing/resuming its playback backend. The default
- * authority value is zero, so production behavior stays disabled until the
- * exact-host integration milestone evaluates a nonzero choice.
- */
-export class AdaptiveBoundaryWaitCoordinator {
-  readonly #clock: AdaptiveBoundaryWaitClock;
-  readonly #durationMs: 0 | 1_000 | 2_000 | 3_000;
-  #activeUntilMs: number | undefined;
-  #completedWaitCount = 0;
-  #interruptedWaitCount = 0;
-
-  public constructor(
-    clock: AdaptiveBoundaryWaitClock,
-    durationMs: 0 | 1_000 | 2_000 | 3_000 = 0,
-  ) {
-    if (
-      !Number.isSafeInteger(clock.nowMs) ||
-      clock.nowMs < 0 ||
-      clock.nowMs > Number.MAX_SAFE_INTEGER - durationMs ||
-      !ADAPTIVE_BUFFER_AUTHORITY_V1.boundaryWait.supportedMs.includes(
-        durationMs,
-      )
-    ) {
-      throw new AdaptivePreparationError("invalid-boundary-wait");
-    }
-    this.#clock = clock;
-    this.#durationMs = durationMs;
-  }
-
-  public begin(request: AdaptiveBoundaryWaitRequest): boolean {
-    this.#settleElapsedWait();
-    if (
-      this.#durationMs === 0 ||
-      this.#activeUntilMs !== undefined ||
-      !["chapter", "paragraph"].includes(request.boundary) ||
-      request.playbackState !== "playing" ||
-      !Number.isSafeInteger(request.playableDurationMs) ||
-      request.playableDurationMs <= 0 ||
-      request.playableDurationMs >
-        ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.lowWaterMarkMs ||
-      !request.moreAudioExpected
-    ) {
-      return false;
-    }
-    this.#activeUntilMs = this.#clock.nowMs + this.#durationMs;
-    return true;
-  }
-
-  public interrupt(): void {
-    this.#settleElapsedWait();
-    if (this.#activeUntilMs !== undefined) {
-      this.#activeUntilMs = undefined;
-      this.#interruptedWaitCount += 1;
-    }
-  }
-
-  public observe(): AdaptiveBoundaryWaitObservation {
-    this.#settleElapsedWait();
-    return Object.freeze({
-      active: this.#activeUntilMs !== undefined,
-      configuredDurationMs: this.#durationMs,
-      remainingMs:
-        this.#activeUntilMs === undefined
-          ? 0
-          : this.#activeUntilMs - this.#clock.nowMs,
-      completedWaitCount: this.#completedWaitCount,
-      interruptedWaitCount: this.#interruptedWaitCount,
-    });
-  }
-
-  #settleElapsedWait(): void {
-    if (!Number.isSafeInteger(this.#clock.nowMs) || this.#clock.nowMs < 0) {
-      throw new AdaptivePreparationError("invalid-boundary-wait");
-    }
-    if (
-      this.#activeUntilMs !== undefined &&
-      this.#clock.nowMs >= this.#activeUntilMs
-    ) {
-      this.#activeUntilMs = undefined;
-      this.#completedWaitCount += 1;
-    }
   }
 }
 

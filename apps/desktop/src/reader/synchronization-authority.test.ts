@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  decideSynchronizationFollow,
   SYNCHRONIZATION_AUTHORITY_V1,
+  synchronizationFollowGeometry,
+} from "./synchronization-authority";
+import {
   SYNCHRONIZATION_TRANSITION_TABLE_V1,
   synchronizationTransitionFor,
   type SynchronizationAuthorityEvent,
-} from "./synchronization-authority";
+} from "./synchronization-transitions";
 
 const ALL_EVENTS: readonly SynchronizationAuthorityEvent[] = Object.freeze([
   "start",
@@ -155,38 +157,29 @@ describe("synchronization authority v1", () => {
     });
   });
 
-  it("uses one vertical comfort region and fails safe without geometry", () => {
+  it("distinguishes a visible edge from a range outside the viewport", () => {
     const viewport = { top: 0, bottom: 720 };
     expect(
-      decideSynchronizationFollow(viewport, { top: 24, bottom: 120 }),
-    ).toBe("keep-visible");
+      synchronizationFollowGeometry(viewport, { top: -40, bottom: 23 }),
+    ).toEqual({ scrollBy: -64, visible: true });
     expect(
-      decideSynchronizationFollow(viewport, { top: -40, bottom: 23 }),
-    ).toBe("follow-backward");
+      synchronizationFollowGeometry(viewport, { top: 697, bottom: 710 }),
+    ).toEqual({ scrollBy: 673, visible: true });
     expect(
-      decideSynchronizationFollow(viewport, { top: 697, bottom: 710 }),
-    ).toBe("follow-forward");
-    expect(
-      decideSynchronizationFollow(viewport, { top: 80, bottom: 650 }),
-    ).toBe("keep-visible");
+      synchronizationFollowGeometry(viewport, { top: 720, bottom: 730 }),
+    ).toEqual({ scrollBy: 696, visible: false });
+  });
 
+  it("rejects empty viewports and malformed geometry", () => {
+    const range = { top: 0, bottom: 1 };
     expect(
-      decideSynchronizationFollow(
-        { top: 0, bottom: 100 },
-        { top: 49.5, bottom: 50.5 },
-      ),
-    ).toBe("keep-visible");
+      synchronizationFollowGeometry({ top: 0, bottom: 0 }, range),
+    ).toBeUndefined();
     expect(
-      decideSynchronizationFollow({ top: 0, bottom: 0 }, { top: 0, bottom: 0 }),
-    ).toBe("geometry-unavailable");
+      synchronizationFollowGeometry({ top: Number.NaN, bottom: 720 }, range),
+    ).toBeUndefined();
     expect(
-      decideSynchronizationFollow(
-        { top: Number.NaN, bottom: 720 },
-        { top: 0, bottom: 1 },
-      ),
-    ).toBe("geometry-unavailable");
-    expect(decideSynchronizationFollow(viewport, { top: 2, bottom: 1 })).toBe(
-      "geometry-unavailable",
-    );
+      synchronizationFollowGeometry(range, { top: 2, bottom: 1 }),
+    ).toBeUndefined();
   });
 });

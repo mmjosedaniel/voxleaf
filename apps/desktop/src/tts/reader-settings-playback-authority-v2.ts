@@ -1,7 +1,5 @@
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 import {
-  effectiveListeningMillisecondsFromSampleFramesV1,
-  minimumSourceSampleFramesForEffectiveListeningMillisecondsV1,
   READER_SETTINGS_PLAYBACK_AUTHORITY_V1,
   sourceMediaMillisecondsFromSampleFramesV1,
 } from "./reader-settings-playback-authority";
@@ -292,26 +290,4 @@ export function sourceMediaMillisecondsFromSampleFramesV2(
   sampleFrames: number,
 ): number {
   return sourceMediaMillisecondsFromSampleFramesV1(sampleFrames);
-}
-
-export function effectiveListeningMillisecondsFromSampleFramesV2(
-  sampleFrames: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV2,
-): number {
-  narrationPlaybackRateForPercentV2(playbackRatePercent);
-  return effectiveListeningMillisecondsFromSampleFramesV1(
-    sampleFrames,
-    playbackRatePercent,
-  );
-}
-
-export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV2(
-  effectiveListeningMilliseconds: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV2,
-): number {
-  narrationPlaybackRateForPercentV2(playbackRatePercent);
-  return minimumSourceSampleFramesForEffectiveListeningMillisecondsV1(
-    effectiveListeningMilliseconds,
-    playbackRatePercent,
-  );
 }

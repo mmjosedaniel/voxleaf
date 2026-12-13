@@ -21,7 +21,7 @@ import {
   type AdaptiveBufferStartMode,
 } from "./adaptive-buffer-scheduler";
 import type { PlaybackTransitionPauseMs } from "./playback-transition-policy";
-import type { NarrationPlaybackRatePercentV3 } from "./reader-settings-playback-authority-v3";
+import type { NarrationPlaybackRatePercentV3 } from "./narration-playback-rate";
 
 const IDENTITY = Object.freeze({
   sessionId: "session:synthetic-scheduler-1",

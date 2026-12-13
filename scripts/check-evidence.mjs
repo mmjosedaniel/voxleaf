@@ -4,12 +4,6 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const evidenceRoot = "docs/plans/evidence/";
-const curatedIdentities = new Set([
-  `${evidenceRoot}native-rust-test-layout/initial-inventory.json.txt`,
-  `${evidenceRoot}linux-rust-test-repair/review-input.json.txt`,
-  `${evidenceRoot}chatterbox-security-refresh/review-identities-01.txt`,
-  `${evidenceRoot}chatterbox-security-refresh/integration-review-identities-01.txt`,
-]);
 
 // Match literal home directories, including escaped Windows separators. Prefer
 // <repo-root>, <user>, %USERPROFILE% or $HOME in public documentation.
@@ -19,15 +13,6 @@ const personalHomePath =
 function privatePathLocations(path, text, source) {
   const violations = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
-    // This exact historical sentence documents a synthetic privacy test.
-    if (
-      path ===
-        "docs/plans/completed/M006-001-local-tts-profile-blocker-resolution.md" &&
-      line ===
-        "  one home-style match is the deliberate `/home/private/voice` privacy canary."
-    ) {
-      continue;
-    }
     if (personalHomePath.test(line)) {
       violations.push(`${path}:${index + 1} (${source})`);
     }
@@ -89,7 +74,6 @@ export function checkEvidence(
     (path) =>
       path.startsWith(evidenceRoot) &&
       !path.endsWith(".md") &&
-      !curatedIdentities.has(path) &&
       (!deletedPaths.has(path) || stagedEvidenceChanges.has(path)),
   );
   if (violations.length > 0) {

@@ -16,7 +16,7 @@ player can confirm without inventing timing or moving keyboard focus.
 ## Decision
 
 The [synchronization policy](../synchronization-authority-v1.md) and
-[desktop implementation](../../../apps/desktop/src/reader/synchronization-authority.ts)
+[transition table](../../../apps/desktop/src/reader/synchronization-transitions.ts)
 define the segment transitions.
 
 VoxLeaf synchronizes at the prepared-segment source-range level. Exact
@@ -32,10 +32,11 @@ style rule, preserve focus and an independent selection, leave publication
 content and URL unchanged, and retain the packaged zero-error/zero-external-
 request boundary.
 
-Automatic following uses the reader's existing 24-pixel comfort inset and
-instant placement. It runs only when the audible range is outside that region,
-preserves focus, and suspends passive visual sampling while it settles. Missing
-geometry produces highlight-only behavior.
+Automatic following uses [the same measured inset](../synchronization-authority-v1.md#highlighting-and-following)
+for instant placement and correction. The inset is capped at 24 pixels.
+The reader follows only when the audible range is outside the comfort
+region. It preserves focus and suspends passive visual sampling while it
+settles. Missing geometry produces highlight-only behavior.
 
 Explicit leaf, visible-passage, previous/next, and chapter actions invalidate
 active work before replacing the narration target. Ordinary wheel, touch,

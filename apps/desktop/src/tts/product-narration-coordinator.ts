@@ -60,8 +60,10 @@ import {
   type NarrationPlaybackPreferenceReadResult,
   type NarrationPlaybackPreferenceRepository,
 } from "../persistence/narration-playback-preference";
-import type { NarrationPlaybackRatePercentV3 } from "./reader-settings-playback-authority-v3";
-import { minimumSourceSampleFramesForEffectiveListeningMillisecondsV3 } from "./reader-settings-playback-authority-v3";
+import {
+  minimumSourceSampleFramesForEffectiveListeningMillisecondsV3,
+  type NarrationPlaybackRatePercentV3,
+} from "./narration-playback-rate";
 import {
   HARDWARE_PROFILE_AUTHORITY_V1,
   type RecoveryFailureCodeV1,

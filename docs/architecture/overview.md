@@ -199,8 +199,11 @@ active generation. The [budget](performance-budget.md) defines startup,
 refill, reservations, backpressure and underrun measurement.
 
 [Playback speed](decisions/ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md)
-changes at complete-unit boundaries. Keep the current unit, original PCM,
-synthesis rate and work identities. The player reports source-frame progress.
+changes at complete-unit boundaries. The [runtime rate module](../../apps/desktop/src/tts/narration-playback-rate.ts)
+owns the supported speeds, source-frame arithmetic and pending selection.
+The three historical comparison objects stay with their authority tests.
+Speed changes preserve the current unit, original PCM, synthesis rate and
+work identities. The player reports source-frame progress.
 [Segment highlighting](decisions/ADR-0017-segment-level-reader-narration-synchronization.md)
 uses the matching source range. Passive viewport inspection changes only the
 visible target. Explicit chapter, passage or paragraph actions can replace
