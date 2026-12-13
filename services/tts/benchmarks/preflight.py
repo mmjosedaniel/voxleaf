@@ -5,13 +5,10 @@ from __future__ import annotations
 import os
 import subprocess
 from pathlib import Path
-from typing import Final
 
 
 class WindowsFirewallNetworkProbe:
     """Require one exact enabled outbound block for the candidate interpreter."""
-
-    rule_name: Final = "VoxLeaf TTS Benchmark Offline"
 
     def active(self, candidate_python: Path) -> bool:
         try:

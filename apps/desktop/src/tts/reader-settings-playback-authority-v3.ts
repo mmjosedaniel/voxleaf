@@ -15,9 +15,6 @@ import {
 export type NarrationPlaybackRatePercentV3 = NarrationPlaybackRatePercentV2;
 export type NarrationPlaybackRateAuthorityV3 = NarrationPlaybackRateAuthorityV2;
 
-export type NarrationPlaybackBoundaryV3 =
-  "initial-unit-start" | "after-complete-unit-ended-before-successor-start";
-
 export interface NarrationPlaybackRateStateV3 {
   readonly selectedRatePercent: NarrationPlaybackRatePercentV3;
   readonly activeRatePercent: NarrationPlaybackRatePercentV3 | null;

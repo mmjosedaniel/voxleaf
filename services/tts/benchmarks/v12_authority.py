@@ -386,20 +386,18 @@ def _verify_commits(
         _fail("result-before-authority")
 
 
-def _validate_chatterbox_result(
+def validate_v12_summary_result(
     repository_root: Path,
     value: object,
     *,
-    summary: bool,
-    ancestry_checker: Callable[[str, str], bool] | None,
-    authority_tree_checker: Callable[[str], bool] | None,
+    ancestry_checker: Callable[[str, str], bool] | None = None,
+    authority_tree_checker: Callable[[str], bool] | None = None,
 ) -> None:
     from jsonschema import Draft202012Validator
 
     authority = load_frozen_v12_authority(repository_root)
     result = _mapping(value, "result")
-    schema = authority.summary_schema if summary else authority.raw_schema
-    if tuple(Draft202012Validator(schema).iter_errors(value)):
+    if tuple(Draft202012Validator(authority.summary_schema).iter_errors(value)):
         _fail("result-schema")
     _reject_private_content(value, authority)
     if (
@@ -413,38 +411,6 @@ def _validate_chatterbox_result(
     _verify_commits(
         repository_root,
         result,
-        ancestry_checker=ancestry_checker,
-        authority_tree_checker=authority_tree_checker,
-    )
-
-
-def validate_v12_raw_result(
-    repository_root: Path,
-    value: object,
-    *,
-    ancestry_checker: Callable[[str, str], bool] | None = None,
-    authority_tree_checker: Callable[[str], bool] | None = None,
-) -> None:
-    _validate_chatterbox_result(
-        repository_root,
-        value,
-        summary=False,
-        ancestry_checker=ancestry_checker,
-        authority_tree_checker=authority_tree_checker,
-    )
-
-
-def validate_v12_summary_result(
-    repository_root: Path,
-    value: object,
-    *,
-    ancestry_checker: Callable[[str, str], bool] | None = None,
-    authority_tree_checker: Callable[[str], bool] | None = None,
-) -> None:
-    _validate_chatterbox_result(
-        repository_root,
-        value,
-        summary=True,
         ancestry_checker=ancestry_checker,
         authority_tree_checker=authority_tree_checker,
     )

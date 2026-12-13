@@ -1,6 +1,6 @@
 # ExecPlan EXP-0001 — Remove unused code and simplify reader playback
 
-**Proposed on 2026-12-13. Neither stage has started.**
+**2026-12-13. Stage 1 accepted locally. Stage 2 pending.**
 
 The planning branch is `codex/exp-0001-residual-cleanup`, based on
 `34e0be194428a9652f1321f9df3ab887536233c5` on `main`. The findings below
@@ -170,5 +170,54 @@ On resumption verify the last accepted snapshot and update the status below.
 
 | Stage | Status | Evidence and gaps |
 | --- | --- | --- |
-| 1. Residual code | Pending | Awaiting implementation and focused checks |
+| 1. Residual code | Accepted locally | Focused checks passed and patch approved |
 | 2. Playback and reader | Pending | Awaiting comparable builds and reader checks |
+
+## Execution record
+
+Started from clean `75aab3857595c3f52a290066777c62dc2388aeff` on the
+planning branch. Only the plan changed since `34e0be1`. The independent
+plan review returned APPROVE. The regression controller traced the staged
+and local privacy checks, archived summaries, package promotion and player
+transitions before edits. Checks use Windows, Node 24.18.0, pnpm 11.15.1,
+Python 3.12.10 and uv 0.11.29. Local logs and separate stage patches belong
+in ignored `tmp/evidence/exp-0001/`.
+
+### Stage 1
+
+Removed the four file exemptions and the sentence exemption. Reused the
+forced-add and Markdown checks with the real ignore rules. The sentence
+case now checks redaction before and after cleaning the working copy.
+Retired the exact-path allowance test and both tests of the disconnected
+low-buffer wait coordinator (eligibility and interruption). Kept the
+zero default, player timers, wait presentation and elapsed time metrics.
+
+Removed the four unused v3 digests, the private raw-result entry points
+for v8 and v12 and their raw-only branches. The archive still checks the
+frozen schemas, summary identities, privacy, Git lineage and Qwen quality.
+Removed the separate Piper evidence writer, duplicate firewall rule name,
+unused boundary type and release placeholder. Kept the four-output Piper
+promotion path, the actual probe, the packaged fake adapter and all
+historical inputs. Updated the browser metadata.
+
+| Check on original and changed inputs | Before | Stage 1 |
+| --- | --- | --- |
+| `pnpm.cmd check:evidence` and `pnpm.cmd test:evidence` | Passed, 34 tests | Passed, 33 tests |
+| Locked pytest on the four benchmark and preflight files above, plus Piper content-free evidence, first build and replacement, rollback at `promote-3` and recovery at both commit boundaries | 34 passed | 34 passed, no platform skips |
+| Desktop Vitest on adaptive preparation, the buffered-unit coordinator case, remaining transition pause on Resume and stale callback cancellation in PCM playback | 11 passed | 9 passed |
+
+Python used synthetic package inputs and simulated Windows policy. The
+desktop selection filtered out 301 unrelated cases in each run. The
+post-change desktop typecheck, focused Prettier and Ruff checks, and
+`git diff --check` passed. The five release JSON files match the base
+byte for byte. The desktop build emitted the requested metadata and
+1,142,049 JavaScript bytes (1,137,967 entry and 4,082 worklet). Vite
+reported the existing large-chunk warning. These are the comparison
+inputs for Stage 2.
+
+The same regression controller found no regression on the stable diff.
+The independent patch reviewer returned APPROVE for SHA-256
+`cdb06788f58f6344de1fe1cd66476b173c2e6a6bac2e45fcf0f5f9d7a4be00b7`.
+The coordinator rechecked that diff, then added this acceptance record.
+The recoverable Stage 1 baseline is `stage1.patch` in the local evidence
+folder, with the exact changed files and a deletion record.
