@@ -8,6 +8,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { effectiveFirewallBlockScript } from "./effective-firewall-block.mjs";
+import {
+  PIPER_PAIRS,
+  CHATTERBOX_PAIRS,
+  QWEN_PAIRS,
+} from "./tts-host/profiles.mjs";
 
 const PROFILE_ARGUMENT = "--profile=";
 const LANGUAGE_ARGUMENT = "--language=";
@@ -17,69 +22,18 @@ const ARM_TIMEOUT_MS = 30 * 60 * 1_000;
 const PROCESS_CLEANUP_TIMEOUT_MS = 15_000;
 const RUNNER_CLEANUP_TIMEOUT_MS = 90_000;
 
-export const PORTFOLIO_PLAYBACK_RATE_PERCENTS = Object.freeze([
-  100, 95, 90, 85, 80, 75,
-]);
+export { PORTFOLIO_PLAYBACK_RATE_PERCENTS } from "./tts-host/profiles.mjs";
 
 export const BILINGUAL_PORTFOLIO_ARMS = Object.freeze([
-  Object.freeze({
-    profileId: "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
-    language: "es",
-    exerciseProfileSwitch: false,
-    exercisePlaybackSpeeds: true,
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_PIPER_ENABLED",
-      "VOXLEAF_TTS_PIPER_PYTHON",
-      "VOXLEAF_TTS_PIPER_MODEL_ROOT",
-    ]),
-  }),
-  Object.freeze({
-    profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
-    language: "en",
-    exerciseProfileSwitch: false,
-    exercisePlaybackSpeeds: true,
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_PIPER_EN_ENABLED",
-      "VOXLEAF_TTS_PIPER_EN_PYTHON",
-      "VOXLEAF_TTS_PIPER_EN_MODEL_ROOT",
-    ]),
-  }),
-  Object.freeze({
-    profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-    language: "es",
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_CHATTERBOX_ENABLED",
-      "VOXLEAF_TTS_CHATTERBOX_PYTHON",
-      "VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT",
-    ]),
-  }),
-  Object.freeze({
-    profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-    language: "en",
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_CHATTERBOX_ENABLED",
-      "VOXLEAF_TTS_CHATTERBOX_PYTHON",
-      "VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT",
-    ]),
-  }),
-  Object.freeze({
-    profileId: "qwen3-tts-1-7b-customvoice-cuda-bf16-serena-es-v8",
-    language: "es",
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_DEV_ENABLED",
-      "VOXLEAF_TTS_DEV_PYTHON",
-      "VOXLEAF_TTS_DEV_MODEL_ROOT",
-    ]),
-  }),
-  Object.freeze({
-    profileId: "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8",
-    language: "en",
-    requiredEnvironment: Object.freeze([
-      "VOXLEAF_TTS_DEV_ENABLED",
-      "VOXLEAF_TTS_DEV_PYTHON",
-      "VOXLEAF_TTS_DEV_MODEL_ROOT",
-    ]),
-  }),
+  ...PIPER_PAIRS.map((pair) =>
+    Object.freeze({
+      ...pair,
+      exerciseProfileSwitch: false,
+      exercisePlaybackSpeeds: true,
+    }),
+  ),
+  ...CHATTERBOX_PAIRS,
+  ...QWEN_PAIRS,
 ]);
 
 export function selectPortfolioArms(args) {
@@ -100,14 +54,13 @@ export function selectPortfolioArms(args) {
   return Object.freeze([...selected]);
 }
 
-export function nativeRunnerArguments({
+function scenarioArguments({
   profileId,
   language,
   exerciseProfileSwitch = true,
   exercisePlaybackSpeeds = false,
 }) {
   const arguments_ = [
-    `--operation-timeout-ms=${ARM_TIMEOUT_MS}`,
     "--adaptive-tts-exact-host",
     ...(exerciseProfileSwitch ? ["--exercise-profile-switch"] : []),
     `--tts-profile=${profileId}`,
@@ -116,7 +69,14 @@ export function nativeRunnerArguments({
   if (exercisePlaybackSpeeds) {
     arguments_.push("--exercise-playback-speeds");
   }
-  return Object.freeze(arguments_);
+  return arguments_;
+}
+
+export function nativeRunnerArguments(arm) {
+  return Object.freeze([
+    `--operation-timeout-ms=${ARM_TIMEOUT_MS}`,
+    ...scenarioArguments(arm),
+  ]);
 }
 
 export function modelFreeLifecycleEnvironment(environment) {
@@ -316,9 +276,7 @@ async function run() {
     const baselineProcessIds = processIdsForExecutable(python);
     await runPortfolioArm({
       runner: nativeRunner,
-      arguments_: nativeRunnerArguments(arm).filter(
-        (argument) => !argument.startsWith("--operation-timeout-ms="),
-      ),
+      arguments_: scenarioArguments(arm),
       assertCleanup: () => assertProcessCleanup(python, baselineProcessIds),
     });
   }

@@ -1,20 +1,29 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import console from "node:console";
-import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createServer } from "node:http";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import process from "node:process";
 import test from "node:test";
-import { URL } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
 
 import {
+  installNarrationLifecycleScript,
+  installSynchronizationScript,
+  captureHighlightMarkerScript,
+  hasFreshSeekTransitionScript,
+  stopSynchronizationScript,
+} from "./native-smoke/tts-instrumentation.mjs";
+
+import {
+  externalResourceCountScript,
   createNativeResourceObservation,
   inspectOwnedProcesses,
   captureOwnedProcessTree,
@@ -25,6 +34,7 @@ import {
   cleanupNativeRun,
   captureCurrentChildProcesses,
   nativeOperationTimeout,
+  resolveNativeSmokeCommand,
   runNativeOperation,
   nativeSmokeFailureCodes,
   closeNativeSessionForRestart,
@@ -470,7 +480,12 @@ test(
 
 test("SAF-13 only accepts finite bounded operation deadlines", () => {
   assert.equal(nativeOperationTimeout([]), 1_800_000);
-  assert.equal(nativeOperationTimeout(["--operation-timeout-ms=25"]), 25);
+  for (const value of [1, 25, 1_800_000]) {
+    assert.equal(
+      nativeOperationTimeout([`--operation-timeout-ms=${value}`]),
+      value,
+    );
+  }
   for (const value of ["0", "-1", "Infinity", "1800001", "abc"]) {
     assert.throws(() =>
       nativeOperationTimeout([`--operation-timeout-ms=${value}`]),
@@ -482,6 +497,89 @@ test("SAF-13 only accepts finite bounded operation deadlines", () => {
       "--operation-timeout-ms=2",
     ]),
   );
+});
+
+test("native smoke selects one primary mode regardless of argument order", () => {
+  const modes = [
+    "--reader-performance",
+    "--adaptive-tts-exact-host",
+    "--scrollbar-probe-only",
+    "--exercise-nov23-reader",
+  ];
+  assert.equal(resolveNativeSmokeCommand([]).mode, "startup");
+  for (const first of modes) {
+    assert.equal(resolveNativeSmokeCommand([first]).mode, first);
+    for (const second of modes) {
+      if (first !== second)
+        assert.throws(
+          () => resolveNativeSmokeCommand([first, second]),
+          /own mode|mutually exclusive/u,
+        );
+    }
+  }
+});
+
+test("native smoke CLI rejects invalid commands before scratch creation or launch", () => {
+  const preload = `
+    import cp from "node:child_process";
+    import fs from "node:fs/promises";
+    import { syncBuiltinESMExports } from "node:module";
+    const stop = (step) => { console.log(step); throw new Error("probe stopped"); };
+    fs.mkdtemp = () => stop("scratch");
+    cp.spawn = cp.execFile = () => stop("launch");
+    syncBuiltinESMExports();
+  `;
+  const runner = fileURLToPath(
+    new URL("./native-startup-smoke.mjs", import.meta.url),
+  );
+  function invoke(args) {
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        `data:text/javascript,${encodeURIComponent(preload)}`,
+        runner,
+        ...args,
+      ],
+      { encoding: "utf8", timeout: 10_000, windowsHide: true },
+    );
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    return result;
+  }
+  const timeout = "--operation-timeout-ms=25";
+  const adaptive = "--adaptive-tts-exact-host";
+  const corrections = "--exercise-reader-corrections";
+  for (const [args, diagnostic] of [
+    [
+      ["--operation-timeout-ms=private-input"],
+      "Native smoke operation deadline is invalid.",
+    ],
+    [[timeout, timeout], "Native smoke operation deadline is invalid."],
+    [
+      ["--reader-performance", adaptive],
+      "Native smoke modes are mutually exclusive.",
+    ],
+    [
+      ["--scrollbar-probe-only", adaptive],
+      "Native smoke modes are mutually exclusive.",
+    ],
+    [[corrections], "Reader corrections require adaptive TTS mode."],
+  ]) {
+    const result = invoke(["--executable", process.execPath, ...args]);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.trim(), diagnostic);
+  }
+  const valid = invoke([
+    `--executable=${process.execPath}`,
+    adaptive,
+    corrections,
+    "--exercise-playback-speeds",
+    timeout,
+  ]);
+  if (process.platform === "win32")
+    assert.equal(valid.stdout.trim(), "scratch");
+  else assert.match(valid.stderr, /must run on Windows/u);
 });
 
 for (const mode of [
@@ -683,13 +781,6 @@ function smokeAssert(condition, message) {
 
 for (const phaseAtCancel of ["loading", "warming", "ready"]) {
   test(`VF-0159 startup cancellation does not label the sampled phase as interrupted (${phaseAtCancel})`, async () => {
-    const source = await readFile(
-      new URL("./native-smoke/tts-scenarios.mjs", import.meta.url),
-      "utf8",
-    );
-    const instrumentation = source.match(
-      /await driver\.execute\(`\s*(const observations = [\s\S]*?)`\);/,
-    )[1];
     let clock = 0;
     let phase = "idle";
     let native = {
@@ -745,7 +836,7 @@ for (const phaseAtCancel of ["loading", "warming", "ready"]) {
     };
     const execute = (body) =>
       runInNewContext(`(function() { ${body} })()`, context);
-    execute(instrumentation);
+    execute(installNarrationLifecycleScript);
     const driver = {
       execute,
       findElement: async (selector) => selector,
@@ -927,6 +1018,30 @@ test("audio-file observation traverses directories, ignores links, and preserves
 
 test("URL and performance-log observations retain exact local classification", () => {
   const { isLocalApplicationUrl, inspectPerformanceLogs } = resources();
+  const log = (message) => ({ message: JSON.stringify({ message }) });
+  function checkUrl(url, local) {
+    assert.equal(isLocalApplicationUrl(url), local);
+    const count = runInNewContext(
+      `(function() { ${externalResourceCountScript} })()`,
+      {
+        URL,
+        performance: {
+          getEntriesByType(type) {
+            assert.equal(type, "resource");
+            return [{ name: url }];
+          },
+        },
+      },
+    );
+    assert.equal(count, local ? 0 : 1);
+    const network = inspectPerformanceLogs([
+      log({
+        method: "Network.requestWillBeSent",
+        params: { request: { url } },
+      }),
+    ]);
+    assert.equal(network.externalRequestCount, count);
+  }
   for (const url of [
     "tauri://localhost",
     "ipc://localhost",
@@ -935,16 +1050,16 @@ test("URL and performance-log observations retain exact local classification", (
     "http://tauri.localhost/path",
     "https://ipc.localhost/path",
   ])
-    assert.equal(isLocalApplicationUrl(url), true);
+    checkUrl(url, true);
   for (const url of [
     undefined,
     "relative",
+    "http://[",
     "https://example.invalid",
     "http://127.0.0.1",
     "http://tauri.localhost.example.invalid",
   ])
-    assert.equal(isLocalApplicationUrl(url), false);
-  const log = (message) => ({ message: JSON.stringify({ message }) });
+    checkUrl(url, false);
   assert.deepEqual(
     inspectPerformanceLogs([
       log({
@@ -1259,13 +1374,6 @@ test("leaf polling contains only classified timeouts", async () => {
 });
 
 test("highlight identity distinguishes containers and detects replay after DOM replacement", async () => {
-  const source = await readFile(
-    new URL("./native-smoke/tts-scenarios.mjs", import.meta.url),
-    "utf8",
-  );
-  const script = source.match(
-    /async function installAdaptiveSynchronizationInstrumentation\(driver\) \{[\s\S]*?driver\.execute\(\s*`([\s\S]*?)`/u,
-  )[1];
   const dom = new JSDOM(
     '<div data-reader-scroll-owner="true"><article class="semantic-document"><p>Alpha <em>Beta</em> Gamma</p></article></div><div class="product-narration"></div>',
     { runScripts: "outside-only" },
@@ -1287,7 +1395,7 @@ test("highlight identity distinguishes containers and detects replay after DOM r
     "[data-reader-scroll-owner]",
   ).getBoundingClientRect = () => ({ top: 0, bottom: 200, height: 200 });
   try {
-    window.eval(`(function() { ${script} })()`);
+    window.eval(`(function() { ${installSynchronizationScript} })()`);
     const state = window.__voxleafAdaptiveSynchronizationInstrumentation;
     const paragraph = window.document.querySelector("p");
     const observe = (start, end) => {
@@ -1338,6 +1446,12 @@ test("highlight identity distinguishes containers and detects replay after DOM r
     );
     assert.equal(state.stalePlaybackObserved, true);
     assert.equal(state.rangeValid, true);
+    const marker = window.eval(
+      `(function() { ${captureHighlightMarkerScript} })()`,
+    );
+    assert.equal(marker.currentKey, first);
+    assert.equal(marker.transitionCount, state.transitionCount);
+    assert.equal(state.passagePredecessorEnd.collapsed, true);
     state.stop();
   } finally {
     window.close();
@@ -1345,16 +1459,6 @@ test("highlight identity distinguishes containers and detects replay after DOM r
 });
 
 test("seek observation catches coalesced transitions, resets queued history, and stops", async () => {
-  const source = await readFile(
-    new URL("./native-smoke/tts-scenarios.mjs", import.meta.url),
-    "utf8",
-  );
-  const script = (name) =>
-    source.match(
-      new RegExp(
-        `async function ${name}\\(driver\\) \\{[\\s\\S]*?driver\\.execute\\(\\s*\x60([\\s\\S]*?)\x60`,
-      ),
-    )[1];
   let current = "false";
   let clock = 0;
   const observers = [];
@@ -1393,15 +1497,12 @@ test("seek observation catches coalesced transitions, resets queued history, and
   };
   const execute = (body) =>
     runInNewContext(`(function() { ${body} })()`, context);
-  assert.equal(
-    execute(script("installAdaptiveSynchronizationInstrumentation")),
-    true,
-  );
+  assert.equal(execute(installSynchronizationScript), true);
   const state = context.__voxleafAdaptiveSynchronizationInstrumentation;
   const observer = observers[0];
   Object.assign(state, { currentKey: "synthetic", currentDocumentId: 1 });
   observer.records = [{ oldValue: "true" }];
-  execute(script("currentAdaptiveHighlightMarker"));
+  execute(captureHighlightMarkerScript);
   assert.equal(observer.records.length, 0);
   assert.equal(state.seekDiagnostic.sawTrue, false);
   clock = 7;
@@ -1410,7 +1511,7 @@ test("seek observation catches coalesced transitions, resets queued history, and
   assert.equal(state.seekDiagnostic.sawTrue, true);
   assert.equal(state.seekDiagnostic.firstTrueElapsedMs, 7);
   assert.equal(state.seekDiagnostic.mutationCount, 2);
-  execute(script("currentAdaptiveHighlightMarker"));
+  execute(captureHighlightMarkerScript);
   observer.callback([{ oldValue: "false" }]);
   assert.equal(state.seekDiagnostic.sawTrue, false);
   assert.equal(state.seekDiagnostic.firstTrueElapsedMs, null);
@@ -1421,7 +1522,11 @@ test("seek observation catches coalesced transitions, resets queued history, and
     Array.from({ length: 1_100 }, () => ({ oldValue: "false" })),
   );
   assert.equal(state.seekDiagnostic.mutationCount, 1024);
-  state.stop();
+  assert.equal(execute(stopSynchronizationScript), true);
+  assert.equal(
+    context.__voxleafAdaptiveSynchronizationInstrumentation,
+    undefined,
+  );
   assert.equal(observer.disconnected, true);
   const stopped = { ...state.seekDiagnostic };
   current = "false";
@@ -1430,22 +1535,6 @@ test("seek observation catches coalesced transitions, resets queued history, and
 });
 
 test("next-seek settling requires a fresh transition and retains a coalesced one", async (t) => {
-  const source = await readFile(
-    new URL("./native-smoke/tts-scenarios.mjs", import.meta.url),
-    "utf8",
-  );
-  const instrumentationScript = (name) =>
-    source.match(
-      new RegExp(
-        `async function ${name}\\(driver\\) \\{[\\s\\S]*?driver\\.execute\\(\\s*\x60([\\s\\S]*?)\x60`,
-      ),
-    )[1];
-  const seekBlock = source.slice(
-    source.indexOf('setStage("adaptive exact-host next-segment seek");'),
-  );
-  const settlingScript = seekBlock
-    .split('"highlight-cleared",')[1]
-    .match(/driver,\s*`([\s\S]*?)`/u)[1];
   for (const [mode, expected] of [
     ["coalesced-post-action", true],
     ["no-transition", false],
@@ -1485,14 +1574,11 @@ test("next-seek settling requires a fresh transition and retains a coalesced one
       };
       const execute = (body) =>
         runInNewContext(`(function() { ${body} })()`, context);
-      execute(
-        instrumentationScript("installAdaptiveSynchronizationInstrumentation"),
-      );
+      execute(installSynchronizationScript);
       const state = context.__voxleafAdaptiveSynchronizationInstrumentation;
       Object.assign(state, { currentKey: "synthetic", currentDocumentId: 1 });
       const observer = observers[0];
-      const arm = () =>
-        execute(instrumentationScript("currentAdaptiveHighlightMarker"));
+      const arm = () => execute(captureHighlightMarkerScript);
       if (mode === "queued-pre-arm") observer.records = [{ oldValue: "true" }];
       if (mode === "previous-seek") {
         arm();
@@ -1515,7 +1601,7 @@ test("next-seek settling requires a fresh transition and retains a coalesced one
         state.stop();
       }
       try {
-        assert.equal(execute(settlingScript), expected);
+        assert.equal(execute(hasFreshSeekTransitionScript), expected);
       } finally {
         state.stop();
       }
@@ -1856,6 +1942,7 @@ test("fresh helper imports perform no process, filesystem, hardware, timer, or c
   const urls = [
     "resource-observation",
     "tts-scenarios",
+    "tts-instrumentation",
     "reader-scenarios",
   ].map((name) => new URL(`./native-smoke/${name}.mjs`, import.meta.url).href);
   const script = `

@@ -1,11 +1,11 @@
 # ExecPlan EXP-0002 — Simplify desktop automation and native verification scripts
 
-**Proposed on 2026-12-13. All four stages are pending.**
+**All four stages accepted locally on 2026-12-13.**
 
 Planning branch `codex/exp-0002-desktop-scripts` starts at
 `d60496e05d45637e28e066676b3a6ed2d40f4c7d` on `main`, after
-[EXP-0001](EXP-0001-residual-cleanup.md). The starting findings come from
-static inspection. The suspected command-line failures need reproduction.
+[EXP-0001](EXP-0001-residual-cleanup.md). The starting findings came from
+static inspection. The execution record below documents their reproduction.
 
 ## Outcome and scope
 
@@ -196,9 +196,218 @@ confirm the latest snapshot. Record [evidence](../development/evidence-retention
 once, including commands, inputs, verdicts, skips, remaining risks and the
 next action. Accept each stage only when the required evidence supports it.
 
-| Stage | Status | Evidence still needed |
+| Stage | Status | Evidence |
 | --- | --- | --- |
-| 1. Native command handling | Pending | Reproduction, corrected invalid cases and valid controls |
-| 2. Instrumentation | Pending | Shared browser payloads, URL parity and import safety |
-| 3. TTS hosts and scenarios | Pending | Profile, process, playback and cleanup parity |
-| 4. Reader and startup | Pending | Reader journeys, consumer paths and integrated review |
+| 1. Native command handling | Accepted | Reproduced before edits. Entry and cleanup checks passed. |
+| 2. Instrumentation | Accepted | Identical browser observations and URL parity. |
+| 3. TTS hosts and scenarios | Accepted | Launch traces and simulated playback reports matched. |
+| 4. Reader and startup | Accepted | WebView2, caller checks and integrated review passed. |
+
+## Execution record
+
+Execution began on `codex/exp-0002-desktop-scripts` at plan commit
+`52ecff5f2b71c0a7cae274ededcf587e42aa0e74`, with a clean worktree.
+The independent plan reviewer approved the scope before edits. The same
+regression controller checked each stage before and after implementation.
+One code worker owned the scripts. The coordinator owned verification,
+this record and the local handoffs.
+
+Local evidence is in ignored `tmp/evidence/exp-0002/`. Each numbered
+snapshot holds all scripts, this plan and a SHA-256 manifest. Use the numbered
+patches in order, each against its immediate
+predecessor, starting with `stage0` at the plan commit. Each patch includes
+its own record and new files. Review snapshots precede the corresponding
+record updates. No Git writes or publication are part of this execution.
+
+Windows checks used Node 24.18.0, pnpm 11.15.1 and Rust 1.97.1.
+The configured EdgeDriver 155 did not match WebView2. The CI-pinned tool
+obtained the Microsoft-signed driver 158.0.4370.61 in the ignored evidence
+directory. Only test processes used it with WebView2 158.0.4370.61 and
+tauri-driver 2.0.6. On the original inputs, `pnpm.cmd test:native-smoke-harness`
+built the packages and passed 71 tests. `pnpm.cmd test:native-startup`
+built the app and passed in real WebView2 with synthetic books and a
+simulated speech service.
+
+### 1. Command handling
+
+The unmodified runner was exercised with `node tmp/evidence/exp-0002/observe-cli.mjs base`.
+A child preload supplied an accessible executable, isolated temporary root
+and simulated launches, stopping at the first scenario-specific interaction.
+An invalid deadline and a repeated deadline each left one empty directory,
+which the probe removed. Performance won over adaptive TTS in both orders.
+Scrollbar lost to performance or adaptive in either order. Corrections
+alone dispatched ordinary startup. November already rejected scrollbar.
+
+The CLI now resolves one mode, executable, deadline and TTS options before
+resource acquisition. Validation errors print a fixed message without the
+stack. Valid timing and post-launch cleanup remain unchanged. The same
+probe without `base` rejected all 11 invalid calls with status 1, no scratch
+and no launch. The seven valid controls reached identical dispatch,
+supervisor and cleanup boundaries. These intentional stops do not establish
+successful narration or benchmark completion.
+
+On the base, the executable and MAF-01 focused checks passed 5/5.
+On the patch, `node --test` with `SAF-13|MAF-01|resolves one absolute|native smoke CLI|native smoke selects`
+across native smoke, WebDriver and portfolio passed 21/21. Real Windows
+process trees covered settlement, uncertain ownership, failed cleanup
+and retained recovery data. The wrapper used simulated runner work and
+real IPC. Terminal status and cleanup acknowledgement govern advancement,
+even when a scenario prints its own success before cleanup.
+Prettier, ESLint and diff checks passed. Regression comparison found
+no unintended change. Independent patch review approved `review1.patch`
+(`49b0fb19af7de93e74a58ca94e7bfe91819176fa06e1b02335f28b9ee7b839ee`).
+
+### 2. Browser observations
+
+The runner and isolated tests now import the same self-contained scripts
+for audio context accounting, highlight identity, marker capture, fresh
+seek detection and teardown. The four browser resource counts and the
+driver log parser share one URL predicate. The observers still collect
+their own evidence and handle log errors independently.
+
+`node --test` on the native smoke suite with
+`VF-0159|highlight identity|seek observation|next-seek settling|URL and performance-log|fresh helper`
+passed 14/14 on each side. The VM and JSDOM checks include stale and
+coalesced events, observer shutdown, malformed URLs and import safety.
+`node tmp/evidence/exp-0002/browser-probes.mjs` compared the original
+payloads from the Stage 1 snapshot and the new exports on separate
+synthetic pages in headless Edge 159. All 14 observations matched,
+including a real DOM range, mutation delivery and an AudioContext
+create/close cycle. This exercised neither a speech engine nor WebView2.
+Prettier, ESLint and diff checks passed. Regression comparison found
+no unintended change. Independent patch review approved `review2.patch`
+(`3d7fbcc678b50b08bd10d10e66c70e502ce851e20becb2557a20df70f6feb2be`).
+
+### 3. Speech verification
+
+The six ordered pairs and their environment keys now live in
+[profiles](../../apps/desktop/scripts/tts-host/profiles.mjs). The three
+synchronous launchers use [one service runner](../../apps/desktop/scripts/tts-host/service.mjs).
+Portfolio still supervises asynchronously. Adapter arguments retain the
+leading timeout. Supervised invocations append one timeout at the end.
+The matrix now names each operation and owns sampling and teardown.
+[Playback checks](../../apps/desktop/scripts/native-smoke/tts/playback.mjs),
+[reader corrections](../../apps/desktop/scripts/native-smoke/tts/reader-corrections.mjs),
+[synchronization](../../apps/desktop/scripts/native-smoke/tts/synchronization.mjs)
+and [reporting](../../apps/desktop/scripts/native-smoke/tts/report.mjs)
+have separate modules. The public scenario calls are unchanged.
+
+Focused `node --test` runs across native smoke, bilingual portfolio
+and adapter selection passed 31/31 before and after. They covered
+MAF-01, parent cleanup, selection and switches, polling, sampler drain,
+NOV17, VF-0165, VF-0169, R7-G8, speed fixtures and import safety.
+The following local Node probes used controlled responses.
+
+- `observe-host.mjs` produced identical traces for 22 launch, environment,
+  filtering and failure cases. It checked the original timeout before any
+  substitution. The adapter and reader still use only four pairs.
+- `matrix.mjs base` against the Stage 2 snapshot and `matrix.mjs` against
+  the candidate produced matching event and report hashes for Piper
+  completion including six speeds and the terminal scene, Qwen stable
+  playback and Chatterbox cancellation, depletion and refill. Only the log
+  line endings varied between capture methods.
+- `tts-failure.mjs` injected failures during startup cancellation and
+  the first quick-start attempt. Both versions propagated the same error
+  after sampler stop, observer stop, media reset and window restore.
+  The first probe expected a label without its attempt suffix. Correcting
+  the probe on the base established the matching inputs. Earlier setup
+  failures and sampler-stop rejection still rely on outer session cleanup.
+
+These results cover orchestration with simulated speech. No configured
+exact-host model environment was available for real inference, listening,
+GPU or speech timing. Prettier, ESLint and diff checks passed.
+Regression comparison found no unintended change. Independent patch
+review approved `review3.patch`
+(`4933b7bc8e79e39512ef77bf3dad4c8a6c875d274487f575b747756630762b38`).
+
+### 4. Reader and startup
+
+[Reader scenarios](../../apps/desktop/scripts/native-smoke/reader-scenarios.mjs)
+still expose ten operations. Interaction and restoration, synchronization,
+image lifecycle and performance now have separate modules. The runner
+delegates fixture creation, file handling, reader checks and diagnostics.
+[Session management](../../apps/desktop/scripts/native-smoke/session.mjs)
+keeps the driver, child and process identities together through partial
+startup, restart and cleanup. Both launches share session creation, log
+activation and mount checks. Restart still waits for verified exit before
+reusing the profile. Cleanup drains requests independently of cancellation.
+
+The 53 focused baseline tests all ran again within the following checks.
+
+- `pnpm.cmd test:native-smoke-harness` passed 73/73, including real Windows
+  process trees, injected failures, retained recovery data, keyboard input,
+  restoration, image placement, decoding and import safety.
+- Focused `node --test` runs for WebDriver, portfolio and Windows release
+  passed 21/21, including retries, IPC cleanup and closed release values.
+  `consumers.mjs` verified nine commands, seven Node test entries, module
+  paths, documentation links, PowerShell and CI references, and the unchanged
+  Chromium reflow import and declaration.
+- The simulated CLI probe repeated all eleven invalid and seven valid
+  controls. `missing.mjs` matched the previous unavailable-profile success,
+  wrong reason, malformed driver log and external resource outcomes. All
+  four deleted the simulated session and left no temporary data.
+
+Real WebView2 checks used synthetic publications. The same app executable
+ran `--exercise-nov23-reader` and `--reader-performance` before and after
+the split. All five keyboard, focus and position observations matched.
+Both runs retained the report schema, rendered 10,000 blocks and completed
+six resource cycles with no remaining object URLs or tracked observers.
+
+| WebView2 measurement in ms | Before | After | Limit |
+| --- | ---: | ---: | ---: |
+| Largest rendering batch | 9.5 | 10.3 | 16 |
+| Target ready | 359.5 | 306.7 | 1,000 |
+| Preference reflow | 82.6 | 76.9 | 250 |
+
+These are individual checks against existing budgets. The pre-stage
+startup run and the integrated `pnpm.cmd test:native-startup` rebuild both
+exited successfully. They covered local file boundaries, keyboard and
+scrollbar interaction, images, synchronization, restart, exact position
+and preference restoration, and cleanup. The speech service was simulated.
+No external requests or browser errors were reported.
+
+Prettier, ESLint and diff checks passed. Regression comparison found no
+unintended change. Independent patch review approved `review4.patch`
+(`18dc0122f053ad2743a215b486b57b0ca528417d0bc241cd142eb05bb10d86d8`).
+
+### Integrated scope and limits
+
+The initial snapshot matched all 31 original inputs at `52ecff5` byte for
+byte. The four reviews covered the scripts in their corresponding snapshots.
+The startup entry point went from 2,062 to 588 lines and the adaptive matrix
+from 1,473 to 120. Explicit imports, dependencies and smaller operations
+increased non-test JavaScript from 14,101 to 14,660 lines across 20 to 37
+modules. Public commands, test entry paths, dependencies, product sources
+and CI routing stayed unchanged.
+
+The existing early success message and the sampler failure path described
+above remain limitations. Real model inference and GPU behavior require a
+configured host. The separate Chromium benchmark, full pipeline, installer
+and release workflows were outside the focused run. Windows coverage here
+is specific to the tested WebView2 environment.
+
+### Local handoff
+
+The independent final reviewer approved the combined candidate
+`integrated.patch` (`7a9a92636dc3b093fb53217489bc77656533351d753b141d85f57edd5ef2d053`).
+Only the acceptance record changed after that review. The coordinator
+verified the script hashes, checked the documentation and consumers,
+and ran `pnpm.cmd check:evidence` and `git diff --check`.
+
+The coordinator captured terminal status separately from scenario output.
+Baseline startup, pre-split startup, both pairs of focused reader runs and
+the final rebuilt startup exited with status 0. The focused pairs used
+one binary (SHA-256
+`7793cd71c9434ddf3e4c5a097fc5edc36612346529aa54135fce883591c141a8`).
+The final startup rebuilt it (SHA-256
+`16e16b4437bb0ddd966cb8fcd62ead1732ba292ab5f50f6863835fc460af1b7f`).
+No application or driver processes or new native startup directories
+remained after the runs. Older host directories were left untouched.
+
+The four incremental patches are `stage1.patch` through `stage4.patch`
+under `tmp/evidence/exp-0002/`. Each includes its plan update. From the
+repository root, `python -I -B tmp/evidence/exp-0002/replay.py stage1 stage2 stage3 stage4`
+reconstructs the series in memory and checks each result against its
+snapshot. Keep this ignored directory until the stages are published or
+backed up elsewhere. The next step, subject to separate Git authorization,
+is one PR per stage in order, starting at `52ecff5`.
