@@ -1,5 +1,6 @@
 import type { HostProfileCompatibilityReportV1 } from "@voxleaf/shared";
 
+import { isProtectedPreferenceStatus } from "../persistence/preference-envelope";
 import {
   createWebStorageHardwareProfilePreferenceRepository,
   type HardwareProfilePreferenceReadResult,
@@ -9,8 +10,12 @@ import {
   createWebStorageNarrationLanguagePreferenceRepository,
   type NarrationLanguagePreferenceReadResult,
   type NarrationLanguagePreferenceRepository,
+  type NarrationLanguagePreferenceWriteResult,
 } from "../persistence/narration-language-preference";
-import { HostProfileDetectionClient } from "./host-profile-client";
+import {
+  HostProfileDetectionClient,
+  HostProfileDetectionClientError,
+} from "./host-profile-client";
 import {
   matchHardwareProfilesV1,
   type HardwareProfileMatchResultV1,
@@ -42,6 +47,7 @@ export type HardwareCompatibilityCheckTriggerV1 =
 
 export type HardwareCompatibilityStatusV1 =
   | "checking"
+  | "busy"
   | "compatible"
   | "development-only"
   | "unavailable"
@@ -86,6 +92,13 @@ export interface ChatterboxAcquisitionPresentationV1 {
 export function chatterboxAcquisitionPresentation(
   snapshot: HardwareCompatibilitySnapshotV1,
 ): ChatterboxAcquisitionPresentationV1 {
+  if (snapshot.status === "busy") {
+    return Object.freeze({
+      allowed: false,
+      message:
+        "Another compatibility check is in progress. Try again when it finishes.",
+    });
+  }
   if (snapshot.status === "checking") {
     return Object.freeze({
       allowed: false,
@@ -169,20 +182,22 @@ function preferenceStatus(
   return matches.preferenceState;
 }
 
-function canPersistPreference(
-  preference:
-    HardwareProfilePreferenceReadResult | NarrationLanguagePreferenceReadResult,
+function canPersistProfile(
+  preference: HardwareProfilePreferenceReadResult,
 ): boolean {
   return (
-    preference.status !== "unsupported-version" &&
-    preference.status !== "over-limit"
+    preference.status !== "unavailable" &&
+    !isProtectedPreferenceStatus(preference.status)
   );
 }
 
 function statusFor(
   active: HardwareProfileMatchV1 | undefined,
   profiles: readonly HardwareProfileMatchV1[],
+  previous?: HardwareCompatibilityStatusV1,
 ): HardwareCompatibilityStatusV1 {
+  // Saving a preference alone cannot establish fresh hardware facts.
+  if (previous === "busy") return "busy";
   if (active?.supportState === "development-only") {
     return "development-only";
   }
@@ -330,6 +345,8 @@ export class HardwareProfileCompatibilityCoordinator {
   #sequence = 0;
   #profileSelection: HardwareProfilePreferenceReadResult | undefined;
   #languageSelection: NarrationLanguagePreferenceReadResult | undefined;
+  #pendingLanguageWrite:
+    Promise<NarrationLanguagePreferenceWriteResult> | undefined;
   #lastReport: HostProfileCompatibilityReportV1 | undefined;
   #lastNativeGate = false;
   #profileWriteActive = false;
@@ -390,6 +407,11 @@ export class HardwareProfileCompatibilityCoordinator {
   }
 
   public ensureChecked(): Promise<HardwareCompatibilitySnapshotV1> {
+    // A newly attached narrator must see the committed language before Play.
+    if (this.#pendingLanguageWrite !== undefined) {
+      const resume = () => this.ensureChecked();
+      return this.#pendingLanguageWrite.then(resume, resume);
+    }
     if (this.#snapshot.status !== "checking") {
       return Promise.resolve(this.#snapshot);
     }
@@ -435,6 +457,7 @@ export class HardwareProfileCompatibilityCoordinator {
         : await this.check(trigger);
     const expectedLanguage = language ?? snapshot.language;
     return (
+      snapshot.status !== "busy" &&
       snapshot.activeProfileId === profileId &&
       snapshot.language === expectedLanguage &&
       profileSupportsNarrationLanguageV1(profileId, expectedLanguage)
@@ -444,7 +467,8 @@ export class HardwareProfileCompatibilityCoordinator {
   public isProfileCurrentlyAllowed(profileId: string): boolean | undefined {
     return this.#snapshot.status === "checking"
       ? undefined
-      : this.#snapshot.activeProfileId === profileId &&
+      : this.#snapshot.status !== "busy" &&
+          this.#snapshot.activeProfileId === profileId &&
           profileSupportsNarrationLanguageV1(
             profileId,
             this.#snapshot.language,
@@ -480,6 +504,7 @@ export class HardwareProfileCompatibilityCoordinator {
     if (
       this.#closed ||
       this.#profileWriteActive ||
+      this.#snapshot.status === "busy" ||
       isCurrent?.() === false ||
       (isCurrent !== undefined &&
         this.#preferenceRepository.writeReversible === undefined) ||
@@ -499,7 +524,11 @@ export class HardwareProfileCompatibilityCoordinator {
       const result = await (isCurrent === undefined
         ? this.#preferenceRepository.write(profileId)
         : this.#preferenceRepository.writeReversible!(profileId));
-      if (result.status !== "saved") return false;
+      if (result.status !== "saved") {
+        if (result.status !== "invalid-profile")
+          this.#protectProfile(result.status);
+        return false;
+      }
       const selected = this.#snapshot.profiles.find(
         (profile) =>
           profile.profileId === profileId &&
@@ -512,19 +541,18 @@ export class HardwareProfileCompatibilityCoordinator {
         selected === undefined
       ) {
         if (isCurrent !== undefined && result.restore?.().status !== "saved") {
-          this.#snapshot = Object.freeze({
-            ...this.#snapshot,
-            canPersistSelection: false,
-            preferenceStatus: "unavailable",
-          });
-          this.#publish();
+          this.#protectProfile("unavailable");
         }
         return false;
       }
       this.#profileSelection = Object.freeze({ status: "ready", profileId });
       this.#snapshot = Object.freeze({
         ...this.#snapshot,
-        status: statusFor(selected, this.#snapshot.profiles),
+        status: statusFor(
+          selected,
+          this.#snapshot.profiles,
+          this.#snapshot.status,
+        ),
         reason: undefined,
         activeProfileId: profileId,
         selectionSource: "preference",
@@ -537,28 +565,56 @@ export class HardwareProfileCompatibilityCoordinator {
     }
   }
 
-  public async selectLanguage(language: NarrationLanguageV1): Promise<boolean> {
-    if (this.#closed || !this.#snapshot.canPersistLanguage) {
-      return false;
-    }
-    const result = await this.#languagePreferenceRepository.write(language);
-    if (this.#closed || result.status !== "saved") {
-      return false;
-    }
-    this.#applyLanguage(language);
-    return true;
+  #protectProfile(
+    status: "unavailable" | "over-limit" | "unsupported-version",
+  ): void {
+    if (this.#closed) return;
+    // A probe that read before the failed write cannot unlock the preference.
+    this.#profileSelection = Object.freeze({ status });
+    this.#snapshot = Object.freeze({
+      ...this.#snapshot,
+      canPersistSelection: false,
+      preferenceStatus: status,
+    });
+    this.#publish();
   }
 
-  public async resetLanguage(): Promise<boolean> {
+  public selectLanguage(language: NarrationLanguageV1): Promise<boolean> {
+    return this.#saveLanguage(language, () =>
+      this.#languagePreferenceRepository.write(language),
+    );
+  }
+
+  public resetLanguage(): Promise<boolean> {
+    return this.#saveLanguage(DEFAULT_NARRATION_LANGUAGE_V2, () =>
+      this.#languagePreferenceRepository.reset(),
+    );
+  }
+
+  async #saveLanguage(
+    language: NarrationLanguageV1,
+    write: () => Promise<NarrationLanguagePreferenceWriteResult>,
+  ): Promise<boolean> {
     if (this.#closed || !this.#snapshot.canPersistLanguage) {
       return false;
     }
-    const result = await this.#languagePreferenceRepository.reset();
-    if (this.#closed || result.status !== "saved") {
-      return false;
+    const pending = write();
+    this.#pendingLanguageWrite = pending;
+    try {
+      const result = await pending;
+      if (
+        this.#closed ||
+        this.#pendingLanguageWrite !== pending ||
+        result.status !== "saved"
+      ) {
+        return false;
+      }
+      this.#applyLanguage(language);
+      return true;
+    } finally {
+      if (this.#pendingLanguageWrite === pending)
+        this.#pendingLanguageWrite = undefined;
     }
-    this.#applyLanguage(DEFAULT_NARRATION_LANGUAGE_V2);
-    return true;
   }
 
   #applyLanguage(language: NarrationLanguageV1): void {
@@ -568,7 +624,11 @@ export class HardwareProfileCompatibilityCoordinator {
       this.#snapshot.activeProfileId,
       language,
     );
-    const status = statusFor(replacement, this.#snapshot.profiles);
+    const status = statusFor(
+      replacement,
+      this.#snapshot.profiles,
+      this.#snapshot.status,
+    );
     this.#snapshot = Object.freeze({
       ...this.#snapshot,
       status,
@@ -614,7 +674,11 @@ export class HardwareProfileCompatibilityCoordinator {
           Promise.all([
             this.#detector.detect(),
             this.#developmentGate.exactDemoAvailability(),
-          ]).catch(() => undefined),
+          ]).catch((error: unknown) =>
+            error instanceof HostProfileDetectionClientError
+              ? error
+              : undefined,
+          ),
           this.#preferenceRepository.read(),
           this.#languagePreferenceRepository.read(),
         ]);
@@ -629,6 +693,7 @@ export class HardwareProfileCompatibilityCoordinator {
           ? (this.#languageSelection ?? readLanguagePreference)
           : readLanguagePreference;
       if (hardware === undefined) throw new Error("compatibility-unavailable");
+      if (hardware instanceof HostProfileDetectionClientError) throw hardware;
       const [report, nativeGate] = hardware;
       const language = languagePreference.language;
       const preferredProfileId = preferenceInput(preference);
@@ -660,10 +725,12 @@ export class HardwareProfileCompatibilityCoordinator {
               profile.role === "cpu-fallback" &&
               admittedForLanguage(profile, language),
           ),
-        canPersistSelection: canPersistPreference(preference),
+        canPersistSelection: canPersistProfile(preference),
         language,
         languagePreferenceStatus: languagePreference.status,
-        canPersistLanguage: canPersistPreference(languagePreference),
+        canPersistLanguage: !isProtectedPreferenceStatus(
+          languagePreference.status,
+        ),
         languageReason:
           choice.profileId === undefined
             ? "no-profile-for-language"
@@ -678,34 +745,47 @@ export class HardwareProfileCompatibilityCoordinator {
       return this.#closed || sequence !== this.#sequence
         ? this.#snapshot
         : snapshot;
-    } catch {
+    } catch (error) {
+      const busy =
+        error instanceof HostProfileDetectionClientError &&
+        error.code === "host-profile-probe-busy";
       languagePreference =
         this.#languageSelection !== languageSelection
           ? this.#languageSelection
           : languagePreference;
+      // Keep the last measurements only for existing playback on contention.
+      // A failed preference rollback stays protected until a successful probe.
       const snapshot = Object.freeze({
         ...this.#snapshot,
-        status: "failed",
+        status: busy ? "busy" : "failed",
         reason: undefined,
-        profiles: Object.freeze([]),
-        activeProfileId: undefined,
-        selectionSource: undefined,
-        preferenceStatus: preference?.status ?? this.#snapshot.preferenceStatus,
-        fallbackAvailable: false,
+        ...(!busy && {
+          profiles: Object.freeze([]),
+          activeProfileId: undefined,
+          selectionSource: undefined,
+          fallbackAvailable: false,
+        }),
+        preferenceStatus:
+          !this.#snapshot.canPersistSelection ||
+          (busy &&
+            preference?.status === "ready" &&
+            this.#snapshot.preferenceStatus === "used")
+            ? this.#snapshot.preferenceStatus
+            : (preference?.status ?? this.#snapshot.preferenceStatus),
         canPersistSelection:
-          preference === undefined
-            ? this.#snapshot.canPersistSelection
-            : canPersistPreference(preference),
+          this.#snapshot.canPersistSelection &&
+          (preference === undefined || canPersistProfile(preference)),
         language: languagePreference?.language ?? this.#snapshot.language,
         languagePreferenceStatus:
           languagePreference?.status ?? this.#snapshot.languagePreferenceStatus,
         canPersistLanguage:
           languagePreference === undefined
             ? this.#snapshot.canPersistLanguage
-            : canPersistPreference(languagePreference),
-        languageReason: "no-profile-for-language",
+            : !isProtectedPreferenceStatus(languagePreference.status),
+        languageReason: busy ? undefined : "no-profile-for-language",
       }) satisfies HardwareCompatibilitySnapshotV1;
       if (!this.#closed && sequence === this.#sequence) {
+        if (!busy) this.#lastReport = undefined;
         this.#snapshot = snapshot;
         this.#publish();
       }

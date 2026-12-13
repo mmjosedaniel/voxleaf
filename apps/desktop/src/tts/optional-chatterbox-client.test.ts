@@ -38,6 +38,30 @@ function snapshot(state: string) {
 }
 
 describe("optional Chatterbox native client", () => {
+  it("N02 cannot transfer a busy Download to a different native confirmation", async () => {
+    const invoke = vi
+      .fn()
+      .mockResolvedValueOnce(snapshot("confirming"))
+      .mockRejectedValueOnce("tts-optional-profile-busy")
+      .mockResolvedValueOnce({
+        ...snapshot("confirming"),
+        confirmationId: "2",
+      });
+    const client = new OptionalChatterboxClient(invoke);
+    await client.select();
+    await client.download();
+    expect(client.observe()).toMatchObject({
+      state: "failed",
+      failure: "tts-optional-profile-busy",
+    });
+    await client.download();
+    expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+      "select_optional_chatterbox",
+      "download_optional_chatterbox",
+      "optional_chatterbox_snapshot",
+    ]);
+  });
+
   it("VF-0133 sends each Download with only the confirmation the user saw", async () => {
     const oldDownload = deferred();
     let nextId = 0;

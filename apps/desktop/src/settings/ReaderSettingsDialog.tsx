@@ -89,11 +89,13 @@ export interface ReaderSettingsDialogProps {
 
 function NarrationStartSettingsControls({
   selection,
+  status,
   active = false,
   disabled = false,
   onSelectionChange,
 }: Readonly<{
   selection: AdaptiveBufferStartMode;
+  status: PreferenceStatus;
   active?: boolean;
   disabled?: boolean;
   onSelectionChange: (selection: AdaptiveBufferStartMode) => Promise<boolean>;
@@ -105,7 +107,7 @@ function NarrationStartSettingsControls({
       <NarrationStartPreferenceControls
         selection={selection}
         active={active}
-        disabled={disabled || pending}
+        disabled={disabled || pending || status === "loading"}
         onSelectionChange={(next) => {
           setFailed(false);
           setPending(true);
@@ -117,7 +119,16 @@ function NarrationStartSettingsControls({
             .finally(() => setPending(false));
         }}
       />
-      {failed ? (
+      {status === "over-limit" ? (
+        <p role="status">
+          The saved startup preference is too large to change.
+        </p>
+      ) : status === "unsupported-version" ? (
+        <p role="status">
+          The saved startup preference uses a newer version. Use a compatible
+          VoxLeaf version to change it.
+        </p>
+      ) : failed ? (
         <p role="status" aria-live="polite">
           The startup preference could not be applied. Review the current value
           and try again.
@@ -142,12 +153,9 @@ function CoordinatorNarrationStartSettings({
   return (
     <NarrationStartSettingsControls
       selection={snapshot.selection}
+      status={snapshot.startPreferenceStatus}
       active={active}
-      disabled={
-        disabled ||
-        snapshot.startPreferenceStatus === "loading" ||
-        !snapshot.canPersistStartPreference
-      }
+      disabled={disabled || !snapshot.canPersistStartPreference}
       onSelectionChange={(selection) => coordinator.setSelection(selection)}
     />
   );
@@ -173,9 +181,8 @@ function NarrationStartSettings({
   return (
     <NarrationStartSettingsControls
       selection={fallback.selection}
-      disabled={
-        disabled || fallback.status === "loading" || !fallback.canPersist
-      }
+      status={fallback.status}
+      disabled={disabled || !fallback.canPersist}
       onSelectionChange={fallback.onSelectionChange}
     />
   );
@@ -237,14 +244,15 @@ function OptionalChatterboxSettings({
       onActivate={onActivate}
       onRecheck={async () => {
         await hardwareCompatibility.check("explicit-recheck");
+        const current = hardwareCompatibility.observe();
+        if (current.status === "busy") return false;
         onRecoveryEpisodeReset();
-        return chatterboxAcquisitionPresentation(
-          hardwareCompatibility.observe(),
-        ).allowed;
+        return chatterboxAcquisitionPresentation(current).allowed;
       }}
       onRemove={onRemove}
       disabled={disabled}
       activationAllowed={
+        compatibility.status !== "busy" &&
         compatibility.canPersistSelection &&
         compatibility.preferenceStatus !== "unavailable"
       }

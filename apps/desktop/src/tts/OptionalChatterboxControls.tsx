@@ -112,8 +112,7 @@ function renderOptionalChatterboxFailure(
     case "tts-optional-profile-busy":
       return (
         <p role="status">
-          Another Chatterbox operation is still active. Wait for it to finish,
-          then check again.
+          Another check or operation is in progress. Try again when it finishes.
         </p>
       );
     case "tts-optional-profile-cancelled":
@@ -163,7 +162,11 @@ function StatusCopy({
   }
   switch (snapshot.state) {
     case "absent":
-      return <p>The compatible Chatterbox quality profile is not installed.</p>;
+      return snapshot.failure === "tts-optional-profile-busy" ? (
+        renderOptionalChatterboxFailure(snapshot.failure)
+      ) : (
+        <p>The Chatterbox quality profile is not installed.</p>
+      );
     case "confirming":
       return snapshot.failure === undefined ? (
         <p>Review the local download before starting it.</p>
@@ -190,7 +193,8 @@ function StatusCopy({
     case "removing":
       return <p aria-live="polite">Removing the local Chatterbox package.</p>;
     case "failed":
-      return snapshot.removalSupported === false ? (
+      return snapshot.removalSupported === false &&
+        snapshot.failure !== "tts-optional-profile-busy" ? (
         <p role="status">
           The staged Chatterbox package could not be verified. Check it again
           after its local files are restored.
@@ -248,9 +252,11 @@ export function OptionalChatterboxControls({
     (snapshot.failure === "tts-optional-profile-download-failed" ||
       snapshot.failure === "tts-optional-profile-insufficient-space" ||
       snapshot.failure === "tts-optional-profile-invalid");
+  const hostDenied =
+    snapshot.failure === "tts-optional-profile-incompatible-host";
+  const acquisitionBlock = !acquisitionAllowed && acquisitionBlockMessage;
   const recheckCompatibility =
-    snapshot.failure === "tts-optional-profile-incompatible-host" ||
-    (retryAcquisition && !acquisitionAllowed);
+    hostDenied || (retryAcquisition && !acquisitionAllowed);
 
   useEffect(() => {
     void client.refresh();
@@ -289,6 +295,7 @@ export function OptionalChatterboxControls({
     pendingOwner.current = owner;
     setPending(true);
     setActionFailure(undefined);
+    setActivationFailed(false);
     void (async () => operation())()
       .catch(() => {
         if (pendingOwner.current === owner) setActionFailure(failure);
@@ -378,17 +385,21 @@ export function OptionalChatterboxControls({
         </button>
         {exportStatus ? <p role="status">{exportStatus}</p> : null}
       </details>
-      <StatusCopy
-        snapshot={snapshot}
-        downloadRequested={downloadRequested}
-        active={active}
-      />
+      {hostDenied && acquisitionBlock ? (
+        <p role="status">{acquisitionBlock}</p>
+      ) : (
+        <StatusCopy
+          snapshot={snapshot}
+          downloadRequested={downloadRequested}
+          active={active}
+        />
+      )}
       {actionFailure ? (
         <p role="status" aria-live="polite">
           {actionFailure}
         </p>
       ) : null}
-      {activationFailed ? (
+      {activationFailed && snapshot.failure !== "tts-optional-profile-busy" ? (
         <p role="status" aria-live="polite">
           Chatterbox could not be activated. Review the current narration
           settings and try again.
@@ -400,8 +411,8 @@ export function OptionalChatterboxControls({
       {(!acquisitionAllowed || recheckCompatibility) &&
       (snapshot.state === "absent" || snapshot.state === "confirming") ? (
         <div>
-          {!acquisitionAllowed && acquisitionBlockMessage ? (
-            <p role="status">{acquisitionBlockMessage}</p>
+          {!hostDenied && acquisitionBlock ? (
+            <p role="status">{acquisitionBlock}</p>
           ) : null}
           <button
             type="button"

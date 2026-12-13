@@ -162,6 +162,10 @@ messages. Raw diagnostics and synthetic image probes are outside product UI.
   narration if the choice changes or becomes unavailable. A recheck never
   downloads, activates or starts anything. An automatic check cannot renew
   a recovery attempt.
+- If another device check is in progress, keep healthy playback running.
+  Use **Check compatibility again** after it finishes. A new start or
+  download requires a fresh check. Retry **Download Chatterbox** only
+  with the same valid confirmation or review a new one.
 
 ### Preferences and reset
 
@@ -181,6 +185,10 @@ and failure details out of preferences.
   parsing or allocating an unbounded copy, including during reset. Disable
   affected choices independently. A rejected profile edit leaves a valid
   language choice available and vice versa.
+- If profile storage is unavailable, use **Check compatibility again** to
+  reread the preference before selecting a profile. A temporary speed save
+  failure still allows a session speed change. A protected speed preference
+  preserves the current and pending playback speeds.
 - **Reset narration settings** blocks book replacement, Play and conflicting
   startup or speed edits until cleanup, preference writes, compatibility
   checks and narrator refresh settle. Closing Settings leaves this in effect.
@@ -194,9 +202,10 @@ and failure details out of preferences.
 
 Use the narration bar for playback, speed and volume. It also shows the
 current startup mode, playable duration and playback state. Select **Show
-narration details** for passage navigation. Closing the details must keep
-warnings, errors and recovery actions visible without moving the main controls
-unexpectedly.
+narration details** for passage navigation. The **Local narration** and
+**Narration details** regions have distinct names for landmark navigation.
+Closing the details must keep warnings, errors and recovery actions
+visible without moving the main controls unexpectedly.
 
 ### Playback actions
 

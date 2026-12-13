@@ -1,4 +1,7 @@
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, Mutex},
+};
 
 use serde_json::Value;
 
@@ -819,15 +822,34 @@ fn unsupported_platform_is_explicitly_unavailable() {
     assert_eq!(report.providers.cpu.availability, Availability::Unknown);
 }
 
-#[test]
-fn admits_only_one_concurrent_probe_and_releases_the_guard() {
-    let first = ActiveProbeGuard::acquire().expect("first probe should start");
-    assert_eq!(
-        ActiveProbeGuard::acquire().err(),
-        Some("host-profile-probe-busy")
-    );
-    drop(first);
-    assert!(ActiveProbeGuard::acquire().is_ok());
+// Tauri runs the UI probe on its own blocking thread. Serialize only the
+// synthetic commands and the Windows observations using that boundary.
+type SyntheticProbe = Arc<dyn Fn() -> bool + Send + Sync>;
+static SYNTHETIC_PROBE: Mutex<Option<SyntheticProbe>> = Mutex::new(None);
+
+pub(crate) fn synthetic_host(probe: impl Fn() -> bool + Send + Sync + 'static) -> impl Drop {
+    struct Reset {
+        _guard: std::sync::MutexGuard<'static, ()>,
+    }
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            SYNTHETIC_PROBE.lock().unwrap().take();
+        }
+    }
+    let guard = Reset {
+        _guard: PROBE_TEST.lock().unwrap(),
+    };
+    *SYNTHETIC_PROBE.lock().unwrap() = Some(Arc::new(probe));
+    guard
+}
+
+pub(super) fn synthetic_snapshot() -> Option<NativeHostSnapshot> {
+    let probe = SYNTHETIC_PROBE.lock().unwrap().clone()?;
+    let mut snapshot = complete_snapshot();
+    if !probe() {
+        snapshot.logical_processor_count = ProbeValue::Known(1);
+    }
+    Some(snapshot)
 }
 
 #[test]
@@ -996,7 +1018,8 @@ fn implementation_has_no_process_network_model_or_persistence_surface() {
 #[cfg(windows)]
 #[test]
 fn production_windows_probe_emits_only_the_bounded_report() {
-    let report = detect_host_profile();
+    let _guard = PROBE_TEST.lock().unwrap();
+    let report = detect_host_profile().unwrap();
     let value = serde_json::to_value(report).expect("report should serialize");
     assert_eq!(value.get("schemaVersion").and_then(Value::as_u64), Some(1));
     assert_eq!(

@@ -6,6 +6,7 @@ import {
   type HardwareProfilePreferenceRepository,
 } from "../persistence/hardware-profile-preference";
 import type { NarrationLanguagePreferenceRepository } from "../persistence/narration-language-preference";
+import { HostProfileDetectionClient } from "./host-profile-client";
 import {
   HardwareProfileCompatibilityCoordinator,
   chatterboxAcquisitionPresentation,
@@ -183,6 +184,7 @@ function dependencies(
 describe("hardware profile compatibility coordinator", () => {
   it("SAF-09 fails closed when restoring a cancelled write is denied", async () => {
     let stored: string | null = null;
+    let readable = true;
     let current = true;
     let release!: () => void;
     const barrier = new Promise<void>((resolve) => {
@@ -190,7 +192,10 @@ describe("hardware profile compatibility coordinator", () => {
     });
     const base = createWebStorageHardwareProfilePreferenceRepository({
       storage: () => ({
-        getItem: () => stored,
+        getItem: () => {
+          if (!readable) throw new Error("synthetic-read-denied");
+          return stored;
+        },
         setItem: (_key, value) => {
           stored = value;
         },
@@ -229,6 +234,25 @@ describe("hardware profile compatibility coordinator", () => {
     await expect(
       subject.selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
     ).resolves.toBe(false);
+    readable = false;
+    expect.soft(await subject.check("explicit-recheck")).toMatchObject({
+      canPersistSelection: false,
+      preferenceStatus: "unavailable",
+    });
+    const protectedBytes = stored;
+    expect(await subject.selectLanguage("en")).toBe(true);
+    expect(subject.observe()).toMatchObject({
+      language: "en",
+      canPersistSelection: false,
+      preferenceStatus: "unavailable",
+    });
+    expect(stored).toBe(protectedBytes);
+    readable = true;
+    expect(await subject.check("explicit-recheck")).toMatchObject({
+      canPersistSelection: true,
+      preferenceStatus: "used",
+      activeProfileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
+    });
     subject.close();
   });
 
@@ -660,11 +684,13 @@ describe("hardware profile compatibility coordinator", () => {
 
   it("SAC-03 applies an explicit profile after malformed stored JSON", async () => {
     let value = "{";
+    let writable = false;
     const preferenceRepository =
       createWebStorageHardwareProfilePreferenceRepository({
         storage: () => ({
           getItem: () => value,
           setItem: (_key, next) => {
+            if (!writable) throw new Error("synthetic-write-denied");
             value = next;
           },
         }),
@@ -673,6 +699,16 @@ describe("hardware profile compatibility coordinator", () => {
       dependencies({ preference: preferenceRepository }),
     );
     await subject.check("application-start");
+    expect(await subject.selectProfile(PIPER_CPU_FALLBACK_PROFILE_ID)).toBe(
+      false,
+    );
+    expect(value).toBe("{");
+    expect.soft(subject.observe()).toMatchObject({
+      preferenceStatus: "unavailable",
+      canPersistSelection: false,
+    });
+    writable = true;
+    await subject.check("explicit-recheck");
     await expect(
       subject.selectProfile(PIPER_CPU_FALLBACK_PROFILE_ID),
     ).resolves.toBe(true);
@@ -686,6 +722,76 @@ describe("hardware profile compatibility coordinator", () => {
       profileId: PIPER_CPU_FALLBACK_PROFILE_ID,
     });
   });
+
+  it.each(["attach", "select", "reset"] as const)(
+    "F03 admits the current voice after a committed language write acknowledges late (%s)",
+    async (scenario) => {
+      const language = languagePreference("en");
+      const commit = language.write;
+      let release!: () => void;
+      const receipt = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const subject = new HardwareProfileCompatibilityCoordinator(
+        dependencies({
+          languagePreference: {
+            ...language,
+            async write(value) {
+              const result = await commit(value);
+              if (value === "es") await receipt;
+              return result;
+            },
+          },
+        }),
+      );
+      try {
+        await subject.ensureChecked();
+        const first = subject.selectLanguage("es");
+        expect(await language.read()).toEqual({
+          status: "ready",
+          language: "es",
+        });
+        const ready = vi.fn();
+        const attached = subject.ensureChecked().then(ready);
+        await Promise.resolve();
+        expect.soft(ready).not.toHaveBeenCalled();
+        if (scenario === "select")
+          expect(await subject.selectLanguage("en")).toBe(true);
+        if (scenario === "reset")
+          expect(await subject.resetLanguage()).toBe(true);
+        release();
+        await first;
+        await attached;
+        const expected = scenario === "attach" ? "es" : "en";
+        const activeProfileId =
+          scenario === "attach"
+            ? PIPER_CPU_FALLBACK_PROFILE_ID
+            : PIPER_ENGLISH_CPU_PROFILE_ID;
+        expect(await language.read()).toEqual({
+          status: "ready",
+          language: expected,
+        });
+        expect
+          .soft(ready)
+          .toHaveBeenCalledWith(
+            expect.objectContaining({ language: expected, activeProfileId }),
+          );
+        expect
+          .soft(subject.observe())
+          .toMatchObject({ language: expected, activeProfileId });
+        await expect(
+          subject.isProfileStartAllowed(
+            activeProfileId,
+            "before-profile-start",
+            expected,
+          ),
+        ).resolves.toBe(true);
+      } finally {
+        release();
+        subject.close();
+      }
+    },
+  );
 
   it.each(["select", "reset"] as const)(
     "preserves a successful language %s while an older probe settles",
@@ -861,6 +967,42 @@ describe("hardware profile compatibility coordinator", () => {
       }
     },
   );
+
+  it("N02 permits continuation on probe contention but requires fresh facts after failure", async () => {
+    const invoke = vi.fn().mockResolvedValue(completeReport());
+    const subject = new HardwareProfileCompatibilityCoordinator(
+      dependencies({ detector: new HostProfileDetectionClient(invoke) }),
+    );
+    const profile = PIPER_CPU_FALLBACK_PROFILE_ID;
+    await subject.ensureChecked();
+    expect(subject.activeProfileId()).toBe(profile);
+    invoke.mockRejectedValueOnce("host-profile-probe-busy");
+    expect(
+      await subject.isProfileStartAllowed(profile, "before-profile-start"),
+    ).toBe(false);
+    expect(subject.observe().status).toBe("busy");
+    expect(subject.isProfileCurrentlyAllowed(profile)).toBe(false);
+    expect(subject.isProfileContinuationAllowed(profile)).toBe(true);
+    expect(chatterboxAcquisitionPresentation(subject.observe()).allowed).toBe(
+      false,
+    );
+    expect(await subject.selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID)).toBe(
+      false,
+    );
+
+    invoke.mockRejectedValueOnce("host-profile-probe-internal-failure");
+    expect((await subject.check("explicit-recheck")).status).toBe("failed");
+    invoke.mockRejectedValueOnce("host-profile-probe-busy");
+    expect((await subject.check("operating-system-resume")).status).toBe(
+      "busy",
+    );
+    expect(subject.isProfileContinuationAllowed(profile)).toBe(false);
+    expect(
+      await subject.isProfileStartAllowed(profile, "before-profile-start"),
+    ).toBe(true);
+    expect(invoke).toHaveBeenCalledTimes(5);
+    subject.close();
+  });
 
   it("preserves a newer language when the pending host probe fails", async () => {
     let rejectReport!: (error: Error) => void;

@@ -1,8 +1,9 @@
 # ExecPlan EXP-0002 — Simplify desktop automation and native verification scripts
 
-**All four stages accepted locally on 2026-12-13.**
+**Completed.** [PR #21](https://github.com/mmjosedaniel/voxleaf/pull/21)
+merged all four accepted stages into `main` as `3506473` on 2026-12-13.
 
-Planning branch `codex/exp-0002-desktop-scripts` starts at
+Planning branch `codex/exp-0002-desktop-scripts` started at
 `d60496e05d45637e28e066676b3a6ed2d40f4c7d` on `main`, after
 [EXP-0001](EXP-0001-residual-cleanup.md). The starting findings came from
 static inspection. The execution record below documents their reproduction.
@@ -15,7 +16,7 @@ current paths. Only stage 1 changes the treatment of invalid arguments.
 Stages 2–4 preserve valid calls, observable failures, timing budgets,
 diagnostics, output formats, test coverage and resource ownership.
 
-Work in [apps/desktop/scripts](../../apps/desktop/scripts/). Keep JavaScript
+Work in [apps/desktop/scripts](../../../apps/desktop/scripts/). Keep JavaScript
 and the existing tools. Extract modules when they own a distinct behavior
 or remove duplicated decisions. Avoid a fixed file count, a line quota or
 a general utilities directory. Leave product code, CI selection, host
@@ -25,8 +26,8 @@ installer, acquisition and recovery flows. Verify their existing interfaces.
 
 ## Execution and handoff
 
-Follow [AGENTS.md](../../AGENTS.md), the [review workflow](../development/agentic-change-review.md)
-and the [refactoring guide](../development/agentic-refactoring.md).
+Follow [AGENTS.md](../../../AGENTS.md), the [review workflow](../../development/agentic-change-review.md)
+and the [refactoring guide](../../development/agentic-refactoring.md).
 Confirm the branch, actual revision, local edits and callers before writing.
 The nine entry points are `native-startup-smoke.mjs`, `windows-release.mjs`,
 `ordinary-chatterbox-release-host.mjs`, `tts-adapter-layout-host.mjs`,
@@ -39,17 +40,17 @@ Assign bounded edits to `code_worker` with one writer per checkout. Use the
 same `regression_controller` before and after each stage for the affected
 behaviors, including failures and the caller's next action.
 
-Keep four separately reviewable changes, one future PR per stage. After
+Keep four separately reviewable changes. After
 each stable patch, obtain a fresh `change_reviewer` verdict. Keep a
 recoverable snapshot including new files and deletions so the next review
 can isolate its own changes even when files overlap. Use ignored `tmp/`
 only if needed for continuity. Have `final_reviewer` check the combined
-journeys. Follow [Git permissions](../development/git-workflow.md) for
+journeys. Follow [Git permissions](../../development/git-workflow.md) for
 branch changes, staging, commits, pushes and PRs.
 
 ## Stage 1 — Validate native commands before acquiring resources
 
-Trace the [native runner](../../apps/desktop/scripts/native-startup-smoke.mjs)
+Trace the [native runner](../../../apps/desktop/scripts/native-startup-smoke.mjs)
 from argument parsing through fixture selection, dispatch and cleanup.
 Reproduce each suspect case with controlled inputs. Use an isolated
 temporary root, an accessible fixture executable and a stubbed launch
@@ -68,7 +69,7 @@ Resolve one primary mode and its options before side effects. Use that
 decision for the run label, fixtures and dispatch. Keep default startup,
 valid focused probes, profile and language checks, the unavailable-profile
 path and both `--executable` forms handled by the
-[executable resolver](../../apps/desktop/scripts/native-smoke-invariants.mjs).
+[executable resolver](../../../apps/desktop/scripts/native-smoke-invariants.mjs).
 Retain fixed, content-free errors. Limit CLI changes to the cases above.
 
 **Acceptance.** Invalid calls exit unsuccessfully without creating scratch
@@ -79,16 +80,16 @@ that failed cleanup cannot produce a passing result.
 
 ## Stage 2 — Decouple instrumentation tests and share URL classification
 
-Replace the four source-reading blocks in [the native tests](../../apps/desktop/scripts/native-smoke.node-test.mjs)
-that extract code from [TTS scenarios](../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs).
+Replace the four source-reading blocks in [the native tests](../../../apps/desktop/scripts/native-smoke.node-test.mjs)
+that extract code from [TTS scenarios](../../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs).
 Expose the startup, synchronization, highlight marker and seek-settlement
 probes as importable units. Use the same serialized code in WebView2 and
 the existing isolated test environments. Keep browser code self-contained
-and pass inputs explicitly. The [reflow measurement](../../apps/desktop/scripts/native-smoke/reader-reflow-measurement.mjs)
+and pass inputs explicitly. The [reflow measurement](../../../apps/desktop/scripts/native-smoke/reader-reflow-measurement.mjs)
 shows how to share a browser function without capturing Node bindings.
 
 Unify the two startup, one reader and one TTS resource filters with the
-classifier in [resource observation](../../apps/desktop/scripts/native-smoke/resource-observation.mjs).
+classifier in [resource observation](../../../apps/desktop/scripts/native-smoke/resource-observation.mjs).
 Preserve protocol and hostname rules. Malformed URLs remain external.
 Keep both browser resource observations and driver network logs, including
 their distinct error handling. Report counts without leaking resource URLs.
@@ -103,9 +104,9 @@ must cause no filesystem, process, timer, hardware or console activity.
 ## Stage 3 — Share TTS configuration and split voice scenarios
 
 1. Centralize the common profile IDs, language pairs and environment keys
-   used by the [portfolio](../../apps/desktop/scripts/bilingual-portfolio-host.mjs),
-   [bilingual service](../../apps/desktop/scripts/bilingual-tts-profiles-host.mjs),
-   [reader corrections](../../apps/desktop/scripts/reader-corrections-host.mjs)
+   used by the [portfolio](../../../apps/desktop/scripts/bilingual-portfolio-host.mjs),
+   [bilingual service](../../../apps/desktop/scripts/bilingual-tts-profiles-host.mjs),
+   [reader corrections](../../../apps/desktop/scripts/reader-corrections-host.mjs)
    and native runner. Keep scenario selection and order explicit. Preserve
    the six bilingual combinations. Reader corrections and adapter layout
    use only the four Piper and Chatterbox pairs. Keep the narrower resilience
@@ -135,12 +136,12 @@ for argument checks and distinguish them from real speech evidence.
 
 ## Stage 4 — Simplify the reader and startup coordinator
 
-Group [reader scenarios](../../apps/desktop/scripts/native-smoke/reader-scenarios.mjs)
+Group [reader scenarios](../../../apps/desktop/scripts/native-smoke/reader-scenarios.mjs)
 under `native-smoke/reader/` by interaction and restoration, synchronization,
 image lifecycle and performance. Preserve trusted keyboard input, focus, selection, reflow
 settlement, image placement before decode and measurement thresholds.
 Keep the shared reflow helper and its declaration usable by the
-[Chromium benchmark](../../apps/desktop/tests/browser/reader-performance.benchmark.spec.ts).
+[Chromium benchmark](../../../apps/desktop/tests/browser/reader-performance.benchmark.spec.ts).
 
 Reduce the startup entry point to configuration, scenario selection,
 coordination and result reporting. Separate fixture preparation,
@@ -153,15 +154,15 @@ before restart and recovery data when ownership cannot be verified.
 cleanup. Verify the same assertions, metrics, deadlines and retry limits.
 Move helpers or tests only when useful. Resolve module-relative paths and
 update affected imports, command lists and documentation together. Check
-all seven Node test entry paths in the [desktop package](../../apps/desktop/package.json),
-the [root commands](../../package.json), [Windows release checks](../../apps/desktop/scripts/windows-release.mjs),
-[PowerShell build](../../scripts/build-windows-release.ps1) and
-[CI invocation](../../.github/workflows/foundation-checks.yml). Account for
+all seven Node test entry paths in the [desktop package](../../../apps/desktop/package.json),
+the [root commands](../../../package.json), [Windows release checks](../../../apps/desktop/scripts/windows-release.mjs),
+[PowerShell build](../../../scripts/build-windows-release.ps1) and
+[CI invocation](../../../.github/workflows/foundation-checks.yml). Account for
 every existing scenario after any moves or splits.
 
 ## Focused verification
 
-Use [the pinned tools and relevant checks](../development/testing.md)
+Use [the pinned tools and relevant checks](../../development/testing.md)
 from the repository root. Build workspace packages with `pnpm.cmd build:packages`
 when needed. Compare the original and changed paths with the same inputs.
 Reuse matching results. Extend an existing case only for a missing failure
@@ -179,20 +180,20 @@ set covering the change and verify the intended cases actually ran.
 | 4 | Native smoke `PSC-CI`, `NOV23`, `RPI-CI`, restoration and retries. Include affected WebDriver checks and the existing `validateClosedReleaseValues` checks in `windows-release.node-test.mjs`. |
 
 For shared changes use `pnpm.cmd test:native-smoke-harness` when it covers
-several groups together. On Windows, use the [native prerequisites](../development/setup.md#native-smoke-prerequisites)
+several groups together. On Windows, use the [native prerequisites](../../development/setup.md#native-smoke-prerequisites)
 and `pnpm.cmd test:native-startup` for the integrated WebView2 path.
 Select affected performance or exact-host journeys only with the necessary
 host and authorization. Use synthetic publications and keep book text,
 audio, local paths and credentials out of reports. Record unverified
 paths separately. A simulated driver cannot establish real audio, GPU
 or native timing results. Keep
-[CI routing](../../scripts/ci-impact.mjs) intact even where it selects the
+[CI routing](../../../scripts/ci-impact.mjs) intact even where it selects the
 full pipeline.
 
 On failure isolate the first changed behavior against the stage baseline.
 Preserve recovery material and unrelated edits. Correct or undo only the
 responsible change and repeat affected checks and reviews. On resumption
-confirm the latest snapshot. Record [evidence](../development/evidence-retention.md)
+confirm the latest snapshot. Record [evidence](../../development/evidence-retention.md)
 once, including commands, inputs, verdicts, skips, remaining risks and the
 next action. Accept each stage only when the required evidence supports it.
 
@@ -217,7 +218,7 @@ snapshot holds all scripts, this plan and a SHA-256 manifest. Use the numbered
 patches in order, each against its immediate
 predecessor, starting with `stage0` at the plan commit. Each patch includes
 its own record and new files. Review snapshots precede the corresponding
-record updates. No Git writes or publication are part of this execution.
+record updates. These snapshots predate the combined pull request.
 
 Windows checks used Node 24.18.0, pnpm 11.15.1 and Rust 1.97.1.
 The configured EdgeDriver 155 did not match WebView2. The CI-pinned tool
@@ -281,15 +282,15 @@ no unintended change. Independent patch review approved `review2.patch`
 ### 3. Speech verification
 
 The six ordered pairs and their environment keys now live in
-[profiles](../../apps/desktop/scripts/tts-host/profiles.mjs). The three
-synchronous launchers use [one service runner](../../apps/desktop/scripts/tts-host/service.mjs).
+[profiles](../../../apps/desktop/scripts/tts-host/profiles.mjs). The three
+synchronous launchers use [one service runner](../../../apps/desktop/scripts/tts-host/service.mjs).
 Portfolio still supervises asynchronously. Adapter arguments retain the
 leading timeout. Supervised invocations append one timeout at the end.
 The matrix now names each operation and owns sampling and teardown.
-[Playback checks](../../apps/desktop/scripts/native-smoke/tts/playback.mjs),
-[reader corrections](../../apps/desktop/scripts/native-smoke/tts/reader-corrections.mjs),
-[synchronization](../../apps/desktop/scripts/native-smoke/tts/synchronization.mjs)
-and [reporting](../../apps/desktop/scripts/native-smoke/tts/report.mjs)
+[Playback checks](../../../apps/desktop/scripts/native-smoke/tts/playback.mjs),
+[reader corrections](../../../apps/desktop/scripts/native-smoke/tts/reader-corrections.mjs),
+[synchronization](../../../apps/desktop/scripts/native-smoke/tts/synchronization.mjs)
+and [reporting](../../../apps/desktop/scripts/native-smoke/tts/report.mjs)
 have separate modules. The public scenario calls are unchanged.
 
 Focused `node --test` runs across native smoke, bilingual portfolio
@@ -322,11 +323,11 @@ review approved `review3.patch`
 
 ### 4. Reader and startup
 
-[Reader scenarios](../../apps/desktop/scripts/native-smoke/reader-scenarios.mjs)
+[Reader scenarios](../../../apps/desktop/scripts/native-smoke/reader-scenarios.mjs)
 still expose ten operations. Interaction and restoration, synchronization,
 image lifecycle and performance now have separate modules. The runner
 delegates fixture creation, file handling, reader checks and diagnostics.
-[Session management](../../apps/desktop/scripts/native-smoke/session.mjs)
+[Session management](../../../apps/desktop/scripts/native-smoke/session.mjs)
 keeps the driver, child and process identities together through partial
 startup, restart and cleanup. Both launches share session creation, log
 activation and mount checks. Restart still waits for verified exit before
@@ -408,6 +409,5 @@ The four incremental patches are `stage1.patch` through `stage4.patch`
 under `tmp/evidence/exp-0002/`. Each includes its plan update. From the
 repository root, `python -I -B tmp/evidence/exp-0002/replay.py stage1 stage2 stage3 stage4`
 reconstructs the series in memory and checks each result against its
-snapshot. Keep this ignored directory until the stages are published or
-backed up elsewhere. The next step, subject to separate Git authorization,
-is one PR per stage in order, starting at `52ecff5`.
+snapshot. The four incremental patches document review boundaries within
+the single merged change.

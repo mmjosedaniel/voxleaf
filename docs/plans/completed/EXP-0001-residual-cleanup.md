@@ -1,11 +1,11 @@
 # ExecPlan EXP-0001 — Remove unused code and simplify reader playback
 
-**2026-12-13. Both stages accepted locally on the planning branch.**
+**Completed.** [PR #20](https://github.com/mmjosedaniel/voxleaf/pull/20)
+merged both accepted stages into `main` as `d60496e` on 2026-12-13.
 
-The planning branch is `codex/exp-0001-residual-cleanup`, based on
+The planning branch was `codex/exp-0001-residual-cleanup`, based on
 `34e0be194428a9652f1321f9df3ab887536233c5` on `main`. The findings below
 come from static inspection of that revision and an existing local build.
-Recheck callers and inputs on the actual execution base.
 
 ## Outcome and delivery
 
@@ -14,13 +14,11 @@ evaluation data out of the shipped JavaScript and make automatic following
 use the same geometry during placement and correction. Readers should keep
 their playback speed, audible position, manual navigation and focus.
 
-Prepare one PR per stage when authorized. During local execution, keep a
-recoverable copy of the accepted Stage 1 diff and any new files before
-Stage 2. Use that snapshot as the second baseline. Both stages touch the
-v3 playback module. Recheck changed inputs if the PR base moves. Follow the
-[Git workflow](../development/git-workflow.md) for each authorized operation.
+Both stages touched the v3 playback module. The accepted Stage 1 snapshot
+served as the baseline for Stage 2. The stages were reviewed separately
+and merged together in one pull request.
 
-Follow [AGENTS.md](../../AGENTS.md) and the [review workflow](../development/agentic-change-review.md).
+Follow [AGENTS.md](../../../AGENTS.md) and the [review workflow](../../development/agentic-change-review.md).
 The coordinator verifies the base, preserves unrelated work and owns
 acceptance. Have a fresh `change_reviewer` examine the plan before changes
 to privacy checks or coverage. Use `code_worker` for logic and tooling and
@@ -31,39 +29,39 @@ diff, original inputs, results and gaps.
 
 ## Stage 1 — Retire confirmed leftovers
 
-1. **Evidence policy.** In [the guard](../../scripts/check-evidence.mjs)
+1. **Evidence policy.** In [the guard](../../../scripts/check-evidence.mjs)
    remove the four obsolete path exemptions and the special case for the
-   historical synthetic sentence. Align [the ignore rules](../../.gitignore)
-   and [existing tests](../../scripts/check-evidence.test.mjs). Under
+   historical synthetic sentence. Align [the ignore rules](../../../.gitignore)
+   and [existing tests](../../../scripts/check-evidence.test.mjs). Under
    `docs/plans/evidence/` retain Markdown reports only. In a disposable test
    repository, verify that forcing a former exception into the index fails,
    that the old sentence is detected and that cleaning the working copy
    cannot conceal a staged violation. Preserve redacted diagnostics and
    unrelated fixtures. Reuse existing cases where they cover the same risk.
-2. **Retired TTS evaluators.** In [the adapter manifest](../../services/tts/benchmarks/adapters/manifest.py)
+2. **Retired TTS evaluators.** In [the adapter manifest](../../../services/tts/benchmarks/adapters/manifest.py)
    remove only the unused `PROFILE_V3_` constants ending in `LOCK_SHA256`,
    `SCREEN_RESULT_SHA256`, `INSTRUCTION_SHA256` and `GENERATION_SHA256`.
    Keep the profile and configuration identities. Remove `validate_v8_raw_result`
-   and `validate_v12_raw_result` from the [v8](../../services/tts/benchmarks/v8_authority.py)
-   and [v12](../../services/tts/benchmarks/v12_authority.py) modules and
+   and `validate_v12_raw_result` from the [v8](../../../services/tts/benchmarks/v8_authority.py)
+   and [v12](../../../services/tts/benchmarks/v12_authority.py) modules and
    simplify branches reachable only from those entry points. Preserve frozen
    schema loading, summary validation, privacy checks, exact archived bytes,
    Git ancestry checks for new evidence and v12 Qwen quality validation.
 3. **Packaging and preflight.** Remove the unused `write_package_evidence`
-   from [release_core.py](../../services/tts/src/voxleaf_tts/release_core.py).
+   from [release_core.py](../../../services/tts/src/voxleaf_tts/release_core.py).
    Keep `build_package`, `package_evidence`, atomic promotion and recovery.
    Remove the unused `WindowsFirewallNetworkProbe.rule_name` declaration in
-   [preflight.py](../../services/tts/benchmarks/preflight.py). Preserve the
+   [preflight.py](../../../services/tts/benchmarks/preflight.py). Preserve the
    effective probe and its behavior on errors. Leave host settings untouched.
 4. **Disabled wait.** Retire `AdaptiveBoundaryWaitCoordinator`, its exclusive
-   types and error code in [adaptive-preparation.ts](../../apps/desktop/src/tts/adaptive-preparation.ts)
+   types and error code in [adaptive-preparation.ts](../../../apps/desktop/src/tts/adaptive-preparation.ts)
    and just the two tests dedicated to that coordinator. Preserve the zero
-   default, estimator and [actual transition pauses](../architecture/decisions/ADR-0021-boundary-aware-audio-transitions.md).
+   default, estimator and [actual transition pauses](../../architecture/decisions/ADR-0021-boundary-aware-audio-transitions.md).
    The player still drives `intentionalBoundaryWait`, the `intentional-wait`
    UI state and elapsed time metrics. Preserve Pause, Resume, Stop and
    cancellation during a transition. Remove the unused type
    `NarrationPlaybackBoundaryV3` without weakening runtime boundary checks.
-5. **Metadata.** Set the [HTML title](../../apps/desktop/index.html) to
+5. **Metadata.** Set the [HTML title](../../../apps/desktop/index.html) to
    `VoxLeaf` and describe the local EPUB reader and optional narration.
    Remove only `apps/desktop/src-tauri/release/.gitkeep` from the release
    directory. Verify that all five tracked evidence files remain unchanged.
@@ -93,7 +91,7 @@ baseline if the inputs match. Use the smallest applicable checks below.
 
 Trace imports from the production entry point through the three
 `apps/desktop/src/tts/reader-settings-playback-authority*.ts` versions and
-[reader synchronization](../../apps/desktop/src/reader/synchronization-authority.ts).
+[reader synchronization](../../../apps/desktop/src/reader/synchronization-authority.ts).
 Separate runtime exports from the three experimental comparison objects
 and `SYNCHRONIZATION_TRANSITION_TABLE_V1`. Keep their original values
 available to the authority tests and historical references. Keep the
@@ -111,7 +109,7 @@ The earlier sample attributed 23,191 bytes to these structures in a
 
 ### Reader geometry
 
-The original [controller](../../apps/desktop/src/reader/segment-highlight-controller.ts)
+The original [controller](../../../apps/desktop/src/reader/segment-highlight-controller.ts)
 used a fixed 24 px inset in both `refresh` and `#scheduleFollowSettlement`.
 Only the isolated decision helper capped that inset on short viewports.
 Use one geometry calculation for the decision and the scroll offset in
@@ -145,8 +143,8 @@ Update current guidance for changed module paths and the short-viewport rule.
 
 ## Verification and limits
 
-Follow the [focused checks](../development/testing.md) and
-[baseline guidance](../development/agentic-refactoring.md#preserve-behavior).
+Follow the [focused checks](../../development/testing.md) and
+[baseline guidance](../../development/agentic-refactoring.md#preserve-behavior).
 Run commands from the repository root. Build workspace packages when
 needed. Use `pnpm.cmd --filter @voxleaf/desktop exec vitest run` with the
 relevant file paths relative to `apps/desktop`, and
@@ -154,7 +152,7 @@ relevant file paths relative to `apps/desktop`, and
 If a comparison fails, isolate the cause and revert only the affected
 task-owned change if necessary. Keep unrelated checks and findings separate.
 
-Preserve [frozen identities](../architecture/decisions/ADR-0080-standalone-source-provenance.md),
+Preserve [frozen identities](../../architecture/decisions/ADR-0080-standalone-source-provenance.md),
 including the packaged `adapters/fake.py` and `set_next_outcome`, all
 historical inputs, manifests, locks, generated contracts and evidence.
 Leave both normalization profiles, the reader frame schedulers, CI routing,
@@ -165,13 +163,12 @@ Have a fresh `change_reviewer` review each stable patch and a
 `final_reviewer` check the affected journeys together. Accept a stage only
 when the relevant checks and reviews support it. Report missing evidence
 as a gap. Record the exact inputs, checks, verdicts, retained
-candidates, test removals and remaining limits [once](../development/evidence-retention.md).
-On resumption verify the last accepted snapshot and update the status below.
+candidates, test removals and remaining limits [once](../../development/evidence-retention.md).
 
 | Stage | Status | Evidence and gaps |
 | --- | --- | --- |
-| 1. Residual code | Accepted locally | Focused checks passed and patch approved |
-| 2. Playback and reader | Accepted locally | Corrected patch and integrated review approved |
+| 1. Residual code | Accepted | Focused checks passed and patch approved |
+| 2. Playback and reader | Accepted | Corrected patch and integrated review approved |
 
 ## Execution record
 
@@ -229,12 +226,12 @@ inspection and follow settlement on the accepted Stage 1 baseline
 (`stage1.patch`, SHA-256
 `b4d050fbda5c1bf89e8bcd253536110f45cd1c313867812f52c3be82fc8f46a8`).
 Moved the six supported rates, validation, arithmetic and activation into
-[narration-playback-rate.ts](../../apps/desktop/src/tts/narration-playback-rate.ts).
+[narration-playback-rate.ts](../../../apps/desktop/src/tts/narration-playback-rate.ts).
 V1 shares the duration formulas. Removed two V2 forwarding functions with
 no remaining callers. Kept all three historical comparisons at their
 original paths. The V3 comparison still copies the frozen V2 rates so
 later runtime edits cannot alter its history. Isolated the
-[transition table](../../apps/desktop/src/reader/synchronization-transitions.ts)
+[transition table](../../../apps/desktop/src/reader/synchronization-transitions.ts)
 for the authority tests.
 
 Compared the four frozen objects with the baseline by deep equality and
@@ -255,7 +252,7 @@ lockfile, Vite configuration, HTML and shared and EPUB package entry points
 matched. The worklet was byte-identical. The native rebuild reproduced
 both candidate chunks. The existing Vite size warning remains.
 
-Both follow paths now measure the [same comfort region](../architecture/synchronization-authority-v1.md#highlighting-and-following).
+Both follow paths now measure the [same comfort region](../../architecture/synchronization-authority-v1.md#highlighting-and-following).
 Five new controller cases failed before the fix. The 15–23 px range
 scrolled by −9 px in a 40 px viewport. Both exact edges moved too.
 An outside range scrolled by 6 instead of 10.5 px. At 49 px, the first
@@ -318,4 +315,3 @@ Local handoff files are in ignored `tmp/evidence/exp-0001/`. Use
 Both passed `git apply --check` on copies of their respective inputs.
 The patches overlap only in this plan and the V3 authority module.
 The local `check-inputs.json` identifies the focused commands and logs.
-No changes were staged, committed or published.

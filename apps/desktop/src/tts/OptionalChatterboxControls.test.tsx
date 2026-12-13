@@ -77,17 +77,26 @@ describe("optional Chatterbox controls", () => {
   });
 
   it.each(["installed", "failed"] as const)(
-    "VF-0114 local candidate hides unsupported removal and acquisition (%s)",
+    "VF-0114 N02 local candidate hides unsupported removal and acquisition (%s)",
     async (state) => {
       const candidate = {
         ...snapshot(state),
         removalSupported: false,
         failure: state === "failed" ? "installed-package-invalid" : null,
       };
-      const invoke = vi.fn(async () => candidate);
+      let busy = true;
+      const invoke = vi.fn(async (command: string) => {
+        if (command === "select_optional_chatterbox" && busy) {
+          busy = false;
+          throw "tts-optional-profile-busy";
+        }
+        return candidate;
+      });
       const client = new OptionalChatterboxClient(invoke);
       const onRemove = vi.fn(async () => undefined);
-      const onActivate = vi.fn(async () => true);
+      const onActivate = vi.fn(
+        async () => (await client.select()).state === "installed",
+      );
       const onRecheck = vi.fn(async () => true);
       render(
         <OptionalChatterboxControls
@@ -106,10 +115,30 @@ describe("optional Chatterbox controls", () => {
       ).toBeNull();
       expect(onRemove).not.toHaveBeenCalled();
       if (state === "installed") {
-        fireEvent.click(
-          screen.getByRole("button", { name: "Activate Chatterbox" }),
-        );
-        expect(onActivate).toHaveBeenCalledOnce();
+        const activate = () =>
+          screen.getByRole("button", { name: "Activate Chatterbox" });
+        fireEvent.click(activate());
+        const check = await screen.findByRole("button", {
+          name: "Check Chatterbox again",
+        });
+        await waitFor(() => expect(check).toBeEnabled());
+        await expect(onActivate.mock.results[0]!.value).resolves.toBe(false);
+        expect(screen.getByText(/another check or operation/i)).toBeVisible();
+        expect(
+          screen.queryByText(/could not be verified|could not be activated/i),
+        ).toBeNull();
+        expect(
+          screen.queryByRole("button", {
+            name: /^(remove|download|review) Chatterbox/i,
+          }),
+        ).toBeNull();
+        fireEvent.click(check);
+        await waitFor(() => expect(activate()).toBeEnabled());
+        expect(screen.queryByText(/another check or operation/i)).toBeNull();
+        fireEvent.click(activate());
+        await waitFor(() => expect(activate()).toBeEnabled());
+        expect(onActivate).toHaveBeenCalledTimes(2);
+        await expect(onActivate.mock.results[1]!.value).resolves.toBe(true);
       } else {
         expect(
           screen.getByText(/staged Chatterbox package could not be verified/u),

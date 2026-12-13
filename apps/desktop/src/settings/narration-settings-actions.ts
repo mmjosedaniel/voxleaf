@@ -81,7 +81,8 @@ export function createNarrationSettingsActions(development: boolean) {
         const snapshot = hardware.observe?.();
         return (
           snapshot === undefined ||
-          (snapshot.canPersistSelection &&
+          (snapshot.status !== "busy" &&
+            snapshot.canPersistSelection &&
             snapshot.preferenceStatus !== "unavailable" &&
             profileSupportsNarrationLanguageV1(profileId, snapshot.language) &&
             snapshot.profiles.some(
@@ -158,17 +159,23 @@ export function createNarrationSettingsActions(development: boolean) {
       > &
         Partial<Pick<HardwareProfileCompatibilityCoordinator, "observe">>,
       coordinator: NarrationSettings | undefined,
+      isCurrent?: () => boolean,
     ): Promise<boolean> {
-      if (hardware.observe?.().canPersistLanguage === false) return false;
+      if (
+        isCurrent?.() === false ||
+        hardware.observe?.().canPersistLanguage === false
+      )
+        return false;
       const release = coordinator?.beginConfigurationChange?.();
       try {
         await stopForConfigurationChange(coordinator);
+        if (isCurrent?.() === false) return false;
         const selected = await hardware.selectLanguage(language);
-        if (selected) {
-          await hardware.check("explicit-recheck");
-          await coordinator?.refreshSelectedProfile();
-        }
-        return selected;
+        if (!selected || isCurrent?.() === false) return false;
+        await hardware.check("explicit-recheck");
+        if (isCurrent?.() === false) return false;
+        await coordinator?.refreshSelectedProfile();
+        return isCurrent?.() !== false;
       } finally {
         release?.();
       }

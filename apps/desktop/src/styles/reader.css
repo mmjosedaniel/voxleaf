@@ -378,7 +378,7 @@
   opacity: 1;
 }
 
-.paragraph-leaf[data-placement-pending="true"] {
+.paragraph-leaf[aria-disabled="true"] {
   border-color: currentColor;
   border-style: dotted;
   cursor: not-allowed;

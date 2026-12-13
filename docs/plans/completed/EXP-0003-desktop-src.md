@@ -1,23 +1,24 @@
 # ExecPlan EXP-0003 — Simplify desktop reader and narration code
 
-**Completed on 2026-12-13 from plan commit `3ddc7b2`. Integrated review approved.**
+**Completed.** [PR #22](https://github.com/mmjosedaniel/voxleaf/pull/22)
+merged all four accepted stages into `main` as `ff98085` on 2026-12-13.
 
-Branch `codex/exp-0003-desktop-src` starts at `main` commit
+Branch `codex/exp-0003-desktop-src` started at `main` commit
 `3506473fecc73682769304f5bafabfc9c6f879bd`, after [EXP-0002](EXP-0002-desktop-scripts.md).
-The audit was static. Establish behavioral baselines during execution.
+The execution record documents the behavioral baselines from plan commit `3ddc7b2`.
 
 ## Outcome and boundaries
 
-Simplify [desktop source](../../apps/desktop/src/) while preserving what
+Simplify [desktop source](../../../apps/desktop/src/) while preserving what
 readers see, hear, control and recover after reopening a book. Remove
 unused paths, give shared decisions a single owner and avoid publishing
 unchanged startup preferences to React. Keep the existing feature layout.
 Prefer deletion and reuse. Justify a new abstraction with concrete callers
 and a net improvement in clarity.
 
-Keep the [reader and playback contract](../product/reader-settings-and-playback-controls.md),
-[terminology](../product/glossary.md), [complete-tail rule](../architecture/decisions/ADR-0004-start-after-audio-lead.md#decision)
-and [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md).
+Keep the [reader and playback contract](../../product/reader-settings-and-playback-controls.md),
+[terminology](../../product/glossary.md), [complete-tail rule](../../architecture/decisions/ADR-0004-start-after-audio-lead.md#decision)
+and [frozen inputs](../../architecture/decisions/ADR-0080-standalone-source-provenance.md).
 Preserve the historical verification modules identified in
 [EXP-0001](EXP-0001-residual-cleanup.md), the audio worklet loaded by URL,
 storage formats, public commands, CI selection and dependencies.
@@ -32,9 +33,9 @@ and folder moves. Do not encode a suspected defect as a new requirement.
 
 ## Execution and review
 
-Follow [AGENTS.md](../../AGENTS.md), [planning](../../.agents/PLANS.md),
-[refactoring](../development/agentic-refactoring.md) and
-[independent review](../development/agentic-change-review.md). Confirm the
+Follow [AGENTS.md](../../../AGENTS.md), [planning](../../../.agents/PLANS.md),
+[refactoring](../../development/agentic-refactoring.md) and
+[independent review](../../development/agentic-change-review.md). Confirm the
 branch, revision, local edits and callers. Preserve unrelated work. The
 coordinator reads the plan, obtains an independent readiness check from
 `change_reviewer` and owns scope, verification and acceptance.
@@ -48,25 +49,24 @@ next user action. Have a fresh `change_reviewer` review each stable patch
 and `final_reviewer` assess the combined journeys.
 
 Keep a recoverable baseline and an identifiable diff per stage, including
-new files and deletions. Recheck inputs on resumption. Plan one eventual
-PR covering all four stages. [Git operations](../development/git-workflow.md)
-require separate authorization.
+new files and deletions. Recheck inputs on resumption.
+[Git operations](../../development/git-workflow.md) require separate authorization.
 
 ## Stage 1 — Retire unused playback controls
 
-[ProductNarrationControls](../../apps/desktop/src/tts/ProductNarrationControls.tsx)
+[ProductNarrationControls](../../../apps/desktop/src/tts/ProductNarrationControls.tsx)
 turns off all three optional control groups in
-[AdaptivePreparationControls](../../apps/desktop/src/tts/AdaptivePreparationControls.tsx).
+[AdaptivePreparationControls](../../../apps/desktop/src/tts/AdaptivePreparationControls.tsx).
 Recheck consumers. Reduce the latter to the information it displays from
 `state` and `startHint`. Remove the old single-speed selector, hidden
 control groups, unused handlers, props and exclusive styles. Keep the active
-narration bar and [Settings choices](../../apps/desktop/src/tts/NarrationStartPreferenceControls.tsx).
-Check shared CSS selectors and [native automation](../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs)
+narration bar and [Settings choices](../../../apps/desktop/src/tts/NarrationStartPreferenceControls.tsx).
+Check shared CSS selectors and [native automation](../../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs)
 before removing any.
 
 Retain the meaningful cases in `AdaptivePreparationControls.test.tsx`.
-The [voice preflight](../../apps/desktop/package.json) and
-[CI routing checks](../../scripts/ci-impact.test.mjs) reference that file.
+The [voice preflight](../../../apps/desktop/package.json) and
+[CI routing checks](../../../scripts/ci-impact.test.mjs) reference that file.
 Move assertions about live actions to their actual owners where needed.
 Drop tests that exercise only retired controls.
 
@@ -78,9 +78,9 @@ changing the Prepared target and returning to Quick start.
 
 ## Stage 2 — Narrow reader contracts and remove redundant APIs
 
-Derive the reader props shared by [App](../../apps/desktop/src/App.tsx)
-and [ReadyPublicationSection](../../apps/desktop/src/ReadyPublicationSection.tsx)
-from [ReaderPublication](../../apps/desktop/src/reader/ReaderPublication.tsx).
+Derive the reader props shared by [App](../../../apps/desktop/src/App.tsx)
+and [ReadyPublicationSection](../../../apps/desktop/src/ReadyPublicationSection.tsx)
+from [ReaderPublication](../../../apps/desktop/src/reader/ReaderPublication.tsx).
 Keep the injected reader's contract narrow. Remove the unused
 `onPreferencesChange` prop and the dependency of `ReadyPublicationSection`
 on App's types. Retain the live Settings handler. Applying preferences
@@ -93,9 +93,9 @@ equivalent production path is demonstrated. Record the reason either way.
 
 | Candidate | Behavior to preserve through the live path |
 | --- | --- |
-| [Navigation](../../apps/desktop/src/reader/reader-navigation.ts) `setPreference` | Validate values through `updateReaderPreference` and apply `setPreferences`. Invalid and unchanged values do not trigger reflow or a write. |
-| [PCM playback](../../apps/desktop/src/tts/pcm-playback.ts) `setPlaybackRate`, `invalidateForSeek` | Check the supported percentage API, invalid rates and rate changes at boundaries. Compare Stop and real seek invalidation, stale audio rejection and cleanup. |
-| [Scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts) `consumeSampleFrames`, `beginReplacement` | Preserve rendered frame accounting while Pause settles. Verify stopped ownership, released audio and rejection of stale work before a replacement can play. |
+| [Navigation](../../../apps/desktop/src/reader/reader-navigation.ts) `setPreference` | Validate values through `updateReaderPreference` and apply `setPreferences`. Invalid and unchanged values do not trigger reflow or a write. |
+| [PCM playback](../../../apps/desktop/src/tts/pcm-playback.ts) `setPlaybackRate`, `invalidateForSeek` | Check the supported percentage API, invalid rates and rate changes at boundaries. Compare Stop and real seek invalidation, stale audio rejection and cleanup. |
+| [Scheduler](../../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts) `consumeSampleFrames`, `beginReplacement` | Preserve rendered frame accounting while Pause settles. Verify stopped ownership, released audio and rejection of stale work before a replacement can play. |
 
 **Accept when** the App type cycle is gone, controls still update the
 reader, and essential assertions exercise supported paths. A paused device
@@ -105,15 +105,15 @@ playing-only helper could hide an invalid transition.
 ## Stage 3 — Consolidate equivalent decisions
 
 - Share identical record checks and bounded preference reading in
-  [persistence](../../apps/desktop/src/persistence/) where this removes
+  [persistence](../../../apps/desktop/src/persistence/) where this removes
   duplication. Keep per-store limits, schemas, defaults, version handling,
   reset and rollback behavior. Compare missing, malformed, oversized,
   future-version and unavailable data without overwriting protected values.
 - Share book identity equality. Keep position comparisons distinct where
   persistence includes progression and narration intentionally omits it.
-- Use the [profile registry](../../apps/desktop/src/tts/hardware-profile-registry.ts)
+- Use the [profile registry](../../../apps/desktop/src/tts/hardware-profile-registry.ts)
   for the Chatterbox ID. Keep download eligibility separate from selection.
-  Derive matching Prepared choices from the [buffer thresholds](../../apps/desktop/src/tts/adaptive-buffer-authority.ts)
+  Derive matching Prepared choices from the [buffer thresholds](../../../apps/desktop/src/tts/adaptive-buffer-authority.ts)
   while keeping the persisted schema stable and test expectations independent.
 - Compare the hardware and narration snapshot hooks. Share the subscription
   mechanism if it simplifies both. Check initial reads, source replacement
@@ -127,8 +127,8 @@ correctly and that scrolling never seeks or restarts narration.
 
 ## Stage 4 — Avoid redundant preference updates
 
-Trace [the preference binding](../../apps/desktop/src/settings/app-preference-effects.ts)
-from [narrator notifications](../../apps/desktop/src/tts/product-narration-coordinator.ts)
+Trace [the preference binding](../../../apps/desktop/src/settings/app-preference-effects.ts)
+from [narrator notifications](../../../apps/desktop/src/tts/product-narration-coordinator.ts)
 to App's fallback state. Compare the current and incoming mode, Prepared
 target when applicable, status and `canPersist`. Reuse the current state
 when these values agree. Account for other writers such as hydration and
@@ -149,7 +149,7 @@ that progress, highlighting and playback controls still update independently.
 
 ## Focused verification and completion
 
-Use the [pinned tools and focused checks](../development/testing.md) from
+Use the [pinned tools and focused checks](../../development/testing.md) from
 the repository root. Run `pnpm.cmd build:packages` when outputs are missing
 or stale. Select the smallest relevant checks on the original and changed
 inputs. Reuse matching results. Adapt existing cases before adding coverage
@@ -165,14 +165,14 @@ pnpm.cmd --filter @voxleaf/desktop exec playwright test tests/browser/reader-nar
 For stages 2 and 3 select affected reader, Settings, scheduler, PCM,
 persistence and profile cases by the decisions actually changed. Check
 that filters ran the intended cases. Exercise affected browser and Windows
-WebView2 journeys using synthetic books. Follow the [native prerequisites](../development/setup.md#native-smoke-prerequisites)
+WebView2 journeys using synthetic books. Follow the [native prerequisites](../../development/setup.md#native-smoke-prerequisites)
 for `pnpm.cmd test:native-startup`. Distinguish simulated speech from real
 listening. Record missing prerequisites and uncovered cases. Resolve any
 blocking baseline failure before claiming preservation. If behavior drifts,
 isolate the responsible edit against its baseline, correct or revert only
 that edit, then repeat affected checks and reviews.
 
-Record [evidence](../development/evidence-retention.md) here once. Include
+Record [evidence](../../development/evidence-retention.md) here once. Include
 inputs, commands, outcomes, review verdicts, remaining risks and next action.
 Compare production and test lines added and removed, abstractions created
 and retired, methods and props removed, tests removed, consolidated or
@@ -187,7 +187,7 @@ audit reported 225 local module pairs, three cycles involving types and
 zero runtime cycles. Recheck both revisions with the same method, including
 type imports and the worklet URL.
 
-| Stage | Status | Evidence to record |
+| Stage | Status | Evidence |
 | --- | --- | --- |
 | 1. Preparation details | Accepted | Live controls, Settings and keyboard journeys passed |
 | 2. Contracts and API cleanup | Accepted | Narrow reader props, five methods and two properties retired |
@@ -264,14 +264,14 @@ no drift. Independent stage review returned APPROVE.
 
 Source `7cb2cfc51c18` has three new modules and retires two hooks.
 
-- The [envelope helpers](../../apps/desktop/src/persistence/preference-envelope.ts)
+- The [envelope helpers](../../../apps/desktop/src/persistence/preference-envelope.ts)
   serve five repositories. Three narration stores share bounded UTF-8 reads
   and guarded writes. The language serializer now prepares its small, validated
   output before checking existing storage. Only V1 and V2 language records
   are accepted. Future and oversized values remain protected. Multibyte
   overflow now exercises both read and reset. Hardware keeps its separate
   UTF-16 limit and conditional rollback. Reader migrations remain local.
-- [Book identity](../../apps/desktop/src/publication/book-identity.ts)
+- [Book identity](../../../apps/desktop/src/publication/book-identity.ts)
   centralizes scheme, version and value in eight modules and shares full
   locator equality across saving, navigation and visual sampling. Narration
   omits progression. Highlighting also omits offset and still waits two
@@ -281,7 +281,7 @@ Source `7cb2cfc51c18` has three new modules and retires two hooks.
   choices and typing. Existing duration formatting replaces the label table.
   The V1 schema stays pinned, including the Quick 60-second serialized
   sentinel. The playable Quick lead stays 15 seconds.
-- [One hook](../../apps/desktop/src/tts/use-coordinator-snapshot.ts)
+- [One hook](../../../apps/desktop/src/tts/use-coordinator-snapshot.ts)
   serves three UI modules. Eight tests became four covering stable reads,
   replacement, concurrent consumers, Strict Mode, cleanup and server render.
 
@@ -425,7 +425,4 @@ the 152 original files against the base commit, the integrated journeys,
 the counts and the limitations. The coordinator accepted all four stages.
 The local evidence directory `tmp/evidence/exp0003/` retains the command
 list, logs, matched measurement and source snapshots outside the patch.
-The intended single future pull request covers 55 source and test paths
-and this plan. The three new modules remain untracked. The index is clean
-and HEAD remains at the plan commit. Staging and publication await separate
-authorization.
+The merged change covered 55 source and test paths and this plan.

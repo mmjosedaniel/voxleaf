@@ -1335,6 +1335,7 @@ export function ReaderPublicationContent({
                   domRangeMapper={activeDomRangeMapper}
                   locatedBlock={leafSnapshot.locatedBlock}
                   state={leafSnapshot.state}
+                  disabled={leafSnapshot.disabled}
                   placementPending={
                     paragraphPlacementPending || initialRestorationPending
                   }

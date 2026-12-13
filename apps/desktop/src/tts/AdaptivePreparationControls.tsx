@@ -56,7 +56,7 @@ export function AdaptivePreparationControls({
       aria-labelledby="adaptive-preparation-title"
       aria-busy={state?.phase === "preparing" || state?.phase === "buffering"}
     >
-      <h3 id="adaptive-preparation-title">Local narration</h3>
+      <h3 id="adaptive-preparation-title">Narration details</h3>
       <p>Audio is generated only on this device and kept in bounded memory.</p>
 
       {state === undefined ? (

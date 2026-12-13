@@ -438,20 +438,37 @@ export class OptionalChatterboxClient {
         installedBytes: confirming ? this.#snapshot.installedBytes : undefined,
         failure,
       });
-      if (
+      const admissionBusy =
+        failure === "tts-optional-profile-busy" &&
+        (command === "select_optional_chatterbox" ||
+          command === "download_optional_chatterbox");
+      const uncertainDownload =
         command === "download_optional_chatterbox" &&
         (failure === "optional-profile-operation-failed" ||
-          failure === "tts-optional-profile-cleanup-failed") &&
+          failure === "tts-optional-profile-cleanup-failed");
+      if (
+        (admissionBusy || uncertainDownload) &&
         actionGeneration === this.#actionGeneration
       ) {
         try {
           const current = decodeSnapshot(
             await this.#invoke("optional_chatterbox_snapshot"),
           );
-          result =
-            current.state === "confirming"
-              ? Object.freeze({ ...current, failure })
-              : current;
+          if (admissionBusy) {
+            // Busy cannot complete activation or transfer consent to a new review.
+            if (
+              current.state === "absent" ||
+              (current.state === "confirming" &&
+                current.confirmationId === args?.confirmationId)
+            ) {
+              result = Object.freeze({ ...current, failure });
+            }
+          } else {
+            result =
+              current.state === "confirming"
+                ? Object.freeze({ ...current, failure })
+                : current;
+          }
         } catch {
           // The operation state could not be recovered.
         }

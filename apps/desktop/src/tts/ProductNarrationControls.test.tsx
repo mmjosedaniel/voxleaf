@@ -148,10 +148,13 @@ describe("product narration controls", () => {
   it("PSC-01 disables Resume until paused navigation settles", () => {
     let current: ProductNarrationSnapshot = {
       ...snapshot(),
+      profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
+      availability: "checking",
+      serviceState: "ready",
       navigation: {
         ...snapshot().navigation,
         playIntent: "paused",
-        settling: true,
+        resumeRequiresStart: false,
       },
       state: {
         mode: { kind: "quick" },
@@ -184,6 +187,29 @@ describe("product narration controls", () => {
       <ProductNarrationControls coordinator={coordinator} />,
     );
     const resume = screen.getByRole("button", { name: "Resume" });
+    expect(resume).toBeEnabled();
+    expect(screen.getByText("Narration paused.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cancel start" })).toBeEnabled();
+    current = {
+      ...current,
+      navigation: { ...current.navigation, canStart: false },
+    };
+    subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
+    expect(resume).toBeDisabled();
+    current = {
+      ...current,
+      availability: "available",
+      serviceState: "stopped",
+      navigation: {
+        ...current.navigation,
+        canStart: true,
+        resumeRequiresStart: true,
+        settling: true,
+      },
+    };
+    subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    expect(screen.queryByText(/Chatterbox may take/)).toBeNull();
     expect(resume).toBeDisabled();
     fireEvent.click(resume);
     expect(coordinator.resume).not.toHaveBeenCalled();
@@ -407,6 +433,10 @@ describe("product narration controls", () => {
     expect(
       screen.getByRole("button", { name: "Hide narration details" }),
     ).toHaveAttribute("aria-expanded", "true");
+    const details = screen.getByRole("region", { name: "Narration details" });
+    expect(
+      screen.getByRole("region", { name: "Local narration" }),
+    ).toContainElement(details);
 
     const group = screen.getByRole("group", {
       name: "Narration passage navigation",
@@ -460,6 +490,9 @@ describe("product narration controls", () => {
     expect(coordinator.goToNextBoundary).toHaveBeenCalledOnce();
     expect(coordinator.startAtVisibleLocator).toHaveBeenCalledTimes(2);
     expect(group.textContent).not.toContain("Private");
+    fireEvent.click(detailToggle);
+    expect(details).not.toBeInTheDocument();
+    expect(screen.getByRole("region")).toBe(narration);
   });
 
   it("keeps active failure recovery and exact loaded duration on the compact surface", () => {

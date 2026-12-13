@@ -58,6 +58,8 @@ function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
   switch (snapshot.status) {
     case "checking":
       return "Checking local narration compatibility.";
+    case "busy":
+      return "Another compatibility check is in progress. Try again when it finishes.";
     case "compatible":
       return "Local narration is compatible on this device.";
     case "development-only":
@@ -134,18 +136,22 @@ export function HardwareCompatibilityControls({
 
   const runNarrationSettingsChange = async (
     operation: () => Promise<boolean>,
-    reset = false,
+    action: "profile" | "language" | "reset",
   ): Promise<void> => {
-    const failureMessage = reset
-      ? "Not all narration settings were reset. Review the current values and try again."
-      : "The narration selection could not be applied. Review the current values and try again.";
+    const failureMessage =
+      action === "reset"
+        ? "Not all narration settings were reset. Review the current values and try again."
+        : "The narration selection could not be applied. Review the current values and try again.";
     setSelectionError(undefined);
     setNarrationSelectionPending(true);
     try {
       const selected = await operation();
       if (selected) {
         onRecoveryEpisodeReset?.();
-      } else {
+      } else if (
+        action !== "profile" ||
+        coordinator.observe().canPersistSelection
+      ) {
         setSelectionError(failureMessage);
       }
     } catch {
@@ -157,26 +163,30 @@ export function HardwareCompatibilityControls({
 
   const handleSelection = async (profileId: string): Promise<void> => {
     if (isProfileSelectionNoop?.(profileId)) return;
-    await runNarrationSettingsChange(() =>
-      onSelectProfile === undefined
-        ? coordinator.selectProfile(profileId)
-        : onSelectProfile(profileId),
+    await runNarrationSettingsChange(
+      () =>
+        onSelectProfile === undefined
+          ? coordinator.selectProfile(profileId)
+          : onSelectProfile(profileId),
+      "profile",
     );
   };
 
   const handleLanguageSelection = async (
     language: NarrationLanguageV1,
   ): Promise<void> => {
-    await runNarrationSettingsChange(() =>
-      onSelectLanguage === undefined
-        ? coordinator.selectLanguage(language)
-        : onSelectLanguage(language),
+    await runNarrationSettingsChange(
+      () =>
+        onSelectLanguage === undefined
+          ? coordinator.selectLanguage(language)
+          : onSelectLanguage(language),
+      "language",
     );
   };
 
   const handleRecheck = async (): Promise<void> => {
-    await coordinator.check("explicit-recheck");
-    onRecoveryEpisodeReset?.();
+    const result = await coordinator.check("explicit-recheck");
+    if (result.status !== "busy") onRecoveryEpisodeReset?.();
   };
 
   const handleReset = async (): Promise<void> => {
@@ -185,7 +195,7 @@ export function HardwareCompatibilityControls({
         onResetNarrationSettings === undefined
           ? coordinator.resetLanguage()
           : onResetNarrationSettings(),
-      true,
+      "reset",
     );
   };
 
@@ -251,6 +261,7 @@ export function HardwareCompatibilityControls({
             selectionPending ||
             disabled ||
             snapshot.status === "checking" ||
+            snapshot.status === "busy" ||
             !snapshot.canPersistSelection
           }
         >
@@ -270,8 +281,13 @@ export function HardwareCompatibilityControls({
           ))}
         </fieldset>
       )}
-      {!snapshot.canPersistSelection ? (
-        <p>
+      {snapshot.preferenceStatus === "unavailable" ? (
+        <p role="status">
+          Profile preference storage is unavailable. Check compatibility again
+          to retry.
+        </p>
+      ) : !snapshot.canPersistSelection ? (
+        <p role="status">
           {snapshot.preferenceStatus === "over-limit"
             ? "The saved profile preference is too large to change."
             : "A newer saved profile preference is preserved and cannot be changed by this version."}
@@ -302,11 +318,13 @@ export function HardwareCompatibilityControls({
           {REASON_MESSAGES[snapshot.reason]}
         </p>
       )}
-      <p>
-        {snapshot.fallbackAvailable
-          ? "A measured CPU fallback is available."
-          : "No measured CPU fallback is available."}
-      </p>
+      {snapshot.status !== "busy" ? (
+        <p>
+          {snapshot.fallbackAvailable
+            ? "A measured CPU fallback is available."
+            : "No measured CPU fallback is available."}
+        </p>
+      ) : null}
       <details className="hardware-compatibility-reasons">
         <summary>Measured profile reasons</summary>
         <ul aria-label="Measured narration profiles">

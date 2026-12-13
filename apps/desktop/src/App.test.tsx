@@ -39,6 +39,7 @@ import {
   type NarrationStartPreferenceReadResult,
 } from "./persistence/narration-start-preference";
 import { ReaderPositionRestoreCoordinator } from "./persistence/reader-position-restore-coordinator";
+import { createWebStorageNarrationLanguagePreferenceRepository } from "./persistence/narration-language-preference";
 import { READER_PREFERENCES_STORAGE_KEY } from "./persistence/reader-position-repository";
 import {
   createWebStorageReaderPositionRepository,
@@ -65,8 +66,8 @@ import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "./tts/operational-reco
 import { TtsProcessClient } from "./tts/process-client";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
 import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
-import type {
-  HardwareCompatibilitySnapshotV1,
+import {
+  type HardwareCompatibilitySnapshotV1,
   HardwareProfileCompatibilityCoordinator,
 } from "./tts/hardware-profile-compatibility";
 
@@ -712,7 +713,7 @@ describe("App preference connection characterization", () => {
     }
   });
 
-  it("SPM-F1 reports fallback startup rejection during replacement handoff and clears it on retry", async () => {
+  it("SPM-F1 F01 retries transient startup rejection and protects oversized data during replacement handoff", async () => {
     const closing = deferred<"contained" | "failed">();
     const first = new ControlledNarrationCoordinator();
     vi.spyOn(first, "close").mockReturnValue(closing.promise);
@@ -735,7 +736,8 @@ describe("App preference connection characterization", () => {
       write: vi
         .fn<NarrationStartPreferenceRepository["write"]>()
         .mockResolvedValueOnce({ status: "unavailable" })
-        .mockResolvedValue({ status: "saved" }),
+        .mockResolvedValueOnce({ status: "saved" })
+        .mockResolvedValue({ status: "over-limit" }),
       reset: async () => ({ status: "saved" }),
     };
     const view = render(
@@ -766,6 +768,15 @@ describe("App preference connection characterization", () => {
       await waitFor(() => expect(prepared).toBeChecked());
       expect(screen.queryByText(message)).not.toBeInTheDocument();
       expect(preference.write).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("radio", { name: /Quick start/ }));
+      });
+      expect(prepared).toBeChecked();
+      expect(prepared).toBeDisabled();
+      expect(
+        screen.getByText(/saved startup preference is too large/i),
+      ).toBeVisible();
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
     } finally {
       await act(async () => closing.resolve("contained"));
       view.unmount();
@@ -1530,6 +1541,132 @@ describe("App preference connection characterization", () => {
       screen.queryByText(/Appearance settings could not be saved/),
     ).toBeNull();
   });
+
+  it.each([
+    "replace",
+    "close only",
+    "failed stop",
+    "committed",
+    "attaching",
+  ] as const)(
+    "F03 keeps the current language when Settings closes during a change (%s)",
+    async (scenario) => {
+      const language = createWebStorageNarrationLanguagePreferenceRepository();
+      await language.write("en");
+      const write = vi.fn(language.write);
+      const hardware = new HardwareProfileCompatibilityCoordinator({
+        languagePreferenceRepository: { ...language, write },
+        detector: {
+          detect: async () => {
+            throw new Error("synthetic offline host");
+          },
+        },
+        developmentGate: { exactDemoAvailability: async () => "unavailable" },
+      });
+      await hardware.ensureChecked();
+      const position = deferred<ReaderPositionReadResult>();
+      const repository = createTestReaderPositionRepository();
+      if (scenario === "attaching")
+        vi.mocked(repository.readPosition).mockReturnValueOnce(
+          position.promise,
+        );
+      const first = new ControlledNarrationCoordinator();
+      const next = new ControlledNarrationCoordinator();
+      const attaching = scenario === "attaching";
+      const replacing = scenario === "replace" || scenario === "committed";
+      const delayedReceipt = scenario === "committed" || attaching;
+      const current = replacing || attaching ? next : first;
+      const play = vi.spyOn(current, "startAtVisibleLocator");
+      const stop = deferred<"contained">();
+      const receipt = deferred<void>();
+      if (delayedReceipt) {
+        write.mockImplementationOnce(async (value) => {
+          const result = await language.write(value);
+          await receipt.promise;
+          return result;
+        });
+      } else {
+        vi.spyOn(first, "stopForConfigurationChange").mockReturnValueOnce(
+          stop.promise,
+        );
+      }
+      const book = createTestPublication("Book A");
+      const factory = vi.fn(
+        (publication: OpenedPublication) =>
+          (publication === book && !attaching
+            ? first
+            : next) as unknown as ProductNarrationCoordinator,
+      );
+      render(
+        <App
+          openFlow={createTestFlow(async (file) => ({
+            status: "ready",
+            publication:
+              file.name === "a.epub" ? book : createTestPublication("Book B"),
+          }))}
+          readerPositionRepository={repository}
+          hardwareCompatibilityCoordinator={hardware}
+          createNarrationCoordinator={factory}
+          ReadyPublicationContent={() => <article>Synthetic reader</article>}
+        />,
+      );
+      selectEpub("a.epub");
+      await screen.findByRole("heading", { name: "Book A" });
+      if (attaching) expect(factory).not.toHaveBeenCalled();
+      else await screen.findByRole("button", { name: "Play" });
+      const closeSettings = () =>
+        fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
+      openSettings();
+      fireEvent.click(screen.getByRole("radio", { name: "Spanish" }));
+      if (delayedReceipt) {
+        await waitFor(() => expect(write).toHaveBeenCalledOnce());
+        expect(await language.read()).toEqual({
+          status: "ready",
+          language: "es",
+        });
+      } else {
+        expect(first.stopForConfigurationChange).toHaveBeenCalledOnce();
+        expect(write).not.toHaveBeenCalled();
+      }
+      closeSettings();
+      if (replacing) {
+        selectEpub("b.epub");
+        await screen.findByRole("heading", { name: "Book B" });
+        await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
+      } else if (attaching) {
+        await act(async () => position.resolve({ status: "missing" }));
+        await waitFor(() => expect(factory).toHaveBeenCalledOnce());
+      }
+      openSettings();
+      expect(screen.getByRole("radio", { name: "Spanish" })).toBeDisabled();
+      await act(async () => {
+        if (scenario === "failed stop")
+          stop.reject(new Error("synthetic cleanup failure"));
+        else stop.resolve("contained");
+        receipt.resolve();
+      });
+      const changed = scenario === "close only" || delayedReceipt;
+      const expected = changed ? "es" : "en";
+      expect.soft(write).toHaveBeenCalledTimes(changed ? 1 : 0);
+      expect
+        .soft(await language.read())
+        .toEqual({ status: "ready", language: expected });
+      expect.soft(hardware.activeLanguage()).toBe(expected);
+      expect
+        .soft(
+          screen.getByRole("radio", { name: changed ? "Spanish" : "English" }),
+        )
+        .toBeChecked();
+      expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
+      expect(next.configurationEvents).toEqual([]);
+      if (scenario === "close only")
+        expect(first.configurationEvents).toEqual(["refresh"]);
+      closeSettings();
+      expect(play).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Play" }));
+      expect(play).toHaveBeenCalledOnce();
+    },
+  );
 
   it("NSL-02 packaged absent-owner activation cannot mutate a newly attached narrator", async () => {
     vi.stubEnv("DEV", false);
@@ -2449,10 +2586,8 @@ describe("desktop reader lifecycle surface", () => {
           },
         }),
       });
-      const saved = decodeReadingLocatorV1({
-        ...TEST_LOCATED_BLOCK.startLocator,
-        textOffsetCodePoints: 3,
-      });
+      const saved = testLocatorAt(2);
+      const repaired = testLocatorAt(3);
       await repository.writePosition(persistedState(saved));
       if (failure === "malformed")
         values.set(READER_POSITIONS_STORAGE_KEY, "{malformed-current-envelope");
@@ -2481,32 +2616,31 @@ describe("desktop reader lifecycle surface", () => {
           ReadyPublicationContent={ControlledReader}
         />,
       );
-      selectEpub();
-      await screen.findByRole("article", { name: "VF-0044 reader" });
-      await act(async () => {
+      await act(async () => selectEpub());
+      expect(
+        screen.getByRole("article", { name: "VF-0044 reader" }),
+      ).toBeInTheDocument();
+      expect(reader?.initialLocator).toBeUndefined();
+      act(() => {
         reader?.onActiveLocatorChange?.(TEST_LOCATED_BLOCK.startLocator);
         window.dispatchEvent(new Event("pagehide"));
-        for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
       });
       expect(values.get(READER_POSITIONS_STORAGE_KEY)).toBe(original);
       const firstPublication = reader!.publication;
-      selectEpub("same-synthetic.epub");
-      await waitFor(() =>
-        expect(reader?.publication).not.toBe(firstPublication),
-      );
+      await act(async () => selectEpub("same-synthetic.epub"));
+      expect(reader!.publication).not.toBe(firstPublication);
       expect(reader?.initialLocator).toEqual(
         failure === "unavailable" ? saved : undefined,
       );
       expect(values.get(READER_POSITIONS_STORAGE_KEY)).toBe(original);
-      await act(async () => {
-        if (proof === "manual") reader?.onActiveLocatorChange?.(saved, true);
-        else reader?.onSettledLocatorChange?.(saved, "chapter-navigation");
+      act(() => {
+        if (proof === "manual") reader?.onActiveLocatorChange?.(repaired, true);
+        else reader?.onSettledLocatorChange?.(repaired, "chapter-navigation");
         window.dispatchEvent(new Event("pagehide"));
-        for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
       });
       expect(await repository.readPosition(saved.bookIdentity)).toMatchObject({
         status: "ready",
-        state: { locator: saved },
+        state: { locator: repaired },
       });
     },
   );
@@ -2565,11 +2699,12 @@ describe("desktop reader lifecycle surface", () => {
       get: () => visibility,
     });
     const pending: Array<() => void> = [];
-    const hardware = {
-      ensureChecked: vi.fn(async () => undefined),
-      check: vi.fn(() => new Promise<void>((resolve) => pending.push(resolve))),
-      close: vi.fn(),
-    } as unknown as HardwareProfileCompatibilityCoordinator;
+    const hardware = new HardwareProfileCompatibilityCoordinator();
+    const snapshot = { ...hardware.observe(), status: "unavailable" as const };
+    vi.spyOn(hardware, "ensureChecked").mockResolvedValue(snapshot);
+    vi.spyOn(hardware, "check").mockImplementation(
+      () => new Promise((resolve) => pending.push(() => resolve(snapshot))),
+    );
     const owners: ControlledNarrationCoordinator[] = [];
     const factory = () => {
       const owner = new ControlledNarrationCoordinator();

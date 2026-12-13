@@ -28,8 +28,9 @@ export function bindHardwareCompatibilityChecks(
     if (observedHidden) {
       observedHidden = false;
       const current = ++revision;
-      void target.check("operating-system-resume").then(async () => {
-        if (active && current === revision) await reconcile();
+      void target.check("operating-system-resume").then(async (result) => {
+        if (active && current === revision && result.status !== "busy")
+          await reconcile();
       });
     }
   };

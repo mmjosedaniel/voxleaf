@@ -5,7 +5,9 @@ import {
 } from "@voxleaf/shared";
 
 export type HostProfileDetectionClientErrorCode =
-  "host-profile-probe-invalid-response" | "host-profile-probe-unavailable";
+  | "host-profile-probe-busy"
+  | "host-profile-probe-invalid-response"
+  | "host-profile-probe-unavailable";
 
 export class HostProfileDetectionClientError extends Error {
   public readonly code: HostProfileDetectionClientErrorCode;
@@ -35,9 +37,11 @@ export class HostProfileDetectionClient {
       response = await this.invokePort<unknown>(
         "detect_host_profile_compatibility",
       );
-    } catch {
+    } catch (error) {
       throw new HostProfileDetectionClientError(
-        "host-profile-probe-unavailable",
+        error === "host-profile-probe-busy"
+          ? error
+          : "host-profile-probe-unavailable",
       );
     }
 

@@ -22,7 +22,9 @@ use std::os::windows::process::CommandExt;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use crate::{
-    tts_optional_chatterbox::{InstalledChatterboxRuntime, discover_installed_chatterbox_runtime},
+    tts_optional_chatterbox::{
+        InstalledChatterboxRuntime, OptionalProfileError, discover_installed_chatterbox_runtime,
+    },
     tts_protocol_contract::{
         MAX_AUDIO_BYTES, MAX_IDENTIFIER_CODE_POINTS, MAX_IDENTIFIER_UTF8_BYTES,
         MAX_NARRATION_CODE_POINTS, MAX_NARRATION_UTF8_BYTES, valid_identifier,
@@ -410,16 +412,23 @@ impl ExactRuntime {
         })
     }
 
-    fn chatterbox(language: &str) -> Result<Self, TtsNativeFailure> {
+    fn chatterbox(
+        language: &str,
+        cancellation: Option<&AtomicBool>,
+    ) -> Result<Self, TtsNativeFailure> {
         if !matches!(language, "es" | "en") {
             return Err(TtsNativeFailure::InvalidInput);
         }
-        match discover_installed_chatterbox_runtime() {
+        match discover_installed_chatterbox_runtime(cancellation) {
+            Err(OptionalProfileError::Cancelled) => Err(TtsNativeFailure::Cancelled),
             Ok(Some(runtime)) => Ok(Self::installed_chatterbox(
                 runtime,
                 if language == "es" { "es" } else { "en" },
             )),
             Ok(None) | Err(_) => {
+                if cancellation.is_some_and(|signal| signal.load(Ordering::Acquire)) {
+                    return Err(TtsNativeFailure::Cancelled);
+                }
                 #[cfg(feature = "release-locked-runtime")]
                 {
                     Err(TtsNativeFailure::ChildUnavailable)
@@ -491,7 +500,7 @@ impl ExactRuntime {
             PIPER_ENGLISH_PROFILE_ID if language.is_none_or(|value| value == "en") => {
                 Self::piper(profile_id, cancellation)
             }
-            CHATTERBOX_PROFILE_ID => Self::chatterbox(language.unwrap_or("es")),
+            CHATTERBOX_PROFILE_ID => Self::chatterbox(language.unwrap_or("es"), cancellation),
             _ => Err(TtsNativeFailure::InvalidInput),
         }
     }

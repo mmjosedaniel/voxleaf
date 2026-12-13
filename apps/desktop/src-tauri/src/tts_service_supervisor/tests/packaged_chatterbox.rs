@@ -178,7 +178,11 @@ fn vf0114_packaged_v8_distinguishes_torch_cuda_loss_during_owned_prepare() {
     }
     let _scratch_cleanup = RemoveOwnedScratch(scratch.clone());
     let package = admit_exact_local_v8(&scratch);
-    assert!(optional_cuda_bf16_profile_admitted(0, 0, 0, 0, 0));
+    let check_cuda = || {
+        let _guard = crate::host_profile_detection::PROBE_TEST.lock().unwrap();
+        assert!(optional_cuda_bf16_profile_admitted(0, 0, 0, 0, 0).unwrap());
+    };
+    check_cuda();
     let supervisor = Arc::new(TtsServiceSupervisor::with_child(ServiceChild::Unavailable));
     let _stop = StopOwnedSupervisor(Arc::clone(&supervisor));
     let empty_models = scratch.join("empty-model-control");
@@ -223,7 +227,7 @@ fn vf0114_packaged_v8_distinguishes_torch_cuda_loss_during_owned_prepare() {
         assert!(current.process.lock().unwrap().is_none());
         assert!(supervisor.active_session().is_err());
         assert!(supervisor.lifecycle.lock().unwrap().active.is_none());
-        assert!(optional_cuda_bf16_profile_admitted(0, 0, 0, 0, 0));
+        check_cuda();
         eprintln!(
             "native-v8-prepare: {condition} => {} (owned child contained; native CUDA available)",
             expected.map_or("ready", TtsNativeFailure::code)

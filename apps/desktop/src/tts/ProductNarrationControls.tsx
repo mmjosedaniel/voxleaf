@@ -38,16 +38,24 @@ export function ProductNarrationControls({
   );
   const state = snapshot.state;
   const operational = snapshot.recovery.phase === "operational";
+  const profileReady = snapshot.availability === "available";
+  const passageCheckHint =
+    snapshot.navigation.playIntent === "playing" &&
+    (snapshot.availability === "checking" || snapshot.availability === "busy")
+      ? startHint
+      : undefined;
   const canRestart =
     snapshot.recovery.canRecover &&
     snapshot.recovery.action !== "select-compatible-profile";
   const restartDisabled =
-    snapshot.availability !== "available" ||
+    !profileReady ||
     snapshot.navigation.canStart === false ||
     snapshot.navigation.settling;
   const showStart = state === undefined && operational;
   const showPause = state?.canPause === true;
   const showResume = state?.canResume === true;
+  const resumeBlockedByProfile =
+    snapshot.navigation.resumeRequiresStart !== false && !profileReady;
   const recoveringStartup =
     snapshot.recovery.phase === "recovering" &&
     snapshot.navigation.playIntent === "playing" &&
@@ -62,6 +70,7 @@ export function ProductNarrationControls({
     (state.canStop || state.phase === "complete" || state.phase === "failed");
   const startupCanBeCancelled =
     showStop &&
+    snapshot.navigation.resumeRequiresStart !== true &&
     (snapshot.failure === undefined || recoveringStartup) &&
     !snapshot.hasConfirmedRendering &&
     (state.phase === "preparing" ||
@@ -157,12 +166,15 @@ export function ProductNarrationControls({
           <h3 id="product-narration-title">Local narration</h3>
           <p aria-live="polite" aria-atomic="true">
             {canRestart && restartDisabled
-              ? snapshot.availability !== "available"
+              ? !profileReady
                 ? startHint
                 : snapshot.navigation.settling
                   ? "Wait for the reading passage to settle before restarting narration."
                   : "Choose an available reading passage before restarting narration."
               : productNarrationPhaseMessage(snapshot)}
+            {showResume && operational && resumeBlockedByProfile && startHint
+              ? ` ${startHint}`
+              : null}
           </p>
           {state === undefined ? null : (
             <p className="product-narration-loaded">
@@ -177,12 +189,15 @@ export function ProductNarrationControls({
             </p>
           ) : null}
           {snapshot.playbackPreferenceStatus === "unavailable" ||
-          snapshot.playbackPreferenceStatus === "over-limit" ||
           (snapshot.playbackRateFallback &&
             snapshot.playbackPreferenceStatus === "malformed") ? (
             <p role="status">
               Playback speed could not be saved. The current speed still
-              applies; select a speed again to retry.
+              applies. Select a speed again to retry.
+            </p>
+          ) : snapshot.playbackPreferenceStatus === "over-limit" ? (
+            <p role="status">
+              The saved playback speed preference is too large to change.
             </p>
           ) : snapshot.playbackPreferenceStatus === "unsupported-version" ? (
             <p role="status">
@@ -271,10 +286,7 @@ export function ProductNarrationControls({
             <button
               type="button"
               data-narration-action="play"
-              disabled={
-                snapshot.availability !== "available" ||
-                snapshot.navigation.canStart === false
-              }
+              disabled={!profileReady || snapshot.navigation.canStart === false}
               onClick={() => coordinator.startAtVisibleLocator()}
             >
               Play
@@ -293,7 +305,12 @@ export function ProductNarrationControls({
             <button
               type="button"
               data-narration-action="resume"
-              disabled={snapshot.navigation.settling || !operational}
+              disabled={
+                resumeBlockedByProfile ||
+                snapshot.navigation.canStart === false ||
+                snapshot.navigation.settling ||
+                !operational
+              }
               onClick={() => coordinator.resume()}
             >
               Resume
@@ -354,7 +371,8 @@ export function ProductNarrationControls({
               data-narration-action="previous-passage"
               title={
                 !snapshot.navigation.canGoPrevious
-                  ? "The preceding passage is not available in the prepared sequence."
+                  ? (passageCheckHint ??
+                    "The preceding passage is not available in the prepared sequence.")
                   : undefined
               }
               disabled={
@@ -370,7 +388,8 @@ export function ProductNarrationControls({
               data-narration-action="next-passage"
               title={
                 !snapshot.navigation.canGoNext
-                  ? "The following passage is not available in the prepared sequence."
+                  ? (passageCheckHint ??
+                    "The following passage is not available in the prepared sequence.")
                   : undefined
               }
               disabled={
@@ -383,8 +402,9 @@ export function ProductNarrationControls({
             <button
               type="button"
               data-narration-action="visible-passage"
+              title={!profileReady ? startHint : undefined}
               disabled={
-                snapshot.availability !== "available" ||
+                !profileReady ||
                 snapshot.navigation.canStart === false ||
                 !operational ||
                 snapshot.navigation.settling
