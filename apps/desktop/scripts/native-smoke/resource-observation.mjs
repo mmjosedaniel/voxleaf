@@ -3,8 +3,26 @@ import { Buffer } from "node:buffer";
 import { readdir as readDirectory } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { URL } from "node:url";
 import { assertNativeSmokeInvariants } from "../native-smoke-invariants.mjs";
+
+function isLocalApplicationUrl(rawUrl) {
+  try {
+    const url = new globalThis.URL(rawUrl);
+    return (
+      url.protocol === "tauri:" ||
+      url.protocol === "ipc:" ||
+      url.protocol === "data:" ||
+      url.protocol === "blob:" ||
+      url.hostname === "tauri.localhost" ||
+      url.hostname === "ipc.localhost"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const externalResourceCountScript = `const isLocal = ${isLocalApplicationUrl};
+return performance.getEntriesByType("resource").filter((entry) => !isLocal(entry.name)).length;`;
 
 const OWNERSHIP_FAILURE = "Native owned-process cleanup could not be verified.";
 const PROCESS_FAILURE_CODES = new Set([
@@ -579,22 +597,6 @@ export function createNativeResourceObservation({
       "Native reader performance metrics were unavailable.",
     );
     return result;
-  }
-
-  function isLocalApplicationUrl(rawUrl) {
-    try {
-      const url = new URL(rawUrl);
-      return (
-        url.protocol === "tauri:" ||
-        url.protocol === "ipc:" ||
-        url.protocol === "data:" ||
-        url.protocol === "blob:" ||
-        url.hostname === "tauri.localhost" ||
-        url.hostname === "ipc.localhost"
-      );
-    } catch {
-      return false;
-    }
   }
 
   function inspectPerformanceLogs(logs) {

@@ -68,9 +68,10 @@ for (const mode of [
           "const original=childProcess[name];",
           "childProcess[name]=(file,args,options)=>{",
           "if(args?.[0]?.endsWith('native-startup-smoke.mjs')) {",
+          "if (args.at(-1) !== '--operation-timeout-ms=1800000' || args.filter(v=>v.startsWith('--operation-timeout-ms=')).length !== 1) throw Error('Unexpected native deadline');",
           "args=[" +
             JSON.stringify(runner) +
-            ",...args.slice(1).filter(v=>!v.startsWith('--operation-timeout-ms=')),'--operation-timeout-ms=1000'];",
+            ",...args.slice(1,-1),'--operation-timeout-ms=1000'];",
           "if(name==='spawnSync')options={...options,timeout:1000};",
           "} return original(file,args,options); };",
           "} syncBuiltinESMExports();",
