@@ -402,7 +402,7 @@ describe("bounded local publication resources", () => {
       IMAGE_ENTRIES,
       {},
       async (publication, archive) => {
-        expect(publication.resources).toEqual([
+        expect(publication.resources).toStrictEqual([
           { id: "resource:2", kind: "raster-image", mediaType: "image/png" },
           { id: "resource:3", kind: "raster-image", mediaType: "image/gif" },
           { id: "resource:4", kind: "raster-image", mediaType: "image/jpeg" },

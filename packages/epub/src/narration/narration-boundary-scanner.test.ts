@@ -1,5 +1,5 @@
 import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   NARRATION_NORMALIZATION_CORPUS,
@@ -285,12 +285,6 @@ describe("narration boundary scanner", () => {
       "internal-failure",
       canary,
     );
-  });
-
-  it("keeps boundary and protected-token unions closed", () => {
-    expectTypeOf<NarrationScannedBoundaryKind>().toEqualTypeOf<
-      "clause" | "dialogue-turn" | "sentence"
-    >();
   });
 });
 

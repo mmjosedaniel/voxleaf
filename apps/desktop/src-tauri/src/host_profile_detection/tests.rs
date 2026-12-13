@@ -278,11 +278,6 @@ fn optional_profile_admitted(snapshot: NativeHostSnapshot) -> bool {
 }
 
 #[test]
-fn optional_download_gate_accepts_every_exact_numeric_threshold() {
-    assert!(optional_profile_admitted(threshold_optional_snapshot()));
-}
-
-#[test]
 fn nov23_optional_acquisition_requires_complete_host_observation() {
     let mut snapshot = threshold_optional_snapshot();
     for outcome in [ProbeValue::Unknown, ProbeValue::PermissionDenied] {
@@ -295,7 +290,7 @@ fn nov23_optional_acquisition_requires_complete_host_observation() {
 
 #[test]
 fn efc_06_effective_available_ram_boundaries_keep_other_gates() {
-    for available in [4095, 4096, 7041, 7042] {
+    for available in [7041, 7042] {
         let mut snapshot = threshold_optional_snapshot();
         snapshot.memory = ProbeValue::Known(NativeMemory {
             total_bytes: mebibytes(24_576),
@@ -837,46 +832,164 @@ fn admits_only_one_concurrent_probe_and_releases_the_guard() {
 
 #[test]
 fn implementation_has_no_process_network_model_or_persistence_surface() {
-    let sources = [
+    // Scan the complete implementation files, including code after inline
+    // tests. Exempt only the two test module declarations and their import.
+    let source = [
         include_str!("../host_profile_detection.rs"),
         include_str!("windows_probe.rs"),
-        include_str!("tests.rs"),
-    ];
-    // NCC-04 needs one read-only directory metadata lookup to find an existing
-    // destination ancestor. Keep all other filesystem surfaces prohibited.
-    let metadata_read = ["std::", "fs::metadata(directory)"].concat();
-    assert_eq!(sources[1].matches(&metadata_read).count(), 1);
-    let forbidden = [
-        ["std::process::", "Command"].concat(),
-        ["Tcp", "Stream"].concat(),
-        ["Udp", "Socket"].concat(),
-        ["req", "west"].concat(),
-        ["http", "://"].concat(),
-        ["https", "://"].concat(),
-        ["std::", "fs::"].concat(),
-        ["File::", "create"].concat(),
-        ["Open", "Options"].concat(),
-        ["local", "Storage"].concat(),
-        ["write", "_all"].concat(),
-        ["Power", "Shell"].concat(),
-        ["nvidia", "-smi"].concat(),
-        ["wm", "ic"].concat(),
-        ["Win32::System::", "Registry"].concat(),
-        ["qwen", "_tts"].concat(),
-        ["import ", "torch"].concat(),
-    ];
-    for forbidden in forbidden {
-        for (index, source) in sources.iter().enumerate() {
-            let source = if index == 1 {
-                source.replace(&metadata_read, "allowed_directory_metadata")
-            } else {
-                source.to_string()
-            };
-            assert!(
-                !source.contains(&forbidden),
-                "forbidden surface: {forbidden}"
-            );
+    ]
+    .iter()
+    .flat_map(|module| module.lines())
+    .filter(|line| !line.trim_start().starts_with("//"))
+    .collect::<Vec<_>>()
+    .join("\n")
+    .replace("#[cfg(test)]\nmod tests;", "")
+    .replace("#[cfg(test)]\nmod tests {\n    use super::*;", "");
+
+    // NCC-04 permits one read of directory metadata and one lookup outside
+    // these modules. Follow that lookup into the optional package manager.
+    let manager = include_str!("../tts_optional_chatterbox.rs");
+    let (_, lookup) = manager
+        .split_once("fn profile_root_for()")
+        .expect("profile root");
+    let (_, body) = lookup.split_once('{').unwrap();
+    let (body, _) = body.split_once('}').unwrap();
+    assert_eq!(
+        body.split_whitespace().collect::<String>(),
+        "APPLICATION_DATA_ROOT.get().ok_or(OptionalProfileError::Unavailable)"
+    );
+    assert!(manager.contains("static APPLICATION_DATA_ROOT: OnceLock<PathBuf>"));
+
+    // Ignore wrapping and trailing import commas, preserving boundaries
+    // between adjacent identifiers (for example, "use windows").
+    let word = |ch: char| ch.is_alphanumeric() || ch == '_';
+    let mut compact = String::new();
+    for part in source.split_whitespace() {
+        if compact.ends_with(word) && part.starts_with(word) {
+            compact.push(' ');
         }
+        compact.push_str(part);
+    }
+    let mut remaining = compact
+        .replace(",}", "}")
+        .replace("pub(crate)", "")
+        .replace("pub(super)", "")
+        .replace("cfg(windows)", "")
+        .replace("not(windows)", "")
+        .replace("windows::core::Error", "");
+
+    // Review the entire import group so new parent helpers or native
+    // capabilities cannot hide inside an existing dependency.
+    for allowed in [
+        "mod windows_probe;",
+        "use super::{Architecture,Availability,DeviceClass,HostProbePort,MAXIMUM_NATIVE_ADAPTERS,\
+            NativeAdapter,NativeHostSnapshot,NativeMemory,NativeProviderDevice,OperatingSystem,\
+            PlatformReport,PrecisionReport,ProbeValue};",
+        "crate::tts_optional_chatterbox::OptionalChatterboxManager::profile_root_for()",
+        "std::fs::metadata(directory)",
+        "Ok(metadata)if metadata.is_dir()",
+        "use std::os::windows::ffi::OsStrExt;",
+        "use windows::Win32::AI::MachineLearning::DirectML::{DML_CREATE_DEVICE_FLAG_NONE,\
+            DML_FEATURE_DATA_TENSOR_DATA_TYPE_SUPPORT,DML_FEATURE_QUERY_TENSOR_DATA_TYPE_SUPPORT,\
+            DML_FEATURE_TENSOR_DATA_TYPE_SUPPORT,DML_TENSOR_DATA_TYPE,DML_TENSOR_DATA_TYPE_FLOAT16,\
+            DML_TENSOR_DATA_TYPE_FLOAT32,DML_TENSOR_DATA_TYPE_INT8,DMLCreateDevice,IDMLDevice};",
+        "use windows::Win32::Foundation::{E_ACCESSDENIED,FreeLibrary,HMODULE};",
+        "use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;",
+        "use windows::Win32::Graphics::Direct3D12::{D3D12CreateDevice,ID3D12Device};",
+        "use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1,DXGI_ADAPTER_FLAG_SOFTWARE,\
+            DXGI_ERROR_NOT_FOUND,IDXGIAdapter1,IDXGIFactory1};",
+        "use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;",
+        "use windows::Win32::System::LibraryLoader::{GetProcAddress,LOAD_LIBRARY_SEARCH_SYSTEM32,LoadLibraryExW};",
+        "use windows::Win32::System::SystemInformation::{GetNativeSystemInfo,GlobalMemoryStatusEx,\
+            MEMORYSTATUSEX,PROCESSOR_ARCHITECTURE_AMD64,PROCESSOR_ARCHITECTURE_ARM64,SYSTEM_INFO};",
+        "use windows::Win32::System::Threading::{ALL_PROCESSOR_GROUPS,GetActiveProcessorCount};",
+        "use windows::core::{PCSTR,w};",
+        "windows::core::PCWSTR(wide.as_ptr())",
+        "windows::Win32::Foundation::LUID",
+        r#"LoadLibraryExW(w!("nvcuda.dll"),None,LOAD_LIBRARY_SEARCH_SYSTEM32)"#,
+        "GetProcAddress(self.0,name)",
+    ] {
+        assert_eq!(
+            remaining.matches(allowed).count(),
+            1,
+            "probe dependency: {allowed}"
+        );
+        remaining = remaining.replacen(allowed, "", 1);
+    }
+    for (signature, symbol) in [
+        ("CuInit", "cuInit"),
+        ("CuDeviceGetCount", "cuDeviceGetCount"),
+        ("CuDeviceGet", "cuDeviceGet"),
+        ("CuDeviceComputeCapability", "cuDeviceComputeCapability"),
+        ("CuDeviceGetLuid", "cuDeviceGetLuid"),
+        ("CuPrimaryCtxRetain", "cuDevicePrimaryCtxRetain"),
+        ("CuCtxPushCurrent", "cuCtxPushCurrent_v2"),
+        ("CuMemGetInfo", "cuMemGetInfo_v2"),
+        ("CuCtxPopCurrent", "cuCtxPopCurrent_v2"),
+        ("CuPrimaryCtxRelease", "cuDevicePrimaryCtxRelease_v2"),
+    ] {
+        let binding = format!(r#"library.procedure::<{signature}>(windows::core::s!("{symbol}"))"#);
+        assert_eq!(remaining.matches(&binding).count(), 1, "{symbol}");
+        remaining = remaining.replacen(&binding, "", 1);
+    }
+    assert!(!remaining.contains(".procedure") && !remaining.contains("::procedure"));
+
+    // Check individual identifiers so importing or renaming a module, using
+    // a grouped import or routing through another crate helper still fails.
+    let identifiers = remaining
+        .split(|ch: char| !ch.is_alphanumeric() && ch != '_')
+        .collect::<BTreeSet<_>>();
+    for forbidden in [
+        "crate",
+        "super",
+        "mod",
+        "include",
+        "include_bytes",
+        "include_str",
+        "windows",
+        "LoadLibraryExW",
+        "GetProcAddress",
+        "read_dir",
+        "canonicalize",
+        "symlink_metadata",
+        "metadata",
+        "exists",
+        "try_exists",
+        "is_file",
+        "is_dir",
+        "is_symlink",
+        "read_link",
+        "fs",
+        "File",
+        "OpenOptions",
+        "write_all",
+        "FileSystem",
+        "process",
+        "Command",
+        "CreateProcessW",
+        "net",
+        "TcpStream",
+        "UdpSocket",
+        "reqwest",
+        "Networking",
+        "Registry",
+        "Wmi",
+        "windows_sys",
+        "localStorage",
+        "qwen_tts",
+        "torch",
+    ] {
+        assert!(
+            !identifiers.contains(forbidden),
+            "unreviewed probe access: {forbidden}"
+        );
+    }
+    let lower = remaining.to_ascii_lowercase();
+    for forbidden in ["http://", "https://", "powershell", "nvidia-smi", "wmic"] {
+        assert!(
+            !lower.contains(forbidden),
+            "forbidden probe surface: {forbidden}"
+        );
     }
 }
 

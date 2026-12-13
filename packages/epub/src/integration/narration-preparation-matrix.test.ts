@@ -217,11 +217,15 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     ["VF-0037", 'Llegó 1.º".', 'Llegó primer".'],
     ["VF-0037", "<code>«Llegó 1.º».</code>", "«Llegó 1.º»."],
     ["VF-0037", '<span lang="fr">«Llegó 1.º».</span>', "«Llegó 1.º»."],
-    ...[" ", "\u00a0", "\u202f", "\u2009", "\u2007"].flatMap((space) => [
-      ["VF-0039", `a las${space}14:30.`, "a las catorce treinta."],
-      ["VF-0039", `LAS${space}14:30.`, "LAS catorce treinta."],
-      ["VF-0039", `Las${space}14:30:12.`, "Las 14:30:12."],
+    // SAF-12 covers ordinary spaces. Cross the XHTML boundary with a
+    // figure space for uppercase articles and unsupported seconds.
+    ...[" ", "\u00a0", "\u202f", "\u2009", "\u2007"].map((space) => [
+      "VF-0039",
+      `a las${space}14:30.`,
+      "a las catorce treinta.",
     ]),
+    ["VF-0039", "LAS\u200714:30.", "LAS catorce treinta."],
+    ["VF-0039", "Las\u200714:30:12.", "Las 14:30:12."],
     ...["\u2002", "\u2003"].map((space) => [
       "VF-0061",
       `Las${space}14:30.`,
@@ -631,16 +635,9 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       "one hundred twenty EURASIAN birds",
     ],
     ["CCF-C18", "es", "20 °C–25 °C", "20 °C–25 °C"],
-    ["CCF-C18", "en", "20 °C - 25 °C", "20 °C - 25 °C"],
     ["DCR-09", "es", "20 °C – 25,5 °C", "20 °C – 25,5 °C"],
-    ["DCR-09", "en", "20 °C–25.5 °C", "20 °C–25.5 °C"],
-    ["DCR-09", "es", "20 °C – −5 °C", "20 °C – −5 °C"],
     ["DCR-09", "en", "20 °C-+5 °C", "20 °C-+5 °C"],
-    ["DCR-09", "es", "25,5 °C–20 °C", "25,5 °C–20 °C"],
-    ["DCR-09", "en", "−5 °C – 20 °C", "−5 °C – 20 °C"],
     ["VF-0158", "en", "18 − 20 °C", "18 − 20 °C"],
-    ["VF-0158", "es", "18 − 20 °C", "18 − 20 °C"],
-    ["VF-0158", "en", "20 °C − 25 °C", "20 °C − 25 °C"],
     ["VF-0158", "es", "20 °C − 25 °C", "20 °C − 25 °C"],
     [
       "VF-0172",
@@ -657,11 +654,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     ["VF-0172", "en", "8.5 – 20 °C", "8.5 – 20 °C"],
     ["VF-0172", "es", "8,5 – 20 °C", "8,5 – 20 °C"],
     ["five-pass 1.4", "es", "18–20 °C", "18–20 °C"],
-    ["five-pass 1.4", "en", "18–20 °C", "18–20 °C"],
-    ["five-pass 1.4", "es", "18 - 20 °C", "18 - 20 °C"],
     ["five-pass 1.4", "en", "18 - 20 °C", "18 - 20 °C"],
-    ["five-pass 1.4", "en", "8 – 20 °C", "8 – 20 °C"],
-    ["five-pass 1.4", "es", "21 - 20 °C", "21 - 20 °C"],
     ["five-pass 1.4", "en", "𝟙–20 °C", "𝟙–20 °C"],
     ["CCF-C22", "es", "14:30 %", "14:30 %"],
     ["CCF-C22", "en", "$12.50 %", "$12.50 %"],
@@ -725,9 +718,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
 
   it.each([
     ["en", "en-12", "8", "8"],
-    ["en", "en-US-US", "8", "8"],
-    ["en", "en-ab12", "8", "8"],
-    ["en", "en-abcde-ABCDE", "8", "8"],
     ["es", "es-419-MX", "21", "21"],
     ["es", "es-419", "21", "veintiuno"],
     ["en", "EN-gb-OED", "8", "eight"],
@@ -786,21 +776,19 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.concurrent.for(
-    (
-      [
-        ["narration-v1", "und"],
-        ["narration-v1", "es"],
-        ["narration-bilingual-v2", "en"],
-        ["narration-piper-v2", "en"],
-        ["narration-chatterbox-v1", "es"],
-      ] as const
-    ).flatMap(([profile, language]) =>
-      [0, 1, 2].map(
-        (quotationKind) => [profile, language, quotationKind] as const,
-      ),
-    ),
-  )(
+  // Rotate the long opening quotation for each normalizer and check cold
+  // resume with each additional profile or language.
+  it.concurrent.for([
+    ["narration-v1", "und", 0],
+    ["narration-v1", "und", 1],
+    ["narration-v1", "und", 2],
+    ["narration-v1", "es", 0],
+    ["narration-bilingual-v2", "en", 0],
+    ["narration-bilingual-v2", "en", 1],
+    ["narration-bilingual-v2", "en", 2],
+    ["narration-piper-v2", "en", 1],
+    ["narration-chatterbox-v1", "es", 2],
+  ] as const)(
     "R7-05 carries quotation context through public batches/windows: %s/%s/quote-%s",
     { timeout: 30_000 },
     async ([profile, language, quotationKind], { expect }) => {

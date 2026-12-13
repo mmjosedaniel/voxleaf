@@ -9,7 +9,6 @@ import {
   createProgression,
   createSampleCount,
 } from "./numbers.js";
-import type { ByteCount } from "./numbers.js";
 
 const nonNegativeIntegerFactories = [
   createCount,
@@ -24,7 +23,9 @@ describe("numeric and unit primitives", () => {
     "accepts non-negative JSON safe integers and rejects invalid boundaries",
     (createUnit) => {
       expect(createUnit(0)).toBe(0);
-      expect(createUnit(Number.MAX_SAFE_INTEGER)).toBe(Number.MAX_SAFE_INTEGER);
+      const maximum = createUnit(Number.MAX_SAFE_INTEGER);
+      expect(maximum).toBe(Number.MAX_SAFE_INTEGER);
+      expect(JSON.parse(JSON.stringify(maximum))).toBe(maximum);
 
       for (const invalid of [
         -0,
@@ -54,17 +55,5 @@ describe("numeric and unit primitives", () => {
     for (const invalid of [-0, -0.1, 1.1, NaN, Infinity, "0.5"]) {
       expect(() => createProgression(invalid)).toThrow();
     }
-  });
-
-  it("keeps incompatible units distinct at compile time", () => {
-    const milliseconds = createMilliseconds(250);
-    const acceptBytes = (value: ByteCount): void => {
-      void value;
-    };
-
-    // @ts-expect-error Milliseconds must not be accepted where ByteCount is required.
-    acceptBytes(milliseconds);
-
-    expect(JSON.parse(JSON.stringify(milliseconds))).toBe(250);
   });
 });

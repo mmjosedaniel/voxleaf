@@ -4,7 +4,7 @@ import {
   decodeBookV1,
   decodeNarrationSegmentV1,
 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
@@ -24,7 +24,6 @@ import { createEpubProcessingBudget } from "../security/processing-budget.js";
 import { NARRATION_PIPER_V2_SEGMENT_POLICY } from "./narration-piper-policy.js";
 import {
   prepareNarrationSourceLeaf,
-  type NarrationBoundaryReason,
   type PreparedNarrationBlock,
   type PreparedNarrationSegment,
 } from "./narration-prepared-segment.js";
@@ -266,19 +265,6 @@ describe("canonical prepared narration segments", () => {
       () => prepareNarrationSourceLeaf(malformed, "und"),
       canary,
     );
-  });
-
-  it("keeps the accepted prepared boundary-reason union closed", () => {
-    expectTypeOf<NarrationBoundaryReason>().toEqualTypeOf<
-      | "clause"
-      | "dialogue-turn"
-      | "hard-limit"
-      | "heading"
-      | "paragraph"
-      | "scene-break"
-      | "sentence"
-      | "token"
-    >();
   });
 });
 

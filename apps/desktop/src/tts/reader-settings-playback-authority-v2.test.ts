@@ -5,15 +5,12 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 import {
   NARRATION_PLAYBACK_RATES_V1,
   READER_SETTINGS_PLAYBACK_AUTHORITY_V1,
 } from "./reader-settings-playback-authority";
 import {
-  effectiveListeningMillisecondsFromSampleFramesV2,
   isNarrationPlaybackRatePercentV2,
-  minimumSourceSampleFramesForEffectiveListeningMillisecondsV2,
   narrationPlaybackRateForPercentV2,
   NARRATION_PLAYBACK_RATES_V2,
   READER_SETTINGS_PLAYBACK_AUTHORITY_V2,
@@ -25,19 +22,14 @@ import {
 const REPOSITORY_ROOT = resolve(import.meta.dirname, "../../../..");
 
 const RATE_EXPECTATIONS: ReadonlyArray<
-  readonly [
-    percent: NarrationPlaybackRatePercentV2,
-    label: string,
-    quickStartSourceFrames: number,
-    maximumEffectiveListeningMs: number,
-  ]
+  readonly [percent: NarrationPlaybackRatePercentV2, label: string]
 > = [
-  [100, "1.00x", 360_000, 1_800_000],
-  [95, "0.95x", 342_000, 1_894_736],
-  [90, "0.90x", 324_000, 2_000_000],
-  [85, "0.85x", 306_000, 2_117_647],
-  [80, "0.80x", 288_000, 2_250_000],
-  [75, "0.75x", 270_000, 2_400_000],
+  [100, "1.00x"],
+  [95, "0.95x"],
+  [90, "0.90x"],
+  [85, "0.85x"],
+  [80, "0.80x"],
+  [75, "0.75x"],
 ];
 
 describe("reader settings and playback authority v2", () => {
@@ -80,36 +72,6 @@ describe("reader settings and playback authority v2", () => {
       );
     }
   });
-
-  it.each(RATE_EXPECTATIONS)(
-    "retains exact source/effective arithmetic at %s percent",
-    (percent, _label, quickStartSourceFrames, maximumEffectiveListeningMs) => {
-      expect(
-        minimumSourceSampleFramesForEffectiveListeningMillisecondsV2(
-          15_000,
-          percent,
-        ),
-      ).toBe(quickStartSourceFrames);
-      expect(
-        effectiveListeningMillisecondsFromSampleFramesV2(
-          quickStartSourceFrames - 1,
-          percent,
-        ),
-      ).toBe(14_999);
-      expect(
-        effectiveListeningMillisecondsFromSampleFramesV2(
-          quickStartSourceFrames,
-          percent,
-        ),
-      ).toBe(15_000);
-      expect(
-        effectiveListeningMillisecondsFromSampleFramesV2(
-          ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
-          percent,
-        ),
-      ).toBe(maximumEffectiveListeningMs);
-    },
-  );
 
   it("freezes only the three exact fee-free v2 candidates", () => {
     expect(
@@ -319,17 +281,7 @@ describe("reader settings and playback authority v2", () => {
     ).toEqual([100, 85, 75]);
   });
 
-  it("changes no runtime, dependency, capability, or narration boundary", () => {
-    expect(READER_SETTINGS_PLAYBACK_AUTHORITY_V2.currentRuntime).toEqual({
-      productionPlaybackRatePercent: 100,
-      speedSelectorAvailable: false,
-      dependencyChange: false,
-      cspChange: false,
-      candidateImplementation: false,
-    });
-    expect(
-      Object.values(READER_SETTINGS_PLAYBACK_AUTHORITY_V2.boundaries),
-    ).toSatisfy((values: boolean[]) => values.every((value) => !value));
+  it("keeps the v2 authority and rate table immutable", () => {
     expect(Object.isFrozen(READER_SETTINGS_PLAYBACK_AUTHORITY_V2)).toBe(true);
     expect(Object.isFrozen(NARRATION_PLAYBACK_RATES_V2)).toBe(true);
   });

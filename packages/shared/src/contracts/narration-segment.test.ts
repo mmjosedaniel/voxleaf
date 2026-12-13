@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { SegmentId } from "../primitives/index.js";
 import {
   NarrationSegmentContractError,
   decodeNarrationSegmentV1,
@@ -59,18 +58,6 @@ describe("narration segment contract", () => {
     });
     expect(Object.isFrozen(segment)).toBe(true);
     expect(Object.isFrozen(segment.sourceRange)).toBe(true);
-  });
-
-  it("keeps segment and session identities distinct at compile time", () => {
-    const segment = decodeNarrationSegmentV1(createNarrationSegmentInput());
-    const acceptSegmentId = (value: SegmentId): void => {
-      void value;
-    };
-
-    // @ts-expect-error A SessionId must not be accepted where a SegmentId is required.
-    acceptSegmentId(segment.sessionId);
-
-    expect(segment.segmentId).toBe("segment:synthetic-1");
   });
 
   it("rejects empty text, invalid sequence values, and undeclared diagnostic fields", () => {

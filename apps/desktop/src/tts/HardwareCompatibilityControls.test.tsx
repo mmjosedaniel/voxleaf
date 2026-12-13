@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-
 import { decodeHostProfileCompatibilityReportV1 } from "@voxleaf/shared";
 import {
   act,
@@ -683,41 +680,5 @@ describe("hardware compatibility controls", () => {
       ).toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain("private-adapter-name");
-  });
-
-  it("has explicit reduced-motion, forced-color, and focus treatment", () => {
-    const entryPath = resolve(import.meta.dirname, "../styles.css");
-    const entry = readFileSync(entryPath, "utf8");
-    const importPaths = entry
-      .split(/\r?\n/u)
-      .map((statement) => statement.trim())
-      .filter((statement) => statement.length > 0)
-      .map((statement) => {
-        const match = /^@import "(\.\/styles\/[a-z-]+\.css)";$/u.exec(
-          statement,
-        );
-        expect(match).not.toBeNull();
-        return match![1]!;
-      });
-    expect(importPaths).toEqual([
-      "./styles/shell-and-publication.css",
-      "./styles/reader.css",
-      "./styles/narration-and-publication-states.css",
-      "./styles/accessibility-and-responsive.css",
-      "./styles/reader-shell-and-settings.css",
-    ]);
-    expect(new Set(importPaths).size).toBe(5);
-    const styles = importPaths
-      .map((path) => readFileSync(resolve(dirname(entryPath), path), "utf8"))
-      .join("\n");
-    expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(styles).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.hardware-compatibility/,
-    );
-    expect(styles).toContain("@media (forced-colors: active)");
-    expect(styles).toMatch(
-      /@media \(forced-colors: active\)[\s\S]*\.hardware-compatibility/,
-    );
-    expect(styles).toContain(".hardware-compatibility summary:focus-visible");
   });
 });

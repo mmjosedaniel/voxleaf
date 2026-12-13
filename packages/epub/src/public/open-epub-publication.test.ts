@@ -541,6 +541,7 @@ describe("public privacy-safe EPUB opening", () => {
         throw new Error("expected a group and adjacent link");
       }
       expect(group.label).toBe(exactTitle);
+      expect(Object.isFrozen(group.children)).toBe(true);
       const [chapter] = group.children;
       if (chapter.kind !== "link") throw new Error("expected a chapter link");
       expect(chapter.label).toBe("Chapter Two");
@@ -1927,10 +1928,18 @@ describe("public privacy-safe EPUB opening", () => {
     try {
       expect(Object.isFrozen(result)).toBe(true);
       expect(Object.isFrozen(publication)).toBe(true);
-      expect(publication.documents.map((document) => document.id)).toEqual([
-        "document:0",
-        "document:1",
+      expect(
+        publication.documents.map(({ id, location }) => [id, location.kind]),
+      ).toEqual([
+        ["document:0", "non-spine"],
+        ["document:1", "spine"],
       ]);
+      for (const document of publication.documents) {
+        expect(Object.isFrozen(document.blocks)).toBe(true);
+        expect(document).not.toHaveProperty("path");
+        expect(document).not.toHaveProperty("html");
+        expect(document).not.toHaveProperty("dom");
+      }
       expect(publication.navigation).toEqual([
         {
           kind: "link",

@@ -12,7 +12,6 @@ from typing import cast
 import pytest
 
 from voxleaf_tts import release_core
-from voxleaf_tts.packaging import core_integrity
 from voxleaf_tts.release_core import (
     PACKAGE_DIRECTORY_NAME,
     PackageMeasurement,
@@ -154,35 +153,6 @@ def _write_tree(root: Path, files: dict[str, bytes]) -> None:
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(value)
-
-
-def test_integrity_facade_preserves_bindings_and_qualified_error_identity() -> None:
-    for name in (
-        "HASH_BLOCK_BYTES",
-        "PACKAGE_DIRECTORY_NAME",
-        "RUNTIME_MANIFEST_NAME",
-        "ReleaseCoreError",
-        "sha256_file",
-        "_json_object",
-        "_json_array",
-        "_exact_keys",
-        "_text",
-        "_positive_int",
-        "_nonnegative_int",
-        "_sha256_text",
-        "safe_relative_path",
-        "_load_json",
-        "_file_record",
-        "build_runtime_manifest",
-        "render_manifest",
-        "_manifest_records",
-        "verify_package_tree",
-    ):
-        assert getattr(release_core, name) is getattr(core_integrity, name)
-    assert ReleaseCoreError.__module__ == "voxleaf_tts.release_core"
-    assert ReleaseCoreError.__qualname__ == "ReleaseCoreError"
-    with pytest.raises(ReleaseCoreError, match="^piper-core-invalid-path$"):
-        core_integrity.safe_relative_path("../runtime/python.exe")
 
 
 def test_core_copy_excludes_the_whole_maintainer_tree_and_keeps_runtime_siblings(

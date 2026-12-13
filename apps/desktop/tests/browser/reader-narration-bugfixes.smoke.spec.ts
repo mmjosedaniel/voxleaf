@@ -1297,49 +1297,46 @@ for (const replaceBook of [false, true])
     }
   });
 
-for (const [language, voice] of [
-  ["English", "Piper and joe English fast CPU profile"],
-  ["Spanish", "Piper and davefx Spanish fast CPU profile"],
-] as const) {
-  test(`CFR-08 checked healthy Piper label keeps the ${language} owner`, async ({
-    page,
-  }) => {
-    await installSyntheticService(page, false, false, false, true);
-    await page.goto("/");
-    await page.evaluate(() => {
-      Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
-    });
-    await openAuditPassages(page, 8);
-    const settings = await openSettings(page);
-    await settings.getByRole("radio", { name: language, exact: true }).check();
-    const label = settings.locator("label").filter({ hasText: voice });
-    const radio = label.getByRole("radio");
-    await label.click();
-    await expect(radio).toBeChecked();
-    await closeSettings(page, settings);
-    await page.locator('[data-narration-action="play"]').click();
-    const narration = page.locator(".product-narration");
-    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    const reopened = await openSettings(page);
-    await expect(radio).toBeChecked();
-    const owner = () =>
-      page.evaluate(() => {
-        const state = Reflect.get(globalThis, "__rnb");
-        return {
-          starts: state.service,
-          generation: state.lastGeneration,
-          shutdowns: state.shutdownCalls,
-        };
-      });
-    const before = await owner();
-    await label.click();
-    await expect(radio).toBeChecked();
-    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    expect(await owner()).toEqual(before);
-    await closeSettings(page, reopened);
-    await page.locator('[data-narration-action="stop"]').click();
+test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
+  page,
+}) => {
+  await installSyntheticService(page, false, false, false, true);
+  await page.goto("/");
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
   });
-}
+  await openAuditPassages(page, 8);
+  const settings = await openSettings(page);
+  await settings.getByRole("radio", { name: "Spanish", exact: true }).check();
+  const label = settings
+    .locator("label")
+    .filter({ hasText: "Piper and davefx Spanish fast CPU profile" });
+  const radio = label.getByRole("radio");
+  await label.click();
+  await expect(radio).toBeChecked();
+  await closeSettings(page, settings);
+  await page.locator('[data-narration-action="play"]').click();
+  const narration = page.locator(".product-narration");
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  const reopened = await openSettings(page);
+  await expect(radio).toBeChecked();
+  const owner = () =>
+    page.evaluate(() => {
+      const state = Reflect.get(globalThis, "__rnb");
+      return {
+        starts: state.service,
+        generation: state.lastGeneration,
+        shutdowns: state.shutdownCalls,
+      };
+    });
+  const before = await owner();
+  await label.click();
+  await expect(radio).toBeChecked();
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  expect(await owner()).toEqual(before);
+  await closeSettings(page, reopened);
+  await page.locator('[data-narration-action="stop"]').click();
+});
 
 test("VF-0049 MAF-10 selecting the checked healthy Chatterbox radio preserves its admitted owner and metrics", async ({
   page,
@@ -1793,86 +1790,85 @@ test("NSL-01/02 absent-owner activation rejects after narrator attachment and pe
   ).toBe(0);
 });
 
-for (const targetMs of [120_000, 300_000, 600_000]) {
-  test(`MAF-11 completed Prepared ${targetMs} switches to Quick and restarts explicitly`, async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.name));
-    await installSyntheticService(page, true);
-    await page.goto("/");
-    await page.evaluate(
-      (target) =>
-        localStorage.setItem(
-          "voxleaf.narration.start-preference",
-          JSON.stringify({
-            schemaVersion: 1,
-            mode: "prepared",
-            preparedTargetMs: target,
-          }),
-        ),
-      targetMs,
-    );
-    await page.getByLabel("Open a book").setInputFiles({
-      name: "synthetic-maf-completion.epub",
-      mimeType: "application/epub+zip",
-      buffer: Buffer.from(
-        await (
-          await fixtures()
-        ).buildMinimalEpubFixture({
-          chapterDocument:
-            '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>Synthetic final short passage.</p></body></html>',
+test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.name));
+  await installSyntheticService(page, true);
+  await page.goto("/");
+  await page.evaluate(
+    (target) =>
+      localStorage.setItem(
+        "voxleaf.narration.start-preference",
+        JSON.stringify({
+          schemaVersion: 1,
+          mode: "prepared",
+          preparedTargetMs: target,
         }),
       ),
-    });
-    const narration = page.locator(".product-narration");
-    await page.locator('[data-narration-action="play"]').click();
-    await expect(narration).toHaveAttribute("data-narration-phase", "complete");
-    const heard = await page.evaluate(() =>
-      localStorage.getItem("voxleaf.reader.positions"),
-    );
-    const settings = await openSettings(page);
-    await expect(
-      settings.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeChecked();
-    await settings.getByRole("radio", { name: /Quick start/ }).click();
-    await expect(
-      settings.getByRole("radio", { name: /Quick start/ }),
-    ).toBeChecked();
-    await closeSettings(page, settings);
-    expect(
-      await page.evaluate(() =>
-        localStorage.getItem("voxleaf.reader.positions"),
-      ),
-    ).toBe(heard);
-    expect(
-      await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-    ).toBe(1);
-    await page.locator('[data-narration-action="details-toggle"]').click();
-    await page.locator('[data-narration-action="visible-passage"]').click();
-    await expect
-      .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").service))
-      .toBe(2);
-    await expect(narration).toHaveAttribute("data-narration-phase", "complete");
-    expect(errors).toEqual([]);
-    const cleanupSettings = await openSettings(page);
-    await cleanupSettings
-      .getByRole("radio", { name: /Prepared playback/ })
-      .click();
-    await expect(
-      cleanupSettings.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeChecked();
-    await closeSettings(page, cleanupSettings);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const state = Reflect.get(globalThis, "__rnb");
-          return state.created - state.closed;
-        }),
-      )
-      .toBe(0);
+    600_000,
+  );
+  await page.getByLabel("Open a book").setInputFiles({
+    name: "synthetic-maf-completion.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(
+      await (
+        await fixtures()
+      ).buildMinimalEpubFixture({
+        chapterDocument:
+          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>Synthetic final short passage.</p></body></html>',
+      }),
+    ),
   });
-}
+  const narration = page.locator(".product-narration");
+  await page.locator('[data-narration-action="play"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "complete");
+  const heard = await page.evaluate(() =>
+    localStorage.getItem("voxleaf.reader.positions"),
+  );
+  const settings = await openSettings(page);
+  await expect(
+    settings.getByRole("radio", { name: /Prepared playback/ }),
+  ).toBeChecked();
+  await expect(
+    settings.getByRole("combobox", { name: "Prepared audio target" }),
+  ).toHaveValue("600000");
+  await settings.getByRole("radio", { name: /Quick start/ }).click();
+  await expect(
+    settings.getByRole("radio", { name: /Quick start/ }),
+  ).toBeChecked();
+  await closeSettings(page, settings);
+  expect(
+    await page.evaluate(() => localStorage.getItem("voxleaf.reader.positions")),
+  ).toBe(heard);
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(1);
+  await page.locator('[data-narration-action="details-toggle"]').click();
+  await page.locator('[data-narration-action="visible-passage"]').click();
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").service))
+    .toBe(2);
+  await expect(narration).toHaveAttribute("data-narration-phase", "complete");
+  expect(errors).toEqual([]);
+  const cleanupSettings = await openSettings(page);
+  await cleanupSettings
+    .getByRole("radio", { name: /Prepared playback/ })
+    .click();
+  await expect(
+    cleanupSettings.getByRole("radio", { name: /Prepared playback/ }),
+  ).toBeChecked();
+  await closeSettings(page, cleanupSettings);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = Reflect.get(globalThis, "__rnb");
+        return state.created - state.closed;
+      }),
+    )
+    .toBe(0);
+});
 
 test("SAF-09 an obsolete Chatterbox selection cannot replace B's playing Piper owner", async ({
   page,
@@ -3350,103 +3346,96 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
   await closeSettings(page, settings);
 });
 
-for (const paused of [false, true])
-  test(`R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports explicit recovery (paused=${paused})`, async ({
-    page,
-  }) => {
-    await installSyntheticService(page, false, false, false, true);
-    await page.goto("/");
-    await page.evaluate(() => {
-      const state = Reflect.get(globalThis, "__rnb");
-      state.audioFrames = 360_000;
-      state.holdAfter = 1;
-    });
-    await page.getByLabel("Open a book").setInputFiles({
-      name: "synthetic-failure.epub",
-      mimeType: "application/epub+zip",
-      buffer: Buffer.from(
-        await (
-          await fixtures()
-        ).buildMinimalEpubFixture({
-          chapterDocument:
-            '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body><p>First synthetic passage.</p><p>Second synthetic passage.</p></body></html>',
-        }),
-      ),
-    });
-    await page.locator('[data-narration-action="play"]').click();
-    const narration = page.locator(".product-narration");
-    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    await expect
-      .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").blocked))
-      .toBe(true);
-    if (paused) await page.locator('[data-narration-action="pause"]').click();
-    await page.evaluate(() => Reflect.get(globalThis, "__rnb").failSynthesis());
-    await expect(narration).toHaveAttribute(
-      "data-narration-recovery-phase",
-      "recovery-available",
-    );
-    await expect(page.locator('[data-narration-action="pause"]')).toHaveCount(
-      0,
-    );
-    await expect(page.locator('[data-narration-action="resume"]')).toHaveCount(
-      0,
-    );
-    const previousServices = await page.evaluate(
-      () => Reflect.get(globalThis, "__rnb").service,
-    );
-    await page.evaluate(() => {
-      const state = Reflect.get(globalThis, "__rnb");
-      state.originalAvailableRam = state.hostReport.memory.availablePhysicalMiB;
-      state.hostReport.memory.availablePhysicalMiB = {
-        status: "known",
-        value: 1,
-      };
-      for (const value of ["hidden", "visible"]) {
-        Object.defineProperty(document, "visibilityState", {
-          configurable: true,
-          value,
-        });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }
-    });
-    await expect(narration).toHaveAttribute(
-      "data-narration-availability",
-      "unavailable",
-    );
-    await expect(
-      page.locator('[data-narration-action="recover"]'),
-    ).toBeDisabled();
-    await page
-      .locator('[data-narration-action="recover"]')
-      .evaluate((button: HTMLButtonElement) => button.click());
-    expect(
-      await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-    ).toBe(previousServices);
-    await page.evaluate(() => {
-      const state = Reflect.get(globalThis, "__rnb");
-      state.hostReport.memory.availablePhysicalMiB = state.originalAvailableRam;
-      for (const value of ["hidden", "visible"]) {
-        Object.defineProperty(document, "visibilityState", {
-          configurable: true,
-          value,
-        });
-        document.dispatchEvent(new Event("visibilitychange"));
-      }
-    });
-    await expect(
-      page.locator('[data-narration-action="recover"]'),
-    ).toBeEnabled();
-    expect(
-      await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-    ).toBe(previousServices);
-    await page.evaluate(() => {
-      Reflect.get(globalThis, "__rnb").holdAfter = Number.MAX_SAFE_INTEGER;
-    });
-    await page.locator('[data-narration-action="recover"]').click();
-    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    await page.locator('[data-narration-action="stop"]').click();
-    await expect(narration).toHaveAttribute("data-narration-phase", "idle");
+test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports explicit recovery (paused=true)", async ({
+  page,
+}) => {
+  await installSyntheticService(page, false, false, false, true);
+  await page.goto("/");
+  await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    state.audioFrames = 360_000;
+    state.holdAfter = 1;
   });
+  await page.getByLabel("Open a book").setInputFiles({
+    name: "synthetic-failure.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(
+      await (
+        await fixtures()
+      ).buildMinimalEpubFixture({
+        chapterDocument:
+          '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body><p>First synthetic passage.</p><p>Second synthetic passage.</p></body></html>',
+      }),
+    ),
+  });
+  await page.locator('[data-narration-action="play"]').click();
+  const narration = page.locator(".product-narration");
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").blocked))
+    .toBe(true);
+  await page.locator('[data-narration-action="pause"]').click();
+  await page.evaluate(() => Reflect.get(globalThis, "__rnb").failSynthesis());
+  await expect(narration).toHaveAttribute(
+    "data-narration-recovery-phase",
+    "recovery-available",
+  );
+  await expect(page.locator('[data-narration-action="pause"]')).toHaveCount(0);
+  await expect(page.locator('[data-narration-action="resume"]')).toHaveCount(0);
+  const previousServices = await page.evaluate(
+    () => Reflect.get(globalThis, "__rnb").service,
+  );
+  await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    state.originalAvailableRam = state.hostReport.memory.availablePhysicalMiB;
+    state.hostReport.memory.availablePhysicalMiB = {
+      status: "known",
+      value: 1,
+    };
+    for (const value of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  await expect(narration).toHaveAttribute(
+    "data-narration-availability",
+    "unavailable",
+  );
+  await expect(
+    page.locator('[data-narration-action="recover"]'),
+  ).toBeDisabled();
+  await page
+    .locator('[data-narration-action="recover"]')
+    .evaluate((button: HTMLButtonElement) => button.click());
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(previousServices);
+  await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    state.hostReport.memory.availablePhysicalMiB = state.originalAvailableRam;
+    for (const value of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  await expect(page.locator('[data-narration-action="recover"]')).toBeEnabled();
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(previousServices);
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").holdAfter = Number.MAX_SAFE_INTEGER;
+  });
+  await page.locator('[data-narration-action="recover"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "idle");
+});
 
 test("CHAT-AUDIT real bundled worklet preserves FIFO ownership through an ended/Pause race", async ({
   page,
@@ -3734,46 +3723,48 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
   await closeSettings(page, settings);
 });
 
-test("renders a local raster first encountered after thirty seconds of real reading time", async ({
-  page,
-}) => {
-  test.setTimeout(50_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.name));
-  await page.goto("/");
-  await page.getByLabel("Open a book").setInputFiles({
-    name: "synthetic-late-image.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (
-        await fixtures()
-      ).buildReaderRasterEpubFixture({ delayedViewport: true }),
-    ),
-  });
-  await expect(page.getByRole("status")).toHaveText(
-    "The EPUB opened successfully.",
-  );
-  await expect(page.locator(".semantic-document img")).toHaveCount(0);
-  const elapsed = await page.evaluate(async () => {
-    const start = performance.now();
-    await new Promise((resolve) => setTimeout(resolve, 30_150));
-    const viewport = document.querySelector<HTMLElement>(
-      '[data-reader-scroll-owner="true"]',
-    )!;
-    viewport.scrollTop = viewport.scrollHeight;
-    return performance.now() - start;
-  });
-  expect(elapsed).toBeGreaterThan(30_000);
-  await expect(
-    page.getByRole("img", { name: "Synthetic reader image" }),
-  ).toBeVisible();
-  expect(
-    await page
-      .locator(".semantic-document img")
-      .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-  ).toBe(1);
-  expect(errors).toEqual([]);
-});
+test(
+  "renders a local raster first encountered after thirty seconds of real reading time",
+  { tag: "@ci-long-lazy-image" },
+  async ({ page }) => {
+    test.setTimeout(50_000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.name));
+    await page.goto("/");
+    await page.getByLabel("Open a book").setInputFiles({
+      name: "synthetic-late-image.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from(
+        await (
+          await fixtures()
+        ).buildReaderRasterEpubFixture({ delayedViewport: true }),
+      ),
+    });
+    await expect(page.getByRole("status")).toHaveText(
+      "The EPUB opened successfully.",
+    );
+    await expect(page.locator(".semantic-document img")).toHaveCount(0);
+    const elapsed = await page.evaluate(async () => {
+      const start = performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 30_150));
+      const viewport = document.querySelector<HTMLElement>(
+        '[data-reader-scroll-owner="true"]',
+      )!;
+      viewport.scrollTop = viewport.scrollHeight;
+      return performance.now() - start;
+    });
+    expect(elapsed).toBeGreaterThan(30_000);
+    await expect(
+      page.getByRole("img", { name: "Synthetic reader image" }),
+    ).toBeVisible();
+    expect(
+      await page
+        .locator(".semantic-document img")
+        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    ).toBe(1);
+    expect(errors).toEqual([]);
+  },
+);
 
 test("keeps prepared navigation and closes real Chromium audio contexts through repeated product Stop", async ({
   page,
@@ -4050,230 +4041,264 @@ test("VF-0035 failed follow through natural completion preserves manual position
   await page.locator('[data-narration-action="stop"]').click();
 });
 
-test("VF-0048 LCF completed narration restarts from visible passage and paragraph leaf", async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.name));
-  await installSyntheticService(page, true);
-  await page.setViewportSize({ width: 800, height: 500 });
-  await page.goto("/");
-  const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body>${Array.from({ length: 24 }, (_, i) => `<p id="passage-${i}">Synthetic passage number ${i}.</p>`).join("")}</body></html>`;
-  await page.getByLabel("Open a book").setInputFiles({
-    name: "synthetic-lcf.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (await fixtures()).buildMinimalEpubFixture({ chapterDocument }),
-    ),
-  });
-  await page.getByLabel("Playback speed", { exact: true }).selectOption("75");
-  await page.locator('[data-narration-action="details-toggle"]').click();
-  await page.locator('[data-narration-action="play"]').click();
-  const narration = page.locator(".product-narration");
-  const observation = () =>
-    page.evaluate(() => {
-      const value = Reflect.get(globalThis, "__rnb");
-      return {
-        service: value.service as number,
-        created: value.created as number,
-        closed: value.closed as number,
-        synthesized: value.synthesized as number,
-        ended: value.ended as number,
-        requests: value.requests as Array<{
-          service: number;
-          generation: string;
-          anchor: number;
-        }>,
-      };
-    });
-  const savedAnchor = () =>
-    page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("voxleaf.reader.positions") ?? "{}")
-          .states?.[0]?.locator.anchor.anchorIndex,
-    );
-  const viewport = page.getByRole("region", {
-    name: "Publication reading viewport",
-  });
-  for (const [index, action] of ["visible", "leaf"].entries()) {
-    await expect(narration).toHaveAttribute(
-      "data-narration-phase",
-      "complete",
-      { timeout: 25_000 },
-    );
-    await expect.poll(savedAnchor).toBe(23);
-    await expect(narration).toHaveAttribute(
-      "data-narration-active-rate-percent",
-      "none",
-    );
-    await page
-      .getByLabel("Playback speed", { exact: true })
-      .selectOption("100");
-    await expect(narration).toHaveAttribute(
-      "data-narration-pending-rate-percent",
-      "none",
-    );
-    await page.getByLabel("Playback speed", { exact: true }).selectOption("75");
-    await expect(narration).toHaveAttribute(
-      "data-narration-selected-rate-percent",
-      "75",
-    );
-    await expect(narration).toHaveAttribute(
-      "data-narration-pending-rate-percent",
-      "none",
-    );
-    const before = await observation();
-    expect(before.ended).toBe(before.synthesized);
-    await viewport.hover();
-    await page.mouse.wheel(0, -20_000);
-    await expect.poll(savedAnchor).toBe(0);
-    const target = action === "visible" ? 0 : 2;
-    if (action === "visible")
-      await page.locator('[data-narration-action="visible-passage"]').click();
-    else {
-      await page.locator(".semantic-document p").nth(target).hover();
-      await page.locator(".paragraph-leaf").click();
-    }
-    await expect
-      .poll(async () => (await observation()).service)
-      .toBe(index + 2);
-    await expect
-      .poll(async () => (await observation()).ended)
-      .toBeGreaterThan(before.ended);
-    const after = await observation();
-    const restarted = after.requests.slice(before.requests.length);
-    expect(restarted[0]?.anchor).toBe(target);
-    expect(new Set(restarted.map((request) => request.generation)).size).toBe(
-      1,
-    );
-    expect(restarted[0]?.generation).not.toBe(
-      before.requests.at(-1)?.generation,
-    );
-    expect(restarted.every((request) => request.service === index + 2)).toBe(
-      true,
-    );
-    expect(after.created).toBe(index + 2);
-    expect(after.closed).toBe(index + 1);
-    await expect(narration).toHaveAttribute(
-      "data-narration-active-rate-percent",
-      "75",
-    );
-  }
-  await expect(narration).toHaveAttribute("data-narration-phase", "complete", {
-    timeout: 25_000,
-  });
-  const final = await observation();
-  expect(final.service).toBe(3);
-  expect(final.ended).toBe(final.synthesized);
-  await page.locator('[data-narration-action="stop"]').click();
-  await expect.poll(async () => (await observation()).closed).toBe(3);
-  expect(errors).toEqual([]);
-});
+// Keep more than one eight-segment batch even after restarting at anchor 2.
+const terminalPassages = Array.from(
+  { length: 12 },
+  (_, index) => `Synthetic passage number ${index}.`,
+);
+const lastTerminalAnchor = terminalPassages.length - 1;
 
-test("NCC final RCF-16 device completion retains newer inspected viewport and exact heard checkpoint", async ({
-  browser,
-}) => {
-  test.setTimeout(90_000);
-  const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body>${Array.from({ length: 24 }, (_, i) => `<p id="passage-${i}">Synthetic passage number ${i}.</p>`).join("")}</body></html>`;
-  const file = {
-    name: "synthetic-ncc.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (await fixtures()).buildMinimalEpubFixture({ chapterDocument }),
-    ),
-  };
-  for (const rate of ["100", "75"]) {
-    const context = await browser.newContext({
-      viewport: { width: 800, height: 500 },
-      reducedMotion: "reduce",
-    });
-    const page = await context.newPage();
+async function terminalChapterBuffer(): Promise<Buffer> {
+  const paragraphs = terminalPassages
+    .map((text, index) => `<p id="passage-${index}">${text}</p>`)
+    .join("");
+  const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body>${paragraphs}</body></html>`;
+  return Buffer.from(
+    await (await fixtures()).buildMinimalEpubFixture({ chapterDocument }),
+  );
+}
+
+test(
+  "VF-0048 LCF completed narration restarts from visible passage and paragraph leaf",
+  { tag: "@ci-long-vf-0048" },
+  async ({ page }) => {
+    test.setTimeout(60_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.name));
-    try {
-      await installSyntheticService(page, true, true);
-      await page.goto("/");
-      await page.getByLabel("Open a book").setInputFiles(file);
-      await page
-        .getByLabel("Playback speed", { exact: true })
-        .selectOption(rate);
-      await page.locator('[data-narration-action="play"]').click();
-      const narration = page.locator(".product-narration");
-      const saved = () =>
-        page.evaluate(
-          () =>
-            JSON.parse(localStorage.getItem("voxleaf.reader.positions") ?? "{}")
-              .states?.[0]?.locator,
-        );
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () => Reflect.get(globalThis, "__rnb").completionPending,
-            ),
-          { timeout: 30_000 },
-        )
-        .toBe(true);
-      // Device completion is real; only delivery is held across coordinator ticks.
-      await page.waitForTimeout(600);
-      await expect(narration).toHaveAttribute(
-        "data-narration-phase",
-        "playing",
-      );
-      await expect.poll(saved).toMatchObject({
-        anchor: { anchorIndex: 23 },
-        textOffsetCodePoints: 0,
+    await installSyntheticService(page, true);
+    await page.setViewportSize({ width: 800, height: 500 });
+    await page.goto("/");
+    await page.getByLabel("Open a book").setInputFiles({
+      name: "synthetic-lcf.epub",
+      mimeType: "application/epub+zip",
+      buffer: await terminalChapterBuffer(),
+    });
+    await page.getByLabel("Playback speed", { exact: true }).selectOption("75");
+    await page.locator('[data-narration-action="details-toggle"]').click();
+    await page.locator('[data-narration-action="play"]').click();
+    const narration = page.locator(".product-narration");
+    const observation = () =>
+      page.evaluate(() => {
+        const value = Reflect.get(globalThis, "__rnb");
+        return {
+          service: value.service as number,
+          created: value.created as number,
+          closed: value.closed as number,
+          synthesized: value.synthesized as number,
+          ended: value.ended as number,
+          requests: value.requests as Array<{
+            service: number;
+            generation: string;
+            anchor: number;
+          }>,
+        };
       });
-      expect(
-        await page.evaluate(() => Reflect.get(globalThis, "__rnb").deviceEnded),
-      ).toBe(24);
-      const inspectedViewport = page.getByRole("region", {
-        name: "Publication reading viewport",
-      });
-      await inspectedViewport.hover();
-      await page.mouse.wheel(0, -20_000);
-      await expect
-        .poll(() => inspectedViewport.evaluate((element) => element.scrollTop))
-        .toBe(0);
-      await page.waitForTimeout(150);
-      await page.evaluate(() =>
-        Reflect.get(globalThis, "__rnb").releaseCompletion(),
+    const savedAnchor = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("voxleaf.reader.positions") ?? "{}")
+            .states?.[0]?.locator.anchor.anchorIndex,
       );
+    const viewport = page.getByRole("region", {
+      name: "Publication reading viewport",
+    });
+    for (const [index, action] of ["visible", "leaf"].entries()) {
       await expect(narration).toHaveAttribute(
         "data-narration-phase",
         "complete",
+        { timeout: 25_000 },
       );
-      await expect.poll(saved).toMatchObject({
-        anchor: { anchorIndex: 23 },
-        textOffsetCodePoints: "Synthetic passage number 23.".length,
-      });
-      await expect(page.locator(".semantic-document p").first()).toBeInViewport(
-        { ratio: 0.5 },
+      await expect.poll(savedAnchor).toBe(lastTerminalAnchor);
+      await expect(narration).toHaveAttribute(
+        "data-narration-active-rate-percent",
+        "none",
       );
-      const viewport = page.getByRole("region", {
-        name: "Publication reading viewport",
-      });
-      await viewport.hover();
-      await page.mouse.wheel(0, 200);
-      await page.waitForTimeout(150);
-      await page.mouse.wheel(0, -20_000);
+      await page
+        .getByLabel("Playback speed", { exact: true })
+        .selectOption("100");
+      await expect(narration).toHaveAttribute(
+        "data-narration-pending-rate-percent",
+        "none",
+      );
+      await page
+        .getByLabel("Playback speed", { exact: true })
+        .selectOption("75");
+      await expect(narration).toHaveAttribute(
+        "data-narration-selected-rate-percent",
+        "75",
+      );
+      await expect(narration).toHaveAttribute(
+        "data-narration-pending-rate-percent",
+        "none",
+      );
+      const before = await observation();
+      expect(before.ended).toBe(before.synthesized);
       await expect
-        .poll(async () => (await saved())?.anchor.anchorIndex)
-        .toBe(0);
-      const manual = await saved();
-      await page.reload();
-      await page.getByLabel("Open a book").setInputFiles(file);
-      await expect(page.getByRole("status")).toHaveText(
-        "Reading position restored.",
+        .poll(() => viewport.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(0);
+      await viewport.hover();
+      await page.mouse.wheel(0, -20_000);
+      await expect.poll(savedAnchor).toBe(0);
+      const target = action === "visible" ? 0 : 2;
+      if (action === "visible")
+        await page.locator('[data-narration-action="visible-passage"]').click();
+      else {
+        await page.locator(".semantic-document p").nth(target).hover();
+        await page.locator(".paragraph-leaf").click();
+      }
+      await expect
+        .poll(async () => (await observation()).service)
+        .toBe(index + 2);
+      await expect
+        .poll(async () => (await observation()).ended)
+        .toBeGreaterThan(before.ended);
+      const after = await observation();
+      const restarted = after.requests.slice(before.requests.length);
+      expect(restarted[0]?.anchor).toBe(target);
+      expect(new Set(restarted.map((request) => request.generation)).size).toBe(
+        1,
       );
-      expect(await saved()).toEqual(manual);
-      expect(errors).toEqual([]);
-    } finally {
-      await context.close();
+      expect(restarted[0]?.generation).not.toBe(
+        before.requests.at(-1)?.generation,
+      );
+      expect(restarted.every((request) => request.service === index + 2)).toBe(
+        true,
+      );
+      expect(after.created).toBe(index + 2);
+      expect(after.closed).toBe(index + 1);
+      await expect(narration).toHaveAttribute(
+        "data-narration-active-rate-percent",
+        "75",
+      );
     }
-  }
-});
+    await expect(narration).toHaveAttribute(
+      "data-narration-phase",
+      "complete",
+      {
+        timeout: 25_000,
+      },
+    );
+    const final = await observation();
+    expect(final.service).toBe(3);
+    expect(final.ended).toBe(final.synthesized);
+    await page.locator('[data-narration-action="stop"]').click();
+    await expect.poll(async () => (await observation()).closed).toBe(3);
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  "NCC final RCF-16 device completion retains newer inspected viewport and exact heard checkpoint",
+  { tag: "@ci-long-rcf-16" },
+  async ({ browser }) => {
+    test.setTimeout(90_000);
+    const file = {
+      name: "synthetic-ncc.epub",
+      mimeType: "application/epub+zip",
+      buffer: await terminalChapterBuffer(),
+    };
+    for (const rate of ["100", "75"]) {
+      const context = await browser.newContext({
+        viewport: { width: 800, height: 500 },
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.name));
+      try {
+        await installSyntheticService(page, true, true);
+        await page.goto("/");
+        await page.getByLabel("Open a book").setInputFiles(file);
+        await page
+          .getByLabel("Playback speed", { exact: true })
+          .selectOption(rate);
+        await page.locator('[data-narration-action="play"]').click();
+        const narration = page.locator(".product-narration");
+        const saved = () =>
+          page.evaluate(
+            () =>
+              JSON.parse(
+                localStorage.getItem("voxleaf.reader.positions") ?? "{}",
+              ).states?.[0]?.locator,
+          );
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => Reflect.get(globalThis, "__rnb").completionPending,
+              ),
+            { timeout: 30_000 },
+          )
+          .toBe(true);
+        // Device completion is real; only delivery is held across coordinator ticks.
+        await page.waitForTimeout(600);
+        await expect(narration).toHaveAttribute(
+          "data-narration-phase",
+          "playing",
+        );
+        await expect.poll(saved).toMatchObject({
+          anchor: { anchorIndex: lastTerminalAnchor },
+          textOffsetCodePoints: 0,
+        });
+        expect(
+          await page.evaluate(
+            () => Reflect.get(globalThis, "__rnb").deviceEnded,
+          ),
+        ).toBe(terminalPassages.length);
+        const inspectedViewport = page.getByRole("region", {
+          name: "Publication reading viewport",
+        });
+        await expect
+          .poll(() =>
+            inspectedViewport.evaluate((element) => element.scrollTop),
+          )
+          .toBeGreaterThan(0);
+        await inspectedViewport.hover();
+        await page.mouse.wheel(0, -20_000);
+        await expect
+          .poll(() =>
+            inspectedViewport.evaluate((element) => element.scrollTop),
+          )
+          .toBe(0);
+        await page.waitForTimeout(150);
+        await page.evaluate(() =>
+          Reflect.get(globalThis, "__rnb").releaseCompletion(),
+        );
+        await expect(narration).toHaveAttribute(
+          "data-narration-phase",
+          "complete",
+        );
+        await expect.poll(saved).toMatchObject({
+          anchor: { anchorIndex: lastTerminalAnchor },
+          textOffsetCodePoints: terminalPassages[lastTerminalAnchor]!.length,
+        });
+        await expect(
+          page.locator(".semantic-document p").first(),
+        ).toBeInViewport({ ratio: 0.5 });
+        const viewport = page.getByRole("region", {
+          name: "Publication reading viewport",
+        });
+        await viewport.hover();
+        await page.mouse.wheel(0, 200);
+        await page.waitForTimeout(150);
+        await page.mouse.wheel(0, -20_000);
+        await expect
+          .poll(async () => (await saved())?.anchor.anchorIndex)
+          .toBe(0);
+        const manual = await saved();
+        await page.reload();
+        await page.getByLabel("Open a book").setInputFiles(file);
+        await expect(page.getByRole("status")).toHaveText(
+          "Reading position restored.",
+        );
+        expect(await saved()).toEqual(manual);
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+  },
+);
 
 for (const rate of [100, 75] as const) {
   test(`CCF-C07/C09/C20 / RIA-03 preflight cancellation and confirmed rendering at ${rate}%`, ({
@@ -4487,7 +4512,7 @@ async function installSyntheticService(
     ({
       hostReport,
       naturalCompletion,
-      holdFinalCompletion,
+      holdCompletionAt,
       auditWorkletFIFO,
       quickStart,
       optionalRecheck,
@@ -4608,7 +4633,7 @@ async function installSyntheticService(
       };
       const deliverCompletion = (deliver: () => void) => {
         observations.deviceEnded += 1;
-        if (holdFinalCompletion && observations.deviceEnded === 24) {
+        if (observations.deviceEnded === holdCompletionAt) {
           observations.completionPending = true;
           observations.releaseCompletion = () => {
             observations.completionPending = false;
@@ -4652,7 +4677,7 @@ async function installSyntheticService(
         }
         override createBufferSource() {
           const source = super.createBufferSource();
-          if (holdFinalCompletion) {
+          if (holdCompletionAt !== undefined) {
             const descriptor = Object.getOwnPropertyDescriptor(
               AudioScheduledSourceNode.prototype,
               "onended",
@@ -4761,7 +4786,7 @@ async function installSyntheticService(
                 return event.data.renderedFrames as number;
               };
             }
-            if (holdFinalCompletion) {
+            if (holdCompletionAt !== undefined) {
               const port = this.port;
               const descriptor = Object.getOwnPropertyDescriptor(
                 MessagePort.prototype,
@@ -5000,7 +5025,9 @@ async function installSyntheticService(
     {
       hostReport: report,
       naturalCompletion,
-      holdFinalCompletion,
+      holdCompletionAt: holdFinalCompletion
+        ? terminalPassages.length
+        : undefined,
       auditWorkletFIFO,
       quickStart,
       optionalRecheck,

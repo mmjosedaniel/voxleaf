@@ -8,7 +8,6 @@ import {
   createSessionId,
   createSpineItemId,
 } from "./identifiers.js";
-import type { SpineItemId } from "./identifiers.js";
 
 const identifierFactories = [
   createBookId,
@@ -52,16 +51,4 @@ describe("opaque identifiers", () => {
       );
     },
   );
-
-  it("keeps identifier families distinct at compile time", () => {
-    const bookId = createBookId("book:synthetic-1");
-    const acceptSpineItemId = (value: SpineItemId): void => {
-      void value;
-    };
-
-    // @ts-expect-error A BookId must not be accepted where a SpineItemId is required.
-    acceptSpineItemId(bookId);
-
-    expect(bookId).toBe("book:synthetic-1");
-  });
 });

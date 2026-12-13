@@ -124,7 +124,7 @@ test("a push selects the union, including deletions and both sides of a move", (
   }
 });
 
-test("only editorial changes omit all product suites", () => {
+test("only editorial changes omit all product suites and isolated reader PRs trim expensive cases", () => {
   for (const [level, selected] of [
     ["editorial", []],
     ["short", ["frontend", "code", "short", "shortChromium"]],
@@ -136,6 +136,67 @@ test("only editorial changes omit all product suites", () => {
     assert.deepEqual(
       Object.keys(checks).filter((key) => checks[key]),
       selected,
+    );
+  }
+
+  const css = "apps/desktop/src/styles/reader.css";
+  const spec = "apps/desktop/tests/browser/foundation.smoke.spec.ts";
+  const owner =
+    "apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts";
+  const matrix =
+    "packages/epub/src/integration/narration-preparation-matrix.test.ts";
+  for (const [level, shortEpub, omitLongChromium, ...paths] of [
+    [
+      "reader",
+      true,
+      false,
+      css,
+      "apps/desktop/src/reader/ReaderPreferences.tsx",
+    ],
+    ["reader", true, true, spec],
+    [
+      "reader",
+      true,
+      true,
+      spec,
+      "apps/desktop/tests/browser/large-chapter.smoke.spec.ts",
+    ],
+    ["reader", false, false, owner],
+    ["reader", false, false, owner, spec],
+    ["reader", false, false, "apps/desktop/tests/browser/new.smoke.spec.ts"],
+    ["reader", false, false, spec, css],
+    ["reader", false, false, css, matrix],
+    [
+      "reader",
+      false,
+      false,
+      css,
+      "packages/epub/src/archive/archive-inventory.ts",
+    ],
+    [
+      "foundation",
+      false,
+      false,
+      spec,
+      "apps/desktop/src/reader/reader-reflow-restoration.ts",
+    ],
+    ["full", false, false, spec, "apps/desktop/tests/browser/helper.ts"],
+    ["full", false, false, spec, "pnpm-lock.yaml"],
+  ]) {
+    const diff = paths.join("\0") + "\0";
+    const selection = selectImpact("pull_request", pr, ([command]) =>
+      command === "merge-base" ? mergeBase : diff,
+    );
+    const complete = checksFor({ level });
+    assert.deepEqual(
+      checksFor(selection),
+      { ...complete, short: shortEpub, omitLongChromium },
+      paths.join(", "),
+    );
+    assert.deepEqual(
+      checksFor(selectImpact("push", push, () => diff)),
+      complete,
+      paths.join(", "),
     );
   }
 });
@@ -191,6 +252,7 @@ test("bot PRs use the merge base and cannot bypass dependency checks", () => {
     code: true,
     short: false,
     shortChromium: false,
+    omitLongChromium: false,
     audit: true,
   });
 });
@@ -232,14 +294,27 @@ test("broken selection raises a workflow failure instead of an empty success", (
   assert.match(failed.stderr, /SyntaxError/);
 });
 
-test("short Chromium collects each required journey exactly once", () => {
+test("Chromium filters select each intended journey exactly once", () => {
   const desktop = new URL("../apps/desktop/", import.meta.url);
   const cli = createRequire(new URL("package.json", desktop)).resolve(
     "@playwright/test/cli",
   );
+  const longFilter = "@ci-long-(lazy-image|vf-0048|rcf-16)( |$)";
+  const workflow = readFileSync(
+    new URL("../.github/workflows/foundation-checks.yml", import.meta.url),
+    "utf8",
+  );
+  assert.ok(workflow.includes("--grep-invert '" + longFilter + "'"));
   const result = spawnSync(
     process.execPath,
-    [cli, "test", "--list", "--reporter=json", "--grep", "@ci-short-"],
+    [
+      cli,
+      "test",
+      "--list",
+      "--reporter=json",
+      "--grep",
+      "@ci-short-|" + longFilter,
+    ],
     { cwd: desktop, encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);
@@ -253,14 +328,38 @@ test("short Chromium collects each required journey exactly once", () => {
       ["passed"],
     );
     // The Playwright JSON reporter strips the leading @ from tags.
-    const tags = spec.tags.filter((tag) => tag.startsWith("ci-short-"));
+    const tags = spec.tags.filter((tag) => /^ci-(short|long)-/u.test(tag));
     assert.equal(tags.length, 1);
-    return tags[0];
+    if (tags[0].startsWith("ci-long-")) {
+      assert.match(spec.file, /reader-narration-bugfixes\.smoke\.spec\.ts$/u);
+    }
+    return [tags[0], spec.title];
   });
   assert.deepEqual(journeys.sort(), [
-    "ci-short-ncx",
-    "ci-short-pause-resume",
-    "ci-short-stop-reopen",
+    [
+      "ci-long-lazy-image",
+      "renders a local raster first encountered after thirty seconds of real reading time",
+    ],
+    [
+      "ci-long-rcf-16",
+      "NCC final RCF-16 device completion retains newer inspected viewport and exact heard checkpoint",
+    ],
+    [
+      "ci-long-vf-0048",
+      "VF-0048 LCF completed narration restarts from visible passage and paragraph leaf",
+    ],
+    [
+      "ci-short-ncx",
+      "opens an EPUB 2 book and follows its nested NCX target without external requests",
+    ],
+    [
+      "ci-short-pause-resume",
+      "RCF-17 paused manual inspection survives typography and Resume follows",
+    ],
+    [
+      "ci-short-stop-reopen",
+      "VF-0136 persists trusted PageDown from a focused publication link after Stop",
+    ],
   ]);
 });
 

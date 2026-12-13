@@ -70,6 +70,18 @@ describe("reader settings and playback authority v3", () => {
       ).toBe(quickStartSourceFrames);
       expect(
         effectiveListeningMillisecondsFromSampleFramesV3(
+          quickStartSourceFrames - 1,
+          percent,
+        ),
+      ).toBe(14_999);
+      expect(
+        effectiveListeningMillisecondsFromSampleFramesV3(
+          quickStartSourceFrames,
+          percent,
+        ),
+      ).toBe(15_000);
+      expect(
+        effectiveListeningMillisecondsFromSampleFramesV3(
           ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
           percent,
         ),
@@ -282,18 +294,7 @@ describe("reader settings and playback authority v3", () => {
     ).toContain("session-replacement");
   });
 
-  it("changes no runtime and rejects post-authority mutation", () => {
-    expect(READER_SETTINGS_PLAYBACK_AUTHORITY_V3.currentRuntime).toEqual({
-      productionPlaybackRatePercent: 100,
-      speedSelectorAvailable: false,
-      dependencyChange: false,
-      cspChange: false,
-      candidateImplementation: false,
-    });
-    expect(
-      Object.values(READER_SETTINGS_PLAYBACK_AUTHORITY_V3.boundaries),
-    ).toSatisfy((values: boolean[]) => values.every((value) => !value));
-
+  it("rejects post-authority mutation of the activation limit", () => {
     expect(
       Reflect.set(
         READER_SETTINGS_PLAYBACK_AUTHORITY_V3.evaluation.machineGates,

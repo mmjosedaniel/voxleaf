@@ -1,5 +1,5 @@
 import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
@@ -279,22 +279,6 @@ describe("narration source projection", () => {
         second,
       ]),
     );
-  });
-
-  it("keeps both semantic unions closed at compile time", () => {
-    expectTypeOf<SemanticBlock["kind"]>().toEqualTypeOf<
-      "block-quote" | "heading" | "list" | "paragraph"
-    >();
-    expectTypeOf<SemanticInline["kind"]>().toEqualTypeOf<
-      | "code"
-      | "direction-span"
-      | "emphasis"
-      | "internal-link"
-      | "line-break"
-      | "raster-image"
-      | "strong"
-      | "text"
-    >();
   });
 });
 

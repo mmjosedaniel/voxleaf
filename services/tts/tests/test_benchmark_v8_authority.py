@@ -11,6 +11,7 @@ from typing import Final, cast
 import pytest
 
 import benchmarks.v8_authority as v8_authority
+from benchmarks.archived_summaries import ARCHIVED_SUMMARIES
 from benchmarks.v7_authority import (
     CANDIDATES_SHA256 as V7_CANDIDATES_SHA256,
 )
@@ -220,12 +221,21 @@ def test_v8_supersedes_resultless_v7_before_any_result() -> None:
 
 def test_committed_v8_summaries_are_schema_valid() -> None:
     paths = sorted((REPOSITORY_ROOT / "benchmarks/tts").glob("*result-v8*.json"))
-    assert paths
+    archived = dict(ARCHIVED_SUMMARIES.values())
+    required = {
+        "chatterbox-bilingual-screen-result-v8.json",
+        "moss-bilingual-screen-result-v8.json",
+        "piper-english-result-v8.json",
+        "qwen-aiden-english-control-result-v8.json",
+        "qwen-serena-spanish-control-result-v8.json",
+    }
+    assert required <= archived.keys()
+    assert required <= {path.name for path in paths}
     for path in paths:
-        validate_v8_summary_result(
-            REPOSITORY_ROOT,
-            json.loads(path.read_text(encoding="utf-8")),
-        )
+        payload = path.read_bytes()
+        if path.name in archived:
+            assert hashlib.sha256(payload).hexdigest() == archived[path.name]
+        validate_v8_summary_result(REPOSITORY_ROOT, json.loads(payload.decode("utf-8")))
 
 
 def test_v8_summary_accepts_only_exact_candidate_language_stage_and_lock() -> None:

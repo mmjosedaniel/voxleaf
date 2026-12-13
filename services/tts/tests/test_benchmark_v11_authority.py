@@ -5,12 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final, cast
 
-from jsonschema import Draft202012Validator
-
 from benchmarks.v11_authority import (
     CANDIDATE_ID,
     CANDIDATES_SHA256,
-    LOCK_RELATIVE_PATH,
     LOCK_SHA256,
     PROFILE_SHA256,
     V11AuthorityError,
@@ -84,21 +81,6 @@ def test_v11_authority_freezes_the_rtx50_compatibility_experiment() -> None:
         "v9Moss": True,
         "v10ChatterboxConfigurationStop": True,
     }
-
-
-def test_v11_lock_contains_only_the_frozen_cuda_torch_source() -> None:
-    lock = (REPOSITORY_ROOT / LOCK_RELATIVE_PATH).read_text(encoding="utf-8")
-    assert 'version = "2.9.1+cu128"' in lock
-    assert "https://download.pytorch.org/whl/cu128" in lock
-
-
-def test_v11_schema_keeps_decision_pending() -> None:
-    authority = load_frozen_v11_authority(REPOSITORY_ROOT)
-    summary = _summary()
-    assert not tuple(Draft202012Validator(authority.summary_schema).iter_errors(summary))
-    decision = cast(dict[str, object], summary["decision"])
-    decision["rejectionRecorded"] = True
-    assert tuple(Draft202012Validator(authority.summary_schema).iter_errors(summary))
 
 
 def test_v11_summary_accepts_advisory_rtf_above_one() -> None:

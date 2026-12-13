@@ -332,10 +332,13 @@ jobs:
         id: chromium
         env:
           SHORT_BROWSER: ${{ steps.impact.outputs.shortChromium }}
+          OMIT_LONG_BROWSER: ${{ steps.impact.outputs.omitLongChromium }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           if ($env:SHORT_BROWSER -eq 'true') {
             pnpm.cmd --filter @voxleaf/desktop exec playwright test --grep "@ci-short-"
+          } elseif ($env:OMIT_LONG_BROWSER -eq 'true') {
+            pnpm.cmd --filter @voxleaf/desktop exec playwright test --grep-invert '@ci-long-(lazy-image|vf-0048|rcf-16)( |$)'
           } else {
             pnpm.cmd --filter @voxleaf/desktop test:browser
           }

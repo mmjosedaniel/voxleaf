@@ -83,8 +83,17 @@ assert 'inputs_embeds' not in receipt.read_text()
     assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
-@pytest.mark.parametrize("stage", ["none", "load", "synthesis", "cleanup", "network-cleanup"])
-@pytest.mark.parametrize("swallow", [False, True])
+@pytest.mark.parametrize(
+    "stage,swallow",
+    [
+        ("none", False),
+        *(
+            (stage, swallow)
+            for stage in ("load", "synthesis", "cleanup", "network-cleanup")
+            for swallow in (False, True)
+        ),
+    ],
+)
 def test_rac_05_real_main_observes_writes_before_reporting_pass(
     tmp_path: Path, stage: str, swallow: bool
 ) -> None:

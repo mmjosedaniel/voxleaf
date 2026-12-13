@@ -104,8 +104,8 @@ exception does not extend to persisted data or other closed contracts.
 ### Test-support publication
 
 [`@voxleaf/shared/testing`](../../../packages/shared/src/testing/index.ts)
-exports `FIXED_TEST_IDENTIFIERS`, synthetic document fixtures, a manual
-clock and deterministic test doubles.
+exports `FIXED_TEST_IDENTIFIERS`, synthetic document fixtures,
+`findSyntheticDocumentBlock` and a manual clock.
 The production root excludes them and production code cannot import that
 subpath. TypeScript and Python tests consume the same synthetic fixtures
 under `packages/shared/fixtures/contracts/<family>/vN/`.

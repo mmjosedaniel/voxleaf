@@ -16,6 +16,7 @@ release approvals and experiments apply to the versions they describe.
 - [0006 · Shared JSON Schema versions](ADR-0006-json-schema-contract-authority.md) — [Host report exception](ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
 - [0016 · Rust child process and protocol v1](ADR-0016-rust-owned-stdio-tts-protocol.md)
 - [0080 · Frozen inputs and source provenance](ADR-0080-standalone-source-provenance.md)
+- [0082 · Retired standalone TTS evaluations](ADR-0082-retire-standalone-tts-evaluations.md)
 
 ### EPUB and visual reading
 
@@ -78,14 +79,10 @@ release approvals and experiments apply to the versions they describe.
 ## Specialized decisions
 
 Use these for the named evaluation, development profile or candidate.
-The [benchmark guide](../../../benchmarks/tts/README.md) covers execution.
+The [TTS archive](../../../benchmarks/tts/README.md) lists historical evidence.
 
 - [0022 · Qwen development VRAM policy](ADR-0022-qwen-development-vram-admission.md)
 - [0039 · Playback v3 comparison criteria](ADR-0039-freeze-boundary-deferred-playback-authority-v3.md)
-- [0072 · Batch v14 cancellation proof](ADR-0072-versioned-batch-cancellation-proof-and-safety.md)
-- [0074 · Opt-in CustomVoice v3 comparison](ADR-0074-customvoice-exact-screen-comparisons.md)
-- [0076 · Benchmark restoration and cancellation evidence](ADR-0076-prospective-benchmark-safety-evidence.md)
-- [0077 · Exclusive quality session operations](ADR-0077-exclusive-ready-quality-operations.md)
 - [0078 · Local Chatterbox v8 candidate and protocol v2](ADR-0078-version-chatterbox-provider-loss.md)
 
 ## Historical decisions
@@ -107,6 +104,10 @@ Earlier plans and commit IDs may predate this checkout.
 - [0028 · RTX 50 compatibility screen](ADR-0028-freeze-chatterbox-rtx50-compatibility-v11.md)
 - [0029 · Candidate shortlist and deferred MOSS](ADR-0029-advance-chatterbox-retain-qwen-defer-moss.md)
 - [0030 · Full v12 evaluation design](ADR-0030-freeze-corrective-full-evaluation-v12.md)
+- [0072 · Batch v14 cancellation proof](ADR-0072-versioned-batch-cancellation-proof-and-safety.md)
+- [0074 · Opt-in CustomVoice v3 comparison](ADR-0074-customvoice-exact-screen-comparisons.md)
+- [0076 · Benchmark restoration and cancellation evidence](ADR-0076-prospective-benchmark-safety-evidence.md)
+- [0077 · Exclusive quality session operations](ADR-0077-exclusive-ready-quality-operations.md)
 
 ### Playback experiments
 

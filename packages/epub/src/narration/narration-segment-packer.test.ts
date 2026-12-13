@@ -1,5 +1,5 @@
 import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   NARRATION_NORMALIZATION_CORPUS,
@@ -37,7 +37,6 @@ import {
 import {
   packNarrationBoundaryScan,
   type NarrationPackedBlock,
-  type NarrationPackingBoundaryReason,
 } from "./narration-segment-packer.js";
 import { projectNarrationSource } from "./narration-source-projector.js";
 import {
@@ -195,7 +194,8 @@ describe("narration segment packer", () => {
     expect(joinedText(whitespacePacked)).toBe(whitespaceSource);
   });
 
-  it.each(["\u0301", "\u3099", "\u05b0", "\u093e", "\u0488"])(
+  // One nonspacing, spacing and enclosing mark (Mn, Mc and Me).
+  it.each(["\u0301", "\u093e", "\u0488"])(
     "VAF H11 uses a Unicode-safe hard split before %s",
     async (mark) => {
       const source = `${"x".repeat(639)}e${mark}${"z".repeat(100)}`;
@@ -235,7 +235,7 @@ describe("narration segment packer", () => {
     expect(joinedText(oversized)).toBe(oversizedSource);
   });
 
-  it.each(["\u0301", "\u3099", "\u05b0", "\u093e", "\u0488"])(
+  it.each(["\u0301", "\u093e", "\u0488"])(
     "VAF H11 bounds an indivisible combining sequence with %s",
     async (mark) => {
       const maximum =
@@ -610,18 +610,6 @@ describe("narration segment packer", () => {
       "internal-failure",
       canary,
     );
-  });
-
-  it("keeps the boundary-reason union closed", () => {
-    expectTypeOf<NarrationPackingBoundaryReason>().toEqualTypeOf<
-      | "clause"
-      | "dialogue-turn"
-      | "hard-limit"
-      | "heading"
-      | "paragraph"
-      | "sentence"
-      | "token"
-    >();
   });
 });
 

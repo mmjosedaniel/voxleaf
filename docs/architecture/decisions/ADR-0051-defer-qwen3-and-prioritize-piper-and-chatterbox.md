@@ -3,6 +3,8 @@
 ## Status
 
 Accepted on 2026-10-06 by explicit maintainer direction.
+[ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md) later retired
+the separate evaluation runners. Development runtime coverage remains.
 
 ## Context
 

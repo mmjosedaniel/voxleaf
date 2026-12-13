@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted on 2026-11-16 for prospective benchmarks. See the
-[operator guide](../../development/benchmark-safety-v1.md) for execution
-and recovery. Earlier measurements retain their original scope.
+Accepted on 2026-11-16 for prospective benchmarks. [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md)
+retired these runners. The [recovery guide](../../development/benchmark-safety-v1.md)
+covers interrupted sessions. Earlier measurements retain their original scope.
 
 ## Context
 

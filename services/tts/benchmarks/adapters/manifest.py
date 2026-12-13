@@ -1,4 +1,4 @@
-"""Fail-closed candidate manifest and local-artifact validation."""
+"""Verify the frozen candidate manifests, profiles and authority links."""
 
 from __future__ import annotations
 
@@ -54,13 +54,6 @@ class ArtifactIdentity:
 
 
 @dataclass(frozen=True)
-class VerifiedArtifact:
-    artifact_id: str
-    sha256: str
-    size_bytes: int
-
-
-@dataclass(frozen=True)
 class CustomVoiceGenerationSettings:
     do_sample: bool
     repetition_penalty: float
@@ -72,35 +65,6 @@ class CustomVoiceGenerationSettings:
     subtalker_top_p: float
     subtalker_top_k: int
     max_new_tokens: int
-
-    def as_authority_value(self) -> dict[str, object]:
-        return {
-            "batchSize": 1,
-            "doSample": self.do_sample,
-            "repetitionPenalty": self.repetition_penalty,
-            "temperature": self.temperature,
-            "topP": self.top_p,
-            "topK": self.top_k,
-            "subtalkerDoSample": self.subtalker_do_sample,
-            "subtalkerTemperature": self.subtalker_temperature,
-            "subtalkerTopP": self.subtalker_top_p,
-            "subtalkerTopK": self.subtalker_top_k,
-            "maxNewTokens": self.max_new_tokens,
-        }
-
-    def as_qwen_kwargs(self) -> dict[str, object]:
-        return {
-            "do_sample": self.do_sample,
-            "repetition_penalty": self.repetition_penalty,
-            "temperature": self.temperature,
-            "top_p": self.top_p,
-            "top_k": self.top_k,
-            "subtalker_dosample": self.subtalker_do_sample,
-            "subtalker_temperature": self.subtalker_temperature,
-            "subtalker_top_p": self.subtalker_top_p,
-            "subtalker_top_k": self.subtalker_top_k,
-            "max_new_tokens": self.max_new_tokens,
-        }
 
 
 @dataclass(frozen=True)
@@ -150,16 +114,6 @@ class PiperGenerationSettings:
     normalize_audio: bool
     volume: float
 
-    def as_authority_value(self) -> dict[str, object]:
-        return {
-            "speakerId": None,
-            "noiseScale": self.noise_scale,
-            "lengthScale": self.length_scale,
-            "noiseW": self.noise_w,
-            "normalizeAudio": self.normalize_audio,
-            "volume": self.volume,
-        }
-
 
 @dataclass(frozen=True)
 class CandidateProfile:
@@ -187,19 +141,6 @@ class CandidateProfile:
         default=None,
         repr=False,
     )
-
-
-@dataclass(frozen=True)
-class CandidateConfiguration:
-    """Runtime declarations that must exactly match the frozen profile."""
-
-    candidate_id: str
-    artifact_root: Path = field(repr=False)
-    model_revision: str
-    voice_id: str
-    provider: CandidateProvider
-    precision: CandidatePrecision
-    offline: bool
 
 
 def _mapping(value: object, code: str) -> Mapping[str, object]:
@@ -484,19 +425,6 @@ def load_v3_candidate_profile(repository_root: Path, candidate_id: str) -> Candi
     )
 
 
-def load_benchmark_candidate_profile(repository_root: Path, candidate_id: str) -> CandidateProfile:
-    """Route legacy profiles and the exact v3 profile without candidate imports."""
-
-    if candidate_id == QWEN_V3_CANDIDATE_ID:
-        return load_v3_candidate_profile(repository_root, candidate_id)
-    if candidate_id == PIPER_CPU_CANDIDATE_ID:
-        return load_v6_candidate_profile(repository_root, candidate_id)
-    return load_candidate_profile(
-        repository_root / "benchmarks" / "tts" / "candidates-v1.json",
-        candidate_id,
-    )
-
-
 def load_v6_candidate_profile(repository_root: Path, candidate_id: str) -> CandidateProfile:
     """Load the exact pre-result Piper CPU fallback authority."""
 
@@ -678,57 +606,6 @@ def load_v6_candidate_profile(repository_root: Path, candidate_id: str) -> Candi
     )
 
 
-def v6_profile_identity_matches(profile: CandidateProfile) -> bool:
-    """Recheck the exact Piper identity and sensitive generation settings."""
-
-    authority = profile.authority
-    settings = profile.piper_generation_settings
-    return bool(
-        profile.candidate_id == PIPER_CPU_CANDIDATE_ID
-        and profile.distribution == "piper-tts"
-        and profile.engine_version == "1.4.2"
-        and profile.model_revision == "0d907f158acc877ddeebcbf827659ee13bea8bcd"
-        and profile.voice_id == "es_ES-davefx-medium"
-        and profile.provider == "onnxruntime-cpu"
-        and profile.precision == "float32"
-        and profile.output_sample_rate_hz == 22_050
-        and isinstance(authority, CpuFallbackEvaluationAuthority)
-        and settings is not None
-        and settings.as_authority_value()
-        == {
-            "speakerId": None,
-            "noiseScale": 0.667,
-            "lengthScale": 1.0,
-            "noiseW": 0.8,
-            "normalizeAudio": True,
-            "volume": 1.0,
-        }
-    )
-
-
-def v3_profile_identity_matches(profile: CandidateProfile) -> bool:
-    """Recheck the sensitive in-memory fields against content-safe fingerprints."""
-
-    authority = profile.authority
-    generation = profile.generation_settings
-    instruction = profile.instruction
-    return bool(
-        profile.candidate_id == QWEN_V3_CANDIDATE_ID
-        and profile.model_revision == "0c0e3051f131929182e2c023b9537f8b1c68adfe"
-        and profile.voice_id == "Serena"
-        and profile.language == "Spanish"
-        and profile.provider == "pytorch-cuda"
-        and profile.precision == "bfloat16"
-        and profile.output_sample_rate_hz == 24_000
-        and instruction is not None
-        and generation is not None
-        and authority is not None
-        and hashlib.sha256(instruction.encode("utf-8")).hexdigest() == authority.instruction_sha256
-        and _canonical_sha256(generation.as_authority_value())
-        == authority.generation_settings_sha256
-    )
-
-
 def load_candidate_profile(path: Path, candidate_id: str) -> CandidateProfile:
     """Load only one of the two profiles admitted by the frozen manifest."""
 
@@ -829,68 +706,3 @@ def load_candidate_profile(path: Path, candidate_id: str) -> CandidateProfile:
         artifacts=artifacts,
         output_sample_rate_hz=output_sample_rate_hz,
     )
-
-
-def validate_configuration(
-    profile: CandidateProfile,
-    configuration: CandidateConfiguration,
-) -> Path:
-    if (
-        configuration.candidate_id != profile.candidate_id
-        or configuration.model_revision != profile.model_revision
-        or configuration.voice_id != profile.voice_id
-        or configuration.provider != profile.provider
-        or configuration.precision != profile.precision
-        or not configuration.offline
-    ):
-        raise AdapterConfigurationError("profile-mismatch")
-    if not configuration.artifact_root.is_absolute():
-        raise AdapterConfigurationError("artifact-root")
-    try:
-        root = configuration.artifact_root.resolve(strict=True)
-    except OSError:
-        raise AdapterConfigurationError("artifact-missing") from None
-    if not root.is_dir():
-        raise AdapterConfigurationError("artifact-root")
-    return root
-
-
-def verify_and_measure_artifacts(
-    root: Path,
-    artifacts: tuple[ArtifactIdentity, ...],
-) -> tuple[VerifiedArtifact, ...]:
-    """Verify allowlisted local files without following paths outside the root."""
-
-    verified: list[VerifiedArtifact] = []
-    for artifact in artifacts:
-        relative = PurePosixPath(artifact.relative_path)
-        if relative.is_absolute() or ".." in relative.parts:
-            raise AdapterConfigurationError("artifact-path")
-        try:
-            target = root.joinpath(*relative.parts).resolve(strict=True)
-            target.relative_to(root)
-        except (OSError, ValueError):
-            raise AdapterConfigurationError("artifact-missing") from None
-        if not target.is_file():
-            raise AdapterConfigurationError("artifact-missing")
-        digest = hashlib.sha256()
-        try:
-            with target.open("rb") as source:
-                while chunk := source.read(HASH_READ_BYTES):
-                    digest.update(chunk)
-        except OSError:
-            raise AdapterConfigurationError("artifact-unreadable") from None
-        if digest.hexdigest() != artifact.sha256:
-            raise AdapterConfigurationError("artifact-mismatch")
-        verified.append(
-            VerifiedArtifact(
-                artifact_id=relative.as_posix().replace("/", ":"),
-                sha256=artifact.sha256,
-                size_bytes=target.stat().st_size,
-            )
-        )
-    return tuple(verified)
-
-
-def verify_artifacts(root: Path, artifacts: tuple[ArtifactIdentity, ...]) -> None:
-    verify_and_measure_artifacts(root, artifacts)

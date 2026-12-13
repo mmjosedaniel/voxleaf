@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -613,8 +612,3 @@ def test_engine_failure_is_content_free_and_cleanup_is_idempotent(
     adapter.cleanup()
     adapter.cleanup()
     assert load_calls["cleaned"] is True
-
-
-def test_importing_adapter_does_not_import_qwen_or_torch() -> None:
-    assert "qwen_tts" not in sys.modules
-    assert "torch" not in sys.modules

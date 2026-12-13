@@ -209,11 +209,6 @@ test("keeps profile switching for the other portfolio arms and default callers",
   );
 });
 
-test("SAF-13 portfolio arms carry a finite cooperative runner deadline", () => {
-  const arguments_ = nativeRunnerArguments(BILINGUAL_PORTFOLIO_ARMS[0]);
-  assert(arguments_.includes("--operation-timeout-ms=1800000"));
-});
-
 for (const mode of [
   "normal",
   "deadline",

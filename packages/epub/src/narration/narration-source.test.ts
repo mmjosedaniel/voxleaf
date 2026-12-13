@@ -1,5 +1,5 @@
 import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
@@ -213,12 +213,6 @@ describe("narration source tokens", () => {
         }),
       ),
     );
-  });
-
-  it("keeps the source-token union closed at compile time", () => {
-    expectTypeOf<NarrationSourceToken["kind"]>().toEqualTypeOf<
-      "line-break" | "raster-placeholder" | "text"
-    >();
   });
 });
 

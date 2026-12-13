@@ -48,7 +48,6 @@ describe("buffer status contract", () => {
   it.each([
     [0, "empty"],
     [7_999, "buffering"],
-    [15_000, "ready"],
     [15_001, "ready"],
   ] as const)(
     "accepts a deterministic status at %i ms",

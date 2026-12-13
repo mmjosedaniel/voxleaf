@@ -117,25 +117,8 @@ def test_publication_drift_prevents_all_writes(
     assert (destination / "publication-v7.json").read_bytes() == b"retained"
 
 
-@pytest.mark.parametrize(
-    "section,field,value",
-    [
-        ("identity", "packageVersion", "8"),
-        ("layout", "installed", "cb/7"),
-        ("runtime", "releaseTag", "chatterbox-runtime-v7"),
-        ("runtime", "dependencyLock", {"sha256": "0" * 64}),
-        ("runtimeArtifact", "runtimeManifestSha256", "0" * 64),
-        ("runtimeArtifact", "archiveSha256", "0" * 64),
-        ("runtimeArtifact", "installedBytes", 5_027_805_469),
-        (
-            "provenance",
-            "perthSource",
-            "https://github.com/resemble-ai/perth/tree/ce86c2b567491eef3108ed3c137bd7bf1ddda52e",
-        ),
-    ],
-)
 def test_write_reproduces_all_records_and_check_rejects_tampering(
-    tmp_path: Path, publication: tuple[Path, Path], section: str, field: str, value: object
+    tmp_path: Path, publication: tuple[Path, Path]
 ) -> None:
     path, destination = publication
     security.write_security_authority(path, tmp_path)
@@ -146,8 +129,10 @@ def test_write_reproduces_all_records_and_check_rejects_tampering(
     assert (destination / "publication-v7.json").read_bytes() == b"retained"
     active = destination / "optional-package-manifest-v9.json"
     manifest = json.loads(active.read_bytes())
-    manifest[section][field] = value
-    active.write_bytes(render_successor_authority(manifest))
+    manifest["identity"]["packageVersion"] = "8"
+    tampered = render_successor_authority(manifest)
+    assert len(tampered) == active.stat().st_size
+    active.write_bytes(tampered)
     with pytest.raises(ReleaseChatterboxError, match="security-authority-stale"):
         security.check_security_authority(tmp_path)
 

@@ -845,17 +845,17 @@ describe("narration settings actions", () => {
   });
 
   it.each([
-    "saved",
-    "unavailable",
-    "invalid-selection",
-    "over-limit",
-    "unsupported-version",
+    ["saved", "saved", true],
+    ["unavailable", "saved", false],
+    ["saved", "unsupported-version", false],
   ] as const)(
-    "absent coordinator accepts only repository saved (%s)",
-    async (status) => {
+    "absent coordinator accepts only repository saved (start=%s, playback=%s)",
+    async (start, playback, expected) => {
       const f = fixture();
-      const startPreference = { reset: vi.fn(async () => ({ status })) };
-      const playbackPreference = { reset: vi.fn(async () => ({ status })) };
+      const startPreference = { reset: vi.fn(async () => ({ status: start })) };
+      const playbackPreference = {
+        reset: vi.fn(async () => ({ status: playback })),
+      };
       await expect(
         f.actions.reset({
           ...f.reset,
@@ -863,14 +863,14 @@ describe("narration settings actions", () => {
           startPreference,
           playbackPreference,
         }),
-      ).resolves.toBe(status === "saved");
+      ).resolves.toBe(expected);
       expect(startPreference.reset.mock.contexts).toEqual([startPreference]);
       expect(playbackPreference.reset.mock.contexts).toEqual([
         playbackPreference,
       ]);
       expect(f.events).toEqual([
         "language-reset",
-        ...(status === "saved" ? ["presentation"] : []),
+        ...(start === "saved" ? ["presentation"] : []),
         "hardware-check",
       ]);
     },

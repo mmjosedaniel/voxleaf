@@ -12,6 +12,6 @@
     },
     "tsBuildInfoFile": null
   },
-  "include": ["src/**/*.test.ts"],
+  "include": ["src/**/*.test.ts", "test-support/contracts.ts"],
   "exclude": []
 }

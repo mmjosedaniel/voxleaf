@@ -23,6 +23,32 @@ const desktopUnitTests = new Set([
   "apps/desktop/src/integration/package-reader-matrix.test.tsx",
 ]);
 
+// These UI inputs do not participate in EPUB preparation. Keep the complete
+// browser suite for presentation changes because they can affect geometry.
+const presentation = new Set([
+  "apps/desktop/src/styles.css",
+  "apps/desktop/src/styles/accessibility-and-responsive.css",
+  "apps/desktop/src/styles/narration-and-publication-states.css",
+  "apps/desktop/src/styles/reader-shell-and-settings.css",
+  "apps/desktop/src/styles/reader.css",
+  "apps/desktop/src/styles/shell-and-publication.css",
+  "apps/desktop/src/reader/ParagraphLeaf.tsx",
+  "apps/desktop/src/reader/ReaderErrorBoundary.tsx",
+  "apps/desktop/src/reader/ReaderPreferences.tsx",
+]);
+
+// Standalone specs outside reader-narration-bugfixes. Keep helpers, new
+// specs and the file owning the long journeys on the complete route.
+const independentSpecs = new Set([
+  "apps/desktop/tests/browser/active-visual-locator.smoke.spec.ts",
+  "apps/desktop/tests/browser/foundation.smoke.spec.ts",
+  "apps/desktop/tests/browser/large-chapter.smoke.spec.ts",
+  "apps/desktop/tests/browser/reader-epub-corrections.smoke.spec.ts",
+  "apps/desktop/tests/browser/reader-image-lifecycle.smoke.spec.ts",
+  "apps/desktop/tests/browser/reader-reflow-restoration.smoke.spec.ts",
+  "apps/desktop/tests/browser/synchronization-feasibility.smoke.spec.ts",
+]);
+
 function nativeOrBenchmarkSource(path) {
   return (
     /^apps\/desktop\/src-tauri\/src\/.+\.rs$/u.test(path) ||
@@ -154,18 +180,33 @@ export function selectImpact(event, payload, runGit = git) {
   let reason = [...affected].map((key) => reasons[key]).join(" + ");
   if (nativeOnly) reason += " (short Chromium for Rust or Python inputs only)";
   if (level === "short") reason += " (short EPUB and Chromium)";
-  return { level, reason, nativeOnly };
+  const readerPR = pr && level === "reader";
+  const omitLongChromium =
+    readerPR && paths.every((path) => independentSpecs.has(path));
+  const shortEpub =
+    omitLongChromium ||
+    (readerPR && paths.every((path) => presentation.has(path)));
+  if (shortEpub) reason += " (short EPUB)";
+  if (omitLongChromium)
+    reason += " (independent specs, omit three long Chromium journeys)";
+  return { level, reason, nativeOnly, shortEpub, omitLongChromium };
 }
 
-export function checksFor({ level, nativeOnly = false }) {
+export function checksFor({
+  level,
+  nativeOnly = false,
+  shortEpub = false,
+  omitLongChromium = false,
+}) {
   if (!levels.includes(level)) throw new Error("Invalid CI selection");
   const foundation = level === "foundation" || level === "full";
   return {
     foundation,
     frontend: level === "short" || level === "reader",
     code: level !== "editorial",
-    short: level === "short",
+    short: level === "short" || shortEpub,
     shortChromium: level === "short" || nativeOnly,
+    omitLongChromium,
     audit: level === "full",
   };
 }

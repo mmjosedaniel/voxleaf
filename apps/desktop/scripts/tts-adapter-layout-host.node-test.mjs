@@ -20,6 +20,7 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { firewallBlockExists } from "./bilingual-portfolio-host.mjs";
+import { effectiveFirewallBlockScript } from "./effective-firewall-block.mjs";
 import {
   AuditReader,
   assertAudio,
@@ -105,6 +106,10 @@ test(
       "spawnSync",
       (program, args, options) => {
         assert.equal(program, "powershell.exe");
+        assert.equal(
+          args.at(-1),
+          effectiveFirewallBlockScript(process.execPath),
+        );
         return realSpawn(
           program,
           [...args.slice(0, -1), firewallFixture + args.at(-1)],
@@ -122,49 +127,48 @@ test(
     );
     syncBuiltinESMExports();
     try {
-      for (const [name, check] of [
-        ["bilingual", () => firewallBlockExists(process.execPath)],
-        [
-          "adapter",
-          () => {
-            assertFirewall(process.execPath);
-            return true;
-          },
-        ],
+      // Exercise every rule predicate through the boolean caller. The adapter
+      // submits the same query but must distinguish rejection from query failure.
+      for (const entry of [
+        "valid",
+        "wrong-profile-set",
+        "disabled-profile",
+        "service-down",
+        "inactive",
+        "not-ok",
+        "rule-profile",
+        "duplicate-rule",
+        "wrong-program",
+        "duplicate-application",
+        "address",
+        "protocol",
+        "port",
+        "service",
+        "interface",
+        "interface-type",
+        "query-error",
       ]) {
-        for (const entry of [
-          "valid",
-          "wrong-profile-set",
-          "disabled-profile",
-          "service-down",
-          "inactive",
-          "not-ok",
-          "rule-profile",
-          "duplicate-rule",
-          "wrong-program",
-          "duplicate-application",
-          "address",
-          "protocol",
-          "port",
-          "service",
-          "interface",
-          "interface-type",
-          "query-error",
-        ]) {
-          await t.test(`${name} ${entry}`, () => {
-            scenario = entry;
-            let accepted = false;
-            try {
-              accepted = check();
-            } catch (error) {
-              assert.match(
-                error.message,
-                /host-observation|firewall|inspection/iu,
-              );
-            }
-            assert.equal(accepted, entry === "valid");
-          });
-        }
+        await t.test("bilingual " + entry, () => {
+          scenario = entry;
+          const check = () => firewallBlockExists(process.execPath);
+          if (entry === "query-error") {
+            assert.throws(check, /host inspection failed/u);
+          } else {
+            assert.equal(check(), entry === "valid");
+          }
+        });
+      }
+      for (const entry of ["valid", "wrong-program", "query-error"]) {
+        await t.test("adapter " + entry, () => {
+          scenario = entry;
+          const check = () => assertFirewall(process.execPath);
+          if (entry === "valid") check();
+          else
+            assert.throws(
+              check,
+              entry === "query-error" ? /:host-observation$/u : /:firewall$/u,
+            );
+        });
       }
     } finally {
       mocked.mock.restore();

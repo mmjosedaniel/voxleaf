@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { SegmentId } from "../primitives/index.js";
 import {
   AudioFrameContractError,
   calculateAudioFrameDurationMs,
@@ -34,18 +33,6 @@ describe("audio frame contract", () => {
     expect(frame).not.toHaveProperty("payload");
     expect(frame).not.toHaveProperty("codec");
     expect(frame).not.toHaveProperty("text");
-  });
-
-  it("keeps frame and segment identities distinct at compile time", () => {
-    const frame = decodeAudioFrameV1(createAudioFrameInput());
-    const acceptSegmentId = (value: SegmentId): void => {
-      void value;
-    };
-
-    // @ts-expect-error A FrameId must not be accepted where a SegmentId is required.
-    acceptSegmentId(frame.frameId);
-
-    expect(frame.segmentId).toBe("segment:synthetic-1");
   });
 
   it("projects session and generation ownership for stale-work checks", () => {

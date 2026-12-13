@@ -310,7 +310,9 @@ describe("reader settings and playback authority v1", () => {
     }
   });
 
-  it.each(RATE_EXPECTATIONS)(
+  // Current rates pass through v3 and v2 into v1. Only the legacy rates
+  // below 75 percent need a separate arithmetic check here.
+  it.each(RATE_EXPECTATIONS.filter(([percent]) => percent < 75))(
     "uses exact source/effective arithmetic at %s percent",
     (percent, _label, quickStartSourceFrames, maximumEffectiveListeningMs) => {
       expect(
@@ -481,11 +483,5 @@ describe("reader settings and playback authority v1", () => {
       },
       noPassingCandidate: "retain-1.00x-only",
     });
-  });
-
-  it("freezes every out-of-scope boundary as unchanged", () => {
-    expect(
-      Object.values(READER_SETTINGS_PLAYBACK_AUTHORITY_V1.boundaries),
-    ).toSatisfy((values: boolean[]) => values.every((value) => !value));
   });
 });
