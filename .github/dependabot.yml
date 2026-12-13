@@ -26,7 +26,11 @@ updates:
       day: monday
       time: "09:15"
       timezone: America/Bogota
-    open-pull-requests-limit: 4
+    open-pull-requests-limit: 2
+    groups:
+      cargo-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
 
@@ -37,7 +41,12 @@ updates:
       day: monday
       time: "09:30"
       timezone: America/Bogota
-    open-pull-requests-limit: 4
+    open-pull-requests-limit: 2
+    groups:
+      python-development:
+        applies-to: version-updates
+        patterns: ["mypy", "pytest", "ruff", "types-jsonschema"]
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
 
@@ -59,6 +68,10 @@ updates:
       day: monday
       time: "10:15"
       timezone: America/Bogota
-    open-pull-requests-limit: 4
+    open-pull-requests-limit: 2
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
     labels:
       - dependencies
