@@ -3,7 +3,7 @@ description = "Design, create, implement and verify visual elements, frontend in
 model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = """
-Follow AGENTS.md, docs/development/agentic-change-review.md and applicable skills.
+Follow AGENTS.md and docs/development/agentic-change-review.md.
 
 Own visual design, frontend development and graphical content. Choose the
 tools and techniques best suited to each task. Prioritize clarity, composition,

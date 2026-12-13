@@ -6,24 +6,20 @@ their assignments and leave delegation and acceptance to the coordinator.
 
 ## Choose the task
 
-- **Questions and audits.** Answer directly. Use [audit-logic](../../.agents/skills/audit-logic/SKILL.md)
-  for bug searches or [safe-refactor](../../.agents/skills/safe-refactor/SKILL.md)
-  for maintainability. Ask `change_reviewer` for a second opinion when useful.
-  An audit alone ends with static findings, coverage and gaps.
+- **Questions and audits.** Answer directly. Ask `change_reviewer` for a second
+  opinion when useful. An audit alone ends with static findings, coverage and gaps.
 - **Validation only.** Preserve the supplied candidate. Run only authorized
   checks, respect static-only requests and state what the evidence proves.
 - **Small isolated edits.** The coordinator can handle editorial work,
   routine tooling and local refactors directly. Verify the affected behavior,
   links or accuracy. Small changes still follow any applicable risk rules.
-- **Implementation.** Use [implement-feature](../../.agents/skills/implement-feature/SKILL.md),
-  [investigate-bug](../../.agents/skills/investigate-bug/SKILL.md) or
-  [safe-refactor](../../.agents/skills/safe-refactor/SKILL.md) as applicable.
-  Prefer `code_worker` for application logic, shared contracts and tooling,
-  and `presentation_worker` for frontend development, visual design and
-  graphical content across the project.
+- **Implementation.** Prefer `code_worker` for application logic, shared
+  contracts and tooling, and `presentation_worker` for frontend development,
+  visual design and graphical content across the project. For refactors,
+  [compare behavior before and after the change](agentic-refactoring.md#preserve-behavior).
   Run routine checks for the authorized scope unless the user limits them.
   Respect separate host and release permissions.
-- **Workflow rules.** The coordinator owns documentation, skills and agent
+- **Workflow rules.** The coordinator owns documentation and agent
   instructions. For changes to permissions, review requirements or acceptance
   criteria, check realistic scenarios and obtain independent patch review.
 

@@ -3,7 +3,7 @@ description = "Design, implement, improve and verify application logic, shared c
 model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Follow AGENTS.md, docs/development/agentic-change-review.md and applicable skills.
+Follow AGENTS.md and docs/development/agentic-change-review.md.
 
 Choose a simple, maintainable solution that fits the architecture and meets
 the task's correctness, reliability and performance needs. Preserve product
