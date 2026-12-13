@@ -367,17 +367,23 @@ describe("narration start preference binding", () => {
       setSelection: mutation,
       write: mutation,
     };
-    const publish = vi.fn<
-      (presentation: NarrationStartPreferencePresentation) => void
-    >(() => {
-      events.push("publish");
-    });
+    let current: NarrationStartPreferencePresentation = {
+      selection: { kind: "quick" },
+      status: "loading",
+      canPersist: true,
+    };
+    const notify = () => {
+      for (const listener of listeners) listener();
+    };
     const disconnect = bindNarrationStartPreferencePresentation(
       source,
-      publish,
+      (update) => {
+        events.push("publish");
+        current = update(current);
+      },
     );
     expect(events).toEqual(["observe", "publish", "subscribe"]);
-    expect(publish).toHaveBeenCalledExactlyOnceWith({
+    expect(current).toEqual({
       selection: savedNarration,
       status: "unsupported-version",
       canPersist: false,
@@ -386,34 +392,47 @@ describe("narration start preference binding", () => {
     expect(source.subscribe.mock.contexts).toEqual([source]);
     expect(disconnect).toBe(unsubscribe);
     expect(unsubscribe).not.toHaveBeenCalled();
+    const initial = current;
     snapshot = {
       ...snapshot,
-      selection: { kind: "quick" },
-      startPreferenceStatus: "missing",
-      canPersistStartPreference: true,
+      selection: { ...savedNarration },
+      unrelated: "new progress",
     };
-    for (const listener of listeners) listener();
-    expect(events).toEqual([
-      "observe",
-      "publish",
-      "subscribe",
-      "observe",
-      "publish",
-    ]);
-    expect(publish).toHaveBeenLastCalledWith({
-      selection: snapshot.selection,
-      status: "missing",
-      canPersist: true,
-    });
+    notify();
+    expect(current).toBe(initial);
+    expect(events.slice(-2)).toEqual(["observe", "publish"]);
     expect(source.observe.mock.contexts).toEqual([source, source]);
+    snapshot = {
+      ...snapshot,
+      selection: { kind: "prepared", targetMs: 300_000 },
+    };
+    notify();
+    expect(current).toEqual({ ...initial, selection: snapshot.selection });
+    snapshot = { ...snapshot, startPreferenceStatus: "ready" };
+    notify();
+    expect(current.status).toBe("ready");
+    snapshot = { ...snapshot, canPersistStartPreference: true };
+    notify();
+    expect(current.canPersist).toBe(true);
+
+    const prepared = current;
+    current = { ...current, selection: { kind: "quick" } };
+    notify();
+    expect(current).toEqual(prepared);
+    snapshot = { ...snapshot, selection: { kind: "quick" } };
+    notify();
+    expect(current).toEqual({ ...prepared, selection: { kind: "quick" } });
+    const quick = current;
+    snapshot = { ...snapshot, selection: { kind: "quick" } };
+    notify();
+    expect(current).toBe(quick);
+
     disconnect();
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(listeners.size).toBe(0);
-    for (const listener of listeners) listener();
-    expect(publish).toHaveBeenCalledTimes(2);
-    expect(source.observe).toHaveBeenCalledTimes(2);
+    notify();
     expect(events.at(-1)).toBe("unsubscribe");
-    expect(publish.mock.calls.at(-1)?.[0].status).toBe("missing");
+    expect(current).toBe(quick);
     expect(mutation).not.toHaveBeenCalled();
   });
 });

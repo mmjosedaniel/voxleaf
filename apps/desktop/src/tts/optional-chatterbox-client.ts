@@ -1,17 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { calculateProfileCapacityRequirementMiB } from "./hardware-profile-authority";
-import { HARDWARE_PROFILE_REGISTRY_V1 } from "./hardware-profile-registry";
+import {
+  CHATTERBOX_BILINGUAL_PROFILE_ID,
+  HARDWARE_PROFILE_REGISTRY_V1,
+} from "./hardware-profile-registry";
 
 import {
   decodeDownloadDiagnostic,
   type OptionalDownloadDiagnostic,
 } from "./optional-download-diagnostic";
 
-export const CHATTERBOX_OPTIONAL_PROFILE_ID =
-  "chatterbox-multilingual-v3-cuda-bf16-default-v4" as const;
-
 const chatterboxRequirements = HARDWARE_PROFILE_REGISTRY_V1.find(
-  (entry) => entry.identity.profileId === CHATTERBOX_OPTIONAL_PROFILE_ID,
+  (entry) => entry.identity.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID,
 )!.requirements;
 
 export type OptionalChatterboxState =
@@ -37,7 +37,7 @@ export type OptionalChatterboxFailure =
   | "tts-optional-profile-unavailable";
 
 export interface OptionalChatterboxSnapshot {
-  readonly profileId: typeof CHATTERBOX_OPTIONAL_PROFILE_ID;
+  readonly profileId: typeof CHATTERBOX_BILINGUAL_PROFILE_ID;
   readonly state: OptionalChatterboxState;
   readonly downloadBytes: number | undefined;
   readonly downloadedBytes: number;
@@ -93,7 +93,7 @@ const FAILURES = new Set<OptionalChatterboxFailure>([
 ]);
 
 const INITIAL_SNAPSHOT: OptionalChatterboxSnapshot = Object.freeze({
-  profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+  profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
   state: "withheld",
   downloadBytes: undefined,
   downloadedBytes: 0,
@@ -146,7 +146,7 @@ function decodeSnapshot(value: unknown): OptionalChatterboxSnapshot {
   const downloadedBytes = boundedOptionalNumber(object.downloadedBytes);
   const failure = decodeFailure(object.failure);
   if (
-    profileId !== CHATTERBOX_OPTIONAL_PROFILE_ID ||
+    profileId !== CHATTERBOX_BILINGUAL_PROFILE_ID ||
     typeof state !== "string" ||
     !STATES.has(state as OptionalChatterboxState) ||
     downloadedBytes === undefined ||
@@ -199,7 +199,7 @@ function decodeSnapshot(value: unknown): OptionalChatterboxSnapshot {
     return number;
   });
   return Object.freeze({
-    profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+    profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     state: state as OptionalChatterboxState,
     downloadBytes: values[0],
     downloadedBytes,
@@ -290,7 +290,7 @@ export class OptionalChatterboxClient {
   public async select(): Promise<OptionalChatterboxSnapshot> {
     if (this.downloadPending) return this.#snapshot;
     return this.#call("select_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
   }
 
@@ -322,7 +322,7 @@ export class OptionalChatterboxClient {
       generation: this.#actionGeneration + 1,
       promise: this.#call(
         "download_optional_chatterbox",
-        { profileId: CHATTERBOX_OPTIONAL_PROFILE_ID, confirmationId },
+        { profileId: CHATTERBOX_BILINGUAL_PROFILE_ID, confirmationId },
         (result) => {
           completedInstallation =
             result.state === "installed" && result.failure === undefined;
@@ -348,7 +348,7 @@ export class OptionalChatterboxClient {
     const generation = this.#actionGeneration + 1;
     this.#cancelGeneration = generation;
     const request = this.#call("cancel_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
     this.#publish();
     try {
@@ -391,7 +391,7 @@ export class OptionalChatterboxClient {
   public async remove(): Promise<OptionalChatterboxSnapshot> {
     if (this.#snapshot.removalSupported !== true) return this.#snapshot;
     return this.#call("remove_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
   }
 

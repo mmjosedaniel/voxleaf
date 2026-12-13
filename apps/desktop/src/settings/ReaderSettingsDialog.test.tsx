@@ -13,10 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_READER_PREFERENCES } from "../reader/reader-preferences";
 import { DEFAULT_NARRATION_START_PREFERENCE_V1 } from "../persistence/narration-start-preference";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "../tts/optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
+import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
 import type {
   ProductNarrationCoordinator,
   ProductNarrationSnapshot,
@@ -46,7 +44,7 @@ function renderSettings(
   if (overrides.chatterboxActive === true) {
     const activeSnapshot = Object.freeze({
       ...hardwareCompatibility.observe(),
-      activeProfileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      activeProfileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
     vi.spyOn(hardwareCompatibility, "observe").mockReturnValue(activeSnapshot);
   }
@@ -181,7 +179,9 @@ function narrationSource() {
       canPersistStartPreference: true,
     }),
     checkAvailability: vi.fn(),
-    setSelection: vi.fn(async () => true),
+    setSelection: vi
+      .fn<ProductNarrationCoordinator["setSelection"]>()
+      .mockResolvedValue(true),
     start: vi.fn(),
     stop: vi.fn(),
     close: vi.fn(),
@@ -205,7 +205,7 @@ describe("reader Settings dialog", () => {
     const observe = source.observe;
     let current = {
       ...observe(),
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID as string,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID as string,
     };
     source.observe = vi.fn(() => current);
     const subject = renderSettings({
@@ -288,18 +288,56 @@ describe("reader Settings dialog", () => {
 
   it("SPM-02 reports rejected startup selection and clears it after retry", async () => {
     const source = narrationSource();
-    source.setSelection.mockResolvedValueOnce(false);
+    source.publish({ ...source.observe(), startPreferenceStatus: "loading" });
+    source.setSelection
+      .mockResolvedValueOnce(false)
+      .mockImplementation(async (selection) => {
+        source.publish({ ...source.observe(), selection });
+        return true;
+      });
     renderSettings({
       narrationCoordinator: source as unknown as ProductNarrationCoordinator,
     });
-    fireEvent.click(screen.getByRole("radio", { name: /Prepared playback/ }));
+    const quick = screen.getByRole("radio", { name: /Quick start/ });
+    const prepared = screen.getByRole("radio", { name: /Prepared playback/ });
+    const target = screen.getByLabelText("Prepared audio target");
+    expect(prepared).toBeDisabled();
+    act(() =>
+      source.publish({ ...source.observe(), startPreferenceStatus: "ready" }),
+    );
+    expect(quick).toBeChecked();
+    expect(quick).not.toHaveAttribute("tabindex", "-1");
+    expect(prepared).not.toHaveAttribute("tabindex", "-1");
+    expect(target).toBeDisabled();
+    fireEvent.click(prepared);
     const message =
       "The startup preference could not be applied. Review the current value and try again.";
     await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("radio", { name: /Prepared playback/ }));
-    await waitFor(() =>
-      expect(screen.queryByText(message)).not.toBeInTheDocument(),
-    );
+    await act(async () => {
+      fireEvent.click(prepared);
+    });
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(prepared).toBeChecked();
+    expect(target).toBeEnabled();
+    expect(target).toHaveValue("60000");
+    expect(
+      within(target)
+        .getAllByRole("option")
+        .map((option) => option.getAttribute("value")),
+    ).toEqual(["60000", "120000", "300000", "600000"]);
+    await act(async () => {
+      fireEvent.change(target, { target: { value: "300000" } });
+    });
+    expect(source.setSelection).toHaveBeenLastCalledWith({
+      kind: "prepared",
+      targetMs: 300_000,
+    });
+    expect(target).toHaveValue("300000");
+    await act(async () => {
+      fireEvent.click(quick);
+    });
+    expect(quick).toBeChecked();
+    expect(target).toBeDisabled();
   });
   it.each(["select", "download"] as const)(
     "EFC-07 reconciles cached %s preflight failure after mounted Recheck",
@@ -311,7 +349,7 @@ describe("reader Settings dialog", () => {
           status: "compatible",
           profiles: [
             {
-              profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+              profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
               role: "standard",
               supportState: "supported",
               state: "compatible",
@@ -526,7 +564,7 @@ describe("reader Settings dialog", () => {
       status: "compatible" as const,
       profiles: [
         {
-          profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+          profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
           role: "standard" as const,
           supportState: "supported" as const,
           state: "compatible" as const,
@@ -667,7 +705,7 @@ describe("reader Settings dialog", () => {
       status: "compatible",
       profiles: [
         {
-          profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+          profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
           role: "standard",
           supportState: "supported",
           state: "compatible",

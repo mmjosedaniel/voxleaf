@@ -1,31 +1,15 @@
-import type { ChangeEvent, ReactElement } from "react";
+import type { ReactElement } from "react";
 
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
-import type { AdaptiveBufferStartMode } from "./adaptive-buffer-scheduler";
 import type { AdaptivePreparationUiState } from "./adaptive-preparation";
 import {
   formatLoadedDuration,
   formatPreparationDuration,
   loadedAudioStatusText,
-  preparationTargetLabel,
 } from "./adaptive-preparation-presentation";
-import { NarrationStartPreferenceControls } from "./NarrationStartPreferenceControls";
 
-export interface AdaptivePreparationControlsProps {
-  readonly selection: AdaptiveBufferStartMode;
+interface AdaptivePreparationControlsProps {
   readonly state?: AdaptivePreparationUiState;
-  readonly onSelectionChange: (selection: AdaptiveBufferStartMode) => void;
-  readonly onStart: () => void;
-  readonly onPause: () => void;
-  readonly onResume: () => void;
-  readonly onStop: () => void;
-  readonly onVolumeChange: (volumePercent: number) => void;
-  readonly startDisabled?: boolean;
-  readonly selectionDisabled?: boolean;
   readonly startHint?: string;
-  readonly showPlaybackControls?: boolean;
-  readonly showSelectionControls?: boolean;
-  readonly showPlayerSettings?: boolean;
 }
 
 function estimateText(estimatedWaitMs: number | undefined): string {
@@ -36,7 +20,7 @@ function estimateText(estimatedWaitMs: number | undefined): string {
 
 function primaryStatus(state: AdaptivePreparationUiState): string {
   const ready = formatLoadedDuration(state.readyMs);
-  const target = preparationTargetLabel(state.targetMs);
+  const target = formatPreparationDuration(state.targetMs);
   if (state.canPlayAvailableAudio) {
     return `Preparation reached its memory capacity — ${ready} of ${target} ready. Play the available audio to continue.`;
   }
@@ -63,26 +47,9 @@ function primaryStatus(state: AdaptivePreparationUiState): string {
 }
 
 export function AdaptivePreparationControls({
-  selection,
   state,
-  onSelectionChange,
-  onStart,
-  onPause,
-  onResume,
-  onStop,
-  onVolumeChange,
-  startDisabled = false,
-  selectionDisabled = false,
   startHint,
-  showPlaybackControls = true,
-  showSelectionControls = true,
-  showPlayerSettings = true,
 }: AdaptivePreparationControlsProps): ReactElement {
-  const active = state !== undefined && state.phase !== "stopped";
-  const handleVolumeChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    onVolumeChange(Number(event.currentTarget.value));
-  };
-
   return (
     <section
       className="adaptive-preparation"
@@ -92,35 +59,12 @@ export function AdaptivePreparationControls({
       <h3 id="adaptive-preparation-title">Local narration</h3>
       <p>Audio is generated only on this device and kept in bounded memory.</p>
 
-      {showSelectionControls ? (
-        <NarrationStartPreferenceControls
-          selection={selection}
-          active={active}
-          disabled={selectionDisabled}
-          onSelectionChange={onSelectionChange}
-        />
-      ) : null}
-
       {state === undefined ? (
-        <>
-          {startHint === undefined ? null : (
-            <p className="adaptive-preparation-availability" aria-live="polite">
-              {startHint}
-            </p>
-          )}
-          {showPlaybackControls ? (
-            <button
-              type="button"
-              data-narration-action="start"
-              disabled={startDisabled}
-              onClick={onStart}
-            >
-              {selection.kind === "quick"
-                ? "Start quick playback"
-                : `Prepare ${preparationTargetLabel(selection.targetMs)} of audio`}
-            </button>
-          ) : null}
-        </>
+        startHint === undefined ? null : (
+          <p className="adaptive-preparation-availability" aria-live="polite">
+            {startHint}
+          </p>
+        )
       ) : (
         <>
           <div
@@ -147,67 +91,6 @@ export function AdaptivePreparationControls({
           <p className="adaptive-preparation-loaded">
             {loadedAudioStatusText(state)}
           </p>
-
-          {showPlaybackControls ? (
-            <div
-              className="adaptive-preparation-actions"
-              aria-label="Narration playback controls"
-              role="group"
-            >
-              <button
-                type="button"
-                data-narration-action="pause"
-                disabled={!state.canPause}
-                onClick={onPause}
-              >
-                Pause
-              </button>
-              <button
-                type="button"
-                data-narration-action="resume"
-                disabled={!state.canResume}
-                onClick={onResume}
-              >
-                Resume
-              </button>
-              <button
-                type="button"
-                data-narration-action="stop"
-                disabled={!state.canStop}
-                onClick={onStop}
-              >
-                {state.phase === "paused" && state.pauseContinuesPreparation
-                  ? "Stop preparing"
-                  : "Stop"}
-              </button>
-            </div>
-          ) : null}
-
-          {showPlayerSettings ? (
-            <div className="adaptive-preparation-settings">
-              <label>
-                <span>Volume: {state.volumePercent}%</span>
-                <input
-                  type="range"
-                  min={
-                    ADAPTIVE_BUFFER_AUTHORITY_V1.playback.minimumVolumePercent
-                  }
-                  max={
-                    ADAPTIVE_BUFFER_AUTHORITY_V1.playback.maximumVolumePercent
-                  }
-                  step={ADAPTIVE_BUFFER_AUTHORITY_V1.playback.volumeStepPercent}
-                  value={state.volumePercent}
-                  onChange={handleVolumeChange}
-                />
-              </label>
-              <label>
-                <span>Playback speed</span>
-                <select value={state.playbackRate} disabled>
-                  <option value={1}>1.0× — only supported speed</option>
-                </select>
-              </label>
-            </div>
-          ) : null}
         </>
       )}
     </section>

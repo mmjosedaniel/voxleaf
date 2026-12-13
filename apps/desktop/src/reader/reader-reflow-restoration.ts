@@ -7,6 +7,7 @@ import type { ReadingLocatorV1 } from "@voxleaf/shared";
 
 import {
   ACTIVE_VISUAL_LOCATOR_READING_LINE_INSET_PX,
+  scheduleBrowserFrame,
   type ActiveVisualLocatorResumeOptions,
   type VisualLocatorRect,
 } from "./active-visual-locator";
@@ -147,45 +148,6 @@ function browserScrollBy(root: HTMLElement, top: number): void {
   } catch {
     // A failed visual adjustment must not make reading unavailable.
   }
-}
-
-function scheduleBrowserFrame(
-  root: HTMLElement,
-  callback: () => void,
-): () => void {
-  const view = root.ownerDocument.defaultView;
-  if (view === null) {
-    return NOOP;
-  }
-  let active = true;
-  if (typeof view.requestAnimationFrame === "function") {
-    const frame = view.requestAnimationFrame(() => {
-      if (active) {
-        active = false;
-        callback();
-      }
-    });
-    return () => {
-      if (!active) {
-        return;
-      }
-      active = false;
-      view.cancelAnimationFrame(frame);
-    };
-  }
-  const timer = view.setTimeout(() => {
-    if (active) {
-      active = false;
-      callback();
-    }
-  }, 0);
-  return () => {
-    if (!active) {
-      return;
-    }
-    active = false;
-    view.clearTimeout(timer);
-  };
 }
 
 function observeBrowserViewport(

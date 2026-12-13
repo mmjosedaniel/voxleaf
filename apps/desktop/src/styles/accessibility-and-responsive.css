@@ -40,7 +40,6 @@
   .adaptive-preparation,
   .adaptive-preparation-mode,
   .adaptive-preparation-target select,
-  .adaptive-preparation-settings select,
   .hardware-compatibility,
   .product-narration,
   .product-narration-compact-actions button,
@@ -62,9 +61,6 @@
   .hardware-compatibility input:focus-visible,
   .paragraph-leaf:focus-visible,
   .product-narration-compact-actions button:focus-visible,
-  .adaptive-preparation button:focus-visible,
-  .adaptive-preparation input:focus-visible,
-  .adaptive-preparation select:focus-visible,
   .reader-skip-link:focus-visible,
   .reader-return-link:focus-visible,
   .reader-toc:focus,
@@ -163,10 +159,6 @@
   }
 
   .reader-preference-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .adaptive-preparation-settings {
     grid-template-columns: minmax(0, 1fr);
   }
 

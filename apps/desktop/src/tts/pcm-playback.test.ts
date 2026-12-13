@@ -1463,7 +1463,7 @@ describe("adaptive PCM playback", () => {
     },
   );
 
-  it.each(["stop", "close", "invalidateForSeek"] as const)(
+  it.each(["stop", "close"] as const)(
     "B08 ignores late rate preparation success and failure after %s",
     async (invalidate) => {
       for (const rejectPreparation of [false, true]) {
@@ -1568,7 +1568,7 @@ describe("adaptive PCM playback", () => {
     },
   );
 
-  it.each(["stop", "close", "invalidateForSeek", "independent"] as const)(
+  it.each(["stop", "close", "independent"] as const)(
     "RCF-19 ignores an obsolete future failure after %s",
     async (replacement) => {
       const clock = createManualClock(0);
@@ -2309,7 +2309,7 @@ describe("adaptive PCM playback", () => {
     expect(unit.releaseCount).toBe(1);
   });
 
-  it.each(["stop", "seek", "close"] as const)(
+  it.each(["stop", "close"] as const)(
     "%s invalidates before releasing payloads over bounded cleanup turns",
     (operation) => {
       const clock = createManualClock(0);
@@ -2327,13 +2327,7 @@ describe("adaptive PCM playback", () => {
       player.synchronize();
       const lateCallbacks = backend.lastCallbacks;
 
-      if (operation === "stop") {
-        expect(player.stop()).toBe("shutdown");
-      } else if (operation === "seek") {
-        expect(player.invalidateForSeek()).toBe("shutdown");
-      } else {
-        expect(player.close()).toBe("shutdown");
-      }
+      expect(player[operation]()).toBe("shutdown");
       expect(player.synchronize()).toMatchObject({
         state: "stopped",
         playableDurationMs: 0,
@@ -2424,13 +2418,21 @@ describe("adaptive PCM playback", () => {
     player.synchronize();
 
     expect(player.setVolumePercent(35).volumePercent).toBe(35);
-    expect(player.setPlaybackRate(1).playbackRate).toBe(1);
     for (const invalid of [-1, 101, 2.5]) {
       expect(() => player.setVolumePercent(invalid)).toThrowError(
         PcmPlaybackError,
       );
     }
-    expect(() => player.setPlaybackRate(1.25)).toThrowError(PcmPlaybackError);
+    expect(() => {
+      // @ts-expect-error Exercise the runtime guard for unsupported percentages.
+      player.setPlaybackRatePercent(125);
+    }).toThrowError(RangeError);
+    expect(player.synchronize()).toMatchObject({
+      selectedPlaybackRatePercent: 100,
+      activePlaybackRatePercent: 100,
+      pendingPlaybackRatePercent: null,
+    });
+    expect(player.setPlaybackRatePercent(100).playbackRate).toBe(1);
   });
 
   it("defers the latest speed selection to the next complete unit and reuses one stretcher", async () => {

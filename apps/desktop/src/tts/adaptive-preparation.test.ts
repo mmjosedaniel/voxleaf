@@ -226,7 +226,6 @@ describe("adaptive preparation UI state", () => {
     expect(complete).toMatchObject({
       allRemainingAudioReady: true,
       resourceCeilingReached: true,
-      progressValueMs: 5_000,
     });
   });
 

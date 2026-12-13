@@ -1,15 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { AdaptiveBufferResourceSnapshot } from "./adaptive-buffer-authority";
 import type { AdaptiveBufferSchedulerObservation } from "./adaptive-buffer-scheduler";
 import { createAdaptivePreparationUiState } from "./adaptive-preparation";
 import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
 
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
+afterEach(cleanup);
 
 function emptyResources(): AdaptiveBufferResourceSnapshot {
   return {
@@ -62,17 +59,6 @@ function observation(
   });
 }
 
-function handlers() {
-  return {
-    onSelectionChange: vi.fn(),
-    onStart: vi.fn(),
-    onPause: vi.fn(),
-    onResume: vi.fn(),
-    onStop: vi.fn(),
-    onVolumeChange: vi.fn(),
-  };
-}
-
 describe("adaptive preparation controls", () => {
   it.each([60_000, 120_000, 300_000, 600_000] as const)(
     "VF-0041 distinguishes the refill threshold from production target %s",
@@ -84,13 +70,7 @@ describe("adaptive preparation controls", () => {
           targetBufferMs: targetMs,
         }),
       });
-      render(
-        <AdaptivePreparationControls
-          selection={{ kind: "prepared", targetMs }}
-          state={state}
-          {...handlers()}
-        />,
-      );
+      render(<AdaptivePreparationControls state={state} />);
       expect(
         screen.getByText(
           new RegExp(
@@ -102,7 +82,6 @@ describe("adaptive preparation controls", () => {
         "5 seconds of 1 minute ready",
       );
       expect(state.targetMs).toBe(targetMs);
-      expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
     },
   );
   it.each([
@@ -124,14 +103,7 @@ describe("adaptive preparation controls", () => {
         }),
         estimatedWaitMs: 61_000,
       });
-      const callbacks = handlers();
-      render(
-        <AdaptivePreparationControls
-          selection={{ kind: "prepared", targetMs: 120_000 }}
-          state={state}
-          {...callbacks}
-        />,
-      );
+      render(<AdaptivePreparationControls state={state} />);
       expect(screen.getByRole("status")).toHaveTextContent(
         `Preparing audio — ${label} of 2 minutes ready. Estimated wait: about 2 minutes.`,
       );
@@ -140,8 +112,6 @@ describe("adaptive preparation controls", () => {
           `Playable audio loaded: ${label} ready at 1.00×. Starts at 2 minutes.`,
         ),
       ).toBeInTheDocument();
-      expect(callbacks.onStart).not.toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
     },
   );
 
@@ -154,97 +124,25 @@ describe("adaptive preparation controls", () => {
         nextAction: { kind: "none", reason: "backpressure" },
       }),
     });
-    render(
-      <AdaptivePreparationControls
-        selection={{ kind: "prepared", targetMs: 600_000 }}
-        state={state}
-        {...handlers()}
-      />,
-    );
+    render(<AdaptivePreparationControls state={state} />);
     expect(
       screen.getByText(/5 seconds of 10 minutes ready/),
     ).toBeInTheDocument();
   });
 
-  it("offers native keyboard-operable quick and explicit prepared choices", () => {
-    const callbacks = handlers();
-    const { rerender } = render(
-      <AdaptivePreparationControls
-        selection={{ kind: "quick" }}
-        {...callbacks}
-      />,
-    );
-
-    expect(
-      screen.getByRole("heading", { level: 3, name: "Local narration" }),
-    ).toBeInTheDocument();
-    const quick = screen.getByRole("radio", { name: /Quick start/ });
-    const prepared = screen.getByRole("radio", {
-      name: /Prepared playback/,
-    });
-    expect(quick).toBeChecked();
-    expect(quick).not.toHaveAttribute("tabindex", "-1");
-    expect(prepared).not.toHaveAttribute("tabindex", "-1");
-    expect(screen.getByLabelText("Prepared audio target")).toBeDisabled();
-
-    fireEvent.click(prepared);
-    expect(callbacks.onSelectionChange).toHaveBeenCalledWith({
-      kind: "prepared",
-      targetMs: 60_000,
-    });
-
-    rerender(
-      <AdaptivePreparationControls
-        selection={{ kind: "prepared", targetMs: 300_000 }}
-        {...callbacks}
-      />,
-    );
-    const target = screen.getByLabelText("Prepared audio target");
-    expect(target).toBeEnabled();
-    expect(target).toHaveValue("300000");
-    fireEvent.change(target, { target: { value: "600000" } });
-    expect(callbacks.onSelectionChange).toHaveBeenLastCalledWith({
-      kind: "prepared",
-      targetMs: 600_000,
-    });
-    const start = screen.getByRole("button", {
-      name: "Prepare 5 minutes of audio",
-    });
-    expect(start).toHaveAttribute("data-narration-action", "start");
-    fireEvent.click(start);
-    expect(callbacks.onStart).toHaveBeenCalledOnce();
-  });
-
-  it("keeps start preferences inert until their repository is hydrated", () => {
-    const callbacks = handlers();
-    render(
-      <AdaptivePreparationControls
-        selection={{ kind: "quick" }}
-        selectionDisabled
-        {...callbacks}
-      />,
-    );
-
-    expect(
-      screen.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeDisabled();
-    expect(callbacks.onSelectionChange).not.toHaveBeenCalled();
-  });
-
-  it("announces truthful preparation progress and exposes the frozen controls", () => {
-    const callbacks = handlers();
+  it("announces preparation progress and completion in the same live region", () => {
     const state = createAdaptivePreparationUiState({
       mode: { kind: "prepared", targetMs: 60_000 },
       scheduler: observation(),
-      volumePercent: 75,
     });
-    render(
-      <AdaptivePreparationControls
-        selection={{ kind: "prepared", targetMs: 60_000 }}
-        state={state}
-        {...callbacks}
-      />,
+    const { rerender } = render(
+      <AdaptivePreparationControls startHint="Checking local narration." />,
     );
+    expect(screen.getByText("Checking local narration.")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    rerender(<AdaptivePreparationControls state={state} />);
 
     expect(screen.getByRole("status")).toHaveTextContent(
       "Preparing audio — 5 seconds of 1 minute ready. Calculating preparation time…",
@@ -255,33 +153,34 @@ describe("adaptive preparation controls", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Quick start/ })).toBeDisabled();
-    const pause = screen.getByRole("button", { name: "Pause" });
-    const resume = screen.getByRole("button", { name: "Resume" });
-    const stop = screen.getByRole("button", { name: "Stop" });
-    expect(pause).toBeDisabled();
-    expect(resume).toBeDisabled();
-    expect(stop).toBeEnabled();
-    expect(pause).toHaveAttribute("data-narration-action", "pause");
-    expect(resume).toHaveAttribute("data-narration-action", "resume");
-    expect(stop).toHaveAttribute("data-narration-action", "stop");
-
-    const volume = screen.getByRole("slider", { name: "Volume: 75%" });
-    expect(volume).toHaveAttribute("step", "5");
-    fireEvent.change(volume, { target: { value: "60" } });
-    expect(callbacks.onVolumeChange).toHaveBeenCalledWith(60);
-
-    const speed = screen.getByRole("combobox", { name: "Playback speed" });
-    expect(speed).toBeDisabled();
-    expect(speed).toHaveValue("1");
-    expect(screen.getByText("1.0× — only supported speed")).toBeInTheDocument();
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-atomic", "true");
+    const region = screen.getByRole("region", { name: "Local narration" });
+    expect(region).toHaveAttribute("aria-busy", "true");
+    rerender(
+      <AdaptivePreparationControls
+        state={createAdaptivePreparationUiState({
+          mode: state.mode,
+          scheduler: observation({
+            playbackState: "complete",
+            playableSampleFrames: 0,
+            playableDurationMs: 0,
+            effectiveListeningDurationMs: 0,
+            rangeComplete: true,
+            pendingSegmentCount: 0,
+            nextAction: { kind: "none", reason: "complete" },
+          }),
+        })}
+      />,
+    );
+    expect(region).toHaveAttribute("aria-busy", "false");
+    expect(status).toHaveTextContent("Playback is complete.");
   });
 
   it("distinguishes low audio, planned waits, buffering, and paused preparation", () => {
-    const callbacks = handlers();
     const { rerender } = render(
       <AdaptivePreparationControls
-        selection={{ kind: "quick" }}
         state={createAdaptivePreparationUiState({
           mode: { kind: "quick" },
           scheduler: observation({
@@ -291,7 +190,6 @@ describe("adaptive preparation controls", () => {
           intentionalBoundaryWait: true,
           estimatedWaitMs: 9_000,
         })}
-        {...callbacks}
       />,
     );
 
@@ -301,11 +199,9 @@ describe("adaptive preparation controls", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Audio is running low.",
     );
-    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
 
     rerender(
       <AdaptivePreparationControls
-        selection={{ kind: "quick" }}
         state={createAdaptivePreparationUiState({
           mode: { kind: "quick" },
           scheduler: observation({
@@ -316,7 +212,6 @@ describe("adaptive preparation controls", () => {
           }),
           estimatedWaitMs: 21_000,
         })}
-        {...callbacks}
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -328,7 +223,6 @@ describe("adaptive preparation controls", () => {
 
     rerender(
       <AdaptivePreparationControls
-        selection={{ kind: "prepared", targetMs: 120_000 }}
         state={createAdaptivePreparationUiState({
           mode: { kind: "prepared", targetMs: 120_000 },
           scheduler: observation({
@@ -336,17 +230,10 @@ describe("adaptive preparation controls", () => {
             targetBufferMs: 120_000,
           }),
         })}
-        {...callbacks}
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent(
       "Playback paused. Preparing up to 2 minutes of audio.",
     );
-    const stop = screen.getByRole("button", { name: "Stop preparing" });
-    fireEvent.click(stop);
-    expect(callbacks.onStop).toHaveBeenCalledOnce();
-    const resume = screen.getByRole("button", { name: "Resume" });
-    fireEvent.click(resume);
-    expect(callbacks.onResume).toHaveBeenCalledOnce();
   });
 });

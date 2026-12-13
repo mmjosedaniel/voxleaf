@@ -122,7 +122,6 @@ function narrationSnapshot(
             phase,
             readyMs: phase === "playing" ? 15_000 : 0,
             targetMs: 15_000,
-            progressValueMs: phase === "playing" ? 15_000 : 0,
             estimatedWaitMs: undefined,
             lowBuffer: phase === "buffering",
             allRemainingAudioReady: false,

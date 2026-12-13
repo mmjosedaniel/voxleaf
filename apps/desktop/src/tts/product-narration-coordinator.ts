@@ -11,6 +11,7 @@ import {
   type ReadingLocatorV1,
 } from "@voxleaf/shared";
 
+import { sameBookIdentity } from "../publication/book-identity";
 import {
   AdaptiveBufferScheduler,
   type AdaptiveBufferAudioUnitSource,
@@ -276,9 +277,7 @@ function defaultIdentifier(
 
 function sameLocator(left: ReadingLocatorV1, right: ReadingLocatorV1): boolean {
   return (
-    left.bookIdentity.scheme === right.bookIdentity.scheme &&
-    left.bookIdentity.schemeVersion === right.bookIdentity.schemeVersion &&
-    left.bookIdentity.value === right.bookIdentity.value &&
+    sameBookIdentity(left.bookIdentity, right.bookIdentity) &&
     left.spineItemId === right.spineItemId &&
     left.spineItemIndex === right.spineItemIndex &&
     left.anchor.kind === right.anchor.kind &&
@@ -286,17 +285,6 @@ function sameLocator(left: ReadingLocatorV1, right: ReadingLocatorV1): boolean {
     left.anchor.value === right.anchor.value &&
     left.anchor.anchorIndex === right.anchor.anchorIndex &&
     left.textOffsetCodePoints === right.textOffsetCodePoints
-  );
-}
-
-function sameBookIdentity(
-  left: ReadingLocatorV1["bookIdentity"],
-  right: ReadingLocatorV1["bookIdentity"],
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
   );
 }
 
@@ -1799,7 +1787,6 @@ export class ProductNarrationCoordinator {
       phase: "paused",
       readyMs: 0,
       targetMs: state.targetMs,
-      progressValueMs: 0,
       estimatedWaitMs: undefined,
       lowBuffer: false,
       allRemainingAudioReady: false,

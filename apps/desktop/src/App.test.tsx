@@ -26,7 +26,7 @@ import {
 import { StrictMode, useEffect, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { App, type ReadyPublicationContentProps } from "./App";
+import { App } from "./App";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import type {
   ReaderPositionRepository,
@@ -46,7 +46,10 @@ import {
   READER_POSITIONS_STORAGE_KEY,
 } from "./persistence/reader-position-repository";
 import { DEFAULT_READER_PREFERENCES } from "./reader/reader-preferences";
-import { ReaderPublicationContent } from "./reader/ReaderPublication";
+import {
+  ReaderPublicationContent,
+  type ReadyPublicationContentProps,
+} from "./reader/ReaderPublication";
 import * as settingsDialog from "./settings/ReaderSettingsDialog";
 import type {
   LocalPublicationOpenFailureReason,
@@ -60,10 +63,8 @@ import type {
 } from "./tts/product-narration-coordinator";
 import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "./tts/operational-recovery";
 import { TtsProcessClient } from "./tts/process-client";
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "./tts/optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
+import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
 import type {
   HardwareCompatibilitySnapshotV1,
   HardwareProfileCompatibilityCoordinator,
@@ -1034,7 +1035,7 @@ describe("App preference connection characterization", () => {
         if (selected === undefined) {
           selected = {
             ...source,
-            profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+            profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
             availability: "unavailable",
           };
           snapshots.set(source, selected);
@@ -1149,7 +1150,7 @@ describe("App preference connection characterization", () => {
       const coordinator = new ControlledNarrationCoordinator();
       let current = {
         ...coordinator.observe(),
-        profileId: CHATTERBOX_OPTIONAL_PROFILE_ID as string,
+        profileId: CHATTERBOX_BILINGUAL_PROFILE_ID as string,
         availability: "unavailable" as ProductNarrationSnapshot["availability"],
       };
       if (scenario === "healthy")
@@ -1366,6 +1367,13 @@ describe("App preference connection characterization", () => {
     await waitFor(() =>
       expect(settings.current().readerPreferencesStatus).toBe("missing"),
     );
+    report.mockClear();
+    act(() => {
+      settings.current().onReaderPreferenceChange("textScale", "standard");
+      settings.current().onReaderPreferenceChange("textScale", "calc(100vw)");
+    });
+    expect(report).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
     act(() =>
       settings.current().onReaderPreferenceChange("textScale", "large"),
     );
@@ -1649,7 +1657,7 @@ describe("App preference connection characterization", () => {
       act(() => {
         pending = settings
           .current()
-          .onSelectProfile(CHATTERBOX_OPTIONAL_PROFILE_ID);
+          .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
       });
       if (transition === "unmount") view.unmount();
       else {

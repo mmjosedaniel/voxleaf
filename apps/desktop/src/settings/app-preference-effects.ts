@@ -136,14 +136,31 @@ interface NarrationStartPreferenceSource {
 
 export function bindNarrationStartPreferencePresentation(
   source: NarrationStartPreferenceSource,
-  publish: (presentation: NarrationStartPreferencePresentation) => void,
+  publish: (
+    update: (
+      current: NarrationStartPreferencePresentation,
+    ) => NarrationStartPreferencePresentation,
+  ) => void,
 ): () => void {
   const reconcile = (): void => {
-    const snapshot = source.observe();
-    publish({
-      selection: snapshot.selection,
-      status: snapshot.startPreferenceStatus,
-      canPersist: snapshot.canPersistStartPreference,
+    const {
+      selection,
+      startPreferenceStatus: status,
+      canPersistStartPreference: canPersist,
+    } = source.observe();
+    // Hydration and reset can replace the fallback between notifications.
+    publish((current) => {
+      const previous = current.selection;
+      const sameSelection =
+        selection.kind === "quick"
+          ? previous.kind === "quick"
+          : previous.kind === "prepared" &&
+            previous.targetMs === selection.targetMs;
+      return sameSelection &&
+        current.status === status &&
+        current.canPersist === canPersist
+        ? current
+        : { selection, status, canPersist };
     });
   };
   reconcile();

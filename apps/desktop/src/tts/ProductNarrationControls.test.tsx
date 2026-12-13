@@ -65,7 +65,6 @@ describe("product narration controls", () => {
         phase: "buffering",
         readyMs: 0,
         targetMs: 60_000,
-        progressValueMs: 0,
         estimatedWaitMs: undefined,
         lowBuffer: false,
         allRemainingAudioReady: false,
@@ -159,7 +158,6 @@ describe("product narration controls", () => {
         phase: "paused",
         readyMs: 0,
         targetMs: 15_000,
-        progressValueMs: 0,
         estimatedWaitMs: undefined,
         lowBuffer: false,
         allRemainingAudioReady: false,
@@ -216,7 +214,6 @@ describe("product narration controls", () => {
           phase: "preparing",
           readyMs,
           targetMs: 120_000,
-          progressValueMs: Math.min(readyMs, 120_000),
           estimatedWaitMs: undefined,
           lowBuffer: false,
           allRemainingAudioReady: false,
@@ -261,7 +258,6 @@ describe("product narration controls", () => {
         phase: "preparing",
         readyMs: 5_000,
         targetMs: 600_000,
-        progressValueMs: 5_000,
         estimatedWaitMs: undefined,
         lowBuffer: false,
         allRemainingAudioReady: false,
@@ -474,7 +470,6 @@ describe("product narration controls", () => {
         phase: "failed",
         readyMs: 12_000,
         targetMs: 15_000,
-        progressValueMs: 12_000,
         estimatedWaitMs: undefined,
         lowBuffer: true,
         allRemainingAudioReady: false,
@@ -540,9 +535,23 @@ describe("product narration controls", () => {
     const toggle = screen.getByRole("button", {
       name: "Show narration details",
     });
+    toggle.focus();
     fireEvent.click(toggle);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Hide narration details" }),
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAccessibleName("Hide narration details");
+    expect(
+      screen.getByRole("combobox", { name: "Playback speed" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    const volume = screen.getByRole("slider", { name: "Narration volume" });
+    expect(volume).toHaveAttribute("step", "5");
+    fireEvent.change(volume, { target: { value: "60" } });
+    expect(coordinator.setVolumePercent).toHaveBeenCalledWith(60);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("slider", { name: "Narration volume" })).toBe(
+      volume,
     );
     expect(coordinator.start).not.toHaveBeenCalled();
     expect(coordinator.stop).not.toHaveBeenCalled();
@@ -562,7 +571,6 @@ describe("product narration controls", () => {
         phase: "preparing",
         readyMs: 0,
         targetMs: 15_000,
-        progressValueMs: 0,
         estimatedWaitMs: undefined,
         lowBuffer: false,
         allRemainingAudioReady: false,

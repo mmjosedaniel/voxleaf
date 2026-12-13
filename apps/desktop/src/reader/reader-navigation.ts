@@ -10,11 +10,10 @@ import type {
 } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
 
+import { locatorsEqual } from "../publication/book-identity";
 import { assessSemanticDocumentRendering } from "./large-chapter-rendering";
 import {
   DEFAULT_READER_PREFERENCES,
-  updateReaderPreference,
-  type ReaderPreferenceName,
   type ReaderPreferenceReflowIntent,
   type ReaderPreferencesV1,
 } from "./reader-preferences";
@@ -99,26 +98,6 @@ function unavailableExplanation(
 function unreachable(value: never): never {
   void value;
   throw new Error("Unsupported reader navigation value.");
-}
-
-function locatorsEqual(
-  left: ReadingLocatorV1,
-  right: ReadingLocatorV1,
-): boolean {
-  return (
-    left.schemaVersion === right.schemaVersion &&
-    left.bookIdentity.scheme === right.bookIdentity.scheme &&
-    left.bookIdentity.schemeVersion === right.bookIdentity.schemeVersion &&
-    left.bookIdentity.value === right.bookIdentity.value &&
-    left.spineItemId === right.spineItemId &&
-    left.spineItemIndex === right.spineItemIndex &&
-    left.anchor.kind === right.anchor.kind &&
-    left.anchor.formatVersion === right.anchor.formatVersion &&
-    left.anchor.value === right.anchor.value &&
-    left.anchor.anchorIndex === right.anchor.anchorIndex &&
-    left.textOffsetCodePoints === right.textOffsetCodePoints &&
-    left.progression === right.progression
-  );
 }
 
 function documentForLocatedBlock(
@@ -320,17 +299,6 @@ export class ReaderNavigationCoordinator {
     });
     this.emit();
     return true;
-  }
-
-  public setPreference(
-    preference: ReaderPreferenceName,
-    value: unknown,
-  ): ReaderPreferenceReflowIntent | undefined {
-    const next = updateReaderPreference(this.#preferences, preference, value);
-    if (next === undefined || next === this.#preferences) {
-      return undefined;
-    }
-    return this.setPreferences(next);
   }
 
   public setPreferences(

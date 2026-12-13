@@ -1,7 +1,11 @@
 import type { ChangeEvent, ReactElement } from "react";
 
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 import type { AdaptiveBufferStartMode } from "./adaptive-buffer-scheduler";
-import { PREPARED_TARGET_OPTIONS } from "./adaptive-preparation-presentation";
+import { formatPreparationDuration } from "./adaptive-preparation-presentation";
+
+const PREPARED_TARGETS =
+  ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.preparedTargetMs;
 
 export interface NarrationStartPreferenceControlsProps {
   readonly selection: AdaptiveBufferStartMode;
@@ -16,7 +20,8 @@ export function NarrationStartPreferenceControls({
   active = false,
   onSelectionChange,
 }: NarrationStartPreferenceControlsProps): ReactElement {
-  const targetMs = selection.kind === "prepared" ? selection.targetMs : 60_000;
+  const targetMs =
+    selection.kind === "prepared" ? selection.targetMs : PREPARED_TARGETS[0];
   const handleModeChange = (event: ChangeEvent<HTMLInputElement>): void => {
     onSelectionChange(
       event.currentTarget.value === "quick"
@@ -26,12 +31,10 @@ export function NarrationStartPreferenceControls({
   };
   const handleTargetChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const nextTarget = Number(event.currentTarget.value);
-    const selected = PREPARED_TARGET_OPTIONS.find(
-      (option) => option.targetMs === nextTarget,
-    );
+    const selected = PREPARED_TARGETS.find((target) => target === nextTarget);
     if (selected !== undefined) {
       onSelectionChange(
-        Object.freeze({ kind: "prepared", targetMs: selected.targetMs }),
+        Object.freeze({ kind: "prepared", targetMs: selected }),
       );
     }
   };
@@ -75,9 +78,9 @@ export function NarrationStartPreferenceControls({
           disabled={selection.kind !== "prepared"}
           onChange={handleTargetChange}
         >
-          {PREPARED_TARGET_OPTIONS.map((option) => (
-            <option key={option.targetMs} value={option.targetMs}>
-              {option.label}
+          {PREPARED_TARGETS.map((target) => (
+            <option key={target} value={target}>
+              {formatPreparationDuration(target)}
             </option>
           ))}
         </select>

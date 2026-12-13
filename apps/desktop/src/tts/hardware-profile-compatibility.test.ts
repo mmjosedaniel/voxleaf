@@ -8,12 +8,12 @@ import {
 import type { NarrationLanguagePreferenceRepository } from "../persistence/narration-language-preference";
 import {
   HardwareProfileCompatibilityCoordinator,
-  CHATTERBOX_ACQUISITION_PROFILE_ID,
   chatterboxAcquisitionPresentation,
   type HardwareDevelopmentGatePort,
   type HardwareProfileDetectionPort,
 } from "./hardware-profile-compatibility";
 import {
+  CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   HARDWARE_PROFILE_REGISTRY_V1,
   PIPER_CPU_FALLBACK_PROFILE_ID,
@@ -214,7 +214,7 @@ describe("hardware profile compatibility coordinator", () => {
     await subject.check("application-start");
     const originalProfile = subject.activeProfileId();
     const pending = subject.selectProfile(
-      CHATTERBOX_ACQUISITION_PROFILE_ID,
+      CHATTERBOX_BILINGUAL_PROFILE_ID,
       () => current,
     );
     await vi.waitFor(() => expect(stored).not.toBeNull());
@@ -227,7 +227,7 @@ describe("hardware profile compatibility coordinator", () => {
       preferenceStatus: "unavailable",
     });
     await expect(
-      subject.selectProfile(CHATTERBOX_ACQUISITION_PROFILE_ID),
+      subject.selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
     ).resolves.toBe(false);
     subject.close();
   });
@@ -282,7 +282,7 @@ describe("hardware profile compatibility coordinator", () => {
       await subject.check("application-start");
       const before = subject.observe();
       const selected = subject.selectProfile(
-        CHATTERBOX_ACQUISITION_PROFILE_ID,
+        CHATTERBOX_BILINGUAL_PROFILE_ID,
         () => current,
       );
       await vi.waitFor(() => expect(stored).not.toBe(original));
@@ -292,10 +292,10 @@ describe("hardware profile compatibility coordinator", () => {
       expect(stored).toBe(original);
       expect(subject.observe()).toBe(before);
       await expect(
-        subject.selectProfile(CHATTERBOX_ACQUISITION_PROFILE_ID),
+        subject.selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
       ).resolves.toBe(true);
-      expect(subject.activeProfileId()).toBe(CHATTERBOX_ACQUISITION_PROFILE_ID);
-      expect(stored).toContain(CHATTERBOX_ACQUISITION_PROFILE_ID);
+      expect(subject.activeProfileId()).toBe(CHATTERBOX_BILINGUAL_PROFILE_ID);
+      expect(stored).toContain(CHATTERBOX_BILINGUAL_PROFILE_ID);
       subject.close();
     },
   );
@@ -335,11 +335,11 @@ describe("hardware profile compatibility coordinator", () => {
     );
     await subject.check("application-start");
     const stale = subject.selectProfile(
-      CHATTERBOX_ACQUISITION_PROFILE_ID,
+      CHATTERBOX_BILINGUAL_PROFILE_ID,
       () => current,
     );
     await vi.waitFor(() =>
-      expect(stored).toContain(CHATTERBOX_ACQUISITION_PROFILE_ID),
+      expect(stored).toContain(CHATTERBOX_BILINGUAL_PROFILE_ID),
     );
     current = false;
     await expect(
@@ -348,10 +348,10 @@ describe("hardware profile compatibility coordinator", () => {
     release();
     await expect(stale).resolves.toBe(false);
     await expect(
-      subject.selectProfile(CHATTERBOX_ACQUISITION_PROFILE_ID),
+      subject.selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
     ).resolves.toBe(true);
-    expect(subject.activeProfileId()).toBe(CHATTERBOX_ACQUISITION_PROFILE_ID);
-    expect(stored).toContain(CHATTERBOX_ACQUISITION_PROFILE_ID);
+    expect(subject.activeProfileId()).toBe(CHATTERBOX_BILINGUAL_PROFILE_ID);
+    expect(stored).toContain(CHATTERBOX_BILINGUAL_PROFILE_ID);
     subject.close();
   });
 
@@ -373,7 +373,7 @@ describe("hardware profile compatibility coordinator", () => {
               : report,
           preference: preference({
             status: "ready",
-            profileId: CHATTERBOX_ACQUISITION_PROFILE_ID,
+            profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
           }),
           languagePreference: languagePreference("es"),
         }),
@@ -390,7 +390,7 @@ describe("hardware profile compatibility coordinator", () => {
       for (const language of ["en", "es", "en"] as const) {
         await subject.selectLanguage(language);
         expect(subject.observe()).toMatchObject({
-          activeProfileId: CHATTERBOX_ACQUISITION_PROFILE_ID,
+          activeProfileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
           fallbackAvailable:
             fallback === "available" ||
             (fallback === "wrong-language" && language === "es"),
@@ -398,7 +398,7 @@ describe("hardware profile compatibility coordinator", () => {
       }
       await subject.resetLanguage();
       expect(subject.observe()).toMatchObject({
-        activeProfileId: CHATTERBOX_ACQUISITION_PROFILE_ID,
+        activeProfileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
         language: "en",
         fallbackAvailable: fallback === "available",
       });
@@ -835,7 +835,7 @@ describe("hardware profile compatibility coordinator", () => {
       const detector = {
         detect: vi.fn(async () => completeReport()),
       };
-      const selected = CHATTERBOX_ACQUISITION_PROFILE_ID;
+      const selected = CHATTERBOX_BILINGUAL_PROFILE_ID;
       const coordinator = new HardwareProfileCompatibilityCoordinator(
         dependencies({
           detector,

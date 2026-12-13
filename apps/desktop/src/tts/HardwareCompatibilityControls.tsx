@@ -8,12 +8,13 @@ import type {
   HardwareProfileMatchV1,
   HardwareProfileRejectionReasonV1,
 } from "./hardware-profile-matcher";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
 import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "./narration-language";
 import { profileSupportsNarrationLanguageV1 } from "./narration-profile-language-registry";
-import { useHardwareCompatibilitySnapshot } from "./use-hardware-compatibility-snapshot";
+import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface HardwareCompatibilityControlsProps {
   readonly coordinator: HardwareProfileCompatibilityCoordinator;
@@ -80,7 +81,7 @@ function profileLabel(profile: HardwareProfileMatchV1): string {
       return "Piper and davefx Spanish fast CPU profile";
     case "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1":
       return "Piper and joe English fast CPU profile";
-    case "chatterbox-multilingual-v3-cuda-bf16-default-v4":
+    case CHATTERBOX_BILINGUAL_PROFILE_ID:
       return "Chatterbox bilingual natural voice profile";
     case "qwen3-tts-0-6b-customvoice-cuda-bf16-v1":
       return "Historical Qwen 0.6B evaluated profile";
@@ -116,7 +117,7 @@ export function HardwareCompatibilityControls({
 }: HardwareCompatibilityControlsProps): ReactElement {
   const [selectionPending, setSelectionPending] = useState(false);
   const [selectionError, setSelectionError] = useState<string>();
-  const snapshot = useHardwareCompatibilitySnapshot(coordinator);
+  const snapshot = useCoordinatorSnapshot(coordinator);
 
   const setNarrationSelectionPending = (pending: boolean): void => {
     setSelectionPending(pending);

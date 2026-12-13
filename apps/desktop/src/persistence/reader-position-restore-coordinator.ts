@@ -9,6 +9,7 @@ import type {
   ReadingLocatorV1,
 } from "@voxleaf/shared";
 
+import { sameBookIdentity } from "../publication/book-identity";
 import {
   DEFAULT_READER_PREFERENCES,
   type ReaderPreferencesV1,
@@ -74,14 +75,6 @@ const UNAVAILABLE_PREFERENCES_RESULT: ReaderPreferencesReadResult =
     status: "unavailable",
   });
 
-function identitiesMatch(left: BookIdentityV1, right: BookIdentityV1): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 async function readPositionSafely(
   repository: ReaderPositionRepository,
   bookIdentity: BookIdentityV1,
@@ -128,8 +121,8 @@ function restoredResolution(
   firstLocator: ReadingLocatorV1,
 ): RestoredReaderPosition {
   if (
-    !identitiesMatch(state.bookIdentity, publication.book.identity) ||
-    !identitiesMatch(state.locator.bookIdentity, publication.book.identity)
+    !sameBookIdentity(state.bookIdentity, publication.book.identity) ||
+    !sameBookIdentity(state.locator.bookIdentity, publication.book.identity)
   ) {
     return bookStart(firstLocator, "identity-mismatch");
   }
@@ -142,7 +135,10 @@ function restoredResolution(
   }
   if (
     resolution === undefined ||
-    !identitiesMatch(resolution.locator.bookIdentity, publication.book.identity)
+    !sameBookIdentity(
+      resolution.locator.bookIdentity,
+      publication.book.identity,
+    )
   ) {
     return bookStart(firstLocator, "identity-mismatch");
   }

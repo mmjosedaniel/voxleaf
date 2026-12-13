@@ -14,7 +14,7 @@ import {
   isNarrationPlaybackRatePercentV3,
   NARRATION_PLAYBACK_RATES_V3,
 } from "./narration-playback-rate";
-import { useProductNarrationSnapshot } from "./use-product-narration-snapshot";
+import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface ProductNarrationControlsProps {
   readonly coordinator: ProductNarrationCoordinator;
@@ -27,7 +27,7 @@ export function ProductNarrationControls({
 }: ProductNarrationControlsProps): ReactElement {
   const [detailOpen, setDetailOpen] = useState(false);
   const detailId = useId();
-  const snapshot = useProductNarrationSnapshot(coordinator);
+  const snapshot = useCoordinatorSnapshot(coordinator);
 
   useEffect(() => {
     void coordinator.checkAvailability();
@@ -341,31 +341,8 @@ export function ProductNarrationControls({
       {detailOpen ? (
         <div id={detailId} className="product-narration-detail">
           <AdaptivePreparationControls
-            selection={snapshot.selection}
-            selectionDisabled={
-              snapshot.startPreferenceStatus === "loading" ||
-              !snapshot.canPersistStartPreference
-            }
-            startDisabled={
-              snapshot.availability !== "available" ||
-              snapshot.navigation.canStart === false ||
-              !operational
-            }
-            showPlaybackControls={false}
-            showSelectionControls={false}
-            showPlayerSettings={false}
             {...(state === undefined ? {} : { state })}
             {...(startHint === undefined ? {} : { startHint })}
-            onSelectionChange={(selection) =>
-              void coordinator.setSelection(selection)
-            }
-            onStart={() => coordinator.startAtVisibleLocator()}
-            onPause={() => coordinator.pause()}
-            onResume={() => coordinator.resume()}
-            onStop={() => void coordinator.stop()}
-            onVolumeChange={(volumePercent) =>
-              coordinator.setVolumePercent(volumePercent)
-            }
           />
           <div
             className="product-narration-navigation"

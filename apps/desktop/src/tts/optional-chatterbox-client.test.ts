@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "./optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
+import { OptionalChatterboxClient } from "./optional-chatterbox-client";
 
 function deferred() {
   let resolve!: (value: unknown) => void;
@@ -17,7 +15,7 @@ function deferred() {
 
 function snapshot(state: string) {
   return {
-    profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+    profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     state,
     ...(state === "confirming" ? { confirmationId: "1" } : {}),
     downloadBytes: 1_024,
@@ -613,7 +611,7 @@ describe("optional Chatterbox native client", () => {
       undefined,
     );
     expect(invoke).toHaveBeenNthCalledWith(2, "select_optional_chatterbox", {
-      profileId: CHATTERBOX_OPTIONAL_PROFILE_ID,
+      profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
     });
     expect(client.observe().state).toBe("confirming");
   });

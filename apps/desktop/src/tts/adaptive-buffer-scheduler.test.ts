@@ -110,6 +110,14 @@ function ownedUnit(
   };
 }
 
+function renderWhilePlaying(
+  scheduler: AdaptiveBufferScheduler,
+  frames: number,
+): number {
+  expect(scheduler.observe().playbackState).toBe("playing");
+  return scheduler.accountRenderedSampleFrames(frames);
+}
+
 function makeReadyScheduler(
   clock: ManualClock,
   mode: AdaptiveBufferStartMode = { kind: "quick" },
@@ -187,7 +195,7 @@ it.each([
     );
     if (warmup) {
       synthesize(scheduler, ownedUnit(segment(1).segmentId, 15_000));
-      scheduler.consumeSampleFrames(360_000);
+      renderWhilePlaying(scheduler, 360_000);
       expect(scheduler.observe().playbackState).toBe("buffering");
     }
     const scale = phase === "quick" ? 1 : 4;
@@ -245,7 +253,7 @@ it.each([-1, 0, 1])(
     scheduler.playAvailableAudio();
     scheduler.activateCurrentPlaybackRate();
     scheduler.selectPlaybackRatePercent(75);
-    scheduler.consumeSampleFrames(11);
+    renderWhilePlaying(scheduler, 11);
     expect(scheduler.observe().effectiveListeningDurationMs).toBe(
       Math.floor(180_000 / 24 + (179_989 + neighbor) / 18),
     );
@@ -260,7 +268,7 @@ it.each([true, false])(
     const scheduler = makeReadyScheduler(createManualClock(0));
     prepare(scheduler, [segment(1)], complete);
     synthesize(scheduler, ownedUnit(segment(1).segmentId, 15_000));
-    scheduler.consumeSampleFrames(359_999);
+    renderWhilePlaying(scheduler, 359_999);
     expect(scheduler.observe()).toMatchObject({
       playableSampleFrames: 1,
       effectiveListeningDurationMs: 0,
@@ -316,7 +324,7 @@ describe("adaptive buffer scheduler", () => {
         playableSampleFrames: frames,
         playableDurationMs: Math.floor(frames / 24),
       });
-      expect(scheduler.consumeSampleFrames(frames)).toBe(frames);
+      expect(renderWhilePlaying(scheduler, frames)).toBe(frames);
       expect(original.releaseCount).toBe(1);
       expect(scheduler.observe()).toMatchObject({
         playbackState: "complete",
@@ -344,7 +352,7 @@ describe("adaptive buffer scheduler", () => {
         synthesize(scheduler, ownedUnit(prepared.segmentId, 100));
       }
       expect(scheduler.playAvailableAudio()).toBe(true);
-      scheduler.consumeSampleFrames(256 * 2_400);
+      renderWhilePlaying(scheduler, 256 * 2_400);
       expect(scheduler.observe().playbackState).toBe("buffering");
       expect(scheduler.playAvailableAudio()).toBe(false);
       for (let index = 257; index <= 512; index += 1) {
@@ -395,7 +403,7 @@ describe("adaptive buffer scheduler", () => {
       effectiveListeningDurationMs: 512_000,
       playbackRateState: { activeRatePercent: null },
     });
-    scheduler.consumeSampleFrames(48_000);
+    renderWhilePlaying(scheduler, 48_000);
     expect(scheduler.observe()).toMatchObject({
       retainedAudioUnitCount: 255,
       nextAction: { kind: "prepare-narration" },
@@ -461,7 +469,7 @@ describe("adaptive buffer scheduler", () => {
       },
     });
 
-    scheduler.consumeSampleFrames(firstUnit.metadata.sampleCountSamples);
+    renderWhilePlaying(scheduler, firstUnit.metadata.sampleCountSamples);
     expect(scheduler.activateCurrentPlaybackRate()).toBe(75);
     expect(scheduler.observe().playbackRateState).toEqual({
       selectedRatePercent: 75,
@@ -567,7 +575,7 @@ describe("adaptive buffer scheduler", () => {
     synthesize(scheduler, ownedUnit(first.segmentId, 15_000));
     expect(scheduler.observe()).toMatchObject({ initialPlaybackLeadMs: null });
     scheduler.activateCurrentPlaybackRate();
-    scheduler.consumeSampleFrames(sampleFramesFromPlayableMilliseconds(15_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(15_000));
     clock.advanceBy(32);
     for (const prepared of segments.slice(1, 5)) {
       synthesize(scheduler, ownedUnit(prepared.segmentId, 15_000));
@@ -579,7 +587,7 @@ describe("adaptive buffer scheduler", () => {
       activeRefillIndex: 1,
       initialPlaybackLeadMs: 15_000,
     });
-    scheduler.consumeSampleFrames(sampleFramesFromPlayableMilliseconds(60_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(60_000));
     expect(scheduler.observe().lastCompletedRefill).toEqual({
       index: 1,
       elapsedMs: 132,
@@ -590,7 +598,7 @@ describe("adaptive buffer scheduler", () => {
     synthesize(scheduler, ownedUnit(segments[5]!.segmentId, 1_000));
     expect(scheduler.observe()).toMatchObject({ bufferingMs: 152 });
     scheduler.resumePlayback();
-    scheduler.consumeSampleFrames(sampleFramesFromPlayableMilliseconds(1_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(1_000));
     clock.advanceBy(100);
     expect(scheduler.observe()).toMatchObject({
       playbackState: "complete",
@@ -631,7 +639,7 @@ describe("adaptive buffer scheduler", () => {
     });
 
     expect(
-      scheduler.consumeSampleFrames(first.metadata.sampleCountSamples),
+      renderWhilePlaying(scheduler, first.metadata.sampleCountSamples),
     ).toBe(first.metadata.sampleCountSamples);
     expect(first.releaseCount).toBe(1);
     expect(second.releaseCount).toBe(0);
@@ -697,7 +705,8 @@ describe("adaptive buffer scheduler", () => {
       playableDurationMs: 10_000,
       rangeComplete: true,
     });
-    shortScheduler.consumeSampleFrames(
+    renderWhilePlaying(
+      shortScheduler,
       sampleFramesFromPlayableMilliseconds(10_000),
     );
     expect(shortScheduler.observe()).toMatchObject({
@@ -735,7 +744,7 @@ describe("adaptive buffer scheduler", () => {
       synthesize(scheduler, units[3]!);
       expect(scheduler.observe().playbackState).toBe("playing");
       expect(scheduler.activateCurrentPlaybackRate()).toBe(100);
-      scheduler.consumeSampleFrames(1);
+      renderWhilePlaying(scheduler, 1);
       expect(scheduler.observe().playbackState).toBe("playing");
     } finally {
       scheduler.invalidate();
@@ -855,10 +864,20 @@ describe("adaptive buffer scheduler", () => {
     expect(scheduler.invalidate()).toBe("cancel");
     scheduler.settleServiceStop();
 
-    const replacement = scheduler.beginReplacement({
-      sessionId: "session:replacement",
-      generationId: "generation:replacement",
+    expect(scheduler.observe()).toMatchObject({
+      serviceState: "stopped",
+      retainedAudioUnitCount: 0,
+      resourceSnapshot: emptyResources(),
+      nextAction: { kind: "none", reason: "invalidated" },
     });
+    const replacement = new AdaptiveBufferScheduler(
+      clock,
+      {
+        sessionId: "session:replacement",
+        generationId: "generation:replacement",
+      },
+      { kind: "quick" },
+    );
     expect(replacement.observe()).toMatchObject({
       observedAtMs: 500,
       serviceState: "stopped",
@@ -890,7 +909,7 @@ describe("adaptive buffer scheduler", () => {
 
     clock.advanceBy(5_000);
     synthesize(scheduler, ownedUnit(segment(3).segmentId, 1_000));
-    scheduler.consumeSampleFrames(sampleFramesFromPlayableMilliseconds(8_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(8_000));
     expect(scheduler.observe()).toMatchObject({
       playbackState: "playing",
       playableDurationMs: 9_000,
@@ -904,7 +923,7 @@ describe("adaptive buffer scheduler", () => {
       serviceState: "failed",
       playbackState: "playing",
     });
-    scheduler.consumeSampleFrames(sampleFramesFromPlayableMilliseconds(9_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(9_000));
     expect(scheduler.observe()).toMatchObject({
       serviceState: "failed",
       playbackState: "failed",
@@ -1000,7 +1019,8 @@ function runReferenceTrace(
   ) {
     clock.advanceBy(1_000);
     if (observe().playbackState === "playing") {
-      scheduler.consumeSampleFrames(
+      renderWhilePlaying(
+        scheduler,
         sampleFramesFromPlayableMilliseconds(1_000),
       );
       playbackBeforeBufferingMs += 1_000;

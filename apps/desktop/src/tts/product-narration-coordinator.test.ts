@@ -49,10 +49,8 @@ import { ReaderPositionSaveCoordinator } from "../persistence/reader-position-sa
 import { ReaderPositionRestoreCoordinator } from "../persistence/reader-position-restore-coordinator";
 import { createWebStorageReaderPositionRepository } from "../persistence/reader-position-repository";
 import { createNarrationSettingsActions } from "../settings/narration-settings-actions";
-import {
-  CHATTERBOX_OPTIONAL_PROFILE_ID,
-  OptionalChatterboxClient,
-} from "./optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
+import { OptionalChatterboxClient } from "./optional-chatterbox-client";
 
 import type { AdaptiveBufferScheduler } from "./adaptive-buffer-scheduler";
 import { loadedAudioStatusText } from "./adaptive-preparation-presentation";
@@ -2648,7 +2646,6 @@ describe("product narration coordinator", () => {
         metrics: { retainedAudioUnitCount: 0 },
         state: {
           readyMs: 0,
-          progressValueMs: 0,
           estimatedWaitMs: undefined,
           allRemainingAudioReady: false,
           resourceCeilingReached: false,
@@ -6063,7 +6060,7 @@ describe("product narration coordinator", () => {
       let freeCapacity = true;
       let language: "en" | "es" = "en";
       const compatibility = {
-        activeProfileId: () => CHATTERBOX_OPTIONAL_PROFILE_ID,
+        activeProfileId: () => CHATTERBOX_BILINGUAL_PROFILE_ID,
         activeLanguage: () => language,
         isProfileCurrentlyAllowed: () => freeCapacity,
         isProfileContinuationAllowed: () => true,
@@ -6094,7 +6091,7 @@ describe("product narration coordinator", () => {
         const selected = await createNarrationSettingsActions(
           false,
         ).selectProfile(
-          CHATTERBOX_OPTIONAL_PROFILE_ID,
+          CHATTERBOX_BILINGUAL_PROFILE_ID,
           hardware,
           coordinator,
           optional,
@@ -6646,7 +6643,7 @@ describe("product narration coordinator", () => {
   it.each([true, false])(
     "VF-0114 uses successor Torch evidence only after verified containment (%s)",
     async (contained) => {
-      const profile = CHATTERBOX_OPTIONAL_PROFILE_ID;
+      const profile = CHATTERBOX_BILINGUAL_PROFILE_ID;
       const confirmProviderUnavailable = vi.fn(async () => false);
       const { client, coordinator } = createHarness({
         profileCompatibility: {

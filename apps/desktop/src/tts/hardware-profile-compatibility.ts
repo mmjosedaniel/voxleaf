@@ -18,6 +18,7 @@ import {
   type HardwareProfileRejectionReasonV1,
 } from "./hardware-profile-matcher";
 import {
+  CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID,
   EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   HARDWARE_PROFILE_REGISTRY_V1,
@@ -77,9 +78,6 @@ export interface HardwareCompatibilitySnapshotV1 {
  * the currently selected profile, so a compatible Piper selection does not
  * hide an eligible optional download.
  */
-export const CHATTERBOX_ACQUISITION_PROFILE_ID =
-  "chatterbox-multilingual-v3-cuda-bf16-default-v4" as const;
-
 export interface ChatterboxAcquisitionPresentationV1 {
   readonly allowed: boolean;
   readonly message: string;
@@ -102,7 +100,7 @@ export function chatterboxAcquisitionPresentation(
     });
   }
   const chatterbox = snapshot.profiles.find(
-    (profile) => profile.profileId === CHATTERBOX_ACQUISITION_PROFILE_ID,
+    (profile) => profile.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID,
   );
   if (
     chatterbox?.state === "compatible" &&
@@ -376,7 +374,7 @@ export class HardwareProfileCompatibilityCoordinator {
   ): Promise<boolean> {
     if (
       this.#closed ||
-      profileId !== CHATTERBOX_ACQUISITION_PROFILE_ID ||
+      profileId !== CHATTERBOX_BILINGUAL_PROFILE_ID ||
       this.#snapshot.activeProfileId !== profileId ||
       this.#snapshot.language !== language
     )
