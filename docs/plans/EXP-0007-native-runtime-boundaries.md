@@ -1,14 +1,15 @@
 # ExecPlan EXP-0007 — Decouple native runtime responsibilities
 
-**Conditional proposal on 2026-12-13. Reassess after
-[EXP-0006](completed/EXP-0006-native-runtime-simplification.md). No stages started.**
+**Conditional proposal on 2026-12-13. No stages started.** Reassess against
+the accepted [EXP-0006](completed/EXP-0006-native-runtime-simplification.md)
+and [EXP-0008](completed/EXP-0008-cancellable-profile-preflight.md) changes.
 
 ## Decision and scope
 
 At `ff98085` two pairs of native responsibilities depended on one another.
 The supervisor discovers Chatterbox and the manager calls the supervisor
 for removal. Chatterbox checks hardware and the Windows probe asks the
-manager where packages live. Rebuild this map on the accepted EXP-0006
+manager where packages live. Rebuild this map on the actual starting
 revision. Count dependencies between production responsibilities, including
 fully qualified calls and feature-gated paths. Separate test-only edges.
 
@@ -16,8 +17,9 @@ Proceed only where a remaining dependency can be removed or a coherent
 responsibility isolated with fewer reasons to change its callers. Record
 a no-change decision for any stage that no longer pays off. Check the
 [EXP-0004 baseline](completed/EXP-0004-narration-corrections.md#refactoring-baseline)
-and wait for [EXP-0008](EXP-0008-cancellable-profile-preflight.md) before
-changing preflight ownership or the installation lock lifetime.
+and [profile check ownership](../architecture/decisions/ADR-0083-cancellable-profile-checks.md).
+Preserve independent cancellation, the installation lock lifetime and
+retirement after verification releases its resources.
 Keep IPC, feature flags, installation layout, lock order, Stop semantics,
 [host admission](../architecture/decisions/ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
 and [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md)
@@ -81,7 +83,7 @@ together. Skip a move that only shortens a file or adds forwarding layers.
 | --- | --- |
 | `tts_optional_chatterbox/manifest.rs` | First candidate if immutable parsing and validation can stand alone without installation state. |
 | `tts_service_supervisor/runtime.rs` | Evaluate runtime resolution separately from active sessions, process control and diagnostics. |
-| `tts_optional_chatterbox/installed_runtime.rs` | Consider only after N01 is resolved and lock, receipt and cancellation ownership can stay together. |
+| `tts_optional_chatterbox/installed_runtime.rs` | Reassess with the N01 controls. Keep lock, receipt and cancellation ownership together. |
 | `tts_service_supervisor/process.rs` | Defer by default. Revisit separately if process isolation has a measured benefit and termination, Windows Job Objects and recovery can be verified. |
 
 Keep relevant fixtures close to the behavior they exercise. Preserve CLI

@@ -75,6 +75,11 @@ export interface TtsProcessClientObservation {
 
 export type TtsExactDemoAvailability = "available" | "unavailable";
 
+export interface TtsProfileCheck {
+  readonly result: Promise<TtsExactDemoAvailability>;
+  cancel(): Promise<void>;
+}
+
 export interface TtsGenerationScope {
   readonly sessionId: string;
   readonly generationId: string;
@@ -302,22 +307,95 @@ export class TtsProcessClient {
     }
   }
 
-  /**
-   * Returns only whether native supervision can construct the exact selected
-   * runtime. Interpreter and model paths remain native-private.
-   */
-  public async profileConfigurationAvailability(
-    profileId: string,
-  ): Promise<TtsExactDemoAvailability> {
+  /** A reservation owns no child. Its retirement is independent of the reply. */
+  public beginProfileCheck(profileId: string): TtsProfileCheck {
+    let cancelledLocally = false;
+    let dispatched = false;
+    let confirmRetirement!: () => void;
+    const retired = new Promise<void>((resolve) => {
+      confirmRetirement = resolve;
+    });
+    let invalidate!: () => void;
+    const cancelled = new Promise<never>((_, reject) => {
+      invalidate = () =>
+        reject(new TtsProcessClientError("tts-service-cancelled"));
+    });
+    // Let the caller install ownership before any IPC can re-enter it.
+    const reservation = Promise.resolve().then(async () => {
+      if (cancelledLocally)
+        throw new TtsProcessClientError("tts-service-cancelled");
+      const id = await this.invokeProfileCommand("reserve_tts_profile_check");
+      if (
+        typeof id !== "string" ||
+        !/^check:[0-9a-f]{16}$/.test(id) ||
+        id === "check:0000000000000000"
+      )
+        throw new TtsProcessClientError("tts-service-invalid-response");
+      return id;
+    });
+    const result = reservation.then(
+      async (checkRequestId): Promise<TtsExactDemoAvailability> => {
+        if (cancelledLocally)
+          throw new TtsProcessClientError("tts-service-cancelled");
+        dispatched = true;
+        const available = await this.invokeProfileCommand(
+          "tts_profile_configuration_available",
+          { profileId, checkRequestId },
+          confirmRetirement,
+        );
+        if (typeof available !== "boolean")
+          throw new TtsProcessClientError("tts-service-invalid-response");
+        confirmRetirement();
+        return available ? "available" : "unavailable";
+      },
+    );
+    return {
+      result: Promise.race([result, cancelled]),
+      cancel: () => {
+        if (cancelledLocally) return retired;
+        cancelledLocally = true;
+        invalidate();
+        // The command can time out while a native read remains blocked.
+        // Its eventual typed reply independently proves this ticket retired.
+        void reservation
+          .then(
+            async (checkRequestId) => {
+              const acknowledgement = this.invokeProfileCommand(
+                "cancel_tts_profile_check",
+                { checkRequestId },
+              );
+              // An unclaimed ticket cannot run after local invalidation.
+              // It expires natively even if the release message is lost.
+              if (!dispatched) confirmRetirement();
+              if ((await acknowledgement) === null) confirmRetirement();
+            },
+            confirmRetirement, // No usable ticket, so dispatch is impossible.
+          )
+          .catch(() => {
+            /* Only a terminal check reply can now confirm retirement. */
+          });
+        return retired;
+      },
+    };
+  }
+
+  private async invokeProfileCommand(
+    command:
+      | "reserve_tts_profile_check"
+      | "tts_profile_configuration_available"
+      | "cancel_tts_profile_check",
+    args?: Record<string, unknown>,
+    onNativeFailure?: () => void,
+  ): Promise<unknown> {
     try {
-      return (await this.invokePort<boolean>(
-        "tts_profile_configuration_available",
-        { profileId },
-      )) === true
-        ? "available"
-        : "unavailable";
-    } catch {
-      return "unavailable";
+      return await this.invokePort<unknown>(command, args);
+    } catch (error) {
+      if (
+        typeof error === "string" &&
+        NATIVE_ERROR_CODES.has(error as TtsProcessClientErrorCode)
+      )
+        onNativeFailure?.();
+      throw fixedFailure(error);
     }
   }
 

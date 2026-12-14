@@ -388,7 +388,7 @@ describe("product narration controls", () => {
   });
 
   it("exposes keyboard-operable, content-free passage actions", () => {
-    const current = snapshot();
+    let current = snapshot();
     const coordinator = {
       subscribe: vi.fn(() => () => undefined),
       observe: vi.fn(() => current),
@@ -405,7 +405,7 @@ describe("product narration controls", () => {
       startAtVisibleLocator: vi.fn(),
     } as unknown as ProductNarrationCoordinator;
 
-    render(<ProductNarrationControls coordinator={coordinator} />);
+    const view = render(<ProductNarrationControls coordinator={coordinator} />);
 
     const narration = screen.getByRole("region", {
       name: "Local narration",
@@ -482,6 +482,22 @@ describe("product narration controls", () => {
     fireEvent.change(speed, { target: { value: "75" } });
     expect(coordinator.setPlaybackRatePercent).toHaveBeenCalledWith(75);
 
+    current = {
+      ...current,
+      availability: "check-timeout",
+      navigation: {
+        ...current.navigation,
+        canGoPrevious: false,
+        canGoNext: false,
+      },
+    };
+    view.rerender(<ProductNarrationControls coordinator={coordinator} />);
+    for (const action of [previous, next, startHere]) {
+      expect(action).toBeDisabled();
+      expect(action.title).toMatch(/narration check timed out/i);
+    }
+    current = snapshot();
+    view.rerender(<ProductNarrationControls coordinator={coordinator} />);
     fireEvent.click(previous);
     fireEvent.click(next);
     fireEvent.click(startHere);

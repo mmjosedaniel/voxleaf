@@ -2,8 +2,8 @@
 
 **Completed.** [PR #23](https://github.com/mmjosedaniel/voxleaf/pull/23)
 merged all five accepted stages into `main` as `2884f9c` on 2026-12-13.
-The [preflight portion of N01](#stage-2--n01) remains open in
-[EXP-0008](../EXP-0008-cancellable-profile-preflight.md).
+The [preflight portion of N01](#stage-2--n01) was subsequently resolved
+in [EXP-0008](EXP-0008-cancellable-profile-preflight.md).
 
 Execution started on 2026-12-13 at `8d71e14`. The planning branch
 `codex/exp-0004-narration-corrections` started at `ff98085` on `main`,
@@ -180,7 +180,7 @@ refactoring. A deferred repair remains open until verified separately.
 | Finding | Status | Evidence or next decision |
 | --- | --- | --- |
 | F03 | Confirmed and corrected | Delayed work fenced, replacement and explicit Play verified |
-| N01 | Partially corrected | Owned starts corrected. EXP-0008 covers preflight cancellation |
+| N01 | Corrected across two plans | Supervised starts here and preflight cancellation in EXP-0008 |
 | N02 | Confirmed and corrected | Shared detection, continuation and consent verified |
 | F01 | Confirmed and corrected | Independent protection at hydration, on write and on reset |
 | F02 | Confirmed and corrected | Accurate feedback and recovery after a valid reread |
@@ -237,23 +237,19 @@ operation held the installation mutex, a cancelled start still held
 admission after 5.005 s and 5.001 s respectively. A warm receipt avoided
 rehashing and mutation was rejected.
 
-**Deferred preflight repair.** The renderer invalidates a pending
-configuration check and can finish Stop before that check resolves
+**Preflight at EXP-0004 acceptance.** The renderer invalidated a pending
+configuration check and could finish Stop before that check resolved
 (CCF-C07). In a separate temporary native experiment, a held preflight
 kept the installation mutex while the supervisor showed stopped and
 admission was free. The second configuration check took 5.013–5.015 s
 when we deliberately held the first hash for 5.010 s. These figures measure forced
 contention. Normal disk latency remains unmeasured. No child was involved.
 
-A dedicated plan must give `TtsProcessClient` and
-`tts_profile_configuration_available` a bounded operation identity before
-dispatch, distinguish cancellation from unavailability, and define
-retirement before registration, acknowledgement and cleanup on Stop,
-replacement and exit. Cover the coordinator's availability and start
-callers, late and duplicate cancellation, simultaneous checks, cache
-integrity, honest timeouts during blocking I/O and the next Play in both
-runtime configurations. Hold overlapping EXP-0006 work on preflight and
-its ownership boundary. Keep unrelated checks and downloads independent.
+[EXP-0008](EXP-0008-cancellable-profile-preflight.md) subsequently added
+bounded one-use checks to both callers and verified cancellation before
+dispatch, during lock contention and during hashing. Its Windows record
+covers timeout, book replacement and the next Play. These results belong
+to the follow-up change.
 
 **Owned start.** The supervisor passes the pending start signal through
 v9 and candidate v8 discovery. A cancellable wait checks the existing
@@ -767,8 +763,6 @@ saved and repaired locators. Use the merged version for later comparisons.
   in `tts_optional_chatterbox.rs` and `exact_local_successor.rs` have
   verified behavior. Preserve fresh host admission, consent, the
   cancellation signal and release of the installation lock.
-- Schedule the dedicated N01 repair before changing the preflight
-  callers in `product-narration-coordinator.ts`, `process-client.ts`
-  or `tts_profile_configuration_available` and its shared lock lifetime.
-  Keep overlapping [EXP-0007](../EXP-0007-native-runtime-boundaries.md)
-  boundary changes on hold as well. These later plans have not started.
+- For [EXP-0007](../EXP-0007-native-runtime-boundaries.md), preserve the
+  [preflight ownership decision](../../architecture/decisions/ADR-0083-cancellable-profile-checks.md)
+  and recheck N01 against the actual starting revision.

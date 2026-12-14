@@ -384,6 +384,13 @@ class ManualReaderNarrationSource implements ReaderNarrationSource {
     }
   }
 
+  setAvailability(
+    availability: ProductNarrationSnapshot["availability"],
+  ): void {
+    this.#snapshot = { ...this.#snapshot, availability };
+    for (const listener of this.#listeners) listener();
+  }
+
   startAtLocator(locator: ReadingLocatorV1): boolean {
     this.startLocators.push(locator);
     this.#snapshot = narrationSnapshot("preparing");
@@ -1087,9 +1094,10 @@ describe("navigable publication reader", () => {
       );
       const client = new TtsProcessClient();
       vi.spyOn(client, "exactDemoAvailability").mockResolvedValue("available");
-      vi.spyOn(client, "profileConfigurationAvailability").mockResolvedValue(
-        "available",
-      );
+      vi.spyOn(client, "beginProfileCheck").mockImplementation(() => ({
+        result: Promise.resolve("available" as const),
+        cancel: async () => undefined,
+      }));
       vi.spyOn(client, "start").mockResolvedValue(client.observe());
       vi.spyOn(client, "prepare").mockResolvedValue(client.observe());
       const prepare = vi.spyOn(
@@ -2428,6 +2436,14 @@ describe("navigable publication reader", () => {
     expect(audible).toHaveAttribute("aria-current", "true");
     expect(audible.textContent).toBe("");
     expect(audible.querySelector(".paragraph-leaf-state")).toBeNull();
+
+    act(() => narrationSource.setAvailability("check-failed"));
+    expect(audible).toBeInTheDocument();
+    expect(audible).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(audible);
+    expect(narrationSource.startLocators).toHaveLength(1);
+    act(() => narrationSource.setAvailability("available"));
+    expect(audible).not.toHaveAttribute("aria-disabled");
 
     act(() => {
       narrationSource.emit(

@@ -18,9 +18,9 @@ owner, policy or error boundary.
 Start with [EXP-0004](EXP-0004-narration-corrections.md), especially F03 and
 N01. Review the N01 and N02 dispositions before touching the respective
 verification, cancellation and admission paths. Use the accepted corrections
-as the new baseline. Leave preflight ownership and the installation lock
-lifetime to [EXP-0008](../EXP-0008-cancellable-profile-preflight.md).
-Isolate any overlapping change until that repair is verified.
+as the new baseline. This plan left preflight ownership and the installation
+lock lifetime unchanged. [EXP-0008](EXP-0008-cancellable-profile-preflight.md)
+subsequently connected cancellation to the shared verifier.
 Investigate new behavioral discrepancies separately. Never preserve a
 known defect by making it the expected result.
 
@@ -206,9 +206,9 @@ an empty index diff and clean worktree. The plan reviewer approved the
 scope and the regression controller traced the original paths before
 edits. All 18 Tauri commands have renderer or automation callers.
 F03, supervised N01 and shared N02 admission are part of the baseline.
-Only the hash loop can be shared across the N01 boundary. Preflight
-still receives no signal and keeps its existing installation lock
-lifetime. Its unresolved cancellation belongs to EXP-0008.
+Only the hash loop was shared across the N01 boundary. At this stage
+preflight still received no signal and kept its existing installation
+lock lifetime.
 
 Windows x86-64 MSVC used Rust 1.97.1, Node 24.18.0 and pnpm 11.15.1.
 The original 31 Rust files have 20,283 lines, including 9,732 in 13
@@ -395,8 +395,8 @@ Maintainability improved because each transfer, hash and frame boundary
 has one implementation. The added protocol dependency and larger acquisition
 test file are the cost. Reconsider immutable manifest parsing before
 runtime extraction. Leave process and installed-runtime moves until
-their benefit and cancellation ownership are clear. Prioritize EXP-0008
-for cancellable profile checks before changing the lock lifetime.
+their benefit and cancellation ownership are clear. Preserve the
+cancellable profile checks verified in EXP-0008.
 
 ### Reproducible verification
 
@@ -481,5 +481,5 @@ The independent integrated reviewer returned APPROVE and the coordinator
 accepted the reviewed native and inventory changes. All five GitHub Actions
 jobs passed on `c15f0b3` across [Foundation checks](https://github.com/mmjosedaniel/voxleaf/actions/runs/49191658196)
 and [Release dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49191658213).
-The merged tree matches the tested PR commit. The preflight issue remains
-open in EXP-0008.
+The merged tree matches the tested PR commit. Preflight cancellation was
+still open at merge and was addressed separately in EXP-0008.

@@ -461,11 +461,16 @@ async function exerciseAudibleReflow(
         cancellationContainment:
           "identity-invalidation-then-worker-termination",
       };
+      let checkSequence = 0;
       Reflect.set(window, "__TAURI_INTERNALS__", {
         invoke: async (command: string) => {
           switch (command) {
             case "detect_host_profile_compatibility":
               return report;
+            case "reserve_tts_profile_check":
+              return `check:${(++checkSequence).toString(16).padStart(16, "0")}`;
+            case "cancel_tts_profile_check":
+              return null;
             case "tts_profile_configuration_available":
               return true;
             case "exact_tts_demo_available":

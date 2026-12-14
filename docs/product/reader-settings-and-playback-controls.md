@@ -244,6 +244,13 @@ newly opened book starts at 100%.
   still needs verified cleanup. A failed preparation remains visible after
   successful cleanup until Stop, reset or a new explicit action. Cleanup
   failures take priority.
+- If a local profile check is still retiring after five seconds, show a
+  notice until that check finishes. Once playback and the service are
+  contained, a different book can open while the notice is visible. A
+  check of the same installation may wait for the old read to return.
+  Use **Check compatibility again** after a failed check. Keep an admitted
+  loaded voice and its passage control in place during an inconclusive
+  recheck. A new start still requires successful verification.
 - Disable restart during an unresolved or failed compatibility check or
   unavailable placement without consuming the [recovery attempt](mvp.md#reliability).
   Cancelling an explicit recovery start never grants another attempt.

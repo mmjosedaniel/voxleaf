@@ -386,28 +386,61 @@ describe("typed native TTS process client", () => {
     expect(mockedInvoke).toHaveBeenNthCalledWith(1, "exact_tts_demo_available");
   });
 
-  it("reports only the selected profile configuration flag", async () => {
+  it("N01 distinguishes profile configuration flags, typed failures and malformed reservations", async () => {
+    const checkRequestId = "check:0000000000000001";
     mockedInvoke
+      .mockResolvedValueOnce(checkRequestId)
       .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce("check:0000000000000002")
       .mockResolvedValueOnce(false)
-      .mockRejectedValueOnce({ privatePath: "must-not-escape" });
+      .mockRejectedValueOnce("tts-service-busy")
+      .mockResolvedValueOnce("check:0000000000000003")
+      .mockRejectedValueOnce({ privatePath: "must-not-escape" })
+      .mockResolvedValueOnce("check:0000000000000000");
     const client = new TtsProcessClient();
     const profileId = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
-
-    await expect(
-      client.profileConfigurationAvailability(profileId),
-    ).resolves.toBe("available");
-    await expect(
-      client.profileConfigurationAvailability(profileId),
-    ).resolves.toBe("unavailable");
-    await expect(
-      client.profileConfigurationAvailability(profileId),
-    ).resolves.toBe("unavailable");
+    const check = () => client.beginProfileCheck(profileId).result;
+    await expect(check()).resolves.toBe("available");
+    await expect(check()).resolves.toBe("unavailable");
+    await expect(check()).rejects.toMatchObject({ code: "tts-service-busy" });
+    await expect(check()).rejects.toMatchObject({
+      code: "tts-service-unavailable",
+    });
+    await expect(check()).rejects.toMatchObject({
+      code: "tts-service-invalid-response",
+    });
+    expect(mockedInvoke).toHaveBeenCalledTimes(8);
     expect(mockedInvoke).toHaveBeenNthCalledWith(
-      1,
+      2,
       "tts_profile_configuration_available",
-      { profileId },
+      { profileId, checkRequestId },
     );
+  });
+
+  it("N01 releases a late reservation once and forbids dispatch even if cancellation fails", async () => {
+    let release!: (id: string) => void;
+    mockedInvoke
+      .mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          release = resolve;
+        }),
+      )
+      .mockRejectedValueOnce("tts-service-unavailable");
+    const check = new TtsProcessClient().beginProfileCheck("synthetic");
+    await Promise.resolve();
+    expect(mockedInvoke.mock.calls[0]?.[0]).toBe("reserve_tts_profile_check");
+    const retirement = check.cancel();
+    expect(check.cancel()).toBe(retirement);
+    await expect(check.result).rejects.toMatchObject({
+      code: "tts-service-cancelled",
+    });
+    const checkRequestId = "check:000000000000000a";
+    release(checkRequestId);
+    await retirement;
+    expect(mockedInvoke).toHaveBeenCalledTimes(2);
+    expect(mockedInvoke).toHaveBeenLastCalledWith("cancel_tts_profile_check", {
+      checkRequestId,
+    });
   });
 
   it("passes only the admitted profile identity and language to native service start", async () => {

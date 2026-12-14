@@ -225,6 +225,15 @@ eligible outside the service.
 
 ### Timeout and cleanup limits
 
+Before service dispatch, the desktop client reserves a one-use ticket
+with `reserve_tts_profile_check`. It sends `profileId` and `checkRequestId`
+to `tts_profile_configuration_available`. The release host may still send
+only `profileId` for its boolean probe. `cancel_tts_profile_check` accepts
+only the ticket and returns null after retirement. An overdue read keeps
+its own cancellation signal. A stopped service alone cannot certify that
+the check ended. These are local Tauri commands. See
+[ADR-0083](decisions/ADR-0083-cancellable-profile-checks.md).
+
 The renderer's native `shutdown_tts_service` command accepts an optional
 `serviceInstanceId` to contain only the expected instance, including a late
 start response. Busy startup can be interrupted through the captured session

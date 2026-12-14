@@ -21,12 +21,10 @@ for language changes, protected preferences, recovery, device checks and
 landmarks. Use the merged `App.test.tsx` case for pagehide position repair.
 This frontend work can proceed independently of [EXP-0006](EXP-0006-native-runtime-simplification.md).
 
-[EXP-0008](../EXP-0008-cancellable-profile-preflight.md) owns the remaining
-N01 repair. Preserve the configuration checks in `checkAvailability` and
+This refactor left the configuration checks in `checkAvailability` and
 the `start-service` action, the `startPreflight` handling in Stop and the
-handoff to the typed client. Keep their timing and ownership unchanged.
-If a proposed extraction crosses this boundary, defer that extraction,
-document why and continue with the independent work in the same stage.
+handoff to the typed client unchanged. [EXP-0008](EXP-0008-cancellable-profile-preflight.md)
+subsequently resolved the remaining part of N01.
 
 Keep the existing feature folders, storage formats, worklet URL, public
 commands, dependencies, CI routes and historical verification modules.
@@ -312,8 +310,8 @@ automatic refill used the existing 60-second threshold.
 The six method bodies for `checkAvailability`, `stop`, `#stopActiveRun`,
 `#requestPump`, `#declineServiceStart` and `#execute` matched the base
 byte for byte. The typed process client, Rust and IPC stayed unchanged.
-N01 remains open for EXP-0008. Stop may still return while native preflight
-holds the installation lock.
+At this stage N01 was still open. Stop could return while native preflight
+held the installation lock.
 
 ## Combined change
 
@@ -398,5 +396,4 @@ placement completion and wait estimation each have one place to change.
 App still coordinates replacement, the reader owns live DOM attachment,
 and the narrator retains session identity and cancellation. These remain
 large modules. Only revisit their boundaries with a concrete independent
-decision to separate. Keep EXP-0008 ahead of any work that changes native
-preflight ownership.
+decision to separate. Preserve the preflight ownership defined in EXP-0008.

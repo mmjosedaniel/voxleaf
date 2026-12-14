@@ -139,12 +139,12 @@ pub(super) fn verify_candidate(
         .ok_or(OptionalProfileError::VerificationFailed)?;
     let package = candidate_root(root);
     let _guard = lock_installed_runtime(cancellation)?;
-    if !verify_owned_removal_chain(app_data, &package)? {
+    if !verify_owned_directory_chain(app_data, &package)? {
         return Err(OptionalProfileError::VerificationFailed);
     }
     // The child creates a cache beside the package. Both the cache and
     // its ancestry must be local even when the package receipt is cached.
-    verify_owned_removal_chain(app_data, &root.join("cb/cache"))?;
+    verify_owned_directory_chain(app_data, &root.join("cb/cache"))?;
     verify_runtime_cached(&package, authority, cancellation)
 }
 
@@ -153,7 +153,9 @@ pub(super) fn candidate_snapshot(
     root: &Path,
     authority: &OptionalPackageManifest,
 ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-    let (state, failure) = match verify_candidate(root, authority, None) {
+    let (state, failure) = match verify_candidate(root, authority, None)
+        .map_err(OptionalProfileError::for_package_management)
+    {
         Ok(_) => (OptionalProfileState::Installed, None),
         Err(OptionalProfileError::VerificationFailed)
             if owned_path_present(&candidate_root(root)) =>

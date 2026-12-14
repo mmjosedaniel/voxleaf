@@ -1,10 +1,11 @@
 use std::{
+    collections::HashMap,
     fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
-        Arc, Mutex, TryLockError,
+        Arc, Condvar, Mutex, MutexGuard, TryLockError,
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError},
     },
@@ -252,6 +253,12 @@ fn development_service_paths(
     Ok((service_source, service_site_packages))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LookupPurpose {
+    Runtime,
+    TicketedCheck,
+}
+
 impl ExactRuntime {
     #[cfg(not(feature = "release-locked-runtime"))]
     fn from_environment() -> Result<Self, TtsNativeFailure> {
@@ -327,6 +334,7 @@ impl ExactRuntime {
     fn piper(
         profile_id: &str,
         cancellation: Option<&AtomicBool>,
+        purpose: LookupPurpose,
     ) -> Result<Self, TtsNativeFailure> {
         match discover_packaged_piper_runtime(profile_id, || {
             cancellation.is_some_and(|signal| signal.load(Ordering::Acquire))
@@ -345,6 +353,9 @@ impl ExactRuntime {
                 protocol: TtsChildProtocol::V1,
             }),
             Ok(None) => {
+                if cancellation.is_some_and(|signal| signal.load(Ordering::Acquire)) {
+                    return Err(TtsNativeFailure::Cancelled);
+                }
                 #[cfg(feature = "release-locked-runtime")]
                 {
                     Err(TtsNativeFailure::ChildUnavailable)
@@ -353,6 +364,9 @@ impl ExactRuntime {
                 {
                     Self::piper_from_environment(profile_id)
                 }
+            }
+            Err(PackagedCoreError::Unavailable) if purpose == LookupPurpose::TicketedCheck => {
+                Err(TtsNativeFailure::InternalFailure)
             }
             Err(PackagedCoreError::Invalid | PackagedCoreError::Unavailable) => {
                 Err(TtsNativeFailure::ChildUnavailable)
@@ -393,12 +407,21 @@ impl ExactRuntime {
     fn chatterbox(
         language: &str,
         cancellation: Option<&AtomicBool>,
+        purpose: LookupPurpose,
     ) -> Result<Self, TtsNativeFailure> {
         if !matches!(language, "es" | "en") {
             return Err(TtsNativeFailure::InvalidInput);
         }
         match discover_installed_chatterbox_runtime(cancellation) {
             Err(OptionalProfileError::Cancelled) => Err(TtsNativeFailure::Cancelled),
+            Err(OptionalProfileError::Busy) if purpose == LookupPurpose::TicketedCheck => {
+                Err(TtsNativeFailure::Busy)
+            }
+            Err(
+                OptionalProfileError::Unavailable
+                | OptionalProfileError::CleanupFailed
+                | OptionalProfileError::VerificationIo,
+            ) if purpose == LookupPurpose::TicketedCheck => Err(TtsNativeFailure::InternalFailure),
             Ok(Some(runtime)) => Ok(Self::installed_chatterbox(
                 runtime,
                 if language == "es" { "es" } else { "en" },
@@ -439,13 +462,14 @@ impl ExactRuntime {
     }
 
     fn for_profile(profile_id: &str, language: Option<&str>) -> Result<Self, TtsNativeFailure> {
-        Self::for_profile_cancellable(profile_id, language, None)
+        Self::for_profile_cancellable(profile_id, language, None, LookupPurpose::Runtime)
     }
 
     fn for_profile_cancellable(
         profile_id: &str,
         language: Option<&str>,
         cancellation: Option<&AtomicBool>,
+        purpose: LookupPurpose,
     ) -> Result<Self, TtsNativeFailure> {
         #[cfg(test)]
         if let Some(runtime) = tests::r7_profile(profile_id, language) {
@@ -473,12 +497,14 @@ impl ExactRuntime {
                 }
             }
             PIPER_SPANISH_PROFILE_ID if language.is_none_or(|value| value == "es") => {
-                Self::piper(profile_id, cancellation)
+                Self::piper(profile_id, cancellation, purpose)
             }
             PIPER_ENGLISH_PROFILE_ID if language.is_none_or(|value| value == "en") => {
-                Self::piper(profile_id, cancellation)
+                Self::piper(profile_id, cancellation, purpose)
             }
-            CHATTERBOX_PROFILE_ID => Self::chatterbox(language.unwrap_or("es"), cancellation),
+            CHATTERBOX_PROFILE_ID => {
+                Self::chatterbox(language.unwrap_or("es"), cancellation, purpose)
+            }
             _ => Err(TtsNativeFailure::InvalidInput),
         }
     }
@@ -570,8 +596,206 @@ impl ExactRuntime {
     }
 }
 
-fn profile_configuration_available(profile_id: &str) -> bool {
-    ExactRuntime::for_profile(profile_id, None).is_ok()
+const MAX_PROFILE_CHECKS: usize = 16;
+const PROFILE_RESERVATION_TTL: Duration = Duration::from_secs(30);
+
+enum ProfileCheck {
+    Reserved(Instant),
+    Running(Arc<AtomicBool>),
+}
+
+#[derive(Default)]
+struct ProfileCheckState {
+    exiting: bool,
+    sequence: u64,
+    checks: HashMap<String, ProfileCheck>,
+}
+
+impl ProfileCheckState {
+    fn allocate(&mut self, prefix: &str, check: ProfileCheck) -> Result<String, TtsNativeFailure> {
+        if self.checks.len() >= MAX_PROFILE_CHECKS {
+            return Err(TtsNativeFailure::Busy);
+        }
+        self.sequence = self
+            .sequence
+            .checked_add(1)
+            .ok_or(TtsNativeFailure::ResourceLimit)?;
+        let id = format!("{prefix}:{:016x}", self.sequence);
+        self.checks.insert(id.clone(), check);
+        Ok(id)
+    }
+}
+
+// Never take service admission or the installation lock to signal a check.
+#[derive(Default)]
+struct ProfileChecks {
+    state: Mutex<ProfileCheckState>,
+    retired: Condvar,
+}
+
+fn validate_check_id(id: &str) -> Result<(), TtsNativeFailure> {
+    if id.strip_prefix("check:").is_some_and(|digits| {
+        digits.len() == 16
+            && digits != "0000000000000000"
+            && digits
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    }) {
+        Ok(())
+    } else {
+        Err(TtsNativeFailure::InvalidInput)
+    }
+}
+
+impl ProfileChecks {
+    fn admit(&self) -> Result<MutexGuard<'_, ProfileCheckState>, TtsNativeFailure> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| TtsNativeFailure::InternalFailure)?;
+        if state.exiting {
+            return Err(TtsNativeFailure::Cancelled);
+        }
+        let now = Instant::now();
+        state
+            .checks
+            .retain(|_, check| !matches!(check, ProfileCheck::Reserved(expiry) if *expiry <= now));
+        Ok(state)
+    }
+
+    fn reserve(&self) -> Result<String, TtsNativeFailure> {
+        self.admit()?.allocate(
+            "check",
+            ProfileCheck::Reserved(Instant::now() + PROFILE_RESERVATION_TTL),
+        )
+    }
+
+    fn begin(
+        self: &Arc<Self>,
+        ticket: Option<String>,
+    ) -> Result<RunningProfileCheck, TtsNativeFailure> {
+        let mut state = self.admit()?;
+        let cancellation = Arc::new(AtomicBool::new(false));
+        let running = ProfileCheck::Running(Arc::clone(&cancellation));
+        let id = match ticket {
+            Some(id) => {
+                validate_check_id(&id)?;
+                match state.checks.get_mut(&id) {
+                    Some(slot @ ProfileCheck::Reserved(_)) => *slot = running,
+                    Some(ProfileCheck::Running(_)) => return Err(TtsNativeFailure::Busy),
+                    None => return Err(TtsNativeFailure::Cancelled),
+                }
+                id
+            }
+            // Legacy release-host calls are owned only by application exit.
+            None => state.allocate("legacy", running)?,
+        };
+        Ok(RunningProfileCheck {
+            owner: Arc::clone(self),
+            id,
+            cancellation,
+        })
+    }
+
+    fn signal(&self, target: Option<&str>) -> Result<(), TtsNativeFailure> {
+        if let Some(id) = target {
+            validate_check_id(id)?;
+        }
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| TtsNativeFailure::InternalFailure)?;
+        if target.is_none() {
+            state.exiting = true;
+        }
+        state.checks.retain(|id, check| {
+            if target.is_some_and(|target| id != target) {
+                return true;
+            }
+            match check {
+                ProfileCheck::Reserved(_) => false,
+                ProfileCheck::Running(signal) => {
+                    signal.store(true, Ordering::Release);
+                    true
+                }
+            }
+        });
+        Ok(())
+    }
+
+    fn wait_retired(
+        &self,
+        target: Option<&str>,
+        deadline: Instant,
+    ) -> Result<(), TtsNativeFailure> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| TtsNativeFailure::InternalFailure)?;
+        let (_state, timeout) = self
+            .retired
+            .wait_timeout_while(
+                state,
+                deadline.saturating_duration_since(Instant::now()),
+                |state| match target {
+                    Some(id) => state.checks.contains_key(id),
+                    None => !state.checks.is_empty(),
+                },
+            )
+            .map_err(|_| TtsNativeFailure::InternalFailure)?;
+        if timeout.timed_out() {
+            Err(TtsNativeFailure::TimedOut)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+// The blocking task owns retirement, even if IPC disconnects or the task unwinds.
+struct RunningProfileCheck {
+    owner: Arc<ProfileChecks>,
+    id: String,
+    cancellation: Arc<AtomicBool>,
+}
+
+impl Drop for RunningProfileCheck {
+    fn drop(&mut self) {
+        let mut state = self
+            .owner
+            .state
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        state.checks.remove(&self.id);
+        self.owner.retired.notify_all();
+    }
+}
+
+impl RunningProfileCheck {
+    fn available(self, profile_id: &str) -> Result<bool, TtsNativeFailure> {
+        let signal = Arc::clone(&self.cancellation);
+        if signal.load(Ordering::Acquire) {
+            return Err(TtsNativeFailure::Cancelled);
+        }
+        let legacy = self.id.starts_with("legacy:");
+        let purpose = if legacy {
+            LookupPurpose::Runtime
+        } else {
+            LookupPurpose::TicketedCheck
+        };
+        let result =
+            ExactRuntime::for_profile_cancellable(profile_id, None, Some(&signal), purpose);
+        // Linearize completion against cancellation before reporting a result.
+        drop(self);
+        if signal.load(Ordering::Acquire) {
+            return Err(TtsNativeFailure::Cancelled);
+        }
+        match result {
+            Ok(_) => Ok(true),
+            Err(TtsNativeFailure::ChildUnavailable) => Ok(false),
+            Err(_) if legacy => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -628,7 +852,7 @@ impl ServiceChild {
                     .unwrap_or(Self::Unavailable);
             }
             if std::env::var_os(PIPER_ENABLED_KEY).as_deref() == Some(std::ffi::OsStr::new("1")) {
-                return ExactRuntime::piper(PIPER_SPANISH_PROFILE_ID, None)
+                return ExactRuntime::for_profile(PIPER_SPANISH_PROFILE_ID, None)
                     .map(Self::Exact)
                     .unwrap_or(Self::Unavailable);
             }
@@ -1235,6 +1459,7 @@ enum EngineErrorScope {
 }
 
 pub struct TtsServiceSupervisor {
+    profile_checks: Arc<ProfileChecks>,
     admission: Mutex<()>,
     operation: Mutex<()>,
     lifecycle: Mutex<Lifecycle>,
@@ -1276,6 +1501,7 @@ impl TtsServiceSupervisor {
 
     fn with_child(child_configuration: ServiceChild) -> Self {
         Self {
+            profile_checks: Arc::default(),
             admission: Mutex::new(()),
             operation: Mutex::new(()),
             lifecycle: Mutex::new(Lifecycle {
@@ -1347,9 +1573,13 @@ impl TtsServiceSupervisor {
         *self
             .child_configuration
             .lock()
-            .map_err(|_| TtsNativeFailure::InternalFailure)? = ServiceChild::Exact(
-            ExactRuntime::for_profile_cancellable(profile_id, language, cancellation)?,
-        );
+            .map_err(|_| TtsNativeFailure::InternalFailure)? =
+            ServiceChild::Exact(ExactRuntime::for_profile_cancellable(
+                profile_id,
+                language,
+                cancellation,
+                LookupPurpose::Runtime,
+            )?);
         Ok(())
     }
 
@@ -2171,7 +2401,11 @@ impl TtsServiceSupervisor {
     }
 
     pub(crate) fn stop_for_application_exit(&self) -> Result<(), TtsNativeFailure> {
-        self.force_stop_with_exit(true)
+        let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
+        let signalled = self.profile_checks.signal(None);
+        let stopped = self.force_stop_with_exit(true);
+        let retired = signalled.and_then(|()| self.profile_checks.wait_retired(None, deadline));
+        stopped.and(retired)
     }
 
     fn force_stop_with_exit(&self, exiting: bool) -> Result<(), TtsNativeFailure> {
@@ -2360,8 +2594,39 @@ pub fn release_locked_runtime_enabled() -> bool {
 }
 
 #[tauri::command]
-pub async fn tts_profile_configuration_available(profile_id: String) -> Result<bool, &'static str> {
-    blocking(move || Ok(profile_configuration_available(&profile_id))).await
+pub fn reserve_tts_profile_check(
+    supervisor: State<'_, Arc<TtsServiceSupervisor>>,
+) -> Result<String, &'static str> {
+    supervisor
+        .profile_checks
+        .reserve()
+        .map_err(TtsNativeFailure::code)
+}
+
+#[tauri::command]
+pub async fn tts_profile_configuration_available(
+    supervisor: State<'_, Arc<TtsServiceSupervisor>>,
+    profile_id: String,
+    check_request_id: Option<String>,
+) -> Result<bool, &'static str> {
+    let check = supervisor
+        .profile_checks
+        .begin(check_request_id)
+        .map_err(TtsNativeFailure::code)?;
+    blocking(move || check.available(&profile_id)).await
+}
+
+#[tauri::command]
+pub async fn cancel_tts_profile_check(
+    supervisor: State<'_, Arc<TtsServiceSupervisor>>,
+    check_request_id: String,
+) -> Result<(), &'static str> {
+    let checks = Arc::clone(&supervisor.profile_checks);
+    let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
+    checks
+        .signal(Some(&check_request_id))
+        .map_err(TtsNativeFailure::code)?;
+    blocking(move || checks.wait_retired(Some(&check_request_id), deadline)).await
 }
 
 #[tauri::command]

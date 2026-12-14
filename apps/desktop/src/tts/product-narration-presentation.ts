@@ -36,6 +36,12 @@ export function productNarrationAvailabilityMessage(
       return "Checking the selected local narration profile.";
     case "busy":
       return "Another compatibility check is in progress. Check again in Settings when it finishes.";
+    case "check-cancelled":
+      return "The narration check was cancelled. Check compatibility in Settings to try again.";
+    case "check-failed":
+      return "The narration check failed. Check compatibility in Settings to try again.";
+    case "check-timeout":
+      return "The narration check timed out. Check compatibility in Settings to try again.";
     case "unavailable":
       return "The selected local narration profile is not configured on this device.";
   }

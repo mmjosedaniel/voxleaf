@@ -90,7 +90,19 @@ pub(crate) fn discover_packaged_piper_runtime(
         Ok(true) => {
             verify_package(&package_root, TRUSTED_MANIFEST, profile_id, &cancelled).map(Some)
         }
-        Err(_) => Err(PackagedCoreError::Unavailable),
+        Err(error) => Err(verification_io_error(error)),
+    }
+}
+
+fn verification_io_error(error: std::io::Error) -> PackagedCoreError {
+    use std::io::ErrorKind;
+    match error.kind() {
+        ErrorKind::NotFound
+        | ErrorKind::NotADirectory
+        | ErrorKind::IsADirectory
+        | ErrorKind::InvalidInput
+        | ErrorKind::InvalidFilename => PackagedCoreError::Invalid,
+        _ => PackagedCoreError::Unavailable,
     }
 }
 
@@ -104,10 +116,10 @@ fn verify_package(
     let manifest_path = package_root.join(RUNTIME_MANIFEST_NAME);
     let mut installed_manifest = Vec::new();
     File::open(&manifest_path)
-        .map_err(|_| PackagedCoreError::Invalid)?
+        .map_err(verification_io_error)?
         .take(trusted_manifest.len() as u64 + 1)
         .read_to_end(&mut installed_manifest)
-        .map_err(|_| PackagedCoreError::Invalid)?;
+        .map_err(verification_io_error)?;
     if installed_manifest != trusted_manifest {
         return Err(PackagedCoreError::Invalid);
     }
@@ -115,9 +127,7 @@ fn verify_package(
         serde_json::from_slice(trusted_manifest).map_err(|_| PackagedCoreError::Invalid)?;
     validate_manifest_authority(&manifest)?;
 
-    let canonical_root = package_root
-        .canonicalize()
-        .map_err(|_| PackagedCoreError::Invalid)?;
+    let canonical_root = package_root.canonicalize().map_err(verification_io_error)?;
     let expected = manifest
         .files
         .iter()
@@ -145,13 +155,11 @@ fn verify_package(
         check_cancellation(cancelled)?;
         let relative = safe_relative_path(&record.path)?;
         let path = package_root.join(relative);
-        let metadata = fs::symlink_metadata(&path).map_err(|_| PackagedCoreError::Invalid)?;
+        let metadata = fs::symlink_metadata(&path).map_err(verification_io_error)?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {
             return Err(PackagedCoreError::Invalid);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| PackagedCoreError::Invalid)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(&canonical_root)
             || metadata.len() != record.size_bytes
             || sha256_file(&path, cancelled)? != record.sha256
@@ -269,17 +277,15 @@ fn collect_files(
     cancelled: &impl Fn() -> bool,
 ) -> Result<(), PackagedCoreError> {
     check_cancellation(cancelled)?;
-    for entry in fs::read_dir(directory).map_err(|_| PackagedCoreError::Invalid)? {
+    for entry in fs::read_dir(directory).map_err(verification_io_error)? {
         check_cancellation(cancelled)?;
-        let entry = entry.map_err(|_| PackagedCoreError::Invalid)?;
+        let entry = entry.map_err(verification_io_error)?;
         let path = entry.path();
-        let metadata = fs::symlink_metadata(&path).map_err(|_| PackagedCoreError::Invalid)?;
+        let metadata = fs::symlink_metadata(&path).map_err(verification_io_error)?;
         if metadata.file_type().is_symlink() {
             return Err(PackagedCoreError::Invalid);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| PackagedCoreError::Invalid)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(canonical_root) {
             return Err(PackagedCoreError::Invalid);
         }
@@ -303,10 +309,10 @@ fn collect_files(
 
 fn resolve_required_file(root: &Path, relative: &str) -> Result<PathBuf, PackagedCoreError> {
     let path = root.join(safe_relative_path(relative)?);
-    if !path.is_file() {
+    if !path.metadata().map_err(verification_io_error)?.is_file() {
         return Err(PackagedCoreError::Invalid);
     }
-    path.canonicalize().map_err(|_| PackagedCoreError::Invalid)
+    path.canonicalize().map_err(verification_io_error)
 }
 
 fn resolve_required_directory(
@@ -315,10 +321,13 @@ fn resolve_required_directory(
     canonical_root: &Path,
 ) -> Result<PathBuf, PackagedCoreError> {
     let path = root.join(safe_relative_path(relative)?);
-    let canonical = path
-        .canonicalize()
-        .map_err(|_| PackagedCoreError::Invalid)?;
-    if !canonical.is_dir() || !canonical.starts_with(canonical_root) {
+    let canonical = path.canonicalize().map_err(verification_io_error)?;
+    if !canonical
+        .metadata()
+        .map_err(verification_io_error)?
+        .is_dir()
+        || !canonical.starts_with(canonical_root)
+    {
         return Err(PackagedCoreError::Invalid);
     }
     Ok(canonical)
@@ -326,14 +335,12 @@ fn resolve_required_directory(
 
 fn sha256_file(path: &Path, cancelled: &impl Fn() -> bool) -> Result<String, PackagedCoreError> {
     check_cancellation(cancelled)?;
-    let mut file = File::open(path).map_err(|_| PackagedCoreError::Invalid)?;
+    let mut file = File::open(path).map_err(verification_io_error)?;
     let mut digest = Sha256::new();
     let mut buffer = vec![0_u8; 1024 * 1024];
     loop {
         check_cancellation(cancelled)?;
-        let read = file
-            .read(&mut buffer)
-            .map_err(|_| PackagedCoreError::Invalid)?;
+        let read = file.read(&mut buffer).map_err(verification_io_error)?;
         if read == 0 {
             break;
         }

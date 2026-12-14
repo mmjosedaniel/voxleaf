@@ -337,13 +337,24 @@ pub(crate) enum OptionalProfileError {
     IncompatibleHost,
     DownloadFailed,
     VerificationFailed,
+    VerificationIo,
     CleanupFailed,
 }
 
 impl OptionalProfileError {
+    // Only ticketed checks distinguish an operational read failure from invalid data.
+    fn for_package_management(self) -> Self {
+        match self {
+            Self::VerificationIo => Self::VerificationFailed,
+            other => other,
+        }
+    }
+
     fn code(self) -> &'static str {
         match self {
-            Self::Invalid | Self::VerificationFailed => "tts-optional-profile-invalid",
+            Self::Invalid | Self::VerificationFailed | Self::VerificationIo => {
+                "tts-optional-profile-invalid"
+            }
             Self::Unavailable => "tts-optional-profile-unavailable",
             Self::Busy => "tts-optional-profile-busy",
             Self::Cancelled => "tts-optional-profile-cancelled",
@@ -670,20 +681,30 @@ fn copy_buffer() -> Vec<u8> {
     vec![0_u8; COPY_BUFFER_BYTES]
 }
 
+fn verification_io_error(error: std::io::Error) -> OptionalProfileError {
+    use std::io::ErrorKind;
+    match error.kind() {
+        ErrorKind::NotFound
+        | ErrorKind::NotADirectory
+        | ErrorKind::IsADirectory
+        | ErrorKind::InvalidInput
+        | ErrorKind::InvalidFilename => OptionalProfileError::VerificationFailed,
+        _ => OptionalProfileError::VerificationIo,
+    }
+}
+
 fn sha256_file(
     path: &Path,
     cancellation: Option<&AtomicBool>,
 ) -> Result<String, OptionalProfileError> {
     #[cfg(test)]
     tests::run_hash_hook();
-    let mut file = File::open(path).map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let mut file = File::open(path).map_err(verification_io_error)?;
     let mut digest = Sha256::new();
     let mut buffer = copy_buffer();
     loop {
         check_acquisition_cancellation(cancellation)?;
-        let read = file
-            .read(&mut buffer)
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let read = file.read(&mut buffer).map_err(verification_io_error)?;
         if read == 0 {
             return Ok(encode_sha256(digest.finalize()));
         }
@@ -771,13 +792,11 @@ fn staging_root(root: &Path) -> PathBuf {
 }
 
 fn canonical_managed_root(root: &Path) -> Result<PathBuf, OptionalProfileError> {
-    let metadata =
-        fs::symlink_metadata(root).map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let metadata = fs::symlink_metadata(root).map_err(verification_io_error)?;
     if is_symlink_or_reparse_point(&metadata) || !metadata.is_dir() {
         return Err(OptionalProfileError::VerificationFailed);
     }
-    root.canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)
+    root.canonicalize().map_err(verification_io_error)
 }
 
 fn canonical_contained_directory(
@@ -785,14 +804,11 @@ fn canonical_contained_directory(
     directory: &Path,
 ) -> Result<PathBuf, OptionalProfileError> {
     let canonical_root = canonical_managed_root(root)?;
-    let metadata =
-        fs::symlink_metadata(directory).map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let metadata = fs::symlink_metadata(directory).map_err(verification_io_error)?;
     if is_symlink_or_reparse_point(&metadata) || !metadata.is_dir() {
         return Err(OptionalProfileError::VerificationFailed);
     }
-    let canonical = directory
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical = directory.canonicalize().map_err(verification_io_error)?;
     if !canonical.starts_with(canonical_root) {
         return Err(OptionalProfileError::VerificationFailed);
     }
@@ -808,6 +824,14 @@ fn remove_contained_directory(root: &Path, directory: &Path) -> Result<(), Optio
 }
 
 fn verify_owned_removal_chain(root: &Path, directory: &Path) -> Result<bool, OptionalProfileError> {
+    verify_owned_directory_chain(root, directory)
+        .map_err(OptionalProfileError::for_package_management)
+}
+
+fn verify_owned_directory_chain(
+    root: &Path,
+    directory: &Path,
+) -> Result<bool, OptionalProfileError> {
     let relative = directory
         .strip_prefix(root)
         .map_err(|_| OptionalProfileError::VerificationFailed)?;
@@ -817,6 +841,7 @@ fn verify_owned_removal_chain(root: &Path, directory: &Path) -> Result<bool, Opt
         match owned_path_metadata(&current) {
             Ok(metadata) if metadata.is_dir() && !is_symlink_or_reparse_point(&metadata) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(verification_io_error(error)),
             _ => return Err(OptionalProfileError::VerificationFailed),
         }
         match components.next() {
@@ -891,18 +916,15 @@ fn collect_files(
     files: &mut HashSet<String>,
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
-    for entry in fs::read_dir(directory).map_err(|_| OptionalProfileError::VerificationFailed)? {
+    for entry in fs::read_dir(directory).map_err(verification_io_error)? {
         check_acquisition_cancellation(cancellation)?;
-        let entry = entry.map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let entry = entry.map_err(verification_io_error)?;
         let path = entry.path();
-        let metadata =
-            fs::symlink_metadata(&path).map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let metadata = fs::symlink_metadata(&path).map_err(verification_io_error)?;
         if is_symlink_or_reparse_point(&metadata) {
             return Err(OptionalProfileError::VerificationFailed);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(canonical_root) {
             return Err(OptionalProfileError::VerificationFailed);
         }
@@ -1006,18 +1028,15 @@ fn collect_runtime_tree_stamp(
     records: &mut Vec<(String, u64, u64, u32)>,
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
-    for entry in fs::read_dir(directory).map_err(|_| OptionalProfileError::VerificationFailed)? {
+    for entry in fs::read_dir(directory).map_err(verification_io_error)? {
         check_acquisition_cancellation(cancellation)?;
-        let entry = entry.map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let entry = entry.map_err(verification_io_error)?;
         let path = entry.path();
-        let metadata =
-            fs::symlink_metadata(&path).map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let metadata = fs::symlink_metadata(&path).map_err(verification_io_error)?;
         if is_symlink_or_reparse_point(&metadata) {
             return Err(OptionalProfileError::VerificationFailed);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(canonical_root) {
             return Err(OptionalProfileError::VerificationFailed);
         }
@@ -1031,7 +1050,7 @@ fn collect_runtime_tree_stamp(
                 .replace('\\', "/");
             let modified = metadata
                 .modified()
-                .map_err(|_| OptionalProfileError::VerificationFailed)?
+                .map_err(verification_io_error)?
                 .duration_since(UNIX_EPOCH)
                 .map_err(|_| OptionalProfileError::VerificationFailed)?;
             records.push((
@@ -1073,10 +1092,13 @@ fn resolve_directory(
     canonical_root: &Path,
 ) -> Result<PathBuf, OptionalProfileError> {
     let path = root.join(safe_relative_path(value)?);
-    let canonical = path
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
-    if !canonical.is_dir() || !canonical.starts_with(canonical_root) {
+    let canonical = path.canonicalize().map_err(verification_io_error)?;
+    if !canonical
+        .metadata()
+        .map_err(verification_io_error)?
+        .is_dir()
+        || !canonical.starts_with(canonical_root)
+    {
         return Err(OptionalProfileError::VerificationFailed);
     }
     Ok(canonical)
@@ -1084,11 +1106,10 @@ fn resolve_directory(
 
 fn resolve_file(root: &Path, value: &str) -> Result<PathBuf, OptionalProfileError> {
     let path = root.join(safe_relative_path(value)?);
-    if !path.is_file() {
+    if !path.metadata().map_err(verification_io_error)?.is_file() {
         return Err(OptionalProfileError::VerificationFailed);
     }
-    path.canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)
+    path.canonicalize().map_err(verification_io_error)
 }
 
 fn validate_installed_runtime_identity(
@@ -1154,10 +1175,10 @@ fn read_bounded_runtime_manifest(
     check_acquisition_cancellation(cancellation)?;
     let mut bytes = Vec::new();
     File::open(path)
-        .map_err(|_| OptionalProfileError::VerificationFailed)?
+        .map_err(verification_io_error)?
         .take(maximum_bytes + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        .map_err(verification_io_error)?;
     check_acquisition_cancellation(cancellation)?;
     if bytes.len() as u64 > maximum_bytes {
         return Err(OptionalProfileError::VerificationFailed);
@@ -1190,9 +1211,7 @@ fn verify_runtime_cancellable(
     let manifest = serde_json::from_slice::<InstalledRuntimeManifest>(&manifest_bytes)
         .map_err(|_| OptionalProfileError::VerificationFailed)?;
     validate_installed_runtime_identity(&manifest, manifest_authority)?;
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical_root = root.canonicalize().map_err(verification_io_error)?;
     let expected = manifest
         .files
         .iter()
@@ -1208,8 +1227,7 @@ fn verify_runtime_cancellable(
         check_acquisition_cancellation(cancellation)?;
         let relative = format!("models/{}", artifact.filename);
         let model = root.join(&relative);
-        let metadata =
-            fs::symlink_metadata(&model).map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let metadata = fs::symlink_metadata(&model).map_err(verification_io_error)?;
         if !metadata.is_file()
             || is_symlink_or_reparse_point(&metadata)
             || metadata.len() != artifact.download_bytes
@@ -1225,8 +1243,7 @@ fn verify_runtime_cancellable(
     for record in &manifest.files {
         check_acquisition_cancellation(cancellation)?;
         let path = root.join(safe_relative_path(&record.path)?);
-        let metadata =
-            fs::symlink_metadata(&path).map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let metadata = fs::symlink_metadata(&path).map_err(verification_io_error)?;
         if !metadata.is_file()
             || is_symlink_or_reparse_point(&metadata)
             || metadata.len() != record.size_bytes
@@ -1261,9 +1278,7 @@ fn verify_runtime_cached(
     manifest_authority: &OptionalPackageManifest,
     cancellation: Option<&AtomicBool>,
 ) -> Result<InstalledChatterboxRuntime, OptionalProfileError> {
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical_root = root.canonicalize().map_err(verification_io_error)?;
     let authority_key = runtime_authority_key(manifest_authority)?;
     let before = runtime_tree_stamp(root, &canonical_root, cancellation)?;
 
@@ -1339,9 +1354,7 @@ fn clean_unmanifested_python_bytecode_in(
         if is_symlink_or_reparse_point(&metadata) {
             return Err(OptionalProfileError::VerificationFailed);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(canonical_root) {
             return Err(OptionalProfileError::VerificationFailed);
         }
@@ -1386,7 +1399,7 @@ fn remove_unmanifested_python_bytecode(
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     let runtime = root.join("runtime");
-    if !runtime.exists() {
+    if !runtime.try_exists().map_err(verification_io_error)? {
         return Ok(());
     }
     let manifest = runtime_manifest_for_bytecode_cleanup(root, manifest_authority, cancellation)?;
@@ -1398,12 +1411,8 @@ fn remove_unmanifested_python_bytecode(
     if expected.len() != manifest.files.len() {
         return Err(OptionalProfileError::VerificationFailed);
     }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
-    let canonical_runtime = runtime
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical_root = root.canonicalize().map_err(verification_io_error)?;
+    let canonical_runtime = runtime.canonicalize().map_err(verification_io_error)?;
     if !canonical_runtime.is_dir() || !canonical_runtime.starts_with(&canonical_root) {
         return Err(OptionalProfileError::VerificationFailed);
     }
@@ -1424,20 +1433,15 @@ fn remove_transient_numba_cache_files(
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     let cache = root.join("runtime/Lib/site-packages/librosa/core/__pycache__");
-    if !cache.exists() {
+    if !cache.try_exists().map_err(verification_io_error)? {
         return Ok(());
     }
-    let canonical_root = root
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
-    let cache_metadata =
-        fs::symlink_metadata(&cache).map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical_root = root.canonicalize().map_err(verification_io_error)?;
+    let cache_metadata = fs::symlink_metadata(&cache).map_err(verification_io_error)?;
     if is_symlink_or_reparse_point(&cache_metadata) || !cache_metadata.is_dir() {
         return Err(OptionalProfileError::VerificationFailed);
     }
-    let canonical_cache = cache
-        .canonicalize()
-        .map_err(|_| OptionalProfileError::VerificationFailed)?;
+    let canonical_cache = cache.canonicalize().map_err(verification_io_error)?;
     if !canonical_cache.starts_with(&canonical_root) {
         return Err(OptionalProfileError::VerificationFailed);
     }
@@ -1451,9 +1455,7 @@ fn remove_transient_numba_cache_files(
         if is_symlink_or_reparse_point(&metadata) || !metadata.is_file() {
             return Err(OptionalProfileError::VerificationFailed);
         }
-        let canonical = path
-            .canonicalize()
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
+        let canonical = path.canonicalize().map_err(verification_io_error)?;
         if !canonical.starts_with(&canonical_cache) || !canonical.starts_with(&canonical_root) {
             return Err(OptionalProfileError::VerificationFailed);
         }
@@ -1477,7 +1479,7 @@ fn prepare_installed_runtime(
     cancellation: Option<&AtomicBool>,
 ) -> Result<(), OptionalProfileError> {
     let package = package_root(root);
-    if package.exists() {
+    if package.try_exists().map_err(verification_io_error)? {
         canonical_contained_directory(root, &package)?;
         remove_transient_numba_cache_files(&package, cancellation)?;
         remove_unmanifested_python_bytecode(&package, manifest_authority, cancellation)?;
@@ -1625,7 +1627,8 @@ fn promote(
     }
     fs::create_dir_all(parent).map_err(|_| OptionalProfileError::CleanupFailed)?;
     canonical_contained_directory(root, parent)?;
-    verify_runtime_cancellable(staging, manifest, cancellation)?;
+    verify_runtime_cancellable(staging, manifest, cancellation)
+        .map_err(OptionalProfileError::for_package_management)?;
     let cleanup_identity = (
         canonical_managed_root(root)?,
         runtime_authority_key(manifest)?,
@@ -1903,7 +1906,9 @@ fn verify_downloaded_artifact(
     if !metadata.is_file()
         || is_symlink_or_reparse_point(&metadata)
         || metadata.len() != artifact.download_bytes
-        || sha256_file(path, Some(cancelled))? != artifact.sha256
+        || sha256_file(path, Some(cancelled))
+            .map_err(OptionalProfileError::for_package_management)?
+            != artifact.sha256
     {
         return Err(OptionalProfileError::VerificationFailed);
     }
@@ -2213,6 +2218,7 @@ impl OptionalChatterboxManager {
             .ok_or(OptionalProfileError::Invalid)?;
         match with_installed_runtime_lock(|| {
             verify_runtime_cached(&package_root(root), manifest, None)
+                .map_err(OptionalProfileError::for_package_management)
         }) {
             Ok(_) => Ok(snapshot_from(
                 manifest,

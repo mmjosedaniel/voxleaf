@@ -245,8 +245,8 @@ pub fn run_exact_host() -> Result<(), &'static str> {
 }
 
 pub fn run_piper_host() -> Result<(), &'static str> {
-    let runtime =
-        ExactRuntime::piper(PIPER_SPANISH_PROFILE_ID, None).map_err(TtsNativeFailure::code)?;
+    let runtime = ExactRuntime::for_profile(PIPER_SPANISH_PROFILE_ID, None)
+        .map_err(TtsNativeFailure::code)?;
     run_profile_host(runtime, verify_piper_capabilities)
 }
 
