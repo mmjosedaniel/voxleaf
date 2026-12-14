@@ -1,4 +1,4 @@
-"""Real dependency controls on disposable synthetic files; never user data."""
+"""Check the v9 dependency pins using disposable synthetic files."""
 
 from __future__ import annotations
 
@@ -14,9 +14,6 @@ import zipfile
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--baseline", action="store_true")
-    mode.add_argument("--v9", action="store_true")
     parser.add_argument("--temporary-root", type=Path, required=True)
     args = parser.parse_args()
     assert os.name == "nt", "windows-wheel-boundary-required"
@@ -34,14 +31,10 @@ def main() -> None:
     from filelock import FileLock, ReadWriteLock, Timeout
     from setuptools.wheel import Wheel
 
-    expected = (
-        {"filelock": "3.32.0", "setuptools": "83.0.0"}
-        if args.baseline
-        else {"filelock": "4.3.0" if args.v9 else "4.2.1", "setuptools": "84.1.0"}
-    )
+    expected = {"filelock": "4.3.0", "setuptools": "84.1.0"}
     versions = {name: importlib.metadata.version(name) for name in expected}
     assert versions == expected, "unexpected-probe-versions"
-    with tempfile.TemporaryDirectory(prefix="v6-probe-", dir=args.temporary_root) as directory:
+    with tempfile.TemporaryDirectory(prefix="v9-probe-", dir=args.temporary_root) as directory:
         root = Path(directory)
         outside = root / "outside"
         outside.mkdir()
@@ -65,9 +58,9 @@ def main() -> None:
         legitimate = install("safe\nsafe.child", "legitimate")
         assert (legitimate / "safe/child/__init__.py").is_file()
         assert (legitimate / "safe/child/payload.txt").read_text() == "synthetic payload"
-        bad_names = [str(outside)]
-        if not args.baseline:
-            bad_names += ["\\\\?\\" + str(outside), "safe/child", "safe\\child", "safe..child"]
+        bad_names = [
+            str(outside), "\\\\?\\" + str(outside), "safe/child", "safe\\child", "safe..child"
+        ]
         rejected = 0
         for index, namespace in enumerate(bad_names):
             try:
@@ -76,12 +69,6 @@ def main() -> None:
                 assert "invalid namespace package name" in str(error)
                 rejected += 1
             else:
-                if args.baseline and (outside / "__init__.py").is_file():
-                    assert canary.read_bytes() == b"synthetic unchanged canary"
-                    print(json.dumps({"result": "vulnerable-baseline-reproduced", "versions": versions,
-                                      "legitimate_controls": 1, "outside_file_created": True,
-                                      "network_attempts": network_attempts}))
-                    raise SystemExit(1)
                 raise AssertionError("unsafe-namespace-not-rejected")
         assert not (outside / "__init__.py").exists()
         assert canary.read_bytes() == b"synthetic unchanged canary"

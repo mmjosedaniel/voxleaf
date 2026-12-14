@@ -3,8 +3,7 @@
 The builder is deliberately unavailable to normal reader execution. It creates
 one reproducible runtime-only archive from the frozen lock, divides that archive
 into bounded release assets, and never copies model weights. The result is
-ignored by Git; a maintainer must separately publish it and replace the
-checked-in `withheld` authority with the measured HTTPS artifact identities.
+ignored by Git. Only v9 has a publication authority.
 """
 
 from __future__ import annotations
@@ -27,65 +26,34 @@ from pathlib import Path
 from typing import Final, cast
 from urllib import request as urllib_request
 
-from .packaging import chatterbox_v6_authority, chatterbox_v7_authority, chatterbox_v9_authority
+from .packaging import chatterbox_v9_authority
 from .packaging.chatterbox_authority import CHATTERBOX_SOURCE as CHATTERBOX_SOURCE
-from .packaging.chatterbox_authority import CURRENT_DOWNLOAD_BYTES as CURRENT_DOWNLOAD_BYTES
-from .packaging.chatterbox_authority import CURRENT_INSTALLED_BYTES as CURRENT_INSTALLED_BYTES
 from .packaging.chatterbox_authority import CURRENT_MINIMUM_FREE_BYTES as CURRENT_MINIMUM_FREE_BYTES
-from .packaging.chatterbox_authority import CURRENT_TEMPORARY_BYTES as CURRENT_TEMPORARY_BYTES
-from .packaging.chatterbox_authority import HISTORICAL_INSTALLED_BYTES as HISTORICAL_INSTALLED_BYTES
-from .packaging.chatterbox_authority import INSTALLED_BYTES_CORRECTION as INSTALLED_BYTES_CORRECTION
 from .packaging.chatterbox_authority import MODEL_CARD_SOURCE as MODEL_CARD_SOURCE
 from .packaging.chatterbox_authority import PERTH_SOURCE as PERTH_SOURCE
 from .packaging.chatterbox_authority import (
     REPRESENTATIVE_COLD_START_ROUNDED_SECONDS as REPRESENTATIVE_COLD_START_ROUNDED_SECONDS,
 )
-from .packaging.chatterbox_authority import SUCCESSOR_ARCHIVE_SHA256 as SUCCESSOR_ARCHIVE_SHA256
-from .packaging.chatterbox_authority import SUCCESSOR_BUILD_COMMIT as SUCCESSOR_BUILD_COMMIT
-from .packaging.chatterbox_authority import SUCCESSOR_PARTS as SUCCESSOR_PARTS
-from .packaging.chatterbox_authority import SUCCESSOR_RUNTIME_SHA256 as SUCCESSOR_RUNTIME_SHA256
-from .packaging.chatterbox_authority import check_successor_authority as check_successor_authority
-from .packaging.chatterbox_authority import load_acquisition_manifest as load_acquisition_manifest
-from .packaging.chatterbox_authority import (
-    load_current_runtime_evidence as load_current_runtime_evidence,
-)
-from .packaging.chatterbox_authority import load_runtime_evidence as load_runtime_evidence
 from .packaging.chatterbox_authority import load_source_manifest as load_source_manifest
-from .packaging.chatterbox_authority import reconcile_runtime_evidence as reconcile_runtime_evidence
-from .packaging.chatterbox_authority import (
-    render_current_runtime_evidence as render_current_runtime_evidence,
-)
 from .packaging.chatterbox_authority import render_successor_authority as render_successor_authority
-from .packaging.chatterbox_authority import (
-    successor_acquisition_manifest as successor_acquisition_manifest,
-)
-from .packaging.chatterbox_authority import successor_runtime_evidence as successor_runtime_evidence
-from .packaging.chatterbox_authority import successor_source_manifest as successor_source_manifest
 from .packaging.chatterbox_authority import (
     write_local_source_manifest,
     write_provider_loss_source_manifest,
     write_security_source_manifest,
 )
-from .packaging.chatterbox_authority import write_successor_authority as write_successor_authority
-from .packaging.chatterbox_authority import (
-    write_successor_source_manifest as write_successor_source_manifest,
-)
 from .packaging.chatterbox_integrity import HASH_BLOCK_BYTES as HASH_BLOCK_BYTES
 from .packaging.chatterbox_integrity import MAXIMUM_PART_BYTES as MAXIMUM_PART_BYTES
-from .packaging.chatterbox_integrity import PACKAGE_DIRECTORY_NAME as PACKAGE_DIRECTORY_NAME
-from .packaging.chatterbox_integrity import RUNTIME_ARCHIVE_NAME as RUNTIME_ARCHIVE_NAME
-from .packaging.chatterbox_integrity import RUNTIME_MANIFEST_NAME as RUNTIME_MANIFEST_NAME
-from .packaging.chatterbox_integrity import SOURCE_MANIFEST_NAME as SOURCE_MANIFEST_NAME
+from .packaging.chatterbox_integrity import (
+    SUPPORTED_VERSIONS,
+    _check_output_type,
+    _verify_local_archive_members,
+    _verify_local_archive_parts,
+)
 from .packaging.chatterbox_integrity import PackageLayout as PackageLayout
 from .packaging.chatterbox_integrity import PackageVersion as PackageVersion
 from .packaging.chatterbox_integrity import ReleaseChatterboxError as ReleaseChatterboxError
 from .packaging.chatterbox_integrity import _array as _array
 from .packaging.chatterbox_integrity import _artifact as _artifact
-from .packaging.chatterbox_integrity import (
-    _check_output_type,
-    _verify_local_archive_members,
-    _verify_local_archive_parts,
-)
 from .packaging.chatterbox_integrity import _load_json as _load_json
 from .packaging.chatterbox_integrity import _object as _object
 from .packaging.chatterbox_integrity import _positive as _positive
@@ -97,18 +65,13 @@ from .packaging.chatterbox_integrity import repository_root as repository_root
 from .packaging.chatterbox_integrity import safe_relative_path as safe_relative_path
 from .packaging.chatterbox_integrity import sha256_file as sha256_file
 from .packaging.chatterbox_integrity import verify_package_tree as verify_package_tree
-from .packaging.chatterbox_security_authority import (
-    check_security_authority,
-    write_security_authority,
-)
 from .packaging.chatterbox_sources import resolve_runtime_sources
 
 DOWNLOAD_TIMEOUT_SECONDS: Final = 120
 FIXED_ZIP_TIMESTAMP: Final = (1980, 1, 1, 0, 0, 0)
-LOCAL_RECEIPT_VERSIONS: Final = frozenset({"4", "5", "6", "7", "8", "9"})
 
 # The 0.23.1 wheel omits its Apache-2.0 text. This immutable upstream blob
-# (261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64) supplies that text for v3 only.
+# (261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64) supplies that text for supported packages.
 TOKENIZERS_LICENSE_SOURCE: Final = (
     "https://raw.githubusercontent.com/huggingface/tokenizers/"
     "7f1623b90b5adfb9bc327d4c3468d2f70bbce262/LICENSE"
@@ -321,12 +284,11 @@ def _copy_notices(
     environment: Path,
     manifest: Mapping[str, object],
     *,
-    package_version: PackageVersion = "2",
+    package_version: PackageVersion,
 ) -> None:
     layout = PackageLayout(package_version)
     notices = staging / "notices"
-    if package_version in {"3", "4", "5", "6", "7", "8", "9"}:
-        _copy_successor_license(root, notices, environment)
+    _copy_successor_license(root, notices, environment)
     _copy_file(root / "LICENSE", notices / "VOXLEAF-MIT.txt")
     _copy_file(
         root / "services/tts/release/optional/chatterbox/THIRD-PARTY-NOTICES.md",
@@ -364,7 +326,7 @@ def _copy_successor_license(root: Path, notices: Path, environment: Path) -> Non
     _copy_file(source, notices / "python/tokenizers-0.23.1/LICENSE")
 
 
-def _zip_package(source: Path, archive: Path, *, package_version: PackageVersion = "2") -> None:
+def _zip_package(source: Path, archive: Path, *, package_version: PackageVersion) -> None:
     layout = PackageLayout(package_version)
     temporary = archive.with_suffix(".partial")
     temporary.unlink(missing_ok=True)
@@ -587,7 +549,7 @@ def split_archive(
 
 
 def _synchronise_environment(
-    root: Path, environment: Path, *, package_version: PackageVersion = "2"
+    root: Path, environment: Path, *, package_version: PackageVersion
 ) -> None:
     lock = root / PackageLayout(package_version).lock_path
     sync_command = [
@@ -597,9 +559,8 @@ def _synchronise_environment(
         "--python",
         str(environment / "Scripts/python.exe"),
         str(lock),
+        "--require-hashes",
     ]
-    if package_version in {"3", "4", "5", "6", "7", "8", "9"}:
-        sync_command.append("--require-hashes")
     try:
         subprocess.run(["uv", "venv", "--python", "3.12", str(environment)], check=True, cwd=root)
         subprocess.run(
@@ -614,10 +575,12 @@ def _synchronise_environment(
 def build_package(
     *,
     synchronise: bool = True,
-    package_version: PackageVersion = "2",
+    package_version: PackageVersion,
     output_root: Path | None = None,
 ) -> PackageMeasurement:
-    if package_version in {"5", "6", "7", "8", "9"} and not synchronise:
+    if package_version not in SUPPORTED_VERSIONS:
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
+    if package_version in {"8", "9"} and not synchronise:
         raise ReleaseChatterboxError("chatterbox-package-security-sync-required")
     root = repository_root()
     layout = PackageLayout(package_version)
@@ -638,8 +601,7 @@ def build_package(
     previous_outputs = [dist / layout.directory, dist / layout.archive]
     part_targets = _part_targets(dist / layout.archive)
     previous_outputs.extend(part_targets)
-    if package_version in LOCAL_RECEIPT_VERSIONS:
-        previous_outputs.append(dist / f"local-build-evidence-v{package_version}.json")
+    previous_outputs.append(dist / f"local-build-evidence-v{package_version}.json")
     # Keep the maintainer-only Windows staging prefix short enough for locked
     # dependencies that still contain long import paths.
     staging_parent = dist / ".s"
@@ -689,19 +651,18 @@ def build_package(
             (staging_parent / target.name if index < len(parts) else None, target)
             for index, target in enumerate(part_targets)
         )
-        if package_version in LOCAL_RECEIPT_VERSIONS:
-            receipt = staging_parent / f"local-build-evidence-v{package_version}.json"
-            receipt.write_bytes(
-                render_manifest(
-                    _local_package_receipt(
-                        root,
-                        package_version=package_version,
-                        output_root=output_root,
-                        candidate_dist=staging_parent,
-                    )
+        receipt = staging_parent / f"local-build-evidence-v{package_version}.json"
+        receipt.write_bytes(
+            render_manifest(
+                _local_package_receipt(
+                    root,
+                    package_version=package_version,
+                    output_root=output_root,
+                    candidate_dist=staging_parent,
                 )
             )
-            outputs.append((receipt, dist / receipt.name))
+        )
+        outputs.append((receipt, dist / receipt.name))
         _recover_outputs(previous_outputs, layout=layout)
         _promote_outputs(outputs)
         return measurement
@@ -712,13 +673,13 @@ def build_package(
 def _local_package_receipt(
     root: Path,
     *,
-    package_version: PackageVersion = "4",
+    package_version: PackageVersion,
     output_root: Path | None = None,
     candidate_dist: Path | None = None,
 ) -> dict[str, object]:
     """Measure local versioned outputs without publication/execution claims."""
 
-    if package_version not in LOCAL_RECEIPT_VERSIONS:
+    if package_version not in SUPPORTED_VERSIONS:
         raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     layout = PackageLayout(package_version)
     dist = candidate_dist or layout.dist(root, output_root)
@@ -787,9 +748,11 @@ def _local_package_receipt(
 def check_local_package(
     root: Path | None = None,
     *,
-    package_version: PackageVersion = "4",
+    package_version: PackageVersion,
     output_root: Path | None = None,
 ) -> None:
+    if package_version not in SUPPORTED_VERSIONS:
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     base = root or repository_root()
     receipt = (
         PackageLayout(package_version).dist(base, output_root)
@@ -834,7 +797,6 @@ def main(arguments: list[str] | None = None) -> int:
             "check-acquisition",
             "check-source",
             "check-local",
-            "reconcile-evidence",
             "write-source",
             "write-acquisition",
         ),
@@ -845,9 +807,7 @@ def main(arguments: list[str] | None = None) -> int:
         "--resolved-tag-commit", help="Commit independently resolved from the public v9 tag"
     )
     parser.add_argument("--output-root", type=Path)
-    parser.add_argument(
-        "--package-version", choices=("2", "3", "4", "5", "6", "7", "8", "9"), default="2"
-    )
+    parser.add_argument("--package-version", choices=SUPPORTED_VERSIONS, required=True)
     args = parser.parse_args(sys.argv[1:] if arguments is None else arguments)
     version = cast(PackageVersion, args.package_version)
     if args.resolved_tag_commit is not None and (
@@ -857,85 +817,41 @@ def main(arguments: list[str] | None = None) -> int:
     if args.output_root is not None and args.command not in {"build", "check-local"}:
         parser.error("--output-root requires build or check-local")
     if args.command == "check-local":
-        if version not in LOCAL_RECEIPT_VERSIONS:
-            parser.error("check-local requires --package-version 4 through 9")
         check_local_package(package_version=version, output_root=args.output_root)
-        status = "current" if version in {"6", "7", "9"} else "current-unpublished-unadmitted"
+        status = "current" if version == "9" else "current-unpublished-unadmitted"
         print(f"chatterbox-optional-v{version}-local:{status}")
         return 0
     if version in {"4", "8"} and args.command in {
         "check-acquisition",
         "write-acquisition",
-        "reconcile-evidence",
     }:
         parser.error(f"version {version} is local-only and has no acquisition authority")
     if args.command in {"build", "check-source", "check-acquisition"}:
         print(f"Chatterbox package selection: v{version}", file=sys.stderr)
-    if version == "5" and args.command == "check-acquisition":
-        check_security_authority()
-        print("chatterbox-v5-acquisition:current")
-        return 0
-    if version == "6" and args.command == "check-acquisition":
-        chatterbox_v6_authority.check_security_authority()
-        print("chatterbox-v6-acquisition:current")
-        return 0
-    if version == "7" and args.command == "check-acquisition":
-        chatterbox_v7_authority.check_security_authority()
-        print("chatterbox-v7-acquisition:current")
-        return 0
-    if version == "9" and args.command == "check-acquisition":
+    if args.command == "check-acquisition":
         chatterbox_v9_authority.check_security_authority()
         print("chatterbox-v9-acquisition:current")
         return 0
-    if version == "3" and args.command == "check-acquisition":
-        check_successor_authority()
-        print("chatterbox-v3-acquisition:current")
-        return 0
     if args.command == "write-acquisition":
-        if version not in {"3", "5", "6", "7", "9"} or args.publication is None:
-            parser.error("write-acquisition requires version 3, 5, 6, 7 or 9 and --publication")
-        if version == "9":
-            chatterbox_v9_authority.write_security_authority(
-                args.publication, resolved_tag_commit=args.resolved_tag_commit
-            )
-        elif version == "7":
-            chatterbox_v7_authority.write_security_authority(args.publication)
-        elif version == "6":
-            chatterbox_v6_authority.write_security_authority(args.publication)
-        elif version == "5":
-            write_security_authority(args.publication)
-        else:
-            write_successor_authority(args.publication)
+        if args.publication is None:
+            parser.error("write-acquisition requires --publication")
+        chatterbox_v9_authority.write_security_authority(
+            args.publication, resolved_tag_commit=args.resolved_tag_commit
+        )
         print(f"chatterbox-v{version}-acquisition:written")
         return 0
-    if version in {"3", "5", "6", "7", "9"} and args.command == "reconcile-evidence":
-        parser.error("historical evidence reconciliation requires version 2")
     if args.command == "write-source":
-        if version not in {"3", "4", "5", "6", "7", "8", "9"}:
-            parser.error("write-source requires --package-version 3 through 9")
-        if version in {"5", "6", "7", "9"}:
-            write_security_source_manifest(package_version=version)
-        elif version == "4":
+        if version == "4":
             write_local_source_manifest()
         elif version == "8":
             write_provider_loss_source_manifest()
         else:
-            write_successor_source_manifest()
+            write_security_source_manifest(package_version="9")
         print(f"chatterbox-optional-v{version}-source:written")
         return 0
     if args.command == "check-source":
         load_source_manifest(package_version=version)
         print("chatterbox-optional-source:current")
-        return 0
-    if args.command == "check-acquisition":
-        load_acquisition_manifest()
-        load_runtime_evidence()
-        load_current_runtime_evidence()
-        print("chatterbox-official-acquisition:current")
-        return 0
-    if args.command == "reconcile-evidence":
-        reconcile_runtime_evidence()
-        print("chatterbox-runtime-evidence:reconciled")
         return 0
     print(
         measurement_json(

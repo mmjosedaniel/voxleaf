@@ -17,7 +17,7 @@ from unittest.mock import Mock
 import pytest
 
 from voxleaf_tts import release_chatterbox as cli
-from voxleaf_tts.packaging import chatterbox_authority, chatterbox_sources
+from voxleaf_tts.packaging import chatterbox_authority, chatterbox_sources, chatterbox_v9_authority
 from voxleaf_tts.packaging.chatterbox_integrity import (
     PackageLayout,
     ReleaseChatterboxError,
@@ -36,7 +36,7 @@ def test_v9_has_its_own_layout_and_preserves_the_v7_service(tmp_path: Path) -> N
     root = repository_root()
     layout = PackageLayout("9")
     assert layout.dist(root, tmp_path) == tmp_path / "v9"
-    assert layout.dist(root) == PackageLayout().dist(root) / "v9"
+    assert layout.dist(root) == root / "services/tts/release/optional/chatterbox/dist/v9"
     assert layout.directory == "voxleaf-chatterbox-v9"
     assert layout.archive == "voxleaf-chatterbox-runtime-v9.zip"
     assert layout.runtime_manifest == "runtime-manifest-v9.json"
@@ -373,7 +373,9 @@ def test_v9_local_receipt_binds_frozen_sources_lock_and_parts(
 def test_v9_rejects_missing_publication_or_historical_reconciliation(
     command: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(cli, "reconcile_runtime_evidence", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(
+        chatterbox_v9_authority, "write_security_authority", Mock(side_effect=AssertionError)
+    )
     with pytest.raises(SystemExit) as exc:
         cli.main([command, "--package-version", "9"])
     assert exc.value.code == 2
@@ -383,13 +385,33 @@ def test_v9_rejects_missing_publication_or_historical_reconciliation(
     "script,arguments,reason",
     [
         (
-            "test-chatterbox-v6-security.py",
-            ["--baseline", "--v9", "--temporary-root"],
-            "not allowed",
+            "test-chatterbox-v9-security.py",
+            ["--baseline", "--temporary-root", "{root}"],
+            "unrecognized arguments: --baseline",
+        ),
+        (
+            "test-chatterbox-v9-security.py",
+            ["--v9", "--temporary-root", "{root}"],
+            "unrecognized arguments: --v9",
+        ),
+        (
+            "test-chatterbox-msgpack-security.py",
+            ["--baseline"],
+            "unrecognized arguments: --baseline",
         ),
         (
             "test-chatterbox-runtime-smoke.py",
-            ["--language", "es", "--package-version", "10", "--models"],
+            ["--language", "es", "--models", "{root}"],
+            "required: --package-version",
+        ),
+        (
+            "test-chatterbox-runtime-smoke.py",
+            ["--language", "es", "--package-version", "7", "--models", "{root}"],
+            "invalid choice",
+        ),
+        (
+            "test-chatterbox-runtime-smoke.py",
+            ["--language", "es", "--package-version", "10", "--models", "{root}"],
             "invalid choice",
         ),
     ],
@@ -403,8 +425,7 @@ def test_invalid_probe_arguments_fail_before_work(
             "-I",
             "-B",
             str(repository_root() / "scripts" / script),
-            *arguments,
-            str(tmp_path),
+            *(argument.format(root=tmp_path) for argument in arguments),
         ],
         timeout=10,
         capture_output=True,
@@ -413,3 +434,150 @@ def test_invalid_probe_arguments_fail_before_work(
     assert result.returncode == 2
     assert reason in result.stderr.decode()
     assert not list(tmp_path.iterdir())
+
+
+def test_native_observer_is_content_free_and_preserves_forwarding(tmp_path: Path) -> None:
+    program = r"""
+import json, pathlib, runpy, socket, sys, types
+root=pathlib.Path(sys.argv[2]); receipt=root/'observation.json'
+class Tensor:
+    dtype='torch.float32'
+    def is_floating_point(self): return True
+class Module:
+    def parameters(self): return [Tensor()]
+class Transformer(Module):
+    def forward(self, *args, **kwargs):
+        assert not args and set(kwargs)=={'inputs_embeds'}
+        return 42
+class Engine:
+    def load(self):
+        t3=Module(); t3.tfmr=Transformer()
+        self._model=types.SimpleNamespace(t3=t3,s3gen=Module(),ve=Module())
+adapter=types.ModuleType('voxleaf_tts.chatterbox_adapter')
+adapter.ChatterboxMultilingualTtsEngine=Engine
+sys.modules['voxleaf_tts.chatterbox_adapter']=adapter
+torch=types.ModuleType('torch');torch.Tensor=Tensor
+torch.is_autocast_enabled=lambda device:False
+torch.cuda=types.SimpleNamespace(get_device_capability=lambda:(12,0))
+sys.modules['torch']=torch
+runpy.run_path(sys.argv[1])['install_native_observation'](receipt,['owned/private.dll'])
+engine=Engine();engine.load()
+assert engine._model.t3.tfmr.forward(inputs_embeds=Tensor())==42
+observed=json.loads(receipt.read_text())
+assert observed['parameterDtypes']=={name:['torch.float32'] for name in ('t3','s3gen','ve')}
+assert observed['activationDtypes']==['torch.float32']
+assert observed['autocastEnabledAtLoad'] is False
+assert observed['autocastEnabledAtForward'] is False
+assert observed['networkAttempts']==observed['audioFilesWritten']==0
+try: socket.create_connection(('unused.invalid',443))
+except AssertionError: pass
+else: raise AssertionError('network guard absent')
+try: (root/'never.wav').write_bytes(b'forbidden')
+except AssertionError: pass
+else: raise AssertionError('audio guard absent')
+assert not (root/'never.wav').exists()
+observed=json.loads(receipt.read_text())
+assert observed['networkAttempts']==observed['audioFilesWritten']==1
+assert 'inputs_embeds' not in receipt.read_text()
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-c",
+            program,
+            str(repository_root() / "scripts/test-chatterbox-runtime-smoke.py"),
+            str(tmp_path),
+        ],
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+
+
+@pytest.mark.parametrize(
+    "stage,swallow",
+    [
+        ("none", False),
+        *(
+            (stage, swallow)
+            for stage in ("load", "synthesis", "cleanup", "network-cleanup")
+            for swallow in (False, True)
+        ),
+    ],
+)
+def test_rac_05_real_main_observes_writes_before_reporting_pass(
+    tmp_path: Path, stage: str, swallow: bool
+) -> None:
+    program = r"""
+import array, importlib.metadata, json, os, pathlib, runpy, socket, sys, types
+script, root, stage, swallow = sys.argv[1:]
+root = pathlib.Path(root); swallow = swallow == 'True'
+os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', NUMBA_CACHE_DIR=str(root/'cache'))
+def attempt(current):
+    if stage != current: return
+    try:
+        if current == 'network-cleanup': socket.create_connection(('unused.invalid', 443))
+        else: (root/'forbidden.wav').write_bytes(b'synthetic')
+    except AssertionError:
+        if not swallow: raise
+class Engine:
+    def __init__(self, *args): self.has_active_operation = self.can_settle = False
+    def load(self): attempt('load')
+    def warm(self): pass
+    def begin(self, request, segment):
+        self.identity = request
+        self.has_active_operation = self.can_settle = True
+        return request
+    def settle(self):
+        attempt('synthesis')
+        return self.identity, types.SimpleNamespace(
+            sample_rate_hz=24000, channel_count=1,
+            payload=array.array('f', [0.25, -0.25]).tobytes())
+    def release_result(self): pass
+    def cancel(self, identity): self.has_active_operation = self.can_settle = False
+    def capabilities(self): return types.SimpleNamespace(local_speech_generation='unknown')
+    def cleanup(self):
+        (root/'cleanup-called').write_text('yes')
+        attempt('cleanup'); attempt('network-cleanup')
+adapter=types.ModuleType('voxleaf_tts.chatterbox_adapter')
+adapter.ChatterboxMultilingualTtsEngine=Engine
+protocol=types.ModuleType('voxleaf_tts.protocol'); protocol.MAX_AUDIO_PAYLOAD_BYTES=1920000
+sys.modules['voxleaf_tts']=types.ModuleType('voxleaf_tts')
+sys.modules['voxleaf_tts.chatterbox_adapter']=adapter; sys.modules['voxleaf_tts.protocol']=protocol
+torch=types.ModuleType('torch'); torch.cuda=types.SimpleNamespace(max_memory_reserved=lambda:0)
+sys.modules['torch']=torch
+versions={'certifi':'2026.10.19','pillow':'13.0.0','filelock':'4.3.0','setuptools':'84.1.0','msgpack':'1.2.3'}
+importlib.metadata.version=lambda name:versions.get(name,'synthetic')
+sys.argv=[script,'--models',str(root),'--language','en','--package-version','9']
+runpy.run_path(script, run_name='__main__')
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-c",
+            program,
+            str(repository_root() / "scripts/test-chatterbox-runtime-smoke.py"),
+            str(tmp_path),
+            stage,
+            str(swallow),
+        ],
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+    assert (tmp_path / "cleanup-called").exists()
+    if stage == "none":
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+        receipt = json.loads(result.stdout)
+        assert receipt["result"] == "pass"
+        assert receipt["audio_files_written"] == receipt["network_attempts"] == 0
+    else:
+        assert result.returncode != 0
+        assert b'"result": "pass"' not in result.stdout
+        assert not (tmp_path / "forbidden.wav").exists()
+    assert b"This test verifies" not in result.stdout + result.stderr

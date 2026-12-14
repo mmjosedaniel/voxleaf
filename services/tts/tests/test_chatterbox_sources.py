@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import zipfile
@@ -17,9 +18,11 @@ from voxleaf_tts.packaging import chatterbox_sources as sources
 from voxleaf_tts.packaging.chatterbox_authority import (
     load_source_manifest,
     write_local_source_manifest,
+    write_security_source_manifest,
 )
 from voxleaf_tts.packaging.chatterbox_integrity import (
     PackageLayout,
+    PackageVersion,
     ReleaseChatterboxError,
     repository_root,
 )
@@ -89,7 +92,9 @@ def test_historical_failures_never_mutate_staging_or_fall_back_to_live_source(
         path.write_bytes(payload)
     staging = tmp_path / "staging"
     with pytest.raises(ReleaseChatterboxError, match="^chatterbox-package-source-invalid$"):
-        release_chatterbox._copy_runtime_modules(tmp_path, staging, load_source_manifest())
+        release_chatterbox._copy_runtime_modules(
+            tmp_path, staging, load_source_manifest(package_version="2")
+        )
     assert not staging.exists()
 
 
@@ -108,7 +113,9 @@ def test_runtime_copy_preserves_content_free_io_failure(
 
         monkeypatch.setattr(Path, "write_bytes", fail)
     with pytest.raises(ReleaseChatterboxError) as caught:
-        release_chatterbox._copy_runtime_modules(tmp_path, staging, load_source_manifest())
+        release_chatterbox._copy_runtime_modules(
+            tmp_path, staging, load_source_manifest(package_version="2")
+        )
     assert str(caught.value) == "chatterbox-package-staging-failed"
     assert caught.value.__cause__ is None and caught.value.__suppress_context__
 
@@ -158,7 +165,9 @@ def test_frozen_data_failure_is_content_free_before_staging(
         monkeypatch.setattr(Path, "is_symlink", lambda path: path == directory)
     staging = tmp_path / "staging"
     with pytest.raises(ReleaseChatterboxError, match="^chatterbox-package-source-invalid$"):
-        release_chatterbox._copy_runtime_modules(tmp_path, staging, load_source_manifest())
+        release_chatterbox._copy_runtime_modules(
+            tmp_path, staging, load_source_manifest(package_version="2")
+        )
     assert not staging.exists()
 
 
@@ -166,7 +175,7 @@ def test_frozen_data_failure_is_content_free_before_staging(
 def test_runtime_source_closure_rejects_collisions_before_mutation(
     tmp_path: Path, mutation: str
 ) -> None:
-    manifest = load_source_manifest()
+    manifest = load_source_manifest(package_version="2")
     if mutation == "wrong-version":
         manifest["packageVersion"] = "4"
     else:
@@ -228,10 +237,7 @@ def test_history_is_resolved_before_environment_or_dist_mutation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = _local_root(tmp_path)
-    original_lock = "services/tts/release/profiles/chatterbox/requirements.lock"
-    target = root / original_lock
-    target.parent.mkdir(parents=True)
-    shutil.copyfile(repository_root() / original_lock, target)
+    write_local_source_manifest(root)
     monkeypatch.setattr(release_chatterbox, "repository_root", lambda: root)
 
     def fail(_root: Path, _manifest: object) -> dict[str, bytes]:
@@ -239,8 +245,8 @@ def test_history_is_resolved_before_environment_or_dist_mutation(
 
     monkeypatch.setattr(release_chatterbox, "resolve_runtime_sources", fail)
     with pytest.raises(ReleaseChatterboxError, match="source-invalid"):
-        release_chatterbox.build_package()
-    assert not PackageLayout().dist(root).exists()
+        release_chatterbox.build_package(package_version="4")
+    assert not PackageLayout("4").dist(root).exists()
 
 
 def test_v4_sync_retains_require_hashes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -293,7 +299,7 @@ def _local_payload(root: Path, *, part_count: int = 1) -> Path:
     release_chatterbox.split_archive(
         archive, maximum_part_bytes=(archive.stat().st_size + part_count - 1) // part_count
     )
-    receipt = release_chatterbox._local_package_receipt(root)
+    receipt = release_chatterbox._local_package_receipt(root, package_version="4")
     (layout.dist(root) / "local-build-evidence-v4.json").write_bytes(
         release_chatterbox.render_manifest(receipt)
     )
@@ -305,7 +311,7 @@ def test_local_verifier_rejects_payload_source_part_and_receipt_drift(
     tmp_path: Path, mutation: str
 ) -> None:
     target = _local_payload(tmp_path)
-    release_chatterbox.check_local_package(tmp_path)
+    release_chatterbox.check_local_package(tmp_path, package_version="4")
     if mutation in {"missing", "tampered"}:
         path = target / "runtime/Lib/site-packages/voxleaf_tts/adapters/chatterbox.py"
         if mutation == "missing":
@@ -330,7 +336,7 @@ def test_local_verifier_rejects_payload_source_part_and_receipt_drift(
         ReleaseChatterboxError,
         match="^chatterbox-package-(runtime-invalid|source-invalid|archive-failed)$",
     ):
-        release_chatterbox.check_local_package(tmp_path)
+        release_chatterbox.check_local_package(tmp_path, package_version="4")
 
 
 @pytest.mark.parametrize("part_count", [1, 3])
@@ -338,7 +344,7 @@ def test_local_verifier_accepts_single_and_split_archives(tmp_path: Path, part_c
     _local_payload(tmp_path, part_count=part_count)
     layout = PackageLayout("4")
     assert len(list(layout.dist(tmp_path).glob(f"{layout.archive}.part-*"))) == part_count
-    release_chatterbox.check_local_package(tmp_path)
+    release_chatterbox.check_local_package(tmp_path, package_version="4")
 
 
 def test_local_receipt_preserves_ordered_parts_and_exact_serialized_contract(
@@ -391,7 +397,7 @@ def test_local_receipt_preserves_ordered_parts_and_exact_serialized_contract(
     }
     expected_bytes = (json.dumps(expected, indent=2, sort_keys=True) + "\n").encode("utf-8")
     assert (dist / "local-build-evidence-v4.json").read_bytes() == expected_bytes
-    release_chatterbox.check_local_package(tmp_path)
+    release_chatterbox.check_local_package(tmp_path, package_version="4")
 
 
 @pytest.mark.parametrize("mutation", ["missing", "gap", "reordered"])
@@ -409,7 +415,7 @@ def test_local_verifier_rejects_exact_split_part_errors(tmp_path: Path, mutation
         parts[0].write_bytes(last)
         parts[-1].write_bytes(first)
     with pytest.raises(ReleaseChatterboxError, match="^chatterbox-package-archive-failed$"):
-        release_chatterbox.check_local_package(tmp_path)
+        release_chatterbox.check_local_package(tmp_path, package_version="4")
 
 
 @pytest.mark.parametrize("mutation", ["duplicate", "missing", "extra", "same-length"])
@@ -439,7 +445,7 @@ def test_local_verifier_reaches_zip_member_errors_with_matching_parts(
     part = archive.with_name(f"{layout.archive}.part-001")
     assert part.read_bytes() == archive.read_bytes()
     with pytest.raises(ReleaseChatterboxError, match="^chatterbox-package-archive-failed$"):
-        release_chatterbox.check_local_package(tmp_path)
+        release_chatterbox.check_local_package(tmp_path, package_version="4")
 
 
 @pytest.mark.parametrize("error_type", [OSError, zipfile.BadZipFile])
@@ -455,5 +461,102 @@ def test_local_verifier_retains_caller_io_and_zip_error_conversion(
     with pytest.raises(
         ReleaseChatterboxError, match="^chatterbox-package-runtime-invalid$"
     ) as caught:
-        release_chatterbox.check_local_package(tmp_path)
+        release_chatterbox.check_local_package(tmp_path, package_version="4")
     assert caught.value.__cause__ is None and caught.value.__suppress_context__
+
+
+@pytest.mark.parametrize(
+    "before,after,changes,source_sha256",
+    [
+        # Each original publication pin covers the recipe and its embedded lock digest.
+        (
+            "3",
+            "5",
+            {"certifi": "==2026.10.19", "pillow": "==13.0.0"},
+            "b0891559238fbbbf65d22123ef9cdc9a1825ac3aacab3383d766b93c4ad77254",
+        ),
+        (
+            "5",
+            "6",
+            {"filelock": "==4.2.1", "setuptools": "==84.1.0"},
+            "ebc26b77617350b504e2b9691cf54f0a7c32d0148d0c3e19dcbf8a7677ea9864",
+        ),
+        (
+            "6",
+            "7",
+            {"msgpack": "==1.2.3"},
+            "8cc9c95c45abf26e5749a6a67d56536970dc4ce77c64d94656715c32b8cb4722",
+        ),
+    ],
+)
+def test_inherited_sources_change_only_reviewed_lock_pins(
+    before: PackageVersion, after: PackageVersion, changes: dict[str, str], source_sha256: str
+) -> None:
+    root = repository_root()
+    recipe = root / f"services/tts/release/optional/chatterbox/source-manifest-v{after}.json"
+    assert hashlib.sha256(recipe.read_bytes()).hexdigest() == source_sha256
+    pins = []
+    for version in (before, after):
+        layout = PackageLayout(version)
+        assert (
+            layout.lock_path
+            == f"services/tts/release/profiles/chatterbox-v{version}/requirements.lock"
+        )
+        assert layout.source_manifest == f"source-manifest-v{version}.json"
+        text = (root / layout.lock_path).read_text()
+        pins.append(dict(re.findall(r"^([a-z0-9-]+)(==[^\s]+| @ [^\s]+)", text, re.M)))
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if re.match(r"^[a-z0-9-]+(?:==| @ )", line):
+                assert lines[index + 1].lstrip().startswith("--hash=sha256:")
+    old, new = pins
+    assert len(old) == len(new) == 79
+    assert old.keys() == new.keys()
+    assert {name: value for name, value in new.items() if value != old[name]} == changes
+
+    previous = load_source_manifest(root, package_version=before)
+    current = load_source_manifest(root, package_version=after)
+    for key in ("modelFiles", "python", "runtimeModules", "provenance"):
+        assert current[key] == previous[key]
+    assert current["packageId"] == f"voxleaf-chatterbox-v{after}"
+    release = current["runtimeRelease"]
+    assert isinstance(release, dict)
+    assert release["tag"] == f"chatterbox-runtime-v{after}"
+    assert sources.resolve_runtime_sources(root, current) == sources.resolve_runtime_sources(
+        root, previous
+    )
+
+
+@pytest.mark.parametrize("version", ["5", "6", "7"])
+@pytest.mark.parametrize("drift", ["model", "lock", "module"])
+def test_v9_writer_rejects_inherited_drift_before_replacement(
+    tmp_path: Path, version: PackageVersion, drift: str
+) -> None:
+    directory = "services/tts/release/optional/chatterbox"
+    versions: tuple[PackageVersion, ...] = ("2", "3", "5", "6", "7", "9")
+    originals = {}
+    for item in versions:
+        layout = PackageLayout(item)
+        for relative in (layout.lock_path, f"{directory}/{layout.source_manifest}"):
+            path = tmp_path / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            originals[path] = (repository_root() / relative).read_bytes()
+            path.write_bytes(originals[path])
+    recipe = write_security_source_manifest(tmp_path, package_version="9")
+    assert recipe == tmp_path / directory / "source-manifest-v9.json"
+    assert all(path.read_bytes() == data for path, data in originals.items())
+
+    if drift == "lock":
+        lock = tmp_path / PackageLayout(version).lock_path
+        lock.write_bytes(lock.read_bytes() + b"\n# drift\n")
+    else:
+        inherited = tmp_path / directory / f"source-manifest-v{version}.json"
+        manifest = json.loads(inherited.read_bytes())
+        if drift == "model":
+            manifest["modelFiles"][0]["sha256"] = "a" * 64
+        else:
+            manifest["runtimeModules"].append("unapproved.py")
+        inherited.write_text(json.dumps(manifest))
+    with pytest.raises(ReleaseChatterboxError, match="source-manifest-invalid"):
+        write_security_source_manifest(tmp_path, package_version="9")
+    assert recipe.read_bytes() == originals[recipe]

@@ -12,20 +12,17 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final, Literal, cast
 
-PACKAGE_DIRECTORY_NAME: Final = "voxleaf-chatterbox-v2"
-RUNTIME_MANIFEST_NAME: Final = "runtime-manifest-v2.json"
-SOURCE_MANIFEST_NAME: Final = "source-manifest-v2.json"
-RUNTIME_ARCHIVE_NAME: Final = "voxleaf-chatterbox-runtime-v2.zip"
 MAXIMUM_PART_BYTES: Final = 1_900_000_000
 HASH_BLOCK_BYTES: Final = 8 * 1024 * 1024
 PackageVersion = Literal["2", "3", "4", "5", "6", "7", "8", "9"]
+SUPPORTED_VERSIONS: Final = ("4", "8", "9")
 
 
 @dataclass(frozen=True, slots=True)
 class PackageLayout:
-    """Closed maintainer build identities; v2 remains the default."""
+    """Identities for inherited inputs and supported package layouts."""
 
-    version: PackageVersion = "2"
+    version: PackageVersion
 
     def __post_init__(self) -> None:
         if self.version not in {"2", "3", "4", "5", "6", "7", "8", "9"}:
@@ -68,12 +65,13 @@ class PackageLayout:
         return "voxleaf_tts.chatterbox_service"
 
     def dist(self, root: Path, output_root: Path | None = None) -> Path:
+        if self.version not in SUPPORTED_VERSIONS:
+            raise ReleaseChatterboxError("chatterbox-package-version-invalid")
         if output_root is not None:
             if not output_root.is_absolute():
                 raise ReleaseChatterboxError("chatterbox-package-output-root-invalid")
             return output_root / f"v{self.version}"
-        base = root / "services/tts/release/optional/chatterbox/dist"
-        return base if self.version == "2" else base / f"v{self.version}"
+        return root / f"services/tts/release/optional/chatterbox/dist/v{self.version}"
 
 
 class ReleaseChatterboxError(RuntimeError):
@@ -188,8 +186,10 @@ def _file_record(root: Path, path: Path) -> dict[str, object]:
 
 
 def build_runtime_manifest(
-    package_root: Path, *, package_version: PackageVersion = "2"
+    package_root: Path, *, package_version: PackageVersion
 ) -> dict[str, object]:
+    if package_version not in SUPPORTED_VERSIONS:
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     layout = PackageLayout(package_version)
     files = [
         _file_record(package_root, path)
@@ -214,8 +214,10 @@ def render_manifest(manifest: Mapping[str, object]) -> bytes:
 
 
 def verify_package_tree(
-    root: Path, manifest: Mapping[str, object], *, package_version: PackageVersion = "2"
+    root: Path, manifest: Mapping[str, object], *, package_version: PackageVersion
 ) -> None:
+    if package_version not in SUPPORTED_VERSIONS:
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     layout = PackageLayout(package_version)
     files = _array(manifest.get("files"), "chatterbox-package-runtime-manifest-invalid")
     expected: dict[str, tuple[int, str]] = {}
