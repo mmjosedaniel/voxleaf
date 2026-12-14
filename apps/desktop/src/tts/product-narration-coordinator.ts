@@ -44,6 +44,7 @@ import {
   type TtsExactDemoAvailability,
   type TtsGenerationScope,
   type TtsProcessClientObservation,
+  type TtsProfileCheck,
 } from "./process-client";
 import {
   CHATTERBOX_BILINGUAL_PROFILE_ID,
@@ -113,7 +114,8 @@ export type ProductNarrationFailureCode =
   | "tts-profile-unavailable"
   | "tts-service-failed";
 
-export type ProductNarrationCloseOutcome = "contained" | "failed";
+export type ProductNarrationCloseOutcome =
+  "contained" | "failed" | { readonly profileChecksRetired: Promise<void> };
 
 export interface ProductNarrationMetrics {
   readonly commandToAudibleMs: number | undefined;
@@ -143,7 +145,14 @@ interface ProductNarrationStopCancellation {
 }
 
 export interface ProductNarrationSnapshot {
-  readonly availability: "checking" | "busy" | TtsExactDemoAvailability;
+  readonly availability:
+    | "checking"
+    | "busy"
+    | "check-cancelled"
+    | "check-failed"
+    | "check-timeout"
+    | TtsExactDemoAvailability;
+  readonly profileCleanupPending?: boolean;
   readonly profileId: string;
   readonly language: NarrationLanguageV1;
   readonly selection: AdaptiveBufferStartMode;
@@ -189,9 +198,7 @@ export type ProductNarrationNavigationEvent =
 
 export interface ProductNarrationServiceClient extends AdaptiveBufferAudioUnitSource {
   exactDemoAvailability(): Promise<TtsExactDemoAvailability>;
-  profileConfigurationAvailability(
-    profileId: string,
-  ): Promise<TtsExactDemoAvailability>;
+  beginProfileCheck(profileId: string): TtsProfileCheck;
   observe(): TtsProcessClientObservation;
   start(
     profileId?: string,
@@ -419,6 +426,14 @@ export class ProductNarrationCoordinator {
   #availability: ProductNarrationSnapshot["availability"] = "checking";
   #unsubscribeCompatibility: (() => void) | undefined;
   #availabilityRevision = 0;
+  #observingAvailability = false;
+  readonly #profileChecks = new Map<
+    "availability" | "start",
+    TtsProfileCheck
+  >();
+  readonly #retiringChecks = new Set<Promise<void>>();
+  #overdueProfileChecks = 0;
+  #resolveClosedChecks: (() => void) | undefined;
   #configurationChanges = 0;
   #profileId = EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID;
   #language = DEFAULT_NARRATION_LANGUAGE_V2;
@@ -578,7 +593,8 @@ export class ProductNarrationCoordinator {
   }
 
   #currentAvailability(): ProductNarrationSnapshot["availability"] {
-    if (this.#configurationChanges > 0) return "checking";
+    if (this.#configurationChanges > 0 || this.#recoveryResetPending)
+      return "checking";
     // Fresh starts include replacing a loaded run. Keep its configuration
     // result intact so playback and loaded Resume can continue.
     if (
@@ -603,6 +619,63 @@ export class ProductNarrationCoordinator {
     return this.#availability;
   }
 
+  async #checkProfile(
+    profileId: string,
+    owner: "availability" | "start",
+  ): Promise<ProductNarrationSnapshot["availability"]> {
+    const check = this.#client.beginProfileCheck(profileId);
+    this.#profileChecks.set(owner, check);
+    try {
+      return await check.result;
+    } catch (error) {
+      if (error instanceof TtsProcessClientError) {
+        if (error.code === "tts-service-busy") return "busy";
+        if (error.code === "tts-service-cancelled") return "check-cancelled";
+        if (error.code === "tts-service-timeout") return "check-timeout";
+      }
+      return "check-failed";
+    } finally {
+      if (this.#profileChecks.get(owner) === check)
+        this.#profileChecks.delete(owner);
+    }
+  }
+
+  #cleanupDeadline(): number {
+    return (
+      this.#clock.nowMs +
+      HARDWARE_PROFILE_AUTHORITY_V1.cleanup.finalCleanupMaximumMs
+    );
+  }
+
+  #cancelProfileChecks(deadline: number, availabilityOnly = false): void {
+    for (const [owner, check] of this.#profileChecks) {
+      if (availabilityOnly && owner !== "availability") continue;
+      this.#profileChecks.delete(owner);
+      const retirement = check.cancel();
+      const cleanup = this.#withinCleanupDeadline(
+        retirement,
+        deadline,
+        "cancellation-timeout",
+      ).catch(() => {
+        // Count only overdue checks. A later voice's success says nothing
+        // about this ticket, and no ticket history is retained here.
+        this.#overdueProfileChecks++;
+        if (!this.#closed) this.#publish();
+        void retirement.then(
+          () => {
+            if (--this.#overdueProfileChecks !== 0) return;
+            this.#resolveClosedChecks?.();
+            if (!this.#closed) this.#publish();
+          },
+          () => undefined,
+        );
+      });
+      this.#retiringChecks.add(cleanup);
+      const release = () => this.#retiringChecks.delete(cleanup);
+      void cleanup.then(release, release);
+    }
+  }
+
   public async checkAvailability(): Promise<void> {
     if (this.#closed || this.#availability !== "checking") {
       return;
@@ -617,8 +690,30 @@ export class ProductNarrationCoordinator {
       },
     );
     const revision = ++this.#availabilityRevision;
+    this.#cancelProfileChecks(this.#cleanupDeadline(), true);
+    this.#observingAvailability = true;
+    try {
+      await this.#observeAvailability(revision);
+    } finally {
+      if (revision === this.#availabilityRevision)
+        this.#observingAvailability = false;
+    }
+  }
+
+  async #observeAvailability(revision: number): Promise<void> {
     const runToken = this.#runToken;
+    // A recheck requested during a declined Resume already sees the new
+    // token. Wait for its old player to retire before admitting another start.
+    const stopping = this.#stopOperation;
+    // An explicit readiness request can survive a stopped run. Renew it
+    // only after containment, never after a newer selection or close.
+    const renew = async () => {
+      await this.#stopOperation;
+      if (revision === this.#availabilityRevision && !this.#closed)
+        await this.checkAvailability();
+    };
     await Promise.all([
+      stopping,
       this.#hydrateStartPreference(),
       this.#hydratePlaybackPreference(),
       this.#profileCompatibility?.ensureChecked?.(),
@@ -626,11 +721,14 @@ export class ProductNarrationCoordinator {
     if (this.#closed || revision !== this.#availabilityRevision) {
       return;
     }
-    if (runToken !== this.#runToken) {
-      await this.checkAvailability();
+    if (runToken !== this.#runToken) return renew();
+    if (stopping !== undefined && !this.#verifiedStoppedOwnership()) {
+      this.#availability = "unavailable";
+      this.#publish();
       return;
     }
     let availability: ProductNarrationSnapshot["availability"];
+    let nativeCheck = false;
     let profileId = this.#profileId;
     let language = this.#language;
     if (this.#profileCompatibility === undefined) {
@@ -664,26 +762,36 @@ export class ProductNarrationCoordinator {
               "application-start",
               language,
             )));
+        if (this.#closed || revision !== this.#availabilityRevision) return;
+        if (runToken !== this.#runToken) return renew();
         // A later probe cannot replace a completed configuration result.
+        nativeCheck = allowed;
         availability = allowed
-          ? await this.#client.profileConfigurationAvailability(profileId)
+          ? await this.#checkProfile(profileId, "availability")
           : (this.#pendingAdmission() ?? "unavailable");
       }
     }
     if (this.#closed || revision !== this.#availabilityRevision) {
       return;
     }
-    if (runToken !== this.#runToken) {
-      // Stop/navigation invalidated this observation, not the surviving owner.
-      // Renew the explicit availability request without restarting narration.
-      await this.checkAvailability();
-      return;
-    }
+    if (runToken !== this.#runToken) return renew();
+    this.#observingAvailability = false;
+    // An indeterminate native recheck blocks fresh starts, but it does
+    // not disqualify an unchanged, still admitted loaded voice.
+    const keepLoaded =
+      nativeCheck &&
+      availability !== "available" &&
+      availability !== "unavailable" &&
+      this.#recovery.observe().phase === "operational" &&
+      ["ready", "generating"].includes(this.#client.observe().state) &&
+      (this.#profileCompatibility?.isProfileContinuationAllowed?.(profileId) ??
+        this.#profileCompatibility?.isProfileCurrentlyAllowed(profileId)) ===
+        true;
     if (
       this.#scheduler !== undefined &&
       (profileId !== this.#profileId ||
         language !== this.#language ||
-        availability !== "available")
+        (availability !== "available" && !keepLoaded))
     ) {
       const stop = this.stopForConfigurationChange();
       const containmentToken = this.#runToken;
@@ -709,8 +817,9 @@ export class ProductNarrationCoordinator {
       return;
     }
     this.#availability = "checking";
+    const checking = this.checkAvailability();
     this.#publish();
-    await this.checkAvailability();
+    await checking;
   }
 
   public async setSelection(
@@ -1300,8 +1409,8 @@ export class ProductNarrationCoordinator {
       )
         this.#terminalState = undefined;
       this.#availability = "checking";
-      this.#publish();
       void this.checkAvailability();
+      this.#publish();
     } catch {
       // Compatibility UI cannot bypass active cleanup or recovery.
     }
@@ -1519,9 +1628,20 @@ export class ProductNarrationCoordinator {
       this.#preparationFailure = undefined;
       this.#terminalState = undefined;
     }
+    const deadline = this.#cleanupDeadline();
+    if (
+      this.#observingAvailability &&
+      (this.#scheduler === undefined || this.#configurationChanges > 0)
+    ) {
+      ++this.#availabilityRevision;
+      this.#observingAvailability = false;
+      this.#availability = "check-cancelled";
+      this.#cancelProfileChecks(deadline, true);
+    }
     const stopIndex = ++this.#stopIndex;
     this.#lastStopCancellation = undefined;
-    await this.#stopActiveRun(undefined, stopIndex);
+    const stop = this.#stopActiveRun(undefined, stopIndex, deadline);
+    await Promise.all([stop, ...this.#retiringChecks]);
   }
 
   public beginReaderPlacement(request?: ReaderPlacementRequest): void {
@@ -1535,6 +1655,7 @@ export class ProductNarrationCoordinator {
   }
 
   public async stopForConfigurationChange(): Promise<"contained" | "failed"> {
+    const deadline = this.#cleanupDeadline();
     const stopping = this.stop();
     const token = this.#runToken;
     await stopping;
@@ -1544,12 +1665,10 @@ export class ProductNarrationCoordinator {
       this.#player !== undefined
     )
       return "failed";
+    if (this.#clock.nowMs >= deadline || this.#overdueProfileChecks > 0)
+      return this.#verifiedStoppedOwnership() ? "contained" : "failed";
     try {
-      await this.#withinCleanupDeadline(
-        this.#client.shutdown(),
-        this.#clock.nowMs +
-          HARDWARE_PROFILE_AUTHORITY_V1.cleanup.finalCleanupMaximumMs,
-      );
+      await this.#withinCleanupDeadline(this.#client.shutdown(), deadline);
     } catch {
       return "failed";
     }
@@ -1574,6 +1693,7 @@ export class ProductNarrationCoordinator {
   #stopActiveRun(
     completedState?: AdaptivePreparationUiState,
     stopIndex?: number,
+    deadline = this.#cleanupDeadline(),
   ): Promise<void> {
     if (this.#recoveryOperation !== undefined) {
       return this.#recoveryOperation;
@@ -1581,17 +1701,22 @@ export class ProductNarrationCoordinator {
     if (this.#stopOperation !== undefined) {
       return this.#stopOperation;
     }
-    const stop = this.#performStopActiveRun(completedState, stopIndex);
-    this.#stopOperation = stop;
-    void stop.finally(() => {
-      if (this.#stopOperation === stop) {
-        this.#stopOperation = undefined;
-      }
+    // A listener can issue Stop again during the first synchronous publication.
+    let settle!: (operation: Promise<void>) => void;
+    const stop = new Promise<void>((resolve) => {
+      settle = resolve;
     });
+    this.#stopOperation = stop;
+    settle(this.#performStopActiveRun(deadline, completedState, stopIndex));
+    const clear = () => {
+      if (this.#stopOperation === stop) this.#stopOperation = undefined;
+    };
+    void stop.then(clear, clear);
     return stop;
   }
 
   async #performStopActiveRun(
+    cleanupDeadline: number,
     completedState?: AdaptivePreparationUiState,
     stopIndex?: number,
   ): Promise<void> {
@@ -1608,11 +1733,10 @@ export class ProductNarrationCoordinator {
     const scope = this.#activeScope;
     const synthesisIndex = this.#synthesisIndex;
     const stopStartedAtMs = this.#clock.nowMs;
-    const cleanupDeadline =
-      this.#clock.nowMs +
-      HARDWARE_PROFILE_AUTHORITY_V1.cleanup.finalCleanupMaximumMs;
     const stopToken = ++this.#runToken;
     this.#identity = undefined;
+    this.#cancelProfileChecks(cleanupDeadline);
+    const retiring = [...this.#retiringChecks];
     this.#preparationAbort?.abort();
     this.#preparationAbort = undefined;
     const player = this.#player;
@@ -1690,6 +1814,7 @@ export class ProductNarrationCoordinator {
     if (this.#operation === operation) {
       this.#operation = undefined;
     }
+    if (retiring.length > 0) await Promise.all(retiring);
     if (this.#runToken !== stopToken) {
       return;
     }
@@ -1757,16 +1882,29 @@ export class ProductNarrationCoordinator {
   public close(): Promise<ProductNarrationCloseOutcome> {
     if (this.#closeOperation !== undefined) return this.#closeOperation;
     this.#closed = true;
+    const deadline = this.#cleanupDeadline();
+    this.#cancelProfileChecks(deadline);
     this.#unsubscribeCompatibility?.();
     this.#unsubscribeCompatibility = undefined;
     this.#playIntent = "inactive";
     this.#pendingNavigation = undefined;
     this.#pausedNavigationState = undefined;
     this.#closeOperation = Promise.resolve()
-      .then(() => this.#stopActiveRun())
-      .then((): ProductNarrationCloseOutcome =>
-        this.#verifiedStoppedOwnership() ? "contained" : "failed",
+      .then(() =>
+        Promise.all([
+          this.#stopActiveRun(undefined, undefined, deadline),
+          ...this.#retiringChecks,
+        ]),
       )
+      .then((): ProductNarrationCloseOutcome => {
+        if (!this.#verifiedStoppedOwnership()) return "failed";
+        if (this.#overdueProfileChecks === 0) return "contained";
+        return {
+          profileChecksRetired: new Promise<void>((resolve) => {
+            this.#resolveClosedChecks = resolve;
+          }),
+        };
+      })
       .catch((): ProductNarrationCloseOutcome => "failed")
       .finally(() => {
         this.#listeners.clear();
@@ -2045,9 +2183,13 @@ export class ProductNarrationCoordinator {
     });
   }
 
-  async #declineServiceStart(runToken: number): Promise<void> {
+  async #declineServiceStart(
+    runToken: number,
+    pending:
+      | ProductNarrationSnapshot["availability"]
+      | undefined = this.#pendingAdmission(),
+  ): Promise<void> {
     if (this.#closed || runToken !== this.#runToken) return;
-    const pending = this.#pendingAdmission();
     if (pending !== undefined) {
       // Stop releases preflight ownership without blaming the profile.
       this.#availability = pending;
@@ -2118,18 +2260,23 @@ export class ProductNarrationCoordinator {
             (this.#profileCompatibility?.activeLanguage === undefined ||
               this.#profileCompatibility.activeLanguage() === language);
           if (!isCurrent()) return;
-          const configurationAvailable =
-            hardwareAllowed &&
-            selectionMatches() &&
-            (await this.#client.profileConfigurationAvailability(profileId)) ===
-              "available";
+          const configuration =
+            hardwareAllowed && selectionMatches()
+              ? await this.#checkProfile(profileId, "start")
+              : "unavailable";
           if (!isCurrent()) return;
+          if (
+            configuration !== "available" &&
+            configuration !== "unavailable"
+          ) {
+            return this.#declineServiceStart(runToken, configuration);
+          }
           const admissionStillCurrent =
             freshObservation === undefined ||
             this.#profileCompatibility?.isProfileCurrentlyAllowed(profileId) ===
               true;
           if (
-            !configurationAvailable ||
+            configuration !== "available" ||
             !selectionMatches() ||
             !admissionStillCurrent
           ) {
@@ -2173,9 +2320,7 @@ export class ProductNarrationCoordinator {
         this.#publish();
       }
     } catch (error) {
-      if (runToken !== this.#runToken) {
-        return;
-      }
+      if (!isCurrent()) return;
       if (
         error instanceof PcmPlaybackError &&
         error.code === "playback-failure"
@@ -2189,7 +2334,7 @@ export class ProductNarrationCoordinator {
           scheduler.failActiveSynthesis();
         this.#fail("tts-service-failed", runToken, "synthesize", error);
       } else {
-        scheduler.failServiceTransition();
+        if (!operation.startPreflight) scheduler.failServiceTransition();
         this.#fail("tts-service-failed", runToken, action.kind, error);
       }
     }
@@ -2451,6 +2596,7 @@ export class ProductNarrationCoordinator {
     const player = this.#player;
     const containmentToken = ++this.#runToken;
     this.#identity = undefined;
+    this.#cancelProfileChecks(cleanupDeadline);
     if (!wasRecovering) {
       this.#recovery.markIdentityInvalidated();
     }
@@ -2753,6 +2899,7 @@ export class ProductNarrationCoordinator {
       this.#canNavigateBoundary() && currentBoundaryIndex !== undefined;
     return Object.freeze({
       availability: this.#currentAvailability(),
+      ...(this.#overdueProfileChecks > 0 && { profileCleanupPending: true }),
       profileId: this.#profileId,
       language: this.#language,
       selection: this.#selection,

@@ -1632,6 +1632,25 @@ impl InstalledTestTree {
         MafDiscoveryGuard
     }
 
+    #[cfg(windows)]
+    pub(crate) fn deny_read(&self, relative: &str) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        File::options()
+            .read(true)
+            .share_mode(0)
+            .open(package_root(&self.root.0).join(relative))
+            .unwrap()
+    }
+
+    #[cfg(feature = "release-locked-runtime")]
+    pub(crate) fn corrupt_runtime(&self) {
+        fs::write(
+            package_root(&self.root.0).join("runtime/python.exe"),
+            b"changed-python",
+        )
+        .unwrap();
+    }
+
     pub(crate) fn on_hash(hook: impl FnOnce() + 'static) {
         HASH_HOOK.set(Some(Box::new(hook)));
     }

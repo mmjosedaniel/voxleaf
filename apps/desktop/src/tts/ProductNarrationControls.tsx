@@ -41,7 +41,8 @@ export function ProductNarrationControls({
   const profileReady = snapshot.availability === "available";
   const passageCheckHint =
     snapshot.navigation.playIntent === "playing" &&
-    (snapshot.availability === "checking" || snapshot.availability === "busy")
+    !profileReady &&
+    snapshot.availability !== "unavailable"
       ? startHint
       : undefined;
   const canRestart =
@@ -182,6 +183,12 @@ export function ProductNarrationControls({
             </p>
           )}
           <p className="product-narration-policy">{startupPolicy}</p>
+          {snapshot.profileCleanupPending ? (
+            <p role="status">
+              The previous narration check did not confirm cleanup in time. You
+              can try again.
+            </p>
+          ) : null}
           {snapshot.playbackRateFallback ? (
             <p role="status">
               The next playback speed could not be prepared. Playback will

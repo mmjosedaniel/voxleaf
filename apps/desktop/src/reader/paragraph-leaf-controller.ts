@@ -116,8 +116,8 @@ export class ParagraphLeafController {
     this.#available = snapshot.availability === "available";
     // Keep the loaded run's leaf mounted while a replacement is blocked.
     this.#disabled =
-      (snapshot.availability === "checking" ||
-        snapshot.availability === "busy") &&
+      !this.#available &&
+      snapshot.availability !== "unavailable" &&
       (snapshot.navigation.playIntent === "playing" ||
         snapshot.navigation.resumeRequiresStart === false);
     const phase =

@@ -5118,6 +5118,7 @@ async function installSyntheticService(
         recommendedTotalDedicatedVramMiB: 7_680,
         licenseSummary: "Synthetic fixture",
       });
+      let checkSequence = 0;
       Object.assign(window, {
         __TAURI_INTERNALS__: {
           invoke: async (
@@ -5191,6 +5192,10 @@ async function installSyntheticService(
               case "download_optional_chatterbox":
                 observations.optionalMutations.push(command);
                 throw "tts-service-unavailable";
+              case "reserve_tts_profile_check":
+                return `check:${(++checkSequence).toString(16).padStart(16, "0")}`;
+              case "cancel_tts_profile_check":
+                return null;
               case "tts_profile_configuration_available":
                 if (observations.deferConfiguration) {
                   observations.configurationPending = true;

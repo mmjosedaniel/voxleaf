@@ -1,7 +1,10 @@
 # ExecPlan EXP-0005 — Simplify reader and narration responsibilities
 
-**Completed on 2026-12-13.** The planning branch
-`codex/exp-0005-desktop-src-architecture` starts at `2884f9c` on `main`
+**Completed.** [PR #24](https://github.com/mmjosedaniel/voxleaf/pull/24)
+merged all four stages into `main` as `617dd57` on 2026-12-13.
+
+The planning branch
+`codex/exp-0005-desktop-src-architecture` started at `2884f9c` on `main`
 after [EXP-0004](EXP-0004-narration-corrections.md).
 Execution started from clean `17ad771ddcf7991194c7695c09754e42fdc623bc`.
 
@@ -18,12 +21,10 @@ for language changes, protected preferences, recovery, device checks and
 landmarks. Use the merged `App.test.tsx` case for pagehide position repair.
 This frontend work can proceed independently of [EXP-0006](EXP-0006-native-runtime-simplification.md).
 
-[EXP-0008](../EXP-0008-cancellable-profile-preflight.md) owns the remaining
-N01 repair. Preserve the configuration checks in `checkAvailability` and
+This refactor left the configuration checks in `checkAvailability` and
 the `start-service` action, the `startPreflight` handling in Stop and the
-handoff to the typed client. Keep their timing and ownership unchanged.
-If a proposed extraction crosses this boundary, defer that extraction,
-document why and continue with the independent work in the same stage.
+handoff to the typed client unchanged. [EXP-0008](EXP-0008-cancellable-profile-preflight.md)
+subsequently resolved the remaining part of N01.
 
 Keep the existing feature folders, storage formats, worklet URL, public
 commands, dependencies, CI routes and historical verification modules.
@@ -309,8 +310,8 @@ automatic refill used the existing 60-second threshold.
 The six method bodies for `checkAvailability`, `stop`, `#stopActiveRun`,
 `#requestPump`, `#declineServiceStart` and `#execute` matched the base
 byte for byte. The typed process client, Rust and IPC stayed unchanged.
-N01 remains open for EXP-0008. Stop may still return while native preflight
-holds the installation lock.
+At this stage N01 was still open. Stop could return while native preflight
+held the installation lock.
 
 ## Combined change
 
@@ -378,20 +379,21 @@ The same regression controller checked the original, each stable stage and
 the cleanup correction. No permanent test was added or deleted. Four test
 files changed, including the shared types and the two behavior-oriented
 estimate checks. Verification used synthetic publications and audio.
-Real voices, GPU inference, human screen-reader evaluation, the installer
-and hosted CI for this patch were outside these runs. The existing Vite
+Real voices, GPU inference, human screen-reader evaluation and the installer
+were outside these local checks. The existing Vite
 large-chunk advisory remains. No new functional defect was confirmed.
 
 ### Acceptance and follow-up
 
-The independent final reviewer approved the combined candidate. The
-coordinator accepted the four stages for one future PR. No Git changes
-were staged or published as part of this work.
+The independent final reviewer approved the combined candidate and the
+coordinator accepted all four stages. All five GitHub Actions jobs passed
+on `1c33dfe` across [Foundation checks](https://github.com/mmjosedaniel/voxleaf/actions/runs/49185983874)
+and [Release dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49185984008).
+The merged tree matches the tested PR commit.
 
 The gain is concentrated in fewer competing owners. Appearance writes,
 placement completion and wait estimation each have one place to change.
 App still coordinates replacement, the reader owns live DOM attachment,
 and the narrator retains session identity and cancellation. These remain
 large modules. Only revisit their boundaries with a concrete independent
-decision to separate. Keep EXP-0008 ahead of any work that changes native
-preflight ownership. EXP-0006, EXP-0007 and EXP-0008 were not executed.
+decision to separate. Preserve the preflight ownership defined in EXP-0008.

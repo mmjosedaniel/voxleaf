@@ -38,7 +38,9 @@ fn main() {
             tts_protocol_probe::run_tts_protocol_probe,
             tts_service_supervisor::exact_tts_demo_available,
             tts_service_supervisor::release_locked_runtime_enabled,
+            tts_service_supervisor::reserve_tts_profile_check,
             tts_service_supervisor::tts_profile_configuration_available,
+            tts_service_supervisor::cancel_tts_profile_check,
             tts_optional_chatterbox::optional_chatterbox_snapshot,
             tts_optional_chatterbox::optional_chatterbox_download_diagnostic,
             tts_optional_chatterbox::select_optional_chatterbox,
@@ -56,10 +58,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("failed to build the VoxLeaf desktop shell");
     application.run(|handle, event| {
-        if matches!(event, tauri::RunEvent::Exit) {
-            let _ = handle
+        if matches!(event, tauri::RunEvent::Exit)
+            && let Err(error) = handle
                 .state::<Arc<tts_service_supervisor::TtsServiceSupervisor>>()
-                .stop_for_application_exit();
+                .stop_for_application_exit()
+        {
+            eprintln!("Native speech cleanup incomplete ({})", error.code());
         }
     });
 }

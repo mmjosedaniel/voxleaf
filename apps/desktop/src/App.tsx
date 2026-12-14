@@ -79,7 +79,10 @@ import {
 import { HardwareProfileCompatibilityCoordinator } from "./tts/hardware-profile-compatibility";
 import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-check-binding";
 import { ProductNarrationControls } from "./tts/ProductNarrationControls";
-import { ProductNarrationCoordinator } from "./tts/product-narration-coordinator";
+import {
+  ProductNarrationCoordinator,
+  type ProductNarrationCloseOutcome,
+} from "./tts/product-narration-coordinator";
 import type { NarrationLanguageV1 } from "./tts/narration-language";
 import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
@@ -227,6 +230,7 @@ export function App({
     activeRestoration?.status === "ready" ? activeRestoration : undefined;
   const readyRestorationResult = readyRestoration?.result;
   const narrationCloseBarrier = useRef(Promise.resolve(true));
+  const [pendingProfileCleanups, setPendingProfileCleanups] = useState(0);
   const pendingChatterboxRemoval = useRef<Promise<void> | undefined>(undefined);
   const narrationSelectionOperation = useRef(0);
   const pendingNarrationReset = useRef<Promise<boolean> | undefined>(undefined);
@@ -259,6 +263,7 @@ export function App({
   );
 
   useStrictModeSafeResourceCleanup(narrationCoordinator);
+
   useLayoutEffect(() => {
     // Even absent-to-created ownership invalidates selection for the same book.
     narrationSelectionOperation.current += 1;
@@ -271,14 +276,30 @@ export function App({
     )
       return;
     setNarrationHandoff("pending");
-    const close = narrationCoordinator?.close() ?? Promise.resolve("contained");
+    const close: Promise<ProductNarrationCloseOutcome> =
+      narrationCoordinator?.close() ?? Promise.resolve("contained" as const);
     const barrier = Promise.all([
       narrationCloseBarrier.current,
       close,
       pendingChatterboxRemoval.current?.catch(() => undefined),
     ]).then(
-      ([previousContained, currentContained]) =>
-        previousContained && currentContained === "contained",
+      ([previousContained, current]) => {
+        if (
+          typeof current === "object" &&
+          current !== null &&
+          current.profileChecksRetired instanceof Promise
+        ) {
+          // This check cannot launch a child. Its own retirement clears the
+          // notice independently of all subsequent book and voice changes.
+          setPendingProfileCleanups((count) => count + 1);
+          void current.profileChecksRetired.then(
+            () => setPendingProfileCleanups((count) => count - 1),
+            () => undefined,
+          );
+          return previousContained;
+        }
+        return previousContained && current === "contained";
+      },
       () => false,
     );
     narrationCloseBarrier.current = barrier;
@@ -875,6 +896,11 @@ export function App({
           <p role="alert">
             Narration could not be stopped. Restart VoxLeaf before playing
             another book.
+          </p>
+        ) : pendingProfileCleanups > 0 ? (
+          <p role="status">
+            A previous narration check did not confirm cleanup in time. You can
+            try again.
           </p>
         ) : null}
         {viewState.status === "ready" ? (

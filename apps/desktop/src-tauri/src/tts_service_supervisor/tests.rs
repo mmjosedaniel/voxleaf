@@ -3,6 +3,195 @@ use crate::tts_optional_chatterbox::InstalledTestTree;
 use crate::tts_service_protocol::encode_control;
 
 #[test]
+#[cfg(windows)]
+fn n01_preflight_sharing_denial_is_recoverable_and_not_a_missing_installation() {
+    let checks = Arc::new(ProfileChecks::default());
+    for file in ["runtime-manifest-v9.json", "models/model.safetensors"] {
+        let tree = InstalledTestTree::new();
+        let _discovery = tree.enter();
+        let check = || {
+            checks
+                .begin(Some(checks.reserve().unwrap()))
+                .unwrap()
+                .available(CHATTERBOX_PROFILE_ID)
+        };
+        let deny = tree.deny_read(file);
+        assert_eq!(check(), Err(TtsNativeFailure::InternalFailure));
+        #[cfg(feature = "release-locked-runtime")]
+        assert_eq!(
+            checks.begin(None).unwrap().available(CHATTERBOX_PROFILE_ID),
+            Ok(false)
+        );
+        drop(deny);
+        assert_eq!(check(), Ok(true));
+    }
+}
+
+#[test]
+fn n01_preflight_tickets_are_bounded_and_single_use() {
+    let checks = Arc::new(ProfileChecks::default());
+    for invalid in [
+        "",
+        "check:0",
+        "check:0000000000000000",
+        "check:000000000000000A",
+        "legacy:0000000000000001",
+    ] {
+        assert_eq!(
+            checks.signal(Some(invalid)),
+            Err(TtsNativeFailure::InvalidInput)
+        );
+        assert!(matches!(
+            checks.begin(Some(invalid.into())),
+            Err(TtsNativeFailure::InvalidInput)
+        ));
+    }
+    let expired = checks
+        .admit()
+        .unwrap()
+        .allocate("check", ProfileCheck::Reserved(Instant::now()))
+        .unwrap();
+    assert!(matches!(
+        checks.begin(Some(expired)),
+        Err(TtsNativeFailure::Cancelled)
+    ));
+    let a = checks.reserve().unwrap();
+    let b = checks.reserve().unwrap();
+    let running = checks.begin(Some(b.clone())).unwrap();
+    assert!(matches!(
+        checks.begin(Some(b.clone())),
+        Err(TtsNativeFailure::Busy)
+    ));
+    for _ in 2..MAX_PROFILE_CHECKS {
+        checks.reserve().unwrap();
+    }
+    assert_eq!(checks.reserve(), Err(TtsNativeFailure::Busy));
+    assert!(matches!(checks.begin(None), Err(TtsNativeFailure::Busy)));
+    checks.signal(Some(&a)).unwrap();
+    checks.wait_retired(Some(&a), Instant::now()).unwrap();
+    assert_ne!(checks.reserve().unwrap(), a);
+    assert!(matches!(
+        checks.begin(Some(a)),
+        Err(TtsNativeFailure::Cancelled)
+    ));
+    assert_eq!(
+        running.available("unknown-profile"),
+        Err(TtsNativeFailure::InvalidInput)
+    );
+    assert!(matches!(
+        checks.begin(Some(b)),
+        Err(TtsNativeFailure::Cancelled)
+    ));
+}
+
+#[test]
+fn n01_preflight_cold_hash_requires_real_retirement_and_rehashes_on_retry() {
+    let tree = InstalledTestTree::new();
+    let supervisor = TtsServiceSupervisor::new(NORMAL_SCENARIO);
+    let checks = &supervisor.profile_checks;
+    let a = checks.reserve().unwrap();
+    let check = checks.begin(Some(a.clone())).unwrap();
+    let (hashing, entered) = mpsc::channel();
+    let (resume, waiting) = mpsc::channel();
+    let (more, further_hash) = mpsc::channel();
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            let _discovery = tree.enter();
+            InstalledTestTree::on_hash(move || {
+                InstalledTestTree::on_hash(move || more.send(()).unwrap());
+                hashing.send(()).unwrap();
+                waiting.recv_timeout(Duration::from_secs(12)).unwrap();
+            });
+            check.available(CHATTERBOX_PROFILE_ID)
+        });
+        entered.recv_timeout(SHUTDOWN_TIMEOUT).unwrap();
+        checks.signal(Some(&a)).unwrap();
+        assert_eq!(
+            checks.wait_retired(Some(&a), Instant::now()),
+            Err(TtsNativeFailure::TimedOut)
+        );
+        let b = checks.begin(Some(checks.reserve().unwrap())).unwrap();
+        resume.send(()).unwrap();
+        checks
+            .wait_retired(Some(&a), Instant::now() + SHUTDOWN_TIMEOUT)
+            .unwrap();
+        assert_eq!(worker.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        assert!(further_hash.try_recv().is_err());
+        assert!(supervisor.active_session().is_err());
+
+        let _discovery = tree.enter();
+        let (rehash, checked) = mpsc::channel();
+        InstalledTestTree::on_hash(move || rehash.send(()).unwrap());
+        checks.signal(Some(&a)).unwrap();
+        assert_eq!(b.available(CHATTERBOX_PROFILE_ID), Ok(true));
+        checked.try_recv().unwrap();
+        assert_eq!(
+            checks.begin(None).unwrap().available(CHATTERBOX_PROFILE_ID),
+            Ok(true)
+        );
+    });
+}
+
+#[test]
+fn n01_preflight_waiter_retires_independently_and_exit_cancels_legacy_work() {
+    let tree = InstalledTestTree::new();
+    let supervisor = TtsServiceSupervisor::new(NORMAL_SCENARIO);
+    let checks = &supervisor.profile_checks;
+    let a = checks.reserve().unwrap();
+    let reserved = checks.reserve().unwrap();
+    thread::scope(|scope| {
+        let start = |check: RunningProfileCheck| {
+            let (waiting, entered) = mpsc::channel();
+            let tree = &tree;
+            let worker = scope.spawn(move || {
+                let _discovery = tree.enter();
+                InstalledTestTree::on_lock_wait(waiting);
+                check.available(CHATTERBOX_PROFILE_ID)
+            });
+            entered.recv_timeout(SHUTDOWN_TIMEOUT).unwrap();
+            worker
+        };
+        let lock = InstalledTestTree::hold_lock();
+        let waiter = start(checks.begin(Some(a.clone())).unwrap());
+        checks.signal(Some(&a)).unwrap();
+        checks
+            .wait_retired(Some(&a), Instant::now() + SHUTDOWN_TIMEOUT)
+            .unwrap();
+        assert_eq!(waiter.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        drop(lock);
+        let _discovery = tree.enter();
+        let retry = || {
+            checks
+                .begin(Some(checks.reserve().unwrap()))
+                .unwrap()
+                .available(CHATTERBOX_PROFILE_ID)
+        };
+        assert_eq!(retry(), Ok(true));
+        #[cfg(feature = "release-locked-runtime")]
+        {
+            tree.corrupt_runtime();
+            assert_eq!(retry(), Ok(false));
+        }
+
+        let _exit_lock = InstalledTestTree::hold_lock();
+        let legacy = start(checks.begin(None).unwrap());
+        let owned = start(checks.begin(Some(checks.reserve().unwrap())).unwrap());
+        supervisor.stop_for_application_exit().unwrap();
+        assert_eq!(owned.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        assert_eq!(legacy.join().unwrap(), Err(TtsNativeFailure::Cancelled));
+        assert_eq!(checks.reserve(), Err(TtsNativeFailure::Cancelled));
+        assert!(matches!(
+            checks.begin(Some(reserved)),
+            Err(TtsNativeFailure::Cancelled)
+        ));
+        assert!(matches!(
+            checks.begin(None),
+            Err(TtsNativeFailure::Cancelled)
+        ));
+    });
+}
+
+#[test]
 fn n01_cancel_cold_chatterbox_hash_stops_before_the_next_file_and_retries() {
     let tree = InstalledTestTree::new();
     let supervisor = TtsServiceSupervisor::new(NORMAL_SCENARIO);
@@ -2545,7 +2734,14 @@ fn profile_configuration_rejects_unknown_profile_identity() {
         supervisor.configure_profile("unknown-profile", None),
         Err(TtsNativeFailure::InvalidInput)
     );
-    assert!(!profile_configuration_available("unknown-profile"));
+    assert_eq!(
+        supervisor
+            .profile_checks
+            .begin(None)
+            .unwrap()
+            .available("unknown-profile"),
+        Ok(false)
+    );
 }
 
 #[test]

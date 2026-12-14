@@ -59,6 +59,7 @@ import type {
 } from "./publication/local-publication-open";
 import type {
   ProductNarrationAudibleProgressObservation,
+  ProductNarrationCloseOutcome,
   ProductNarrationCoordinator,
   ProductNarrationSnapshot,
 } from "./tts/product-narration-coordinator";
@@ -350,7 +351,7 @@ class ControlledNarrationCoordinator {
 
   public resetRecoveryEpisode(): void {}
 
-  public close(): Promise<"contained" | "failed"> {
+  public close(): Promise<ProductNarrationCloseOutcome> {
     return this.stop().then(() => {
       this.#publish({ ...this.#snapshot, serviceState: "stopped" });
       return "contained";
@@ -788,11 +789,13 @@ describe("App preference connection characterization", () => {
     "rejected",
     "uncontained",
     "diagnostic-contained",
+    "profile-check-pending",
     "backend-failed",
   ] as const)(
     "DCR-20 VCA-05 waits for A containment across A-to-B-to-C replacement: %s",
     async (outcome) => {
-      const closing = deferred<"contained" | "failed">();
+      const closing = deferred<ProductNarrationCloseOutcome>();
+      const retirement = deferred<void>();
       void closing.promise.catch(() => undefined);
       const first = new ControlledNarrationCoordinator();
       const replacement = new ControlledNarrationCoordinator();
@@ -852,17 +855,37 @@ describe("App preference connection characterization", () => {
             : closing.resolve(
                 outcome === "uncontained" || outcome === "backend-failed"
                   ? "failed"
-                  : "contained",
+                  : outcome === "profile-check-pending"
+                    ? { profileChecksRetired: retirement.promise }
+                    : "contained",
               ),
         );
       }
-      if (outcome === "success" || outcome === "diagnostic-contained") {
+      if (outcome === "profile-check-pending")
+        expect(
+          await screen.findByText(
+            /previous narration check did not confirm cleanup/i,
+          ),
+        ).toBeVisible();
+      if (
+        outcome === "success" ||
+        outcome === "diagnostic-contained" ||
+        outcome === "profile-check-pending"
+      ) {
         await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
         expect(factory.mock.calls[1]![0].book.metadata.title).toBe("C");
         expect(play).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole("button", { name: /^Play$/ }));
         expect(play).toHaveBeenCalledTimes(1);
         expect(internalStart).not.toHaveBeenCalled();
+        if (outcome === "profile-check-pending") {
+          const warning = /previous narration check did not confirm cleanup/i;
+          expect(screen.getByText(warning)).toBeVisible();
+          await act(async () => retirement.resolve());
+          expect(screen.queryByText(warning)).not.toBeInTheDocument();
+          expect(factory).toHaveBeenCalledTimes(2);
+          expect(play).toHaveBeenCalledTimes(1);
+        }
       } else {
         expect(factory).toHaveBeenCalledTimes(1);
         expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -2777,8 +2800,11 @@ describe("desktop reader lifecycle surface", () => {
         isProfileStartAllowed: vi.fn(async () => true),
       } as unknown as HardwareProfileCompatibilityCoordinator;
       const configuration = vi
-        .spyOn(TtsProcessClient.prototype, "profileConfigurationAvailability")
-        .mockResolvedValue("available");
+        .spyOn(TtsProcessClient.prototype, "beginProfileCheck")
+        .mockImplementation(() => ({
+          result: Promise.resolve("available" as const),
+          cancel: async () => undefined,
+        }));
       const view = render(
         <App
           openFlow={createTestFlow(async () => ({

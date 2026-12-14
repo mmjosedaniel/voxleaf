@@ -51,6 +51,7 @@ release approvals and experiments apply to the versions they describe.
 - [0017 · Audible segments and saved progress](ADR-0017-segment-level-reader-narration-synchronization.md)
 - [0018 · Passive scrolling, highlighting and explicit seeks](ADR-0018-reader-experience-stabilization.md)
 - [0056 · Stop, cleanup and navigation history](ADR-0056-bound-reader-narration-lifecycle-operations.md) — [Lazy images](ADR-0056-bound-reader-narration-lifecycle-operations.md#lazy-image-deadlines)
+- [0083 · Profile checks before supervised narration](ADR-0083-cancellable-profile-checks.md)
 
 ### Speech profiles and hardware
 

@@ -71,6 +71,7 @@ import {
   ProductNarrationRecoveryError,
   type ProductNarrationAudibleProgressObservation,
   type ProductNarrationClock,
+  type ProductNarrationCloseOutcome,
   type ProductNarrationCoordinatorDependencies,
   type ProductNarrationProfileCompatibility,
   type ProductNarrationServiceClient,
@@ -79,6 +80,7 @@ import type {
   TtsAudioUnit,
   TtsGenerationScope,
   TtsProcessClientObservation,
+  TtsProfileCheck,
 } from "./process-client";
 import { TtsProcessClient, TtsProcessClientError } from "./process-client";
 
@@ -236,9 +238,16 @@ class FakeServiceClient implements ProductNarrationServiceClient {
     return this.availability;
   }
 
-  public async profileConfigurationAvailability() {
-    return this.configurationAvailability;
+  public beginProfileCheck(profileId: string): TtsProfileCheck {
+    return {
+      result: this.profileConfigurationAvailability(profileId),
+      cancel: async () => undefined,
+    };
   }
+
+  public readonly profileConfigurationAvailability: (
+    profileId: string,
+  ) => TtsProfileCheck["result"] = async () => this.configurationAvailability;
 
   public observe(): TtsProcessClientObservation {
     return Object.freeze({
@@ -987,6 +996,8 @@ describe("product narration coordinator", () => {
           command: string,
           args?: Record<string, unknown>,
         ): Promise<T> => {
+          if (command === "reserve_tts_profile_check")
+            return "check:0000000000000001" as T;
           if (command.endsWith("available")) return true as T;
           if (command === "start_tts_service") {
             expect(args?.profileId).toBe(profileId);
@@ -1468,6 +1479,132 @@ describe("product narration coordinator", () => {
     }
   });
 
+  it("N01 invalidates idle admission before dispatch and permits an explicit retry", async () => {
+    let admit!: (allowed: boolean) => void;
+    const admission = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          admit = resolve;
+        }),
+    );
+    const { coordinator, client } = createHarness({
+      profileCompatibility: {
+        activeProfileId: () => "synthetic",
+        isProfileCurrentlyAllowed: () => undefined,
+        isProfileStartAllowed: admission,
+      },
+    });
+    const check = vi.spyOn(client, "beginProfileCheck");
+    const initial = coordinator.checkAvailability();
+    await settleUntil(() => admission.mock.calls.length === 1);
+    await coordinator.stop();
+    admit(true);
+    await initial;
+    expect(check).not.toHaveBeenCalled();
+    expect(coordinator.observe().availability).toBe("check-cancelled");
+    admission.mockResolvedValueOnce(true);
+    await coordinator.refreshSelectedProfile();
+    expect(coordinator.observe().availability).toBe("available");
+    await coordinator.close();
+  });
+
+  it.each(["idle", "close", "superseded", "settings"] as const)(
+    "N01 bounds %s cleanup and isolates the next profile check",
+    async (action) => {
+      vi.useFakeTimers();
+      let release!: (value: boolean) => void;
+      let acknowledge!: (value: null) => void;
+      let checks = 0;
+      const cancelled: unknown[] = [];
+      const client = new TtsProcessClient(
+        async <T>(
+          command: string,
+          args?: Record<string, unknown>,
+        ): Promise<T> => {
+          if (command === "reserve_tts_profile_check")
+            return `check:000000000000000${++checks}` as T;
+          if (command === "tts_profile_configuration_available") {
+            if (checks === 1)
+              return (await new Promise<boolean>((resolve) => {
+                release = resolve;
+              })) as T;
+            return true as T;
+          }
+          if (command === "cancel_tts_profile_check") {
+            cancelled.push(args?.checkRequestId);
+            return (await new Promise<null>((resolve) => {
+              acknowledge = resolve;
+            })) as T;
+          }
+          throw new Error("unexpected command");
+        },
+      );
+      const { coordinator, clock } = createHarness({
+        serviceClient: client,
+        profileCompatibility: {
+          activeProfileId: () => "synthetic",
+          isProfileCurrentlyAllowed: () => true,
+          isProfileStartAllowed: async () => true,
+        },
+      });
+      Object.defineProperty(clock, "nowMs", { get: () => Date.now() });
+      const shutdown = vi.spyOn(client, "shutdown");
+      try {
+        const initial = coordinator.checkAvailability();
+        await settleUntil(() => release !== undefined);
+        const stopping =
+          action === "close"
+            ? coordinator.close()
+            : action === "idle"
+              ? coordinator.stop()
+              : action === "settings"
+                ? coordinator.stopForConfigurationChange()
+                : coordinator.refreshSelectedProfile();
+        await settleUntil(() => acknowledge !== undefined);
+        await initial;
+        expect(cancelled).toEqual(["check:0000000000000001"]);
+        if (action === "superseded") await stopping;
+        await vi.advanceTimersByTimeAsync(5_001);
+        let lateRetirement: Promise<void> | undefined;
+        if (action === "close") {
+          const outcome = await stopping;
+          if (typeof outcome !== "object")
+            throw new Error("missing retirement");
+          lateRetirement = outcome.profileChecksRetired;
+        } else {
+          const outcome = await stopping;
+          if (action === "settings") {
+            expect(outcome).toBe("contained");
+            expect(shutdown).not.toHaveBeenCalled();
+          }
+          if (action === "idle" || action === "settings") {
+            expect(coordinator.observe().profileCleanupPending).toBe(true);
+            await coordinator.refreshSelectedProfile();
+          }
+          expect(coordinator.observe().availability).toBe("available");
+          expect(coordinator.observe().profileCleanupPending).toBe(true);
+        }
+        const current = coordinator.observe();
+        // Either exact acknowledgement or the native check's own terminal
+        // result proves retirement, even if the other reply is still missing.
+        if (action === "idle") acknowledge(null);
+        else release(false);
+        await vi.advanceTimersByTimeAsync(0);
+        await lateRetirement;
+        if (action === "close") expect(coordinator.observe()).toBe(current);
+        else {
+          expect(coordinator.observe().availability).toBe("available");
+          expect(coordinator.observe().profileCleanupPending).toBeUndefined();
+        }
+      } finally {
+        acknowledge?.(null);
+        release?.(false);
+        await coordinator.close();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("CCF-C07 Stop releases old no-spawn preflight before Play starts its replacement", async () => {
     const { coordinator, client, backend } = createHarness();
     let release!: (availability: "available") => void;
@@ -1475,9 +1612,16 @@ describe("product narration coordinator", () => {
       release = resolve;
     });
     await coordinator.checkAvailability();
+    let acknowledge!: () => void;
+    const cancel = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          acknowledge = resolve;
+        }),
+    );
     const configuration = vi
-      .spyOn(client, "profileConfigurationAvailability")
-      .mockReturnValueOnce(pending);
+      .spyOn(client, "beginProfileCheck")
+      .mockReturnValueOnce({ result: pending, cancel });
     try {
       coordinator.start();
       await settleUntil(() => configuration.mock.calls.length === 1);
@@ -1486,6 +1630,10 @@ describe("product narration coordinator", () => {
         stopped = true;
       });
       try {
+        await settleUntil(() => cancel.mock.calls.length === 1);
+        expect(coordinator.observe().navigation.playIntent).toBe("inactive");
+        expect(stopped).toBe(false);
+        acknowledge();
         await settleUntil(() => stopped);
       } finally {
         if (!stopped) release("available");
@@ -1504,6 +1652,26 @@ describe("product narration coordinator", () => {
       release("available");
       await coordinator.close();
     }
+  });
+
+  it("N01 keeps a failed preflight distinct from an unavailable voice and allows retry", async () => {
+    const { client, coordinator, backend } = createHarness();
+    await coordinator.checkAvailability();
+    vi.spyOn(client, "profileConfigurationAvailability").mockRejectedValueOnce(
+      new TtsProcessClientError("tts-service-internal-failure"),
+    );
+    coordinator.start();
+    await settleUntil(
+      () =>
+        coordinator.observe().availability === "check-failed" &&
+        coordinator.observe().state === undefined,
+    );
+    expect(client.startedProfiles).toHaveLength(0);
+    await coordinator.refreshSelectedProfile();
+    coordinator.start();
+    await settleUntil(() => backend.active !== undefined);
+    expect(client.startedProfiles).toHaveLength(1);
+    await coordinator.close();
   });
 
   it("CCF-C07 synchronous Stop during the start-service publication prevents dispatch", async () => {
@@ -2119,7 +2287,7 @@ describe("product narration coordinator", () => {
         expect(save.schedulePassive(END_LOCATOR)).toBe(false);
         expect(save.schedulePassive(END_LOCATOR, true)).toBe(true);
         expect(coordinator.observe()).toMatchObject({
-          availability: "checking",
+          availability: outcome === "stop" ? "check-cancelled" : "checking",
           navigation: { playIntent: "inactive", settling: false },
         });
         expect(prepareNarration).toHaveBeenCalledTimes(1);
@@ -2133,10 +2301,18 @@ describe("product narration coordinator", () => {
         await checking;
         expect(prepareNarration).toHaveBeenCalledTimes(1);
         expect(coordinator.observe().navigation.playIntent).toBe("inactive");
-        if (outcome === "unavailable") {
+        if (outcome !== "available") {
+          expect(coordinator.observe().availability).toBe(
+            outcome === "stop" ? "check-cancelled" : "unavailable",
+          );
+          coordinator.startAtVisibleLocator();
+          expect(coordinator.observe().navigation.playIntent).toBe("inactive");
+          expect(prepareNarration).toHaveBeenCalledTimes(1);
           client.availability = "available";
           await coordinator.refreshSelectedProfile();
         }
+        expect(coordinator.observe().availability).toBe("available");
+        expect(prepareNarration).toHaveBeenCalledTimes(1);
         coordinator.startAtVisibleLocator();
         await settleUntil(() => prepareNarration.mock.calls.length === 2);
         expect(prepareNarration.mock.calls[1]![0].startLocator).toEqual(
@@ -2536,7 +2712,7 @@ describe("product narration coordinator", () => {
       const { coordinator, client, prepareNarration } = createHarness({
         profileCompatibility: compatibility,
       });
-      let cleanup: Promise<void | "contained" | "failed"> | undefined;
+      let cleanup: Promise<void | ProductNarrationCloseOutcome> | undefined;
       try {
         await coordinator.checkAvailability();
         coordinator.start();
@@ -2723,6 +2899,18 @@ describe("product narration coordinator", () => {
         navigation: { playIntent: "paused", resumeRequiresStart: true },
       });
       expect(client.startedProfiles).toHaveLength(1);
+      vi.spyOn(
+        client,
+        "profileConfigurationAvailability",
+      ).mockRejectedValueOnce(new TtsProcessClientError("tts-service-busy"));
+      coordinator.resume();
+      await settleUntil(
+        () =>
+          coordinator.observe().availability === "busy" &&
+          coordinator.observe().state?.phase === "paused",
+      );
+      expect(coordinator.observe().navigation.playIntent).toBe("paused");
+      await coordinator.refreshSelectedProfile();
       coordinator.resume();
       await settleUntil(() => prepareNarration.mock.calls.length === 2);
       expect(prepareNarration.mock.calls[1]![0].startLocator).toEqual(
@@ -3113,7 +3301,7 @@ describe("product narration coordinator", () => {
         });
       coordinator.updateVisibleLocator(END_LOCATOR);
       coordinator.startAtVisibleLocator();
-      let stopped: Promise<void | "contained" | "failed"> | undefined;
+      let stopped: Promise<void | ProductNarrationCloseOutcome> | undefined;
       try {
         expect(held).toHaveBeenCalledTimes(1);
         if (action === "supersede") {
@@ -3377,6 +3565,15 @@ describe("product narration coordinator", () => {
         await settleUntil(
           () => coordinator.observe().availability === "available",
         );
+        vi.spyOn(
+          client,
+          "profileConfigurationAvailability",
+        ).mockRejectedValueOnce(new TtsProcessClientError("tts-service-busy"));
+        await coordinator.refreshSelectedProfile();
+        expect(coordinator.observe().availability).toBe("busy");
+        expect(backend.active).toBe(oldAudio);
+        await coordinator.refreshSelectedProfile();
+        expect(coordinator.observe().availability).toBe("available");
         expect(client.shutdown).not.toHaveBeenCalled();
         expect(backend.active).toBe(oldAudio);
         expect(coordinator.observe().navigation.playIntent).toBe("playing");
@@ -3970,6 +4167,8 @@ describe("product narration coordinator", () => {
       command: string,
       args?: Record<string, unknown>,
     ): Promise<unknown> => {
+      if (command === "reserve_tts_profile_check")
+        return "check:0000000000000001";
       if (command.endsWith("available")) return true;
       if (command === "start_tts_service") {
         instance = `service:caf-${++starts}`;
@@ -4074,6 +4273,8 @@ describe("product narration coordinator", () => {
       let starts = 0;
       let syntheses = 0;
       const invoke = vi.fn(async (command: string): Promise<unknown> => {
+        if (command === "reserve_tts_profile_check")
+          return "check:0000000000000001";
         if (
           command === "tts_profile_configuration_available" ||
           command === "exact_tts_demo_available"
@@ -7239,6 +7440,8 @@ describe("product narration coordinator", () => {
         command: string,
         args?: Record<string, unknown>,
       ): Promise<unknown> => {
+        if (command === "reserve_tts_profile_check")
+          return "check:0000000000000001";
         if (
           command === "tts_profile_configuration_available" ||
           command === "exact_tts_demo_available"

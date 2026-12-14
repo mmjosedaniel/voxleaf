@@ -135,6 +135,25 @@ fn verify_package(
 }
 
 #[test]
+#[cfg(windows)]
+fn n01_piper_sharing_denial_is_distinct_from_invalid_payload() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let root = TestRoot::new();
+    let trusted = write_test_package(&root.0);
+    let verify = || verify_package(&root.0, &trusted, PIPER_SPANISH_PROFILE_ID);
+    for file in [RUNTIME_MANIFEST_NAME, "voices/es/model.onnx"] {
+        let deny = File::options()
+            .read(true)
+            .share_mode(0)
+            .open(root.0.join(file))
+            .unwrap();
+        assert_eq!(verify(), Err(PackagedCoreError::Unavailable));
+        drop(deny);
+        assert!(verify().is_ok());
+    }
+}
+
+#[test]
 fn nov23_piper_hash_checks_cancellation_between_payload_chunks() {
     let root = TestRoot::new();
     let path = root.0.join("synthetic-payload");
