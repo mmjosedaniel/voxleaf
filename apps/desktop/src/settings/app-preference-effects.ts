@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { isProtectedPreferenceStatus } from "../persistence/preference-envelope";
+import type { ReaderAppearanceWriter } from "../persistence/reader-appearance-writer";
 import type {
   NarrationStartPreferenceRepository,
   NarrationStartPreferenceReadResult,
@@ -24,6 +25,13 @@ export interface ReaderPreferencePresentation {
   readonly canPersist: boolean;
 }
 
+export function presentReaderPreferences(
+  preferences: ReaderPreferencesV1,
+  status: ReaderPreferenceStatus,
+): ReaderPreferencePresentation {
+  return { preferences, status, canPersist: status !== "unsupported-version" };
+}
+
 export interface NarrationStartPreferencePresentation {
   readonly selection: AdaptiveBufferStartMode;
   readonly status: NarrationStartPreferenceStatus;
@@ -31,6 +39,7 @@ export interface NarrationStartPreferencePresentation {
 }
 
 interface PreferenceHydrationOptions {
+  readonly readerAppearanceWriter: Pick<ReaderAppearanceWriter, "canHydrate">;
   readonly readerPositionRepository: Pick<
     ReaderPositionRepository,
     "readPreferences"
@@ -54,6 +63,7 @@ interface PreferenceHydrationOptions {
 }
 
 export function usePreferenceHydration({
+  readerAppearanceWriter,
   readerPositionRepository,
   narrationStartPreferenceRepository,
   readerPositionRestoreCoordinator,
@@ -64,10 +74,12 @@ export function usePreferenceHydration({
 }: PreferenceHydrationOptions): void {
   useEffect(() => {
     let active = true;
+    // A local edit takes precedence over both late results and read failures.
+    const canHydrateReader = () => active && readerAppearanceWriter.canHydrate;
     void readerPositionRepository
       .readPreferences()
       .then((result) => {
-        if (!active) {
+        if (!canHydrateReader()) {
           return;
         }
         const preferences =
@@ -78,19 +90,15 @@ export function usePreferenceHydration({
           preferences,
           result.status,
         );
-        setReaderPreferencePresentation({
-          preferences,
-          status: result.status,
-          canPersist: result.status !== "unsupported-version",
-        });
+        setReaderPreferencePresentation(
+          presentReaderPreferences(preferences, result.status),
+        );
       })
       .catch(() => {
-        if (active) {
-          setReaderPreferencePresentation({
-            preferences: defaultReaderPreferences,
-            status: "unavailable",
-            canPersist: true,
-          });
+        if (canHydrateReader()) {
+          setReaderPreferencePresentation(
+            presentReaderPreferences(defaultReaderPreferences, "unavailable"),
+          );
         }
       });
     void narrationStartPreferenceRepository
@@ -120,6 +128,7 @@ export function usePreferenceHydration({
     defaultNarrationStartPreference,
     defaultReaderPreferences,
     narrationStartPreferenceRepository,
+    readerAppearanceWriter,
     readerPositionRepository,
     readerPositionRestoreCoordinator,
     setFallbackNarrationStart,

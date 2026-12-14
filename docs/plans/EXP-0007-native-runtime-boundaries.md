@@ -14,8 +14,10 @@ fully qualified calls and feature-gated paths. Separate test-only edges.
 
 Proceed only where a remaining dependency can be removed or a coherent
 responsibility isolated with fewer reasons to change its callers. Record
-a no-change decision for any stage that no longer pays off. Resolve
-overlapping [EXP-0004 findings](completed/EXP-0004-narration-corrections.md) first.
+a no-change decision for any stage that no longer pays off. Check the
+[EXP-0004 baseline](completed/EXP-0004-narration-corrections.md#refactoring-baseline)
+and wait for [EXP-0008](EXP-0008-cancellable-profile-preflight.md) before
+changing preflight ownership or the installation lock lifetime.
 Keep IPC, feature flags, installation layout, lock order, Stop semantics,
 [host admission](../architecture/decisions/ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
 and [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md)

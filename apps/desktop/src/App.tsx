@@ -30,7 +30,6 @@ import { ReaderAppearanceWriter } from "./persistence/reader-appearance-writer";
 import {
   createWebStorageReaderPositionRepository,
   type ReaderPositionRepository,
-  type ReaderRepositoryWriteResult,
 } from "./persistence/reader-position-repository";
 import { bindNarrationPositionPersistence } from "./persistence/narration-position-save-bridge";
 import { isProtectedPreferenceStatus } from "./persistence/preference-envelope";
@@ -49,6 +48,7 @@ import {
   type ReaderPositionSaveEnvironment,
 } from "./persistence/reader-position-save-coordinator";
 import { ReaderErrorBoundary } from "./reader/ReaderErrorBoundary";
+import type { ReaderNavigationSettlement } from "./reader/reader-navigation";
 import {
   ReaderPublicationContent,
   type ReadyPublicationContentProps,
@@ -67,11 +67,15 @@ import { useStrictModeSafeResourceCleanup } from "./strict-mode-resource-cleanup
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
 import {
   bindNarrationStartPreferencePresentation,
+  presentReaderPreferences,
   usePreferenceHydration,
   type NarrationStartPreferencePresentation,
   type ReaderPreferencePresentation,
 } from "./settings/app-preference-effects";
-import { createNarrationSettingsActions } from "./settings/narration-settings-actions";
+import {
+  createNarrationSettingsActions,
+  runPendingSettingsAction,
+} from "./settings/narration-settings-actions";
 import { HardwareProfileCompatibilityCoordinator } from "./tts/hardware-profile-compatibility";
 import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-check-binding";
 import { ProductNarrationControls } from "./tts/ProductNarrationControls";
@@ -157,17 +161,12 @@ export function App({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const [readerPreferencePresentation, setReaderPreferencePresentation] =
-    useState<ReaderPreferencePresentation>(() => ({
-      preferences: DEFAULT_READER_PREFERENCES,
-      status: "loading",
-      canPersist: true,
-    }));
+    useState(() =>
+      presentReaderPreferences(DEFAULT_READER_PREFERENCES, "loading"),
+    );
   const currentReaderPreferences = useRef<ReaderPreferencesV1>(
     DEFAULT_READER_PREFERENCES,
   );
-  useEffect(() => {
-    currentReaderPreferences.current = readerPreferencePresentation.preferences;
-  }, [readerPreferencePresentation.preferences]);
   const [fallbackNarrationStart, setFallbackNarrationStart] =
     useState<NarrationStartPreferencePresentation>(() => ({
       selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
@@ -190,24 +189,12 @@ export function App({
   const [readerAppearanceWriter] = useState(
     () => new ReaderAppearanceWriter(readerPositionRepository),
   );
-  const publishHydratedReaderPreferences = useCallback(
+  const publishReaderPreferences = useCallback(
     (presentation: ReaderPreferencePresentation): void => {
-      if (!readerAppearanceWriter.canHydrate) return;
       currentReaderPreferences.current = presentation.preferences;
       setReaderPreferencePresentation(presentation);
     },
-    [readerAppearanceWriter],
-  );
-  const readerPreferenceHydrationOwner = useMemo(
-    () => ({
-      setPreferences: (
-        ...args: Parameters<ReaderPositionRestoreCoordinator["setPreferences"]>
-      ): void => {
-        if (readerAppearanceWriter.canHydrate)
-          readerPositionRestoreCoordinator.setPreferences(...args);
-      },
-    }),
-    [readerAppearanceWriter, readerPositionRestoreCoordinator],
+    [],
   );
   const [readerRestoration, setReaderRestoration] = useState<
     ReaderRestoration | undefined
@@ -218,10 +205,11 @@ export function App({
   usePreferenceHydration({
     narrationStartPreferenceRepository,
     readerPositionRepository,
-    readerPositionRestoreCoordinator: readerPreferenceHydrationOwner,
+    readerPositionRestoreCoordinator,
+    readerAppearanceWriter,
     defaultReaderPreferences: DEFAULT_READER_PREFERENCES,
     defaultNarrationStartPreference: DEFAULT_NARRATION_START_PREFERENCE_V1,
-    setReaderPreferencePresentation: publishHydratedReaderPreferences,
+    setReaderPreferencePresentation: publishReaderPreferences,
     setFallbackNarrationStart,
   });
   const readyPublication =
@@ -371,12 +359,12 @@ export function App({
             return;
           }
           if (readerAppearanceWriter.canHydrate) {
-            currentReaderPreferences.current = result.preferences;
-            setReaderPreferencePresentation({
-              preferences: result.preferences,
-              status: result.preferenceStatus,
-              canPersist: result.preferenceStatus !== "unsupported-version",
-            });
+            publishReaderPreferences(
+              presentReaderPreferences(
+                result.preferences,
+                result.preferenceStatus,
+              ),
+            );
           }
           setReaderRestoration((current) =>
             current?.status === "loading" &&
@@ -412,6 +400,7 @@ export function App({
       readerPositionRestoreCoordinator.cancel();
     };
   }, [
+    publishReaderPreferences,
     readerAppearanceWriter,
     readerLifecycle,
     readerPositionRestoreCoordinator,
@@ -419,29 +408,6 @@ export function App({
     readyPublicationSequence,
   ]);
 
-  const reportPreferenceWrite = useCallback(
-    (
-      preferences: ReaderPreferencesV1,
-      result: ReaderRepositoryWriteResult,
-    ): void => {
-      const current = currentReaderPreferences.current;
-      if (
-        current.textScale !== preferences.textScale ||
-        current.lineSpacing !== preferences.lineSpacing ||
-        current.contentWidth !== preferences.contentWidth ||
-        current.theme !== preferences.theme
-      )
-        return;
-      const status = result.status === "saved" ? "ready" : result.status;
-      readerPositionRestoreCoordinator.setPreferences(preferences, status);
-      setReaderPreferencePresentation({
-        preferences,
-        status,
-        canPersist: status !== "unsupported-version",
-      });
-    },
-    [readerPositionRestoreCoordinator],
-  );
   useEffect(() => {
     if (narrationCoordinator === undefined) return;
     let pending:
@@ -488,7 +454,7 @@ export function App({
   const positionSaveCoordinator = useMemo(() => {
     if (readyPublication === undefined || readyRestorationResult === undefined)
       return undefined;
-    const coordinator = new ReaderPositionSaveCoordinator(
+    return new ReaderPositionSaveCoordinator(
       readyPublication,
       readerPositionRepository,
       {
@@ -501,49 +467,17 @@ export function App({
           readyRestorationResult.position.mode === "book-start",
       },
     );
-    return coordinator;
   }, [
     readerPositionRepository,
     readerPositionSaveEnvironment,
     readyPublication,
     readyRestorationResult,
   ]);
-  const activePositionSaveCoordinator = useRef<
-    ReaderPositionSaveCoordinator | undefined
-  >(undefined);
-  const positionSaveCleanupToken = useRef<{ superseded: boolean } | undefined>(
-    undefined,
+  const closeActivePositionSaveCoordinator = useStrictModeSafeResourceCleanup(
+    positionSaveCoordinator,
   );
-  const closeActivePositionSaveCoordinator = useCallback((): void => {
-    const coordinator = activePositionSaveCoordinator.current;
-    activePositionSaveCoordinator.current = undefined;
-    void coordinator?.close();
-  }, []);
-
   useEffect(() => {
-    if (positionSaveCleanupToken.current !== undefined) {
-      positionSaveCleanupToken.current.superseded = true;
-    }
-    const currentCleanup = { superseded: false };
-    positionSaveCleanupToken.current = currentCleanup;
-    const previous = activePositionSaveCoordinator.current;
-    if (previous !== undefined && previous !== positionSaveCoordinator) {
-      activePositionSaveCoordinator.current = undefined;
-      void previous.close();
-    }
-    activePositionSaveCoordinator.current = positionSaveCoordinator;
     positionSaveCoordinator?.start();
-    return () => {
-      queueMicrotask(() => {
-        if (currentCleanup.superseded) {
-          return;
-        }
-        if (activePositionSaveCoordinator.current === positionSaveCoordinator) {
-          activePositionSaveCoordinator.current = undefined;
-        }
-        void positionSaveCoordinator?.close();
-      });
-    };
   }, [positionSaveCoordinator]);
 
   useEffect(() => {
@@ -575,21 +509,14 @@ export function App({
     readyRestorationResult,
   ]);
 
-  const applicationCleanupToken = useRef<{ superseded: boolean } | undefined>(
-    undefined,
-  );
+  const applicationGeneration = useRef(0);
   useEffect(() => {
-    if (applicationCleanupToken.current !== undefined) {
-      applicationCleanupToken.current.superseded = true;
-    }
-    const currentCleanup = { superseded: false };
-    applicationCleanupToken.current = currentCleanup;
+    const owner = applicationGeneration.current + 1;
+    applicationGeneration.current = owner;
     return () => {
       narrationSelectionOperation.current += 1;
       queueMicrotask(() => {
-        if (currentCleanup.superseded) {
-          return;
-        }
+        if (applicationGeneration.current !== owner) return;
         readerAppearanceWriter.close();
         readerPositionRestoreCoordinator.close();
         closeActivePositionSaveCoordinator();
@@ -639,7 +566,12 @@ export function App({
           ? "unavailable"
           : readerPreferencePresentation.status,
       );
-      readerAppearanceWriter.enqueue(preferences, reportPreferenceWrite);
+      // The writer reports only the latest accepted edit while App is alive.
+      readerAppearanceWriter.enqueue(preferences, (saved, result) => {
+        const status = result.status === "saved" ? "ready" : result.status;
+        readerPositionRestoreCoordinator.setPreferences(saved, status);
+        publishReaderPreferences(presentReaderPreferences(saved, status));
+      });
       setReaderPreferencePresentation((current) => ({
         ...current,
         preferences,
@@ -649,7 +581,7 @@ export function App({
       readerAppearanceWriter,
       readerPositionRestoreCoordinator,
       readerPreferencePresentation.status,
-      reportPreferenceWrite,
+      publishReaderPreferences,
     ],
   );
   const recordFallbackStartProtection = useCallback((status: string) => {
@@ -710,9 +642,7 @@ export function App({
     [narrationCoordinator, positionSaveCoordinator],
   );
   const handleNavigationSettlement = useCallback(
-    (
-      settlement: import("./reader/reader-navigation").ReaderNavigationSettlement,
-    ): boolean | void =>
+    (settlement: ReaderNavigationSettlement): boolean | void =>
       narrationCoordinator?.settleReaderPlacement(settlement),
     [narrationCoordinator],
   );
@@ -785,12 +715,9 @@ export function App({
       readerLifecycle,
     ],
   );
-  const handleChatterboxRemoval = useCallback((): Promise<void> => {
-    if (pendingChatterboxRemoval.current !== undefined)
-      return pendingChatterboxRemoval.current;
-    // Own removal before its first asynchronous step, across publication lifetimes.
-    const removal = Promise.resolve()
-      .then(() =>
+  const handleChatterboxRemoval = useCallback(
+    () =>
+      runPendingSettingsAction(pendingChatterboxRemoval, () =>
         narrationSettingsActions.removeChatterbox(
           narrationCoordinator,
           optionalChatterbox,
@@ -798,18 +725,9 @@ export function App({
             ? containNarrationForReplacement
             : undefined,
         ),
-      )
-      .finally(() => {
-        if (pendingChatterboxRemoval.current === removal)
-          pendingChatterboxRemoval.current = undefined;
-      });
-    pendingChatterboxRemoval.current = removal;
-    return removal;
-  }, [
-    containNarrationForReplacement,
-    narrationCoordinator,
-    optionalChatterbox,
-  ]);
+      ),
+    [containNarrationForReplacement, narrationCoordinator, optionalChatterbox],
+  );
   const handleChatterboxActivation = useCallback(
     () =>
       narrationSettingsActions.activateChatterbox(
@@ -836,48 +754,43 @@ export function App({
       viewState,
     ],
   );
-  const handleNarrationSettingsReset = useCallback((): Promise<boolean> => {
-    if (pendingNarrationReset.current !== undefined)
-      return pendingNarrationReset.current;
-    narrationSelectionOperation.current += 1;
-    setNarrationResetPending(true);
-    const reset = Promise.resolve()
-      .then(() =>
-        narrationSettingsActions.reset({
-          hardware: hardwareCompatibilityCoordinator,
-          coordinator: narrationCoordinator,
-          startPreference: {
-            reset: async () => {
-              const result = await narrationStartPreferenceRepository.reset();
-              recordFallbackStartProtection(result.status);
-              return result;
+  const handleNarrationSettingsReset = useCallback(
+    () =>
+      runPendingSettingsAction(
+        pendingNarrationReset,
+        () =>
+          narrationSettingsActions.reset({
+            hardware: hardwareCompatibilityCoordinator,
+            coordinator: narrationCoordinator,
+            startPreference: {
+              reset: async () => {
+                const result = await narrationStartPreferenceRepository.reset();
+                recordFallbackStartProtection(result.status);
+                return result;
+              },
             },
-          },
-          playbackPreference: narrationPlaybackPreferenceRepository,
-          onStartPreferenceReset: () => {
-            setFallbackNarrationStart({
-              selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-              status: "ready",
-              canPersist: true,
-            });
-          },
-        }),
-      )
-      .finally(() => {
-        if (pendingNarrationReset.current === reset) {
-          pendingNarrationReset.current = undefined;
-          setNarrationResetPending(false);
-        }
-      });
-    pendingNarrationReset.current = reset;
-    return reset;
-  }, [
-    hardwareCompatibilityCoordinator,
-    narrationCoordinator,
-    narrationStartPreferenceRepository,
-    narrationPlaybackPreferenceRepository,
-    recordFallbackStartProtection,
-  ]);
+            playbackPreference: narrationPlaybackPreferenceRepository,
+            onStartPreferenceReset: () => {
+              setFallbackNarrationStart({
+                selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
+                status: "ready",
+                canPersist: true,
+              });
+            },
+          }),
+        (pending) => {
+          if (pending) narrationSelectionOperation.current += 1;
+          setNarrationResetPending(pending);
+        },
+      ),
+    [
+      hardwareCompatibilityCoordinator,
+      narrationCoordinator,
+      narrationStartPreferenceRepository,
+      narrationPlaybackPreferenceRepository,
+      recordFallbackStartProtection,
+    ],
+  );
 
   const isRestoringReader =
     viewState.status === "ready" &&

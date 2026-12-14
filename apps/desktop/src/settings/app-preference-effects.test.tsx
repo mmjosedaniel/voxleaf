@@ -81,6 +81,7 @@ function hydrationFixture() {
     events.push("publish-narration");
   });
   const options = {
+    readerAppearanceWriter: { canHydrate: true },
     readerPositionRepository: reader,
     narrationStartPreferenceRepository: narration,
     readerPositionRestoreCoordinator: restore,

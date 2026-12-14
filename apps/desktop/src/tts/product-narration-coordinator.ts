@@ -1,5 +1,6 @@
 import type {
   NarrationPreparationFailureDetail,
+  NarrationPreparationProfileId,
   NarrationPreparationResult,
   OpenedPublication,
   PreparedNarrationSegment,
@@ -12,6 +13,11 @@ import {
 } from "@voxleaf/shared";
 
 import { sameBookIdentity } from "../publication/book-identity";
+import type {
+  NarrationPlacementRequest,
+  ReaderNavigationSettlement,
+  ReaderPlacementRequest,
+} from "../reader/reader-navigation";
 import {
   AdaptiveBufferScheduler,
   type AdaptiveBufferAudioUnitSource,
@@ -63,10 +69,7 @@ import {
   type NarrationPlaybackPreferenceReadResult,
   type NarrationPlaybackPreferenceRepository,
 } from "../persistence/narration-playback-preference";
-import {
-  minimumSourceSampleFramesForEffectiveListeningMillisecondsV3,
-  type NarrationPlaybackRatePercentV3,
-} from "./narration-playback-rate";
+import type { NarrationPlaybackRatePercentV3 } from "./narration-playback-rate";
 import {
   HARDWARE_PROFILE_AUTHORITY_V1,
   type RecoveryFailureCodeV1,
@@ -96,6 +99,12 @@ function isPiperProfile(profileId: string): boolean {
 
 function isChatterboxProfile(profileId: string): boolean {
   return profileId === CHATTERBOX_BILINGUAL_PROFILE_ID;
+}
+
+function preparationProfile(profileId: string): NarrationPreparationProfileId {
+  if (isPiperProfile(profileId)) return "narration-piper-v2";
+  if (isChatterboxProfile(profileId)) return "narration-chatterbox-v1";
+  return "narration-bilingual-v2";
 }
 
 export type ProductNarrationFailureCode =
@@ -177,13 +186,6 @@ export type ProductNarrationNavigationEvent =
   | "explicit-visual-navigation"
   | "next-segment"
   | "previous-segment";
-
-export interface ProductNarrationNavigationRequest {
-  readonly event: "next-segment" | "paragraph-leaf" | "previous-segment";
-  readonly locator: ReadingLocatorV1;
-  /** Present on coordinator-owned requests; scoped to this publication owner. */
-  readonly revision?: number;
-}
 
 export interface ProductNarrationServiceClient extends AdaptiveBufferAudioUnitSource {
   exactDemoAvailability(): Promise<TtsExactDemoAvailability>;
@@ -398,7 +400,7 @@ export class ProductNarrationCoordinator {
     (observation: ProductNarrationAudibleProgressObservation) => void
   >();
   readonly #navigationListeners = new Set<
-    (request: ProductNarrationNavigationRequest) => void
+    (request: NarrationPlacementRequest) => void
   >();
   readonly #estimator = new AdaptivePreparationEstimator();
   readonly #recovery = new OperationalRecoveryController();
@@ -438,8 +440,7 @@ export class ProductNarrationCoordinator {
   #resumePreflightToken: number | undefined;
   #readerPlacementAvailable = true;
   #readerPlacementPending = false;
-  #readerPlacementRequest:
-    import("../reader/reader-navigation").ReaderPlacementRequest | undefined;
+  #readerPlacementRequest: ReaderPlacementRequest | undefined;
   #readerPlacementSuperseded = false;
   #navigationFeedback: string | undefined;
   #pendingNavigation: PendingNavigation | undefined;
@@ -563,7 +564,7 @@ export class ProductNarrationCoordinator {
   }
 
   public subscribeNavigationRequests(
-    listener: (request: ProductNarrationNavigationRequest) => void,
+    listener: (request: NarrationPlacementRequest) => void,
   ): () => void {
     this.#navigationListeners.add(listener);
     return () => {
@@ -1018,7 +1019,7 @@ export class ProductNarrationCoordinator {
   }
 
   public settleReaderPlacement(
-    settlement: import("../reader/reader-navigation").ReaderNavigationSettlement,
+    settlement: ReaderNavigationSettlement,
   ): boolean {
     if (this.#closed) return false;
     const request = settlement.request;
@@ -1523,9 +1524,7 @@ export class ProductNarrationCoordinator {
     await this.#stopActiveRun(undefined, stopIndex);
   }
 
-  public beginReaderPlacement(
-    request?: import("../reader/reader-navigation").ReaderPlacementRequest,
-  ): void {
+  public beginReaderPlacement(request?: ReaderPlacementRequest): void {
     if (this.#closed) return;
     if (request !== undefined) {
       this.#readerPlacementRequest = request;
@@ -1925,17 +1924,8 @@ export class ProductNarrationCoordinator {
     });
   }
 
-  #preparationContext(profileId: string, language: string): string {
-    const profile = isPiperProfile(profileId)
-      ? "narration-piper-v2"
-      : isChatterboxProfile(profileId)
-        ? "narration-chatterbox-v1"
-        : "narration-bilingual-v2";
-    return `${profile}:${language}`;
-  }
-
   #selectSegmentationContext(profileId: string, language: string): void {
-    const context = this.#preparationContext(profileId, language);
+    const context = `${preparationProfile(profileId)}:${language}`;
     if (this.#segmentationContext === context) return;
     this.#segmentationContext = context;
     this.#knownBoundaries.length = 0;
@@ -2222,11 +2212,7 @@ export class ProductNarrationCoordinator {
     try {
       result = await this.#publication.prepareNarration({
         startLocator,
-        profile: isPiperProfile(this.#profileId)
-          ? "narration-piper-v2"
-          : isChatterboxProfile(this.#profileId)
-            ? "narration-chatterbox-v1"
-            : "narration-bilingual-v2",
+        profile: preparationProfile(this.#profileId),
         defaultLanguage: this.#language,
         maximumSegments: PREPARED_BATCH_SEGMENT_LIMIT,
         signal: controller.signal,
@@ -2428,13 +2414,10 @@ export class ProductNarrationCoordinator {
     this.#failure = code;
     this.#terminalState = this.#stateFromActiveOwners();
     const recoveryCode = classifyOperationalFailure(code, action, error);
-    const wasRecovering = this.#recovery.observe().phase === "recovering";
-    if (!wasRecovering) {
-      if (this.#recovery.observe().phase !== "operational") {
-        return;
-      }
+    const phase = this.#recovery.observe().phase;
+    if (phase === "operational") {
       this.#recovery.detectFailure(recoveryCode, this.#profileId);
-    }
+    } else if (phase !== "recovering") return;
     const providerFailure =
       action === "prepare-service" &&
       isChatterboxProfile(this.#profileId) &&
@@ -2442,7 +2425,7 @@ export class ProductNarrationCoordinator {
         ? error.code
         : undefined;
     const operation = this.#containOperationalFailure(
-      wasRecovering,
+      phase === "recovering",
       providerFailure,
     );
     this.#recoveryOperation = operation;
@@ -2747,23 +2730,7 @@ export class ProductNarrationCoordinator {
     ) {
       let estimatedWaitMs: number | undefined;
       try {
-        const readinessTargetMs =
-          scheduler.playbackState === "buffering"
-            ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
-            : scheduler.targetBufferMs;
-        estimatedWaitMs = this.#estimator.estimate({
-          playableSampleFrames: scheduler.playableSampleFrames,
-          targetMs: readinessTargetMs,
-          targetSampleFrames:
-            scheduler.effectiveListeningDurationMs >= readinessTargetMs
-              ? scheduler.playableSampleFrames
-              : scheduler.playableSampleFrames +
-                minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-                  readinessTargetMs - scheduler.effectiveListeningDurationMs,
-                  scheduler.playbackRateState.selectedRatePercent,
-                ),
-          serviceState: scheduler.serviceState,
-        })?.estimatedWaitMs;
+        estimatedWaitMs = this.#estimator.estimate(scheduler);
       } catch {
         estimatedWaitMs = undefined;
       }

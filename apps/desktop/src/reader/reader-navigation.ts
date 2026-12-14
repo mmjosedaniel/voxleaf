@@ -30,10 +30,17 @@ export interface UnavailableReaderTarget {
 export type ReaderTargetAvailability =
   AvailableReaderTarget | UnavailableReaderTarget;
 
+export interface NarrationPlacementRequest {
+  readonly event: "next-segment" | "paragraph-leaf" | "previous-segment";
+  readonly locator: ReadingLocatorV1;
+  /** Narrator-owned revision, independent of the reader's placement revision. */
+  readonly revision?: number;
+}
+
 export interface ReaderPlacementRequest {
   readonly publication: OpenedPublication["book"]["identity"];
   readonly revision: number;
-  readonly narration?: import("../tts/product-narration-coordinator").ProductNarrationNavigationRequest;
+  readonly narration?: NarrationPlacementRequest;
 }
 
 export type ReaderNavigationSettlement = (

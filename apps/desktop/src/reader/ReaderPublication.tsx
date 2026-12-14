@@ -21,6 +21,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactElement,
   ReactNode,
+  RefObject,
 } from "react";
 
 import { useStrictModeSafeResourceCleanup } from "../strict-mode-resource-cleanup";
@@ -50,8 +51,10 @@ import {
 } from "./SemanticDocument";
 import {
   ReaderNavigationCoordinator,
+  type NarrationPlacementRequest,
   type ReaderTargetAvailability,
   type ReaderNavigationSettlement,
+  type ReaderNavigationState,
   type ReaderPlacementRequest,
 } from "./reader-navigation";
 import { ParagraphLeafController } from "./paragraph-leaf-controller";
@@ -148,7 +151,7 @@ function NavigationNodeElement({
 
 export interface ReadyPublicationContentProps {
   readonly onNavigationSettlement?: (
-    settlement: import("./reader-navigation").ReaderNavigationSettlement,
+    settlement: ReaderNavigationSettlement,
     reason: ReaderLocatorSettlementReason,
   ) => boolean | void;
   readonly publication: OpenedPublication;
@@ -192,6 +195,35 @@ export interface ReaderInitialRestorationSettlement {
   readonly locator: ReadingLocatorV1;
 }
 
+interface PendingPlacement {
+  readonly request: ReaderPlacementRequest;
+  readonly reason: ReaderUserNavigationEvent;
+  // Containment must finish before a destination revision can be admitted.
+  navigationRevision: number | undefined;
+}
+
+function requiresExactPassage(pending: PendingPlacement | undefined): boolean {
+  const narration = pending?.request.narration;
+  return narration !== undefined && narration.event !== "paragraph-leaf";
+}
+
+function displayedPlacement(
+  state: ReaderNavigationState,
+  locator = state.activeLocator,
+): ReaderNavigationSettlement {
+  return state.contentStatus === "chapter-too-large"
+    ? { status: "unavailable", reason: "chapter-too-large" }
+    : { status: "settled", locator };
+}
+
+function resumeAfterPlacement(
+  ref: RefObject<ReturnType<ActiveVisualLocatorTracker["suspend"]> | undefined>,
+): void {
+  const resume = ref.current;
+  ref.current = undefined;
+  resume?.({ requestSample: false });
+}
+
 export function ReaderPublicationContent({
   publication,
   initialPreferences = DEFAULT_READER_PREFERENCES,
@@ -210,23 +242,17 @@ export function ReaderPublicationContent({
   narrationSource,
   segmentHighlightEnvironment,
 }: ReaderPublicationContentProps): ReactElement {
-  const externalCallbacks = useRef({
+  const readerCallbacks = {
     narrationSource,
     onActiveLocatorChange,
     onNavigationSettlement,
     onSettledLocatorChange,
     onInitialRestorationSettled,
     onDefaultPlacement,
-  });
+  };
+  const externalCallbacks = useRef(readerCallbacks);
   useLayoutEffect(() => {
-    externalCallbacks.current = {
-      narrationSource,
-      onActiveLocatorChange,
-      onNavigationSettlement,
-      onSettledLocatorChange,
-      onInitialRestorationSettled,
-      onDefaultPlacement,
-    };
+    externalCallbacks.current = readerCallbacks;
   });
   const [coordinator] = useState(
     () =>
@@ -235,12 +261,10 @@ export function ReaderPublicationContent({
         preferences: initialPreferences,
       }),
   );
-  const placementPending = useRef(false);
+  const placementRevision = useRef(0);
+  const pendingPlacement = useRef<PendingPlacement | undefined>(undefined);
   const [paragraphPlacementPending, setParagraphPlacementPending] =
     useState(false);
-  const placementRequest = useRef<ReaderPlacementRequest | undefined>(
-    undefined,
-  );
   const settlePlacement = useCallback(
     (
       settlement: ReaderNavigationSettlement,
@@ -256,22 +280,14 @@ export function ReaderPublicationContent({
   const notifySettlement = useCallback(
     (
       reason: ReaderLocatorSettlementReason,
-      locator = coordinator.state.activeLocator,
-      outcome?: ReaderNavigationSettlement,
+      outcome = displayedPlacement(coordinator.state),
     ): void => {
-      if (reason === "reflow" && placementPending.current) return;
-      placementPending.current = false;
+      const request = pendingPlacement.current?.request;
+      if (reason === "reflow" && request !== undefined) return;
+      pendingPlacement.current = undefined;
       setParagraphPlacementPending(false);
-      const request =
-        reason === "reflow" ? undefined : placementRequest.current;
-      const settlement: ReaderNavigationSettlement = {
-        ...(outcome ??
-          (coordinator.state.contentStatus === "chapter-too-large"
-            ? { status: "unavailable", reason: "chapter-too-large" }
-            : { status: "settled", locator })),
-        ...(request === undefined ? {} : { request }),
-      };
-      if (reason !== "reflow") placementRequest.current = undefined;
+      const settlement =
+        request === undefined ? outcome : { ...outcome, request };
       const accepted = settlePlacement(settlement, reason);
       if (accepted === false) return;
       if (settlement.status === "settled")
@@ -318,20 +334,17 @@ export function ReaderPublicationContent({
     initialRestorationRequired ? visualLocatorTracker.suspend() : undefined,
   );
   const initialVisualLocatorResumeRef = useRef(initialVisualLocatorResume);
-  const initialRestorationStatus = useRef<
-    "pending" | ReaderInitialRestorationSettlement["status"]
-  >(initialRestorationRequired ? "pending" : "settled");
-  const initialRestorationStarted = useRef(false);
+  const initialRestoration = useRef<"waiting" | "restoring" | "done">(
+    initialRestorationRequired ? "waiting" : "done",
+  );
   const defaultPlacementReported = useRef(false);
   const [initialRestorationPending, setInitialRestorationPending] = useState(
     initialRestorationRequired,
   );
   const completeInitialRestoration = useCallback(
     (settlement: ReaderInitialRestorationSettlement): void => {
-      if (initialRestorationStatus.current !== "pending") {
-        return;
-      }
-      initialRestorationStatus.current = settlement.status;
+      if (initialRestoration.current === "done") return;
+      initialRestoration.current = "done";
       const narration = externalCallbacks.current.narrationSource;
       if (settlement.status === "settled")
         narration?.updateVisibleLocator?.(settlement.locator);
@@ -342,9 +355,7 @@ export function ReaderPublicationContent({
             : { status: "settled", locator: settlement.locator },
         );
       setInitialRestorationPending(false);
-      const resume = initialVisualLocatorResumeRef.current;
-      initialVisualLocatorResumeRef.current = undefined;
-      resume?.({ requestSample: false });
+      resumeAfterPlacement(initialVisualLocatorResumeRef);
       externalCallbacks.current.onInitialRestorationSettled?.(settlement);
     },
     [],
@@ -356,10 +367,6 @@ export function ReaderPublicationContent({
       }
     | undefined
   >(undefined);
-  const pendingPositionSaveRevision = useRef<number | undefined>(undefined);
-  const pendingNavigationReason = useRef<ReaderUserNavigationEvent | undefined>(
-    undefined,
-  );
   const [reflowRestorer] = useState(
     () =>
       new ReaderReflowRestorer(
@@ -376,33 +383,41 @@ export function ReaderPublicationContent({
   );
   const readerViewportRef = useRef<HTMLDivElement | null>(null);
   const destinationRef = useRef<HTMLElement | null>(null);
+  const environment = reflowEnvironment ?? BROWSER_READER_REFLOW_ENVIRONMENT;
+  const measurePlacement = useCallback(
+    (result: ReaderReflowRestorationResult) => {
+      const resolved = publication.resolveLocator(result.locator);
+      const root = readerViewportRef.current;
+      const viewport =
+        root === null ? undefined : environment.viewportRect(root);
+      if (
+        result.reason === "preference" &&
+        result.placement === "block-start"
+      ) {
+        const block = destinationRef.current;
+        const rect =
+          block === null ? undefined : environment.elementRect(block);
+        return { resolved, viewport, rect };
+      }
+      const range =
+        resolved === undefined
+          ? undefined
+          : activeDomRangeMapper.rangeFor(
+              resolved.locatedBlock,
+              result.locator.textOffsetCodePoints,
+            );
+      const rect =
+        range === undefined ? undefined : environment.rangeRect(range);
+      return { resolved, viewport, rect };
+    },
+    [activeDomRangeMapper, environment, publication],
+  );
   useLayoutEffect(() => {
     reflowRestorer.setOnRestored((result) => {
       if (result.reason === "preference") {
         if (result.placement === "unavailable") return;
         if (!result.aligned) {
-          const environment =
-            reflowEnvironment ?? BROWSER_READER_REFLOW_ENVIRONMENT;
-          const root = readerViewportRef.current;
-          const viewport =
-            root === null ? undefined : environment.viewportRect(root);
-          const resolved = publication.resolveLocator(result.locator);
-          const range =
-            resolved === undefined
-              ? undefined
-              : activeDomRangeMapper.rangeFor(
-                  resolved.locatedBlock,
-                  result.locator.textOffsetCodePoints,
-                );
-          const block = destinationRef.current;
-          const rect =
-            result.placement === "block-start"
-              ? block === null
-                ? undefined
-                : environment.elementRect(block)
-              : range === undefined
-                ? undefined
-                : environment.rangeRect(range);
+          const { rect, viewport } = measurePlacement(result);
           if (
             rect === undefined ||
             viewport === undefined ||
@@ -411,7 +426,10 @@ export function ReaderPublicationContent({
           )
             return;
         }
-        notifySettlement("reflow", result.locator);
+        notifySettlement(
+          "reflow",
+          displayedPlacement(coordinator.state, result.locator),
+        );
       } else if (result.reason === "restoration") {
         setPendingRestoration({
           result,
@@ -419,14 +437,7 @@ export function ReaderPublicationContent({
         });
       }
     });
-  }, [
-    activeDomRangeMapper,
-    coordinator,
-    notifySettlement,
-    publication,
-    reflowEnvironment,
-    reflowRestorer,
-  ]);
+  }, [coordinator, measurePlacement, notifySettlement, reflowRestorer]);
   useStrictModeSafeResourceCleanup(reflowRestorer);
   const subscribe = useCallback(
     (listener: () => void) => coordinator.subscribe(listener),
@@ -437,23 +448,17 @@ export function ReaderPublicationContent({
   useLayoutEffect(() => {
     if (narrationSource === undefined) return;
     if (
-      initialRestorationStatus.current === "pending" ||
-      placementPending.current ||
-      pendingPositionSaveRevision.current !== undefined
+      initialRestoration.current !== "done" ||
+      pendingPlacement.current !== undefined
     ) {
-      narrationSource.beginReaderPlacement?.(placementRequest.current);
+      narrationSource.beginReaderPlacement?.(pendingPlacement.current?.request);
       return;
     }
     // Attachment replays the visible start before making Play available.
     if (coordinator.state.contentStatus === "render") {
       narrationSource.updateVisibleLocator?.(coordinator.state.activeLocator);
     }
-    settlePlacement(
-      coordinator.state.contentStatus === "chapter-too-large"
-        ? { status: "unavailable", reason: "chapter-too-large" }
-        : { status: "settled", locator: coordinator.state.activeLocator },
-      "reflow",
-    );
+    settlePlacement(displayedPlacement(coordinator.state), "reflow");
   }, [coordinator, narrationSource, settlePlacement]);
   const leafSnapshot = useSyncExternalStore(
     paragraphLeafController.subscribe,
@@ -489,7 +494,6 @@ export function ReaderPublicationContent({
   }, []);
   const focusContentsAfterOpen = useRef(false);
   const handledNavigationRevision = useRef(0);
-  const programmaticNavigationRequest = useRef(0);
   const resumeProgrammaticNavigationRef = useRef<
     ReturnType<ActiveVisualLocatorTracker["suspend"]> | undefined
   >(undefined);
@@ -512,7 +516,9 @@ export function ReaderPublicationContent({
     );
   useLayoutEffect(() => {
     visualLocatorTracker.setOnLocator((locator, measuredManual) => {
-      if (measuredManual && !placementPending.current) {
+      // A measured movement can recover an unavailable narrator even if the
+      // locator is unchanged. App independently admits the passive save.
+      if (measuredManual && pendingPlacement.current === undefined) {
         externalCallbacks.current.narrationSource?.updateVisibleLocator?.(
           locator,
           true,
@@ -541,7 +547,8 @@ export function ReaderPublicationContent({
             locator: coordinator.state.activeLocator,
           }),
         );
-        pendingPositionSaveRevision.current = undefined;
+        if (pendingPlacement.current !== undefined)
+          pendingPlacement.current.navigationRevision = undefined;
         const previousRevision = coordinator.state.navigationRevision;
         coordinator.navigateToLocator(locator);
         if (coordinator.state.navigationRevision !== previousRevision) {
@@ -602,20 +609,15 @@ export function ReaderPublicationContent({
       !defaultPlacementReported.current &&
       coordinator.state.navigationRevision === 0 &&
       coordinator.state.contentStatus === "render" &&
-      !placementPending.current
+      pendingPlacement.current === undefined
     ) {
       defaultPlacementReported.current = true;
       externalCallbacks.current.onDefaultPlacement?.(
         coordinator.state.activeLocator,
       );
     }
-    if (
-      initialRestorationStatus.current !== "pending" ||
-      initialRestorationStarted.current
-    ) {
-      return;
-    }
-    initialRestorationStarted.current = true;
+    if (initialRestoration.current !== "waiting") return;
+    initialRestoration.current = "restoring";
     if (
       !reflowRestorer.preserve(coordinator.state.activeLocator, "restoration")
     ) {
@@ -632,12 +634,12 @@ export function ReaderPublicationContent({
       bindViewportInput(element);
       if (
         element === null &&
-        initialRestorationStatus.current === "pending" &&
+        initialRestoration.current !== "done" &&
         reflowRestorer.restoring
       ) {
         // Detaching the viewport cancels this placement. A ref replay can
         // retry it when the viewport, document and destination reconnect.
-        initialRestorationStarted.current = false;
+        initialRestoration.current = "waiting";
       }
       readerViewportRef.current = element;
       visualLocatorTracker.setRoot(element);
@@ -663,20 +665,13 @@ export function ReaderPublicationContent({
   const finishProgrammaticNavigation = useCallback(
     (outcome?: ReaderNavigationSettlement): void => {
       visualLocatorTracker.setCurrentLocator(coordinator.state.activeLocator);
+      const pending = pendingPlacement.current;
       if (
-        pendingPositionSaveRevision.current ===
-        coordinator.state.navigationRevision
+        pending?.navigationRevision === coordinator.state.navigationRevision
       ) {
-        pendingPositionSaveRevision.current = undefined;
-        const reason = pendingNavigationReason.current;
-        pendingNavigationReason.current = undefined;
-        if (reason !== undefined) {
-          notifySettlement(reason, coordinator.state.activeLocator, outcome);
-        }
+        notifySettlement(pending.reason, outcome);
       }
-      const resume = resumeProgrammaticNavigationRef.current;
-      resumeProgrammaticNavigationRef.current = undefined;
-      resume?.({ requestSample: false });
+      resumeAfterPlacement(resumeProgrammaticNavigationRef);
     },
     [coordinator, notifySettlement, visualLocatorTracker],
   );
@@ -686,14 +681,14 @@ export function ReaderPublicationContent({
     if (navigationRevision !== coordinator.state.navigationRevision) return;
     if (
       navigationRevision !== 0 &&
-      pendingPositionSaveRevision.current !== navigationRevision
+      pendingPlacement.current?.navigationRevision !== navigationRevision
     )
       return;
-    const relative = placementRequest.current?.narration;
+    const strictPassage = requiresExactPassage(pendingPlacement.current);
     if (
       navigationRevision !== 0 &&
       result.placement === "unavailable" &&
-      (relative === undefined || relative.event === "paragraph-leaf")
+      !strictPassage
     ) {
       finishProgrammaticNavigation({
         status: "unavailable",
@@ -703,27 +698,15 @@ export function ReaderPublicationContent({
     }
     // A mounted block is not proof of exact placement. Preserve a visible
     // interior range even when bottom-of-document clamping prevents alignment.
-    const resolved = publication.resolveLocator(result.locator);
-    const range =
-      resolved === undefined
-        ? undefined
-        : activeDomRangeMapper.rangeFor(
-            resolved.locatedBlock,
-            result.locator.textOffsetCodePoints,
-          );
-    const environment = reflowEnvironment ?? BROWSER_READER_REFLOW_ENVIRONMENT;
-    const rect = range === undefined ? undefined : environment.rangeRect(range);
-    const root = readerViewportRef.current;
-    const viewport = root === null ? undefined : environment.viewportRect(root);
+    const { resolved, rect, viewport } = measurePlacement(result);
     const visible =
       rect !== undefined &&
       viewport !== undefined &&
       rect.top >= viewport.top &&
       rect.bottom <= viewport.bottom;
-    if (
-      resolved !== undefined &&
-      (result.placement !== "exact-range" || (!result.aligned && !visible))
-    ) {
+    const exact =
+      result.placement === "exact-range" && (result.aligned || visible);
+    if (resolved !== undefined && !exact) {
       coordinator.updateActiveVisualLocator(resolved.locatedBlock.startLocator);
       // The restorer already aligned a successful block fallback to the reading
       // line. A second element scroll would replace that measured placement.
@@ -738,8 +721,10 @@ export function ReaderPublicationContent({
       });
       return;
     }
-    const exact =
-      result.placement === "exact-range" && (result.aligned || visible);
+    if (!strictPassage) {
+      finishProgrammaticNavigation();
+      return;
+    }
     const block = destinationRef.current;
     const blockRect =
       block === null ? undefined : environment.elementRect(block);
@@ -748,30 +733,28 @@ export function ReaderPublicationContent({
       viewport !== undefined &&
       blockRect.bottom >= viewport.top &&
       blockRect.top <= viewport.bottom;
-    const atBlockStart = result.locator.textOffsetCodePoints === 0;
-    finishProgrammaticNavigation(
-      relative === undefined || relative.event === "paragraph-leaf"
-        ? undefined
-        : exact ||
-            (atBlockStart &&
-              result.placement === "block-start" &&
-              (result.aligned || blockVisible))
-          ? { status: "settled", locator: coordinator.state.activeLocator }
-          : result.placement !== "unavailable" && blockVisible
-            ? {
-                status: "approximate",
-                locator: coordinator.state.activeLocator,
-              }
-            : { status: "unavailable", reason: "placement" },
-    );
+    const exactBlock =
+      result.locator.textOffsetCodePoints === 0 &&
+      result.placement === "block-start" &&
+      (result.aligned || blockVisible);
+    const locator = coordinator.state.activeLocator;
+    if (exact || exactBlock) {
+      finishProgrammaticNavigation({ status: "settled", locator });
+    } else if (result.placement !== "unavailable" && blockVisible) {
+      finishProgrammaticNavigation({ status: "approximate", locator });
+    } else {
+      finishProgrammaticNavigation({
+        status: "unavailable",
+        reason: "placement",
+      });
+    }
   }, [
-    activeDomRangeMapper,
     completeInitialRestoration,
     coordinator,
+    environment,
     finishProgrammaticNavigation,
+    measurePlacement,
     pendingRestoration,
-    publication,
-    reflowEnvironment,
     visualLocatorTracker,
   ]);
   const focusDestination = useCallback(
@@ -795,9 +778,7 @@ export function ReaderPublicationContent({
         handledNavigationRevision.current !== state.navigationRevision
       ) {
         handledNavigationRevision.current = state.navigationRevision;
-        const relative = placementRequest.current?.narration;
-        const strictPassage =
-          relative !== undefined && relative.event !== "paragraph-leaf";
+        const strictPassage = requiresExactPassage(pendingPlacement.current);
         if (
           strictPassage &&
           coordinator.state.activeLocator.textOffsetCodePoints === 0
@@ -844,22 +825,25 @@ export function ReaderPublicationContent({
     (
       navigate: () => void,
       reason: ReaderUserNavigationEvent,
-      narration?: import("../tts/product-narration-coordinator").ProductNarrationNavigationRequest,
+      narration?: NarrationPlacementRequest,
     ): void => {
       if (reason === "chapter-navigation") {
         segmentHighlightController.clear();
       }
-      const request = programmaticNavigationRequest.current + 1;
-      programmaticNavigationRequest.current = request;
-      placementPending.current = true;
-      setParagraphPlacementPending(true);
-      visualLocatorTracker.clearManualScrollIntent();
-      placementRequest.current = {
+      const request: ReaderPlacementRequest = {
         publication: publication.book.identity,
-        revision: request,
+        revision: ++placementRevision.current,
         ...(narration === undefined ? {} : { narration }),
       };
-      narrationSource?.beginReaderPlacement?.(placementRequest.current);
+      const pending: PendingPlacement = {
+        request,
+        reason,
+        navigationRevision: undefined,
+      };
+      pendingPlacement.current = pending;
+      setParagraphPlacementPending(true);
+      visualLocatorTracker.clearManualScrollIntent();
+      narrationSource?.beginReaderPlacement?.(request);
       // Retire the older reader operation at admission, even if containing the
       // new intent subsequently fails. Its delayed restoration cannot succeed.
       const resume = visualLocatorTracker.suspend();
@@ -868,39 +852,29 @@ export function ReaderPublicationContent({
         status: "superseded",
         locator: coordinator.state.activeLocator,
       });
-      resumeProgrammaticNavigationRef.current?.({ requestSample: false });
+      resumeAfterPlacement(resumeProgrammaticNavigationRef);
       resumeProgrammaticNavigationRef.current = resume;
-      pendingPositionSaveRevision.current = undefined;
-      pendingNavigationReason.current = undefined;
       const rejectNavigation = (): void => {
-        notifySettlement(reason, coordinator.state.activeLocator, {
-          status: "rejected",
-        });
-        const release = resumeProgrammaticNavigationRef.current;
-        resumeProgrammaticNavigationRef.current = undefined;
-        release?.({ requestSample: false });
+        if (pendingPlacement.current !== pending) return;
+        notifySettlement(reason, { status: "rejected" });
+        resumeAfterPlacement(resumeProgrammaticNavigationRef);
       };
       const continueNavigation = (): void => {
-        if (programmaticNavigationRequest.current !== request) {
-          return;
-        }
+        if (pendingPlacement.current !== pending) return;
         // Layout can start another reflow while audio containment is awaited.
         // It belongs to the old document and must release sampling before commit.
         reflowRestorer.cancel();
         const revision = coordinator.state.navigationRevision;
-        pendingPositionSaveRevision.current = revision + 1;
-        pendingNavigationReason.current = reason;
+        // A destination ref can settle synchronously during navigate().
+        pending.navigationRevision = revision + 1;
         navigate();
+        if (pendingPlacement.current !== pending) return;
         const nextRevision = coordinator.state.navigationRevision;
         if (nextRevision === revision) {
-          pendingPositionSaveRevision.current = undefined;
-          pendingNavigationReason.current = undefined;
           finishProgrammaticNavigation();
-          notifySettlement(reason, coordinator.state.activeLocator, {
-            status: "rejected",
-          });
+          notifySettlement(reason, { status: "rejected" });
         } else if (handledNavigationRevision.current !== nextRevision) {
-          pendingPositionSaveRevision.current = nextRevision;
+          pending.navigationRevision = nextRevision;
         }
       };
       let invalidation: void | Promise<void>;
@@ -913,10 +887,7 @@ export function ReaderPublicationContent({
       if (invalidation === undefined) {
         continueNavigation();
       } else {
-        void invalidation.then(continueNavigation).catch(() => {
-          if (programmaticNavigationRequest.current === request)
-            rejectNavigation();
-        });
+        void invalidation.then(continueNavigation).catch(rejectNavigation);
       }
     },
     [
@@ -945,8 +916,8 @@ export function ReaderPublicationContent({
   const activateParagraphLeaf = useCallback(
     (locatedBlock: PublicationLocatedBlock): void => {
       if (
-        placementPending.current ||
-        initialRestorationStatus.current === "pending"
+        pendingPlacement.current !== undefined ||
+        initialRestoration.current !== "done"
       )
         return;
       const target = locatedBlock.startLocator;
@@ -1023,7 +994,7 @@ export function ReaderPublicationContent({
       visualLocatorTracker.clearManualScrollIntent();
       const revision = coordinator.state.navigationRevision;
       const pendingNavigation =
-        pendingPositionSaveRevision.current === revision;
+        pendingPlacement.current?.navigationRevision === revision;
       // The destination ref owns a progressively rendered jump until its
       // block mounts. Reflow cannot finish that jump on a frame deadline.
       if (pendingNavigation && handledNavigationRevision.current !== revision)
@@ -1144,9 +1115,9 @@ export function ReaderPublicationContent({
   ]);
   useEffect(
     () => () => {
-      programmaticNavigationRequest.current += 1;
-      initialVisualLocatorResumeRef.current?.({ requestSample: false });
-      initialVisualLocatorResumeRef.current = undefined;
+      placementRevision.current += 1;
+      pendingPlacement.current = undefined;
+      resumeAfterPlacement(initialVisualLocatorResumeRef);
       resumeProgrammaticNavigationRef.current?.();
       resumeProgrammaticNavigationRef.current = undefined;
     },
@@ -1155,7 +1126,7 @@ export function ReaderPublicationContent({
 
   useLayoutEffect(() => {
     if (
-      initialRestorationStatus.current === "pending" &&
+      initialRestoration.current !== "done" &&
       state.contentStatus === "chapter-too-large"
     ) {
       completeInitialRestoration(

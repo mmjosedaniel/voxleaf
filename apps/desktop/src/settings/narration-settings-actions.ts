@@ -12,6 +12,25 @@ import {
 } from "../tts/hardware-profile-registry";
 import type { HardwareCompatibilitySnapshotV1 } from "../tts/hardware-profile-compatibility";
 
+/** Reserve the operation before it can start, even when Settings closes. */
+export function runPendingSettingsAction<T>(
+  pending: { current: Promise<T> | undefined },
+  action: () => Promise<T>,
+  onPendingChange?: (active: boolean) => void,
+): Promise<T> {
+  if (pending.current !== undefined) return pending.current;
+  onPendingChange?.(true);
+  const operation = Promise.resolve()
+    .then(action)
+    .finally(() => {
+      if (pending.current !== operation) return;
+      pending.current = undefined;
+      onPendingChange?.(false);
+    });
+  pending.current = operation;
+  return operation;
+}
+
 type HardwareSettings = Pick<
   HardwareProfileCompatibilityCoordinator,
   "selectProfile" | "selectLanguage"

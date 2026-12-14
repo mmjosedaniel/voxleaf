@@ -1,7 +1,6 @@
 import {
   ProductNarrationCoordinator,
   type ProductNarrationAudibleProgressObservation,
-  type ProductNarrationNavigationRequest,
   type ProductNarrationSnapshot,
 } from "../tts/product-narration-coordinator";
 import { TtsProcessClient } from "../tts/process-client";
@@ -41,7 +40,10 @@ import type {
 import type { ReaderReflowEnvironment } from "./reader-reflow-restoration";
 import { DEFAULT_READER_PREFERENCES } from "./reader-preferences";
 import { ReaderPublicationContent } from "./ReaderPublication";
-import { ReaderNavigationCoordinator } from "./reader-navigation";
+import {
+  ReaderNavigationCoordinator,
+  type NarrationPlacementRequest,
+} from "./reader-navigation";
 import { openEpubPublication } from "@voxleaf/epub";
 import {
   buildMinimalEpubFixture,
@@ -340,7 +342,7 @@ class ManualReaderNarrationSource implements ReaderNarrationSource {
     (observation: ProductNarrationAudibleProgressObservation) => void
   >();
   readonly #navigationListeners = new Set<
-    (request: ProductNarrationNavigationRequest) => void
+    (request: NarrationPlacementRequest) => void
   >();
   #snapshot = narrationSnapshot(undefined);
   readonly startLocators: ReadingLocatorV1[] = [];
@@ -370,13 +372,13 @@ class ManualReaderNarrationSource implements ReaderNarrationSource {
   }
 
   subscribeNavigationRequests(
-    listener: (request: ProductNarrationNavigationRequest) => void,
+    listener: (request: NarrationPlacementRequest) => void,
   ): () => void {
     this.#navigationListeners.add(listener);
     return () => this.#navigationListeners.delete(listener);
   }
 
-  requestNavigation(request: ProductNarrationNavigationRequest): void {
+  requestNavigation(request: NarrationPlacementRequest): void {
     for (const listener of this.#navigationListeners) {
       listener(request);
     }
