@@ -240,7 +240,7 @@ the reviewed file hashes before and after each review.
 The passing stage selections covered 33 distinct pytest cases across the
 revisions above, 26 for Chatterbox and seven for Piper. Overlapping cases
 were counted once. The correction reran the two cases that exercise its
-branch. The table identifies the final Python files by SHA-256.
+branch. The table identifies the Python files at initial acceptance by SHA-256.
 
 | File | SHA-256 |
 | --- | --- |
@@ -261,6 +261,39 @@ A fresh integrated reviewer returned APPROVE for the combined failure and
 retry paths. The coordinator accepted the reviewed inputs and archived
 this record under the [plan closure](../../../.agents/PLANS.md) and
 [evidence retention](../../development/evidence-retention.md) guidance.
-The work remains local and unstaged. No commit, pull request or release
-was created. [Git operations](../../development/git-workflow.md) require
-separate authorization.
+[Git operations](../../development/git-workflow.md) require separate authorization.
+
+### Follow-up in PR #28 — Piper output types
+
+[Draft PR #28](https://github.com/mmjosedaniel/voxleaf/pull/28) started with
+the original fix at `5202661a71e16b3cde053f481817701c549468c1`. The staging
+fix left a separate risk at the final output paths. On that clean base,
+five cases of `test_core_refuses_wrong_output_type_before_any_move` failed.
+A directory and its marker disappeared at both the ZIP path and its
+`.previous` path. The builder also replaced a file at the package directory,
+a directory at the manifest and one inserted at the evidence path during
+assembly. `test_core_build_without_manifest_leaves_metadata_backups_alone`
+already passed (test SHA-256 prefix `8f293084cd27`).
+
+Piper now checks all selected destinations and backups before restoring
+and again before promotion. Only the package directory permits recursive
+cleanup. A normal build still reads the tracked manifest and leaves the
+metadata backups alone.
+
+All 14 selected cases passed on Windows with the offline pytest command
+above, Piper builder `340376f83544` and test `2fd98f5b508c`. The six cases
+above used `spm_core_builder` in temporary directories. The five conflicts
+returned `piper-core-recovery-required` with no output moves and unchanged
+paths and hashes. Each first retry after moving the obstacle aside passed
+`check_tracked_manifest` and preserved the foreign bytes. The ZIP backup
+case also verified restoration of the earlier tree backup.
+
+The other eight cases were the four Piper preservation cases listed above,
+the `rollback` parameter alongside `cleanup`, both staging ownership cases
+and `test_caf_r4_3_recovery_preflights_the_entire_output_set`. The original
+limits on concurrent writers and real distributions still apply.
+
+The independent plan and patch reviewers returned APPROVE. The same
+regression controller compared the clean base with the patch and approved
+the preservation and retry paths. A fresh integrated reviewer returned
+APPROVE. The coordinator verified the reviewed inputs and accepted the fix.

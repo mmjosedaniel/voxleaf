@@ -447,6 +447,13 @@ def spm_core_outputs(root: Path) -> list[Path]:
     ]
 
 
+def _snapshot(root: Path) -> dict[Path, str]:
+    return {
+        path.relative_to(root): _sha256(path.read_bytes()) if path.is_file() else "dir"
+        for path in root.rglob("*")
+    }
+
+
 @pytest.mark.parametrize("operation", ["atomic", "builder"])
 def test_core_staging_preserves_other_owners(spm_core_builder: Path, operation: str) -> None:
     target = spm_core_outputs(spm_core_builder)[0]
@@ -463,18 +470,12 @@ def test_core_staging_preserves_other_owners(spm_core_builder: Path, operation: 
         else:
             release_core.build_package(write_manifest=True, sync=False)
 
-    def snapshot() -> dict[Path, str]:
-        return {
-            path.relative_to(dist.parent): _sha256(path.read_bytes()) if path.is_file() else "dir"
-            for path in dist.parent.rglob("*")
-        }
-
-    before = snapshot()
+    before = _snapshot(dist.parent)
     try:
         with pytest.raises(ReleaseCoreError, match="piper-core-staging-failed"):
             run()
     finally:
-        assert snapshot() == before
+        assert _snapshot(dist.parent) == before
 
     staging.rename(spm_core_builder / "saved")
     run()
@@ -484,6 +485,80 @@ def test_core_staging_preserves_other_owners(spm_core_builder: Path, operation: 
         assert (target / "marker").read_bytes() == b"new"
     else:
         release_core.check_tracked_manifest()
+
+
+@pytest.mark.parametrize("fault", ["tree", "zip", "zip-backup", "manifest", "late-evidence"])
+def test_core_refuses_wrong_output_type_before_any_move(
+    spm_core_builder: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    release_core.build_package(write_manifest=True, sync=False)
+    outputs = spm_core_outputs(spm_core_builder)
+    tree, archive, manifest, evidence = outputs
+    core = manifest.parent
+    slot = {
+        "tree": tree,
+        "zip": archive,
+        "zip-backup": archive,
+        "manifest": manifest,
+        "late-evidence": evidence,
+    }[fault]
+    slot.rename(spm_core_builder / "original")
+    obstacle = slot
+    tree_backup = tree.with_name(f".{tree.name}.previous")
+    if fault == "zip-backup":
+        tree.rename(tree_backup)
+        obstacle = archive.with_name(f".{archive.name}.previous")
+    if fault == "tree":
+        tree.write_bytes(b"foreign file")
+    else:
+        _write_tree(obstacle, {"keep": b"foreign directory"})
+    before = _snapshot(core)
+    moves: list[tuple[Path, Path]] = []
+    replace = Path.replace
+
+    def observe(path: Path, destination: Path) -> Path:
+        if path in outputs or destination in outputs:
+            moves.append((path, destination))
+        return replace(path, destination)
+
+    monkeypatch.setattr(Path, "replace", observe)
+    with monkeypatch.context() as patch:
+        if fault == "late-evidence":
+            pending = obstacle.rename(spm_core_builder / "pending")
+
+            def insert_obstacle(_candidate: Path, language: str) -> int:
+                if language == "en":
+                    pending.rename(obstacle)
+                return 48
+
+            patch.setattr(release_core, "_offline_smoke", insert_obstacle)
+        try:
+            with pytest.raises(ReleaseCoreError, match="^piper-core-recovery-required$"):
+                release_core.build_package(write_manifest=True, sync=False)
+        finally:
+            assert (moves, _snapshot(core)) == ([], before)
+
+    saved = obstacle.rename(spm_core_builder / "saved")
+    release_core.build_package(write_manifest=True, sync=False)
+    release_core.check_tracked_manifest()
+    if fault == "zip-backup":
+        assert (tree_backup, tree) in moves
+    if fault == "tree":
+        assert saved.read_bytes() == b"foreign file"
+    else:
+        assert (saved / "keep").read_bytes() == b"foreign directory"
+    assert not list(core.rglob(".*.previous"))
+
+
+def test_core_build_without_manifest_leaves_metadata_backups_alone(spm_core_builder: Path) -> None:
+    release_core.build_package(write_manifest=True, sync=False)
+    _, _, manifest, evidence = spm_core_outputs(spm_core_builder)
+    for metadata in (manifest, evidence):
+        _write_tree(metadata.with_name(f".{metadata.name}.previous"), {"keep": b"unrelated"})
+    before = _snapshot(manifest.parent)
+    release_core.build_package(write_manifest=False, sync=False)
+    release_core.check_tracked_manifest()
+    assert _snapshot(manifest.parent) == before
 
 
 def test_core_nested_creation_failure_cleans_owned_staging(
@@ -632,10 +707,10 @@ def test_spm_core_retains_recovery_material_and_reports_commit_boundary(
             raise OSError("injected rollback failure")
         return replace(path, target)
 
-    def fail_remove(path: Path) -> None:
+    def fail_remove(path: Path, *, directory: bool) -> None:
         if path == backup:
             raise OSError("injected backup cleanup failure")
-        remove(path)
+        remove(path, directory=directory)
 
     if stage == "rollback":
         monkeypatch.setattr(Path, "replace", fail_replace)
