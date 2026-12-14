@@ -11,7 +11,7 @@ v1, the six separate voice downloads and all admission checks. Preserve
 working installations, local inference, Piper and user data.
 
 Document v9 as the only ordinary distribution target. Classify older
-packages using the [version table](../EXP-0015-retire-obsolete-chatterbox-tooling.md#version-boundaries).
+packages using the [version table](EXP-0015-retire-obsolete-chatterbox-tooling.md#version-boundaries).
 Leave their tooling for EXP-0015. Exclude rebuilding, changing runtime
 bytes, publishing an installer, importing history, changing visibility,
 altering the original release and migrating or downgrading installations.
@@ -412,5 +412,5 @@ including EXP-0015 and record the PR and commit when merged.
   distribution or tooling was retired.
 - Archived the plan and repaired its links, including the dependency in
   EXP-0015. The documentation-only closeout does not change the tested
-  candidate. No pull request or merge was performed. Record the pull
-  request and merge commit here if merged later.
+  candidate. [PR #33](https://github.com/mmjosedaniel/voxleaf/pull/33)
+  subsequently merged as [`7780331`](https://github.com/mmjosedaniel/voxleaf/commit/778033193584dfef0b17c3b0df5decb3dfcc632f).

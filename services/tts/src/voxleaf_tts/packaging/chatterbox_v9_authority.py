@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Final, NamedTuple, cast
 
 from .chatterbox_authority import (
+    CURRENT_MINIMUM_FREE_BYTES,
+    REPRESENTATIVE_COLD_START_ROUNDED_SECONDS,
+    load_acquisition_manifest,
     load_source_manifest,
     render_successor_authority,
-    successor_acquisition_manifest,
 )
 from .chatterbox_integrity import (
     ReleaseChatterboxError,
@@ -18,7 +21,7 @@ from .chatterbox_integrity import (
     sha256_file,
 )
 from .chatterbox_publication import publish_authority
-from .chatterbox_sources import resolve_runtime_sources
+from .chatterbox_sources import historical_sources, resolve_runtime_sources
 
 
 class DeliveryPins(NamedTuple):
@@ -77,11 +80,17 @@ def security_acquisition_manifest(root: Path | None = None) -> dict[str, object]
         raise ReleaseChatterboxError("chatterbox-security-preparation-drift")
     # Validate the corrected registry in addition to the v3 entry point and adapter.
     resolve_runtime_sources(base, source)
-    manifest = successor_acquisition_manifest(base)
+    # Validate the entire original v3 closure, including the registry replaced in v9.
+    load_source_manifest(base, package_version="3")
+    sources = historical_sources(base, "3")
+    manifest = load_acquisition_manifest(base)
+    manifest.pop("runtimeCorrection")
     manifest["provenance"] = source["provenance"]
     cast(dict[str, object], manifest["identity"])["packageVersion"] = "9"
     cast(dict[str, object], manifest["layout"])["installed"] = "cb/9"
     runtime = cast(dict[str, object], manifest["runtime"])
+    runtime["adapterSha256"] = hashlib.sha256(sources["chatterbox_adapter.py"]).hexdigest()
+    runtime["serviceSha256"] = hashlib.sha256(sources["chatterbox_service.py"]).hexdigest()
     runtime["releaseTag"] = "chatterbox-runtime-v9"
     runtime["dependencyLock"] = source["chatterboxLock"]
     manifest["runtimeArtifact"] = {
@@ -106,12 +115,13 @@ def security_acquisition_manifest(root: Path | None = None) -> dict[str, object]
         for model in cast(list[dict[str, object]], source["modelFiles"])
     )
     archive_bytes = sum(size for size, _ in PARTS)
-    measurements = cast(dict[str, object], manifest["measurements"])
-    measurements.update(
-        downloadBytes=archive_bytes + model_bytes,
-        installedBytes=INSTALLED_BYTES + model_bytes,
-        temporaryBytes=2 * archive_bytes + model_bytes,
-    )
+    manifest["measurements"] = {
+        "coldStartSeconds": REPRESENTATIVE_COLD_START_ROUNDED_SECONDS,
+        "downloadBytes": archive_bytes + model_bytes,
+        "installedBytes": INSTALLED_BYTES + model_bytes,
+        "temporaryBytes": 2 * archive_bytes + model_bytes,
+        "minimumFreeBytes": CURRENT_MINIMUM_FREE_BYTES,
+    }
     return manifest
 
 

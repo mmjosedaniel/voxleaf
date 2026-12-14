@@ -1,10 +1,8 @@
-"""Versioned Chatterbox source, acquisition and release-evidence authority."""
+"""Versioned Chatterbox source and inherited acquisition authority."""
 
 from __future__ import annotations
 
 import copy
-import hashlib
-import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -17,7 +15,6 @@ from .chatterbox_integrity import (
     ReleaseChatterboxError,
     _array,
     _artifact,
-    _commit_sha,
     _load_json,
     _object,
     _positive,
@@ -31,7 +28,6 @@ from .chatterbox_integrity import (
 from .chatterbox_sources import (
     LOCAL_RUNTIME_MODULES,
     PROVIDER_LOSS_RUNTIME_MODULES,
-    historical_sources,
 )
 
 HISTORICAL_FIRST_RUNTIME_PART_URL: Final = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v2/voxleaf-chatterbox-runtime-v2.zip.part-001"
@@ -54,19 +50,10 @@ PERTH_SOURCE: Final = (
 _V9_PERTH_REPOSITORY: Final = "https://github.com/resemble-ai/Perth"
 _V9_PERTH_REVISION: Final = "ce86c49d029f42272c1902eccb675556b9ed2330"
 _V9_PERTH_SOURCE: Final = f"{_V9_PERTH_REPOSITORY}/tree/{_V9_PERTH_REVISION}"
-SUCCESSOR_FIRST_RUNTIME_PART_URL: Final = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v3/voxleaf-chatterbox-runtime-v3.zip.part-001"
-SUCCESSOR_BUILD_COMMIT: Final = "998c7b24cda7e969e9ed0344f348506bf38af3b0"
-SUCCESSOR_ARCHIVE_SHA256: Final = "87bfb2baae44cf13daae15328f8287cbee60e6782f04735d814d2ed849e8c45c"
-SUCCESSOR_RUNTIME_SHA256: Final = "470ec7e8a6fa1e91f9831e42de7988249220b51d4ecd4352452f3c70b2b6084a"
-SUCCESSOR_PARTS: Final = (
-    (1_900_000_000, "b7d4939d4b862b8f4d5ebafcba3289716f27641b846598032b8426a3d7c44196"),
-    (1_900_000_000, "a882c2e06b6de1dd690328fe7793aa99ef03ac53f510e06be1740dad4e839c3d"),
-    (1_230_981_677, "11c2a048187cf501c6ccf6a8ae288d6a7c14fb7e1cc5aedf7a10b0da228f1606"),
-)
 
 
 def load_source_manifest(
-    root: Path | None = None, *, package_version: PackageVersion = "2"
+    root: Path | None = None, *, package_version: PackageVersion
 ) -> dict[str, object]:
     base = root or repository_root()
     layout = PackageLayout(package_version)
@@ -180,7 +167,7 @@ def successor_source_manifest(root: Path | None = None) -> dict[str, object]:
 
     base = root or repository_root()
     layout = PackageLayout("3")
-    manifest = copy.deepcopy(load_source_manifest(base))
+    manifest = copy.deepcopy(load_source_manifest(base, package_version="2"))
     manifest["packageId"] = layout.directory
     manifest["packageVersion"] = layout.version
     manifest["chatterboxLock"] = {
@@ -197,13 +184,6 @@ def successor_source_manifest(root: Path | None = None) -> dict[str, object]:
     return manifest
 
 
-def write_successor_source_manifest(root: Path | None = None) -> Path:
-    base = root or repository_root()
-    target = base / ("services/tts/release/optional/chatterbox/source-manifest-v3.json")
-    target.write_bytes(render_manifest(successor_source_manifest(base)))
-    return target
-
-
 def _check_v9_perth_archive(lock: Path) -> None:
     """Bind the v9 tree to the one approved direct archive in the generated lock."""
 
@@ -218,7 +198,7 @@ def _check_v9_perth_archive(lock: Path) -> None:
 
 
 def security_source_manifest(
-    root: Path | None = None, *, package_version: Literal["5", "6", "7", "9"] = "5"
+    root: Path | None = None, *, package_version: Literal["5", "6", "7", "9"]
 ) -> dict[str, object]:
     """Keep the frozen runtime/model closure with an independent security lock."""
 
@@ -245,13 +225,13 @@ def security_source_manifest(
 
 
 def write_security_source_manifest(
-    root: Path | None = None, *, package_version: Literal["5", "6", "7", "9"] = "5"
+    root: Path | None = None, *, package_version: Literal["9"]
 ) -> Path:
+    if package_version != "9":
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     base = root or repository_root()
     manifest = security_source_manifest(base, package_version=package_version)
-    target = (
-        base / f"services/tts/release/optional/chatterbox/source-manifest-v{package_version}.json"
-    )
+    target = base / "services/tts/release/optional/chatterbox/source-manifest-v9.json"
     target.write_bytes(render_manifest(manifest))
     return target
 
@@ -302,157 +282,6 @@ def write_provider_loss_source_manifest(root: Path | None = None) -> Path:
     return target
 
 
-def successor_acquisition_manifest(root: Path | None = None) -> dict[str, object]:
-    """Generate current admission from reviewed build measurements, preserving v2."""
-
-    base = root or repository_root()
-    source = load_source_manifest(base, package_version="3")
-    manifest = copy.deepcopy(load_acquisition_manifest(base))
-    cast(dict[str, object], manifest["identity"])["packageVersion"] = "3"
-    cast(dict[str, object], manifest["layout"])["installed"] = "cb/3"
-    runtime = cast(dict[str, object], manifest["runtime"])
-    runtime["releaseTag"] = "chatterbox-runtime-v3"
-    runtime["dependencyLock"] = source["chatterboxLock"]
-    sources = historical_sources(base, "3")
-    runtime["adapterSha256"] = hashlib.sha256(sources["chatterbox_adapter.py"]).hexdigest()
-    runtime["serviceSha256"] = hashlib.sha256(sources["chatterbox_service.py"]).hexdigest()
-    manifest.pop("runtimeCorrection")
-    parts = [
-        {
-            "downloadBytes": size,
-            "filename": f"voxleaf-chatterbox-runtime-v3.zip.part-{index:03}",
-            "sha256": digest,
-            "url": SUCCESSOR_FIRST_RUNTIME_PART_URL.removesuffix("001") + f"{index:03}",
-        }
-        for index, (size, digest) in enumerate(SUCCESSOR_PARTS, start=1)
-    ]
-    manifest["runtimeArtifact"] = {
-        "archiveSha256": SUCCESSOR_ARCHIVE_SHA256,
-        "installedBytes": 5_027_425_801,
-        "runtimeManifestSha256": SUCCESSOR_RUNTIME_SHA256,
-        "parts": parts,
-    }
-    models = sum(
-        cast(int, cast(dict[str, object], artifact)["sizeBytes"])
-        for artifact in cast(list[object], source["modelFiles"])
-    )
-    archive_bytes = sum(size for size, _ in SUCCESSOR_PARTS)
-    manifest["measurements"] = {
-        # Retained conservative profile observation; provenance is explicit in v4 evidence.
-        "coldStartSeconds": REPRESENTATIVE_COLD_START_ROUNDED_SECONDS,
-        "downloadBytes": archive_bytes + models,
-        "installedBytes": 5_027_425_801 + models,
-        "temporaryBytes": 2 * archive_bytes + models,
-        "minimumFreeBytes": CURRENT_MINIMUM_FREE_BYTES,
-    }
-    return manifest
-
-
-def successor_runtime_evidence(root: Path | None = None) -> dict[str, object]:
-    manifest = successor_acquisition_manifest(root)
-    measurements = cast(dict[str, object], manifest["measurements"])
-    return {
-        "schemaVersion": 4,
-        "authority": {
-            "runtimeBuildCommitSha": SUCCESSOR_BUILD_COMMIT,
-            "preparationReview": "CB-V3-PREP-REVIEW-01-20261006",
-            "buildEvidence": "docs/plans/evidence/chatterbox-security-refresh/host-validation.md",
-            "modelRevision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-        },
-        "distribution": {
-            "availability": "downloadable",
-            "published": True,
-            "prerelease": True,
-            "runtimeReleaseTag": "chatterbox-runtime-v3",
-            "publishedAt": "2026-10-07T03:24:00Z",
-            "modelSource": "official-revision-pinned-hugging-face",
-            "modelRepositoryCodeExecuted": False,
-        },
-        "inheritedProfileObservations": {
-            "source": "ADR-0044 benchmark v12 and optional-package-manifest-v2.json",
-            "coldStartSeconds": REPRESENTATIVE_COLD_START_ROUNDED_SECONDS,
-            "measuredPeakDedicatedVramMiB": 3_644,
-            "status": "historical-v2-profile-policy-not-new-v3-measurements",
-        },
-        "measurements": {
-            "archiveSha256": SUCCESSOR_ARCHIVE_SHA256,
-            "runtimeManifestSha256": SUCCESSOR_RUNTIME_SHA256,
-            "runtimeArchiveBytes": sum(size for size, _ in SUCCESSOR_PARTS),
-            "runtimeInstalledBytes": 5_027_425_801,
-            "fileCount": 13_084,
-            "reproducibleBuildCount": 2,
-            "totalDownloadBytes": measurements["downloadBytes"],
-            "totalInstalledBytes": measurements["installedBytes"],
-            "peakStagingBytes": measurements["temporaryBytes"],
-            "modelDownloadBytes": 3_208_951_924,
-        },
-        "parts": [
-            {
-                "filename": f"voxleaf-chatterbox-runtime-v3.zip.part-{index:03}",
-                "sha256": digest,
-                "sizeBytes": size,
-            }
-            for index, (size, digest) in enumerate(SUCCESSOR_PARTS, start=1)
-        ],
-        "runtimeCorrection": None,
-        "measurementProvenance": {
-            "runtimeIdentityAndSizes": "two-identical-assemblies-in-preparation-build-evidence",
-            "totalDownloadBytes": "runtimeArchiveBytes + modelDownloadBytes",
-            "totalInstalledBytes": "runtimeInstalledBytes + modelDownloadBytes",
-            "peakStagingBytes": "conservative bound: totalDownloadBytes + runtimeArchiveBytes",
-            "minimumFreeBytes": "unchanged-20000000000-byte-preflight-policy",
-        },
-        "ordinaryHostEvidence": (
-            "apps/desktop/src-tauri/release/ordinary-chatterbox-journey-evidence-v2.json"
-        ),
-    }
-
-
-def write_successor_authority(publication: Path, root: Path | None = None) -> None:
-    """Require the actual published asset receipt before generating admission."""
-
-    base = root or repository_root()
-    receipt = _load_json(publication, "chatterbox-publication-invalid")
-    if (
-        receipt.get("tagName") != "chatterbox-runtime-v3"
-        or receipt.get("targetCommitish") != SUCCESSOR_BUILD_COMMIT
-        or receipt.get("isDraft") is not False
-        or receipt.get("isPrerelease") is not True
-        or receipt.get("publishedAt") != "2026-10-07T03:24:00Z"
-    ):
-        raise ReleaseChatterboxError("chatterbox-publication-invalid")
-    assets = _array(receipt.get("assets"), "chatterbox-publication-invalid")
-    if len(assets) != len(SUCCESSOR_PARTS):
-        raise ReleaseChatterboxError("chatterbox-publication-invalid")
-    expected_parts = cast(
-        dict[str, object], successor_acquisition_manifest(base)["runtimeArtifact"]
-    )["parts"]
-    actual = {
-        _text(
-            _object(asset, "chatterbox-publication-invalid").get("name"),
-            "chatterbox-publication-invalid",
-        ): _object(asset, "chatterbox-publication-invalid")
-        for asset in assets
-    }
-    for raw_part in cast(list[dict[str, object]], expected_parts):
-        asset = actual.get(cast(str, raw_part["filename"]))
-        if (
-            asset is None
-            or asset.get("size") != raw_part["downloadBytes"]
-            or asset.get("digest") != f"sha256:{raw_part['sha256']}"
-            or asset.get("url") != raw_part["url"]
-            or asset.get("state") != "uploaded"
-        ):
-            raise ReleaseChatterboxError("chatterbox-publication-invalid")
-    destination = base / "services/tts/release/optional/chatterbox"
-    (destination / "optional-package-manifest-v3.json").write_bytes(
-        render_successor_authority(successor_acquisition_manifest(base))
-    )
-    (destination / "runtime-package-evidence-v4.json").write_bytes(
-        render_successor_authority(successor_runtime_evidence(base))
-    )
-
-
 def render_successor_authority(manifest: Mapping[str, object]) -> bytes:
     """Keep the closed two-language authority compatible with repository formatting."""
 
@@ -461,22 +290,11 @@ def render_successor_authority(manifest: Mapping[str, object]) -> bytes:
     )
 
 
-def check_successor_authority(root: Path | None = None) -> None:
-    base = root or repository_root()
-    destination = base / "services/tts/release/optional/chatterbox"
-    for name, expected in (
-        ("optional-package-manifest-v3.json", successor_acquisition_manifest(base)),
-        ("runtime-package-evidence-v4.json", successor_runtime_evidence(base)),
-    ):
-        if (destination / name).read_bytes() != render_successor_authority(expected):
-            raise ReleaseChatterboxError("chatterbox-successor-authority-stale")
-
-
 def load_acquisition_manifest(root: Path | None = None) -> dict[str, object]:
     """Validate the checked-in native v2 acquisition authority without networking."""
 
     base = root or repository_root()
-    source = load_source_manifest(base)
+    source = load_source_manifest(base, package_version="2")
     manifest = _load_json(
         base / "services/tts/release/optional/chatterbox/optional-package-manifest-v2.json",
         "chatterbox-acquisition-manifest-invalid",
@@ -606,215 +424,3 @@ def load_acquisition_manifest(root: Path | None = None) -> dict[str, object]:
     ):
         raise ReleaseChatterboxError("chatterbox-acquisition-manifest-invalid")
     return manifest
-
-
-def load_runtime_evidence(root: Path | None = None) -> dict[str, object]:
-    """Validate content-safe v2 runtime measurements and internal arithmetic."""
-
-    base = root or repository_root()
-    source = load_source_manifest(base)
-    evidence = _load_json(
-        base / "services/tts/release/optional/chatterbox/runtime-package-evidence-v2.json",
-        "chatterbox-runtime-evidence-invalid",
-    )
-    if (
-        set(evidence)
-        != {
-            "authority",
-            "distribution",
-            "measurements",
-            "parts",
-            "remainingGates",
-            "schemaVersion",
-        }
-        or evidence.get("schemaVersion") != 2
-    ):
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    authority = _object(evidence["authority"], "chatterbox-runtime-evidence-invalid")
-    if set(authority) != {
-        "authorityCommitSha",
-        "implementationCommitSha",
-        "modelRevision",
-        "runtimeBuildCommitSha",
-    }:
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    commits = tuple(
-        _commit_sha(authority[name], "chatterbox-runtime-evidence-invalid")
-        for name in ("authorityCommitSha", "implementationCommitSha", "runtimeBuildCommitSha")
-    )
-    if (
-        len(set(commits)) != 3
-        or authority["modelRevision"] != "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
-    ):
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    distribution = _object(evidence["distribution"], "chatterbox-runtime-evidence-invalid")
-    if distribution != {
-        "availability": "withheld",
-        "modelRepositoryCodeExecuted": False,
-        "modelSource": "official-revision-pinned-hugging-face",
-        "published": True,
-        "runtimeReleaseTag": "chatterbox-runtime-v2",
-        "withholdingReason": "clean-host-validation-pending",
-    }:
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    parts = _array(evidence["parts"], "chatterbox-runtime-evidence-invalid")
-    if not 1 <= len(parts) <= 4:
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    runtime_archive_bytes = 0
-    for index, value in enumerate(parts, start=1):
-        part = _object(value, "chatterbox-runtime-evidence-invalid")
-        if set(part) != {"filename", "sha256", "sizeBytes"} or part["filename"] != (
-            f"voxleaf-chatterbox-runtime-v2.zip.part-{index:03}"
-        ):
-            raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-        _sha256(part["sha256"], "chatterbox-runtime-evidence-invalid")
-        runtime_archive_bytes += _positive(part["sizeBytes"], "chatterbox-runtime-evidence-invalid")
-    measurements = _object(evidence["measurements"], "chatterbox-runtime-evidence-invalid")
-    expected_keys = {
-        "archiveSha256",
-        "fileCount",
-        "modelDownloadBytes",
-        "peakStagingBytes",
-        "reproducibleBuildCount",
-        "runtimeArchiveBytes",
-        "runtimeInstalledBytes",
-        "runtimeManifestSha256",
-        "totalDownloadBytes",
-        "totalInstalledBytes",
-    }
-    model_bytes = sum(
-        _positive(
-            _object(value, "chatterbox-runtime-evidence-invalid")["sizeBytes"],
-            "chatterbox-runtime-evidence-invalid",
-        )
-        for value in _array(source["modelFiles"], "chatterbox-runtime-evidence-invalid")
-    )
-    runtime_installed_bytes = _positive(
-        measurements.get("runtimeInstalledBytes"), "chatterbox-runtime-evidence-invalid"
-    )
-    total_download_bytes = _positive(
-        measurements.get("totalDownloadBytes"), "chatterbox-runtime-evidence-invalid"
-    )
-    total_installed_bytes = _positive(
-        measurements.get("totalInstalledBytes"), "chatterbox-runtime-evidence-invalid"
-    )
-    peak_staging_bytes = _positive(
-        measurements.get("peakStagingBytes"), "chatterbox-runtime-evidence-invalid"
-    )
-    file_count = _positive(measurements.get("fileCount"), "chatterbox-runtime-evidence-invalid")
-    reproducible_build_count = _positive(
-        measurements.get("reproducibleBuildCount"), "chatterbox-runtime-evidence-invalid"
-    )
-    _sha256(measurements.get("archiveSha256"), "chatterbox-runtime-evidence-invalid")
-    _sha256(measurements.get("runtimeManifestSha256"), "chatterbox-runtime-evidence-invalid")
-    if (
-        set(measurements) != expected_keys
-        or measurements["modelDownloadBytes"] != model_bytes
-        or measurements["runtimeArchiveBytes"] != runtime_archive_bytes
-        or total_download_bytes != runtime_archive_bytes + model_bytes
-        or total_installed_bytes != runtime_installed_bytes + model_bytes
-        or peak_staging_bytes != total_download_bytes + runtime_archive_bytes
-        or runtime_installed_bytes > 5_500_000_000
-        or file_count <= 0
-        or reproducible_build_count < 2
-        or total_download_bytes > 9_000_000_000
-        or total_installed_bytes > 9_000_000_000
-        or peak_staging_bytes > 15_000_000_000
-    ):
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    gates = _array(evidence["remainingGates"], "chatterbox-runtime-evidence-invalid")
-    if len(gates) != 3 or any(not isinstance(gate, str) or not gate for gate in gates):
-        raise ReleaseChatterboxError("chatterbox-runtime-evidence-invalid")
-    return evidence
-
-
-def _current_runtime_evidence(root: Path) -> dict[str, object]:
-    """Derive the current authority from immutable v2 evidence and manifest v2.
-
-    This deliberately records a reconciliation, not a fresh runtime execution.
-    The historical evidence remains the source for archive identity, part hashes,
-    and build provenance; the checked-in acquisition authority supplies the
-    accepted runtime correction and user-facing package measurements.
-    """
-
-    historical = load_runtime_evidence(root)
-    acquisition = load_acquisition_manifest(root)
-    historical_measurements = _object(
-        historical["measurements"], "chatterbox-runtime-evidence-invalid"
-    )
-    runtime = _object(acquisition["runtimeArtifact"], "chatterbox-runtime-evidence-invalid")
-    acquisition_measurements = _object(
-        acquisition["measurements"], "chatterbox-runtime-evidence-invalid"
-    )
-    correction = _object(acquisition["runtimeCorrection"], "chatterbox-runtime-evidence-invalid")
-    return {
-        "authority": historical["authority"],
-        "derivedFrom": {
-            "historicalEvidence": "runtime-package-evidence-v2.json",
-            "historicalInstalledBytes": HISTORICAL_INSTALLED_BYTES,
-            "installedBytesCorrection": INSTALLED_BYTES_CORRECTION,
-        },
-        "distribution": {
-            "availability": acquisition["availability"],
-            "modelRepositoryCodeExecuted": False,
-            "modelSource": "official-revision-pinned-hugging-face",
-            "published": True,
-            "runtimeReleaseTag": "chatterbox-runtime-v2",
-        },
-        "measurements": {
-            "archiveSha256": historical_measurements["archiveSha256"],
-            "fileCount": _positive(
-                historical_measurements["fileCount"],
-                "chatterbox-runtime-evidence-invalid",
-            )
-            + len(_array(correction["files"], "chatterbox-runtime-evidence-invalid")),
-            "modelDownloadBytes": historical_measurements["modelDownloadBytes"],
-            "peakStagingBytes": acquisition_measurements["temporaryBytes"],
-            "reproducibleBuildCount": historical_measurements["reproducibleBuildCount"],
-            "runtimeArchiveBytes": historical_measurements["runtimeArchiveBytes"],
-            "runtimeInstalledBytes": runtime["installedBytes"],
-            "runtimeManifestSha256": runtime["runtimeManifestSha256"],
-            "totalDownloadBytes": acquisition_measurements["downloadBytes"],
-            "totalInstalledBytes": acquisition_measurements["installedBytes"],
-        },
-        "parts": historical["parts"],
-        "runtimeCorrection": correction,
-        "schemaVersion": 3,
-    }
-
-
-def render_current_runtime_evidence(root: Path | None = None) -> str:
-    """Render the repository-owned current evidence with canonical LF output."""
-
-    return (
-        json.dumps(
-            _current_runtime_evidence(root or repository_root()),
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n"
-    )
-
-
-def load_current_runtime_evidence(root: Path | None = None) -> dict[str, object]:
-    """Validate that v3 is exactly the reconciliation produced from authority."""
-
-    base = root or repository_root()
-    evidence_path = (
-        base / "services/tts/release/optional/chatterbox/runtime-package-evidence-v3.json"
-    )
-    evidence = _load_json(evidence_path, "chatterbox-current-runtime-evidence-invalid")
-    expected = _current_runtime_evidence(base)
-    canonical = render_current_runtime_evidence(base)
-    if evidence != expected or evidence_path.read_text(encoding="utf-8") != canonical:
-        raise ReleaseChatterboxError("chatterbox-current-runtime-evidence-invalid")
-    return evidence
-
-
-def reconcile_runtime_evidence(root: Path | None = None) -> Path:
-    """Idempotently write the canonical current evidence from checked-in inputs."""
-
-    base = root or repository_root()
-    target = base / "services/tts/release/optional/chatterbox/runtime-package-evidence-v3.json"
-    target.write_text(render_current_runtime_evidence(base), encoding="utf-8", newline="\n")
-    return target

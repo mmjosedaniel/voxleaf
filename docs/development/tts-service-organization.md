@@ -44,8 +44,14 @@ respective builders. Neither installed service needs Git or a checkout.
 | --- | --- |
 | Build, stage and verify Piper | [Core builder](../../services/tts/src/voxleaf_tts/release_core.py) and [manifest and tree verification](../../services/tts/src/voxleaf_tts/packaging/core_integrity.py) |
 | Assemble, measure and split Chatterbox | [Optional builder](../../services/tts/src/voxleaf_tts/release_chatterbox.py) and [layout and integrity checks](../../services/tts/src/voxleaf_tts/packaging/chatterbox_integrity.py) |
-| Validate the v9 publication, acquisition manifest and runtime evidence | [v9 record builder](../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py) and [staging and rollback for v7 and v9](../../services/tts/src/voxleaf_tts/packaging/chatterbox_publication.py) |
-| Inspect earlier releases | The [packaging modules](../../services/tts/src/voxleaf_tts/packaging/) retain `chatterbox_authority.py` for v2/v3, `chatterbox_security_authority.py` for v5 and separate v6 and v7 validators. |
+| Validate the v9 publication, acquisition manifest and runtime evidence | [v9 record builder](../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py) and [staging and rollback](../../services/tts/src/voxleaf_tts/packaging/chatterbox_publication.py) |
+| Check inherited inputs | [Source and acquisition checks](../../services/tts/src/voxleaf_tts/packaging/chatterbox_authority.py) and [original records](../../services/tts/release/optional/chatterbox/) |
+
+Use the [versioned package commands](../../package.json). Select v9 for ordinary
+distribution, v4 only for the adapter layout checks and v8 only for the
+provider-loss experiment. The Python CLI requires `--package-version`.
+[ADR-0086](../architecture/decisions/ADR-0086-retire-chatterbox-maintenance-interfaces.md)
+records the retired commands, generators and wheel exports.
 
 ## Benchmark tooling
 
@@ -77,10 +83,10 @@ shows how the updated service was verified in the Piper package.
 
 The [Chatterbox source resolver](../../services/tts/src/voxleaf_tts/packaging/chatterbox_sources.py)
 selects exact package inputs by version. The frozen files
-are readable source payloads, outside the Python import tree. V2 uses the seven
-original modules shared with v3. V3 adds the generated initializer and schema.
-V5, v6 and v7 reuse this set with separate dependency locks. V9 replaces the
-generated schema with the C05 correction. V4 and the v8 provider-loss variant
+are readable source payloads, outside the Python import tree. V2 and v3 shared
+seven modules. V3 added the generated initializer and schema. The v9 recipe
+inherits the v7, v6, v5, v3 and v2 inputs and replaces only the generated
+schema in the v3 payload with the C05 correction. V4 and the v8 provider-loss variant
 are separate local builds that use listed development files. Editing the
 current service code leaves the distributed v9 runtime unchanged.
 

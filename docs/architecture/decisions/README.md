@@ -74,6 +74,7 @@ release approvals and experiments apply to the versions they describe.
 - [0050 · Ordinary download channel](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md)
 - [0079 · Chatterbox v9 distribution and rollback](ADR-0079-chatterbox-v9-distribution.md)
 - [0085 · Chatterbox v9 build and delivery provenance](ADR-0085-chatterbox-v9-delivery-provenance.md)
+- [0086 · Retired Chatterbox maintenance interfaces](ADR-0086-retire-chatterbox-maintenance-interfaces.md)
 - [0059 · Optional download diagnostics](ADR-0059-optional-download-diagnostics.md)
 - [0047 · Uninstall choices](ADR-0047-separate-chatterbox-uninstall-retention.md)
 - [0061 · Promotion backup ownership](ADR-0061-owned-promotion-backup.md)

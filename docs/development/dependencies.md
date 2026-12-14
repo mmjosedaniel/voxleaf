@@ -222,11 +222,13 @@ connections. The v9 probe requires the existing scratch directory.
 pnpm.cmd test:chatterbox:runtime-security
 pnpm.cmd test:chatterbox:dependency-security
 pnpm.cmd test:chatterbox:v9:security --temporary-root $scratch
+pnpm.cmd test:chatterbox:msgpack-security
 ```
 
 Then check Spanish and English synthesis, audio bounds and cancellation.
-Keep `--package-version 9` on both commands because the smoke script defaults
-to v5. No audio is saved. Check the local package again after both runs.
+The smoke script requires `--package-version 9` and rejects other selections
+before loading the engine. No audio is saved. Check the local package again
+after both runs.
 
 ```powershell
 pnpm.cmd test:chatterbox:runtime-smoke --package-version 9 --models $models --language es

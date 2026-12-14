@@ -98,8 +98,11 @@ before applying these results to a package.
 
 - For Chatterbox v9, run `pnpm.cmd package:chatterbox-optional:v9:check-source`
   for the recipe and `pnpm.cmd package:chatterbox-optional:v9:check-acquisition`
-  for local acquisition metadata. Live download, loading, emitted audio and
-  listening quality need separate evidence.
+  for local acquisition metadata. The preparation checks cover inherited locks,
+  the opt-in v8 entry point, v9 rollback and smoke observation. Use the
+  [packaged dependency probes](dependencies.md#runtime-probes) for the real
+  libraries. Live download, loading, emitted audio and listening quality need
+  separate evidence.
 - For [reader measurements](../architecture/performance-budget.md#measuring-the-reader)
   and authorized speech host checks, identify the engine, artifact, host,
   task and measurement window. The [TTS archive](../../benchmarks/tts/README.md)

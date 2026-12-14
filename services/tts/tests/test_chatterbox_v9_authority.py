@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import cast
 from unittest.mock import Mock
@@ -10,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 
 from voxleaf_tts import release_chatterbox as cli
-from voxleaf_tts.packaging import chatterbox_v7_authority
+from voxleaf_tts.packaging import chatterbox_sources
 from voxleaf_tts.packaging import chatterbox_v9_authority as security
 from voxleaf_tts.packaging.chatterbox_authority import render_successor_authority
 from voxleaf_tts.packaging.chatterbox_integrity import (
@@ -28,9 +29,45 @@ REPUBLICATION = security.DeliveryPins(
 )
 
 
+def test_v9_inherits_reviewed_v3_profile_and_frozen_service() -> None:
+    previous = json.loads((APPROVED / "optional-package-manifest-v3.json").read_bytes())
+    current = security.security_acquisition_manifest()
+    for key in ("modelArtifacts", "limits", "requirements", "licences", "languages"):
+        assert current[key] == previous[key]
+    runtime = cast(dict[str, object], current["runtime"])
+    for key in ("adapterSha256", "serviceSha256"):
+        assert runtime[key] == previous["runtime"][key]
+    measurements = cast(dict[str, object], current["measurements"])
+    for key in ("coldStartSeconds", "minimumFreeBytes"):
+        assert measurements[key] == previous["measurements"][key]
+
+
+def test_v9_acquisition_still_checks_the_original_v3_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read = chatterbox_sources._read_frozen_blob
+
+    def corrupt(root: Path, commit: str, module: str) -> bytes:
+        data = read(root, commit, module)
+        if (
+            commit == "998c7b24cda7e969e9ed0344f348506bf38af3b0"
+            and module == "generated/protocol_schemas.py"
+        ):
+            return bytes(len(data))
+        return data
+
+    monkeypatch.setattr(chatterbox_sources, "_read_frozen_blob", corrupt)
+    with pytest.raises(ReleaseChatterboxError, match="package-source-invalid"):
+        security.security_acquisition_manifest()
+
+
 def test_v9_admission_preserves_models_and_limits_and_corrects_perth() -> None:
     security.check_security_authority()
-    old = chatterbox_v7_authority.security_acquisition_manifest()
+    previous = APPROVED / "optional-package-manifest-v7.json"
+    assert sha256_file(previous) == (
+        "b398ba1ab7144f920d9d6ddcece57afc1646280121104b7ddf509e66c2585dfd"
+    )
+    old = json.loads(previous.read_bytes())
     current = security.security_acquisition_manifest()
     for key in ("modelArtifacts", "limits", "requirements", "licences", "languages"):
         assert current[key] == old[key]
@@ -253,9 +290,6 @@ def test_changed_preparation_cannot_generate_acquisition(
 def test_v9_cli_selects_only_its_own_authority(
     command: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for owner in (chatterbox_v7_authority, cli):
-        monkeypatch.setattr(owner, "check_security_authority", Mock(side_effect=AssertionError))
-        monkeypatch.setattr(owner, "write_security_authority", Mock(side_effect=AssertionError))
     check = Mock()
     write = Mock()
     monkeypatch.setattr(security, "check_security_authority", check)
@@ -275,3 +309,200 @@ def test_v9_cli_selects_only_its_own_authority(
         write.assert_not_called()
         assert output.err == "Chatterbox package selection: v9\n"
         assert output.out == "chatterbox-v9-acquisition:current\n"
+
+
+def _original_authority(destination: Path) -> tuple[tuple[Path, bytes | None], ...]:
+    originals = (
+        (destination / "publication-v9.json", b"original publication\n"),
+        (destination / "optional-package-manifest-v9.json", None),
+        (destination / "runtime-package-evidence-v9.json", b"original evidence\r\n"),
+    )
+    for target, original in originals:
+        if original is not None:
+            target.write_bytes(original)
+    return originals
+
+
+def _assert_original_authority(originals: tuple[tuple[Path, bytes | None], ...]) -> None:
+    for target, original in originals:
+        if original is None:
+            assert not target.exists()
+        else:
+            assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("index", "phase"),
+    [(0, "before"), (1, "before"), (1, "after"), (2, "after"), (2, "interrupt")],
+)
+def test_five_pass_4_3_failed_write_restores_the_closed_authority(
+    tmp_path: Path,
+    republication: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    index: int,
+    phase: str,
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    failed_target = originals[index][0]
+    replace = Path.replace
+    failure = KeyboardInterrupt if phase == "interrupt" else OSError
+
+    def fail_replace(source: Path, target: Path) -> Path:
+        if source.name.startswith("candidate-") and target == failed_target:
+            if phase != "before":
+                replace(source, target)
+            raise failure("synthetic authority write failure")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(failure, match="synthetic authority write failure"):
+        security.write_security_authority(path, tmp_path, resolved_tag_commit=REPUBLICATION.commit)
+    _assert_original_authority(originals)
+    assert not tuple(destination.glob(".authority-v9-*"))
+    assert (destination / "publication-v7.json").read_bytes() == b"retained"
+
+
+def test_five_pass_4_3_staging_readback_fails_before_any_replacement(
+    tmp_path: Path, republication: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    write_bytes = Path.write_bytes
+
+    def corrupt_last_candidate(target: Path, data: bytes) -> int:
+        return write_bytes(
+            target,
+            b"corrupted stage" if target.name == f"candidate-{originals[-1][0].name}" else data,
+        )
+
+    def unexpected_replace(_source: Path, _target: Path) -> Path:
+        pytest.fail("replacement started before all stage candidates passed readback")
+
+    monkeypatch.setattr(Path, "write_bytes", corrupt_last_candidate)
+    monkeypatch.setattr(Path, "replace", unexpected_replace)
+    with pytest.raises(ReleaseChatterboxError, match="authority-stage-invalid"):
+        security.write_security_authority(path, tmp_path, resolved_tag_commit=REPUBLICATION.commit)
+    _assert_original_authority(originals)
+    assert not tuple(destination.glob(".authority-v9-*"))
+
+
+def test_five_pass_4_3_backup_failure_is_not_treated_as_absence(
+    tmp_path: Path, republication: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    copyfile = shutil.copyfile
+
+    def fail_backup(source: Path, target: Path) -> Path:
+        if source == originals[-1][0]:
+            raise PermissionError("unreadable original")
+        return copyfile(source, target)
+
+    monkeypatch.setattr(shutil, "copyfile", fail_backup)
+    with pytest.raises(PermissionError, match="unreadable original"):
+        security.write_security_authority(path, tmp_path, resolved_tag_commit=REPUBLICATION.commit)
+    _assert_original_authority(originals)
+    assert not tuple(destination.glob(".authority-v9-*"))
+
+
+def test_five_pass_4_3_nonregular_target_is_not_replaced(
+    tmp_path: Path, republication: tuple[Path, Path]
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    directory = originals[1][0]
+    directory.mkdir()
+    sentinel = directory / "unowned"
+    sentinel.write_bytes(b"unowned bytes")
+    with pytest.raises(ReleaseChatterboxError, match="authority-target-invalid"):
+        security.write_security_authority(path, tmp_path, resolved_tag_commit=REPUBLICATION.commit)
+    _assert_original_authority((originals[0], originals[2]))
+    assert sentinel.read_bytes() == b"unowned bytes"
+    assert not tuple(destination.glob(".authority-v9-*"))
+
+
+def test_five_pass_4_3_rollback_preserves_failed_backup_and_restores_peers(
+    tmp_path: Path, republication: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    failed_target, original = originals[-1]
+    replace = Path.replace
+
+    def fail_replace(source: Path, target: Path) -> Path:
+        if target == failed_target:
+            if source.name.startswith("restore-"):
+                raise PermissionError("synthetic restore failure")
+            replace(source, target)
+            raise KeyboardInterrupt("synthetic replacement interruption")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(BaseExceptionGroup, match="authority-recovery") as failure:
+        security.write_security_authority(path, tmp_path, resolved_tag_commit=REPUBLICATION.commit)
+    assert [type(error) for error in failure.value.exceptions] == [
+        KeyboardInterrupt,
+        PermissionError,
+    ]
+    _assert_original_authority(originals[:-1])
+    assert failed_target.read_bytes() != original
+    (stage,) = destination.glob(".authority-v9-*")
+    assert (stage / f"original-{failed_target.name}").read_bytes() == original
+    assert stage.name in str(failure.value)
+
+
+def test_five_pass_4_3_reports_primary_and_cleanup_failure_after_rollback(
+    tmp_path: Path, republication: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, destination = republication
+    originals = _original_authority(destination)
+    replace = Path.replace
+
+    def fail_replace(source: Path, target: Path) -> Path:
+        if target == originals[1][0]:
+            raise OSError("synthetic replacement failure")
+        return replace(source, target)
+
+    def fail_cleanup(_target: Path) -> None:
+        raise PermissionError("synthetic rollback stage cleanup failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_replace)
+        patch.setattr(shutil, "rmtree", fail_cleanup)
+        with pytest.raises(ExceptionGroup, match="authority-recovery") as failure:
+            security.write_security_authority(
+                path, tmp_path, resolved_tag_commit=REPUBLICATION.commit
+            )
+    assert [str(error) for error in failure.value.exceptions] == [
+        "synthetic replacement failure",
+        "synthetic rollback stage cleanup failure",
+    ]
+    _assert_original_authority(originals)
+    (stage,) = destination.glob(".authority-v9-*")
+    assert stage.name in str(failure.value)
+
+
+def test_five_pass_4_3_reports_stage_cleanup_without_rolling_back_committed_set(
+    tmp_path: Path, republication: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, destination = republication
+    _original_authority(destination)
+    rmtree = shutil.rmtree
+
+    def fail_stage_cleanup(target: Path) -> None:
+        if target.parent == destination and target.name.startswith(".authority-v9-"):
+            raise PermissionError("synthetic post-commit cleanup failure")
+        rmtree(target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "rmtree", fail_stage_cleanup)
+        with pytest.raises(PermissionError, match="post-commit cleanup failure") as failure:
+            security.write_security_authority(
+                path, tmp_path, resolved_tag_commit=REPUBLICATION.commit
+            )
+    security.check_security_authority(tmp_path)
+    (stage,) = destination.glob(".authority-v9-*")
+    assert failure.value.__notes__ == [
+        f"chatterbox-security-authority-committed-stage-cleanup:{stage.name}"
+    ]

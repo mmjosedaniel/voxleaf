@@ -26,8 +26,10 @@ def _restore_target(candidate: Path, target: Path, original: Path | None) -> Non
 
 
 def publish_authority(
-    destination: Path, payloads: tuple[tuple[str, bytes], ...], *, version: Literal["7", "9"]
+    destination: Path, payloads: tuple[tuple[str, bytes], ...], *, version: Literal["9"]
 ) -> None:
+    if version != "9":
+        raise ReleaseChatterboxError("chatterbox-package-version-invalid")
     stage = Path(tempfile.mkdtemp(prefix=f".authority-v{version}-", dir=destination))
     entries: list[tuple[Path, Path, Path | None]] = []
     attempted: list[tuple[Path, Path, Path | None]] = []

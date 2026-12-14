@@ -26,7 +26,7 @@ def test_vf0114_prepared_successor_uses_v7_dependencies_and_distinct_entry(tmp_p
     assert build_runtime_manifest(tmp_path, package_version="8")["serviceModule"] == (
         "voxleaf_tts.chatterbox_service_v2"
     )
-    assert build_runtime_manifest(tmp_path, package_version="7")["serviceModule"] == (
+    assert build_runtime_manifest(tmp_path, package_version="9")["serviceModule"] == (
         "voxleaf_tts.chatterbox_service"
     )
 
@@ -36,9 +36,7 @@ def test_vf0114_successor_requires_hash_synchronization_before_package_access() 
         release_chatterbox.build_package(package_version="8", synchronise=False)
 
 
-@pytest.mark.parametrize(
-    "command", ["write-acquisition", "check-acquisition", "reconcile-evidence"]
-)
+@pytest.mark.parametrize("command", ["write-acquisition", "check-acquisition"])
 def test_vf0114_successor_cannot_enter_historical_acquisition_authority(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

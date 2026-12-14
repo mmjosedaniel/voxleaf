@@ -19,9 +19,7 @@ def reject_hook(_value: object) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--baseline", action="store_true")
-    args = parser.parse_args()
+    argparse.ArgumentParser().parse_args()
     network_attempts = 0
 
     def deny_network(*_args: object, **_kwargs: object) -> None:
@@ -35,7 +33,7 @@ def main() -> None:
     import msgpack
 
     version = importlib.metadata.version("msgpack")
-    assert version == ("1.2.1" if args.baseline else "1.2.3"), "unexpected-probe-version"
+    assert version == "1.2.3", "unexpected-probe-version"
     assert msgpack.Unpacker.__module__ == "msgpack._cmsgpack", "c-extension-required"
     legitimate = {"nested": [1, True, None, {"binary": b"synthetic"}], "unicode": "voz"}
     packed = msgpack.packb(legitimate, use_bin_type=True)
@@ -99,7 +97,7 @@ def main() -> None:
     print(json.dumps({
         "result": "memory-leak-reproduced" if leaks else "pass",
         "version": version,
-        "baseline": args.baseline,
+        "baseline": False,
         "retained_bytes": retained,
         "leaking_paths": leaks,
         "legitimate_controls": 4,
