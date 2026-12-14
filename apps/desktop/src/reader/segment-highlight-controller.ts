@@ -4,10 +4,14 @@ import type { LocatorRangeV1, ReadingLocatorV1 } from "@voxleaf/shared";
 import { sameBookIdentity } from "../publication/book-identity";
 import type {
   ProductNarrationAudibleProgressObservation,
-  ProductNarrationNavigationRequest,
   ProductNarrationSnapshot,
 } from "../tts/product-narration-coordinator";
 import type { ActiveVisualLocatorResumeOptions } from "./active-visual-locator";
+import type {
+  NarrationPlacementRequest,
+  ReaderNavigationSettlement,
+  ReaderPlacementRequest,
+} from "./reader-navigation";
 import { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
 import {
   isFiniteSynchronizationRect,
@@ -26,18 +30,16 @@ export interface ReaderNarrationSource {
     listener: (observation: ProductNarrationAudibleProgressObservation) => void,
   ): () => void;
   subscribeNavigationRequests?(
-    listener: (request: ProductNarrationNavigationRequest) => void,
+    listener: (request: NarrationPlacementRequest) => void,
   ): () => void;
   startAtLocator?(locator: ReadingLocatorV1): boolean;
   updateVisibleLocator?(
     locator: ReadingLocatorV1,
     measuredManual?: boolean,
   ): void;
-  beginReaderPlacement?(
-    request?: import("./reader-navigation").ReaderPlacementRequest,
-  ): void;
+  beginReaderPlacement?(request?: ReaderPlacementRequest): void;
   settleReaderPlacement?(
-    settlement: import("./reader-navigation").ReaderNavigationSettlement,
+    settlement: ReaderNavigationSettlement,
   ): boolean | void;
 }
 

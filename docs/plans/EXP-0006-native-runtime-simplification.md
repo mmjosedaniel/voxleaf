@@ -21,7 +21,7 @@ Isolate any overlapping change until that repair is verified.
 Investigate new behavioral discrepancies separately. Never preserve a
 known defect by making it the expected result.
 
-[EXP-0005](EXP-0005-desktop-src-architecture.md) covers frontend structure
+[EXP-0005](completed/EXP-0005-desktop-src-architecture.md) covers frontend structure
 and is independent of this plan.
 [EXP-0007](EXP-0007-native-runtime-boundaries.md) will reassess native
 dependencies and file extractions against the result here. Keep package

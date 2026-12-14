@@ -3,7 +3,7 @@
 **Proposed on 2026-12-13. All three stages pending.** The reference is
 `main` at `2884f9c`, including [EXP-0004](completed/EXP-0004-narration-corrections.md).
 Recheck the actual baseline and callers before execution, including any
-changes from [EXP-0005](EXP-0005-desktop-src-architecture.md).
+changes from [EXP-0005](completed/EXP-0005-desktop-src-architecture.md).
 
 ## Outcome and scope
 

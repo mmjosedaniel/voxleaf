@@ -29,7 +29,7 @@ dedicated repair plan before changing that boundary. Hold overlapping
 work in [EXP-0006](../EXP-0006-native-runtime-simplification.md) until the
 affected behavior has a verified baseline. Unrelated work may proceed.
 
-Leave component decomposition to [EXP-0005](../EXP-0005-desktop-src-architecture.md)
+Leave component decomposition to [EXP-0005](EXP-0005-desktop-src-architecture.md)
 and Rust simplification to EXP-0006. Keep the current folder layout.
 Preserve the [reader contract](../../product/reader-settings-and-playback-controls.md),
 [glossary](../../product/glossary.md), [startup rules](../../architecture/decisions/ADR-0004-start-after-audio-lead.md#decision),

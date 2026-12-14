@@ -32,13 +32,14 @@ function emptyResources(): AdaptiveBufferResourceSnapshot {
 function schedulerObservation(
   changes: Partial<AdaptiveBufferSchedulerObservation> = {},
 ): AdaptiveBufferSchedulerObservation {
+  const readyMs = changes.effectiveListeningDurationMs ?? 5_000;
   return Object.freeze({
     observedAtMs: 0,
     serviceState: "ready",
     playbackState: "preparing",
-    playableSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
-    playableDurationMs: 5_000,
-    effectiveListeningDurationMs: 5_000,
+    playableSampleFrames: sampleFramesFromPlayableMilliseconds(readyMs),
+    playableDurationMs: readyMs,
+    effectiveListeningDurationMs: readyMs,
     initialPlaybackLeadMs: null,
     bufferingMs: 0,
     activeRefillIndex: undefined,
@@ -71,49 +72,23 @@ describe("adaptive preparation estimate", () => {
       acceptedSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
     });
 
+    expect(estimator.estimate(schedulerObservation())).toBe(20_000);
     expect(
-      estimator.estimate({
-        playableSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
-        targetMs: 15_000,
-        serviceState: "ready",
-      }),
-    ).toEqual({
-      estimatedWaitMs: 20_000,
-      timingObservationCount: 1,
-    });
+      estimator.estimate(schedulerObservation({ serviceState: "stopped" })),
+    ).toBe(36_610);
     expect(
-      estimator.estimate({
-        playableSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
-        targetMs: 15_000,
-        serviceState: "stopped",
-      }),
-    ).toEqual({
-      estimatedWaitMs: 36_610,
-      timingObservationCount: 1,
-    });
-    expect(
-      estimator.estimate({
-        playableSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
-        targetMs: 15_000,
-        serviceState: "preparing",
-      }),
+      estimator.estimate(schedulerObservation({ serviceState: "preparing" })),
     ).toBeUndefined();
     expect(
-      estimator.estimate({
-        playableSampleFrames: sampleFramesFromPlayableMilliseconds(15_000),
-        targetMs: 15_000,
-        serviceState: "stopped",
-      }),
-    ).toEqual({
-      estimatedWaitMs: 0,
-      timingObservationCount: 1,
-    });
+      estimator.estimate(
+        schedulerObservation({
+          effectiveListeningDurationMs: 15_000,
+          serviceState: "stopped",
+        }),
+      ),
+    ).toBe(0);
     expect(
-      estimator.estimate({
-        playableSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
-        targetMs: 15_000,
-        serviceState: "failed",
-      }),
+      estimator.estimate(schedulerObservation({ serviceState: "failed" })),
     ).toBeUndefined();
   });
 
@@ -125,22 +100,12 @@ describe("adaptive preparation estimate", () => {
         acceptedSampleFrames: sampleFramesFromPlayableMilliseconds(1_000),
       });
     }
-    expect(
-      estimator.estimate({
-        playableSampleFrames: 0,
-        targetMs: 15_000,
-        serviceState: "ready",
-      }),
-    ).toMatchObject({ timingObservationCount: 8 });
+    const empty = schedulerObservation({ effectiveListeningDurationMs: 0 });
+    // The last eight timings average 5.5 seconds per second of audio.
+    expect(estimator.estimate(empty)).toBe(82_500);
 
     estimator.reset();
-    expect(
-      estimator.estimate({
-        playableSampleFrames: 0,
-        targetMs: 15_000,
-        serviceState: "ready",
-      }),
-    ).toBeUndefined();
+    expect(estimator.estimate(empty)).toBeUndefined();
   });
 
   it("rejects invalid timing without content-bearing diagnostics", () => {
@@ -173,8 +138,6 @@ describe("adaptive preparation UI state", () => {
       mode: { kind: "quick" },
       scheduler: schedulerObservation({
         playbackState: "buffering",
-        playableSampleFrames: 0,
-        playableDurationMs: 0,
         effectiveListeningDurationMs: 0,
       }),
     });

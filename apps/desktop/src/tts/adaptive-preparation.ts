@@ -1,14 +1,13 @@
 import {
   ADAPTIVE_BUFFER_AUTHORITY_V1,
   playableMillisecondsFromSampleFrames,
-  sampleFramesFromPlayableMilliseconds,
 } from "./adaptive-buffer-authority";
 import type {
   AdaptiveBufferPlaybackState,
   AdaptiveBufferSchedulerObservation,
-  AdaptiveBufferServiceState,
   AdaptiveBufferStartMode,
 } from "./adaptive-buffer-scheduler";
+import { minimumSourceSampleFramesForEffectiveListeningMillisecondsV3 } from "./narration-playback-rate";
 
 const ESTIMATE_OBSERVATION_LIMIT = 8;
 const EXACT_HOST_RESTART_PREPARE_ESTIMATE_MS = 16_610;
@@ -29,18 +28,6 @@ export class AdaptivePreparationError extends Error {
 export interface AdaptivePreparationTimingObservation {
   readonly elapsedMs: number;
   readonly acceptedSampleFrames: number;
-}
-
-export interface AdaptivePreparationEstimateInput {
-  readonly playableSampleFrames: number;
-  readonly targetMs: number;
-  readonly targetSampleFrames?: number;
-  readonly serviceState: AdaptiveBufferServiceState;
-}
-
-export interface AdaptivePreparationEstimate {
-  readonly estimatedWaitMs: number;
-  readonly timingObservationCount: number;
 }
 
 function isPositiveSafeInteger(value: number): boolean {
@@ -72,42 +59,41 @@ export class AdaptivePreparationEstimator {
   }
 
   public estimate(
-    input: AdaptivePreparationEstimateInput,
-  ): AdaptivePreparationEstimate | undefined {
+    scheduler: Pick<
+      AdaptiveBufferSchedulerObservation,
+      | "serviceState"
+      | "playbackState"
+      | "playbackRateState"
+      | "targetBufferMs"
+      | "effectiveListeningDurationMs"
+    >,
+  ): number | undefined {
+    const targetMs =
+      scheduler.playbackState === "buffering"
+        ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
+        : scheduler.targetBufferMs;
+    const readyMs = scheduler.effectiveListeningDurationMs;
     if (
-      !Number.isSafeInteger(input.playableSampleFrames) ||
-      input.playableSampleFrames < 0
+      !isPositiveSafeInteger(targetMs) ||
+      !Number.isSafeInteger(readyMs) ||
+      readyMs < 0
     ) {
       throw new AdaptivePreparationError("invalid-estimate-observation");
     }
-    let targetSampleFrames: number;
-    try {
-      targetSampleFrames =
-        input.targetSampleFrames ??
-        sampleFramesFromPlayableMilliseconds(input.targetMs);
-    } catch {
-      throw new AdaptivePreparationError("invalid-estimate-observation");
-    }
     if (
-      !Number.isSafeInteger(targetSampleFrames) ||
-      targetSampleFrames < 0 ||
       this.#observations.length === 0 ||
-      [
-        "cancelling",
-        "failed",
-        "preparing",
-        "starting",
-        "stopping",
-        "unloaded",
-      ].includes(input.serviceState)
+      !["ready", "generating", "stopped"].includes(scheduler.serviceState)
     ) {
       return undefined;
     }
+    if (readyMs >= targetMs) return 0;
 
-    const remainingSampleFrames = Math.max(
-      0,
-      targetSampleFrames - input.playableSampleFrames,
-    );
+    // Already queued audio can span rates. Only new audio uses the selected rate.
+    const remainingSampleFrames =
+      minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
+        targetMs - readyMs,
+        scheduler.playbackRateState.selectedRatePercent,
+      );
     const totals = this.#observations.reduce(
       (result, observation) => ({
         elapsedMs: result.elapsedMs + BigInt(observation.elapsedMs),
@@ -120,16 +106,13 @@ export class AdaptivePreparationEstimator {
       BigInt(remainingSampleFrames) * totals.elapsedMs,
       totals.sampleFrames,
     );
-    if (input.serviceState === "stopped" && remainingSampleFrames > 0) {
+    if (scheduler.serviceState === "stopped") {
       estimatedWaitMs += BigInt(EXACT_HOST_RESTART_PREPARE_ESTIMATE_MS);
     }
     if (estimatedWaitMs > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new AdaptivePreparationError("invalid-estimate-observation");
     }
-    return Object.freeze({
-      estimatedWaitMs: Number(estimatedWaitMs),
-      timingObservationCount: this.#observations.length,
-    });
+    return Number(estimatedWaitMs);
   }
 
   public reset(): void {

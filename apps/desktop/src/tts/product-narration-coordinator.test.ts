@@ -39,6 +39,7 @@ import {
   type ReaderPublicationContentProps,
 } from "../reader/ReaderPublication";
 import type { ReaderReflowEnvironment } from "../reader/reader-reflow-restoration";
+import type { NarrationPlacementRequest } from "../reader/reader-navigation";
 import type { ActiveVisualLocatorEnvironment } from "../reader/active-visual-locator";
 import { SemanticDomRangeMapper } from "../reader/semantic-dom-range-mapper";
 import { buildMinimalEpubFixture } from "../../../../packages/epub/test-support/epub-fixture";
@@ -54,7 +55,6 @@ import { OptionalChatterboxClient } from "./optional-chatterbox-client";
 
 import type { AdaptiveBufferScheduler } from "./adaptive-buffer-scheduler";
 import { loadedAudioStatusText } from "./adaptive-preparation-presentation";
-import { AdaptivePreparationEstimator } from "./adaptive-preparation";
 import { bindHardwareCompatibilityChecks } from "./hardware-compatibility-check-binding";
 import type { HardwareCompatibilitySnapshotV1 } from "./hardware-profile-compatibility";
 import {
@@ -72,7 +72,6 @@ import {
   type ProductNarrationAudibleProgressObservation,
   type ProductNarrationClock,
   type ProductNarrationCoordinatorDependencies,
-  type ProductNarrationNavigationRequest,
   type ProductNarrationProfileCompatibility,
   type ProductNarrationServiceClient,
 } from "./product-narration-coordinator";
@@ -1569,13 +1568,12 @@ describe("product narration coordinator", () => {
     }
   });
 
-  it.each([100, 75] as const)(
+  it.each([
+    [100, 7_000, 4_000],
+    [75, 5_000, 3_000],
+  ] as const)(
     "RAF-05 automatic refill estimates its one-minute threshold at %i percent",
-    async (rate) => {
-      const estimate = vi.spyOn(
-        AdaptivePreparationEstimator.prototype,
-        "estimate",
-      );
+    async (rate, initialWaitMs, refillWaitMs) => {
       const { coordinator, client, backend, clock, intervals } = createHarness({
         result: completeSegments(
           Array.from({ length: 16 }, (_, index) =>
@@ -1591,18 +1589,18 @@ describe("product narration coordinator", () => {
         await coordinator.setSelection({ kind: "prepared", targetMs: 120_000 });
         await coordinator.setPlaybackRatePercent(rate);
         coordinator.start();
-        for (
-          let tick = 0;
-          tick < 1_000 && coordinator.observe().state?.phase !== "playing";
-          tick++
-        )
-          await Promise.resolve();
+        await settleUntil(
+          () => coordinator.observe().state?.estimatedWaitMs !== undefined,
+        );
+        expect(coordinator.observe().state).toMatchObject({
+          phase: "preparing",
+          targetMs: 120_000,
+          estimatedWaitMs: initialWaitMs,
+        });
         await settleUntil(
           () => coordinator.observe().state?.phase === "playing",
         );
-        expect(
-          estimate.mock.calls.some(([input]) => input.targetMs === 120_000),
-        ).toBe(true);
+        expect(coordinator.observe().state?.estimatedWaitMs).toBe(0);
         client.blockSynthesis = true;
         for (
           let index = 0;
@@ -1614,14 +1612,13 @@ describe("product narration coordinator", () => {
           intervals[0]?.();
           for (let tick = 0; tick < 20; tick++) await Promise.resolve();
         }
-        expect(coordinator.observe().state?.phase).toBe("buffering");
-        expect(estimate.mock.calls.at(-1)![0]).toMatchObject({
-          targetMs: 60_000,
-          targetSampleFrames: (24_000 * 60 * rate) / 100,
+        expect(coordinator.observe().state).toMatchObject({
+          phase: "buffering",
+          targetMs: 120_000,
+          estimatedWaitMs: refillWaitMs,
         });
       } finally {
         await coordinator.close();
-        estimate.mockRestore();
       }
     },
   );
@@ -4352,7 +4349,7 @@ describe("product narration coordinator", () => {
         ).toBeGreaterThanOrEqual(Math.min(count, 100)),
       );
       await settleUntil(() => backend.active !== undefined);
-      const requests: ProductNarrationNavigationRequest[] = [];
+      const requests: NarrationPlacementRequest[] = [];
       coordinator.subscribeNavigationRequests((request) =>
         requests.push(request),
       );
@@ -5437,7 +5434,7 @@ describe("product narration coordinator", () => {
           ),
         ),
     });
-    const requests: ProductNarrationNavigationRequest[] = [];
+    const requests: NarrationPlacementRequest[] = [];
     coordinator.subscribeNavigationRequests((request) =>
       requests.push(request),
     );
@@ -5596,7 +5593,7 @@ describe("product narration coordinator", () => {
         }),
       });
       const writes = vi.spyOn(repository, "writePosition");
-      const requests: ProductNarrationNavigationRequest[] = [];
+      const requests: NarrationPlacementRequest[] = [];
       coordinator.subscribeNavigationRequests((request) =>
         requests.push(request),
       );
@@ -6095,7 +6092,7 @@ describe("product narration coordinator", () => {
 
   it("places an explicit paragraph leaf target before starting an inactive run", async () => {
     const { coordinator, prepareNarration } = createHarness();
-    const requests: ProductNarrationNavigationRequest[] = [];
+    const requests: NarrationPlacementRequest[] = [];
     coordinator.subscribeNavigationRequests((request) => {
       requests.push(request);
     });
@@ -6124,7 +6121,7 @@ describe("product narration coordinator", () => {
 
   it("invalidates active work before requesting a paragraph leaf replacement", async () => {
     const { client, coordinator, prepareNarration } = createHarness();
-    const requests: ProductNarrationNavigationRequest[] = [];
+    const requests: NarrationPlacementRequest[] = [];
     coordinator.subscribeNavigationRequests((request) => {
       requests.push(request);
       expect(client.shutdownCount).toBe(1);
