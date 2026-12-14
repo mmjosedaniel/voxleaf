@@ -1,8 +1,9 @@
 import { useState, type ReactElement } from "react";
 
-import type {
-  HardwareCompatibilitySnapshotV1,
-  HardwareProfileCompatibilityCoordinator,
+import {
+  admittedForLanguage,
+  type HardwareCompatibilitySnapshotV1,
+  type HardwareProfileCompatibilityCoordinator,
 } from "./hardware-profile-compatibility";
 import type {
   HardwareProfileMatchV1,
@@ -13,7 +14,6 @@ import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "./narration-language";
-import { profileSupportsNarrationLanguageV1 } from "./narration-profile-language-registry";
 import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface HardwareCompatibilityControlsProps {
@@ -130,12 +130,8 @@ export function HardwareCompatibilityControls({
     onSelectionPendingChange?.(pending);
   };
 
-  const selectable = snapshot.profiles.filter(
-    (profile) =>
-      profile.state === "compatible" &&
-      (profile.supportState === "supported" ||
-        profile.supportState === "development-only") &&
-      profileSupportsNarrationLanguageV1(profile.profileId, snapshot.language),
+  const selectable = snapshot.profiles.filter((profile) =>
+    admittedForLanguage(profile, snapshot.language),
   );
 
   const runNarrationSettingsChange = async (

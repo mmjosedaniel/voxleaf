@@ -115,7 +115,7 @@ from a fresh `change_reviewer` and `final_reviewer`. The coordinator checks
 the final diff, guidance and [evidence](../../development/evidence-retention.md).
 Follow [Git permissions](../../development/git-workflow.md). After acceptance,
 [archive](../../../.agents/PLANS.md) only this plan and repair its links,
-including the reference from [EXP-0017](../EXP-0017-desktop-lifecycle-and-settings.md).
+including the reference from [EXP-0017](EXP-0017-desktop-lifecycle-and-settings.md).
 
 ## Execution record
 

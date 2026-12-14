@@ -231,7 +231,7 @@ function reasonFor(
   return relevant?.reason;
 }
 
-function admittedForLanguage(
+export function admittedForLanguage(
   profile: HardwareProfileMatchV1,
   language: NarrationLanguageV1,
 ): boolean {

@@ -325,7 +325,7 @@ describe("reader lifecycle", () => {
     );
   });
 
-  it("coalesces close, clears data immediately, and supports reopen", async () => {
+  it("keeps the replacement ready when rendering cleanup fails late", async () => {
     const pendingClose = controlled<LocalPublicationCloseResult>();
     const first = createTestPublication("First title");
     const second = createTestPublication("Second title");
@@ -334,32 +334,27 @@ describe("reader lifecycle", () => {
         .fn<LocalPublicationOpenFlow["open"]>()
         .mockResolvedValueOnce({ status: "ready", publication: first })
         .mockResolvedValueOnce({ status: "ready", publication: second }),
-      vi
-        .fn<LocalPublicationOpenFlow["close"]>()
-        .mockImplementationOnce(() => pendingClose.promise)
-        .mockResolvedValue({ status: "closed" }),
+      () => pendingClose.promise,
     );
     const lifecycle = createReaderLifecycle({ openFlow: flow });
     await lifecycle.open(new File([], "first.epub"));
 
-    const firstClose = lifecycle.close();
-    const secondClose = lifecycle.close();
-
-    expect(secondClose).toBe(firstClose);
-    expect(lifecycle.state).toEqual({ status: "closing" });
-    expect(JSON.stringify(lifecycle.state)).not.toContain("First title");
-    pendingClose.resolve({ status: "closed" });
-    await firstClose;
-    expect(lifecycle.state).toEqual({ status: "idle" });
-
+    lifecycle.failRendering();
+    expect(flow.close).toHaveBeenCalledTimes(1);
     await lifecycle.open(new File([], "second.epub"));
+    pendingClose.resolve({ status: "rejected", reason: "internal-failure" });
+    // Drain the close result and the lifecycle's continuation.
+    await pendingClose.promise;
+    await Promise.resolve();
     expect(lifecycle.state).toMatchObject({
       status: "ready",
+      publication: second,
       summary: { title: "Second title" },
     });
+    expect(JSON.stringify(lifecycle.state)).not.toContain("First title");
   });
 
-  it("surfaces close failure without retaining publication data", async () => {
+  it("reports failed rendering cleanup without retaining publication data", async () => {
     const publication = createTestPublication("Private close title");
     const flow = createTestFlow(
       () => Promise.resolve({ status: "ready", publication }),
@@ -368,11 +363,13 @@ describe("reader lifecycle", () => {
     const lifecycle = createReaderLifecycle({ openFlow: flow });
     await lifecycle.open(new File([], "private.epub"));
 
-    await lifecycle.close();
+    lifecycle.failRendering();
 
-    expect(lifecycle.state).toEqual({
-      status: "failure",
-      reason: "close-failed",
+    await vi.waitFor(() => {
+      expect(lifecycle.state).toEqual({
+        status: "failure",
+        reason: "close-failed",
+      });
     });
     expect(JSON.stringify(lifecycle.state)).not.toContain(
       "Private close title",
