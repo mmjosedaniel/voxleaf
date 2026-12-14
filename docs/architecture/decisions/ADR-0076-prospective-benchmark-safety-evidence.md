@@ -5,6 +5,8 @@
 Accepted on 2026-11-16 for prospective benchmarks. [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md)
 retired these runners. The [recovery guide](../../development/benchmark-safety-v1.md)
 covers interrupted sessions. Earlier measurements retain their original scope.
+[ADR-0084](ADR-0084-close-experimental-records.md) retired the historical
+trial readers. Use the launching revision to recover a private journal.
 
 ## Context
 

@@ -4,7 +4,8 @@
 
 Implemented for the opt-in v3 screen with synthetic coverage.
 The speaker evaluation remained pending when [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md)
-retired the standalone screens.
+retired the standalone screens. [ADR-0084](ADR-0084-close-experimental-records.md)
+retired the unused screen and result format.
 
 ## Decision
 

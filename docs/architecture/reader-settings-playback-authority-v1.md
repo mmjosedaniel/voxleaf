@@ -3,13 +3,12 @@
 ## Status
 
 Accepted and frozen before production implementation on 2026-07-30 for
-M010.2 Milestone 1. The executable authority is
-`apps/desktop/src/tts/reader-settings-playback-authority.ts`.
+M010.2 Milestone 1. [ADR-0084](decisions/ADR-0084-close-experimental-records.md)
+retired the executable comparison. See the [current controls](../product/reader-settings-and-playback-controls.md).
 
-This authority does not claim that the Settings shell, English fallback,
-preference migrations, or non-`1.00x` playback are implemented. The current
-runtime remains the completed M010.1 interface, preserves its Spanish fallback
-for missing or invalid language state, and plays at `1.00x`.
+At that checkpoint the M010.1 interface used a Spanish fallback for
+missing or invalid language state and played at `1.00x`. The Settings
+shell, English fallback, migrations and speed control came later.
 
 ## Scope and preserved boundaries
 

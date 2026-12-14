@@ -3,13 +3,13 @@
 ## Status
 
 Accepted and frozen before v2 candidate implementation or result-bearing work
-on 2026-07-30 for M010.2 Milestone 2A. The matching executable authority is
-[`reader-settings-playback-authority-v2.ts`](../../apps/desktop/src/tts/reader-settings-playback-authority-v2.ts).
+on 2026-07-30 for M010.2 Milestone 2A. [ADR-0084](decisions/ADR-0084-close-experimental-records.md)
+retired the executable comparison.
 
-This authority changes no production behavior. VoxLeaf still plays at
-`1.00x`, exposes no speed selector, uses no time-stretch dependency, and keeps
-the existing Content Security Policy (CSP). Milestone 2B may implement and
-measure only the candidates and gates frozen here.
+At that checkpoint VoxLeaf played at `1.00x`, exposed no speed selector,
+used no time-stretch dependency and kept the existing Content Security
+Policy (CSP). Milestone 2B was limited to the candidates and gates here.
+See [the outcome](decisions/ADR-0037-retain-fixed-speed-after-reduced-range-evaluation.md).
 
 ## Relationship to v1
 

@@ -17,6 +17,7 @@ release approvals and experiments apply to the versions they describe.
 - [0016 · Rust child process and protocol v1](ADR-0016-rust-owned-stdio-tts-protocol.md)
 - [0080 · Frozen inputs and source provenance](ADR-0080-standalone-source-provenance.md)
 - [0082 · Retired standalone TTS evaluations](ADR-0082-retire-standalone-tts-evaluations.md)
+- [0084 · Verification of closed experimental records](ADR-0084-close-experimental-records.md)
 
 ### EPUB and visual reading
 

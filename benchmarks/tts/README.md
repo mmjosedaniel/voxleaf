@@ -33,34 +33,70 @@ closes the standalone measurement, speaker screen, listening, batch,
 dual-worker and prototype commands. Their historical results keep their
 original meaning. Pre-export runs can require the original Git history.
 
-Keep the profiles, candidate manifests, isolated dependency locks, corpora,
-[schemas](schemas/) and published results together. [Fixtures](fixtures/)
-supply synthetic inputs. The offline checks still verify archived identities.
-The runtime and release packages use their own adapters and manifests.
+[ADR-0084](../../docs/architecture/decisions/ADR-0084-close-experimental-records.md)
+closes the archive to new standalone results. Keep the measurements,
+decisions, profiles, candidate identities, linked [schemas](schemas/),
+corpora and hash-bound locks together. The original executable validators
+and unused proposal formats can be inspected at `f5a5d63`. The original
+runners predate that revision. See [interrupted sessions](#interrupted-sessions)
+for recovery.
+
+The v1 manifest's Qwen 0.6B and Supertonic project paths describe the
+original setup. Their rejection remains documented in
+[selection v2](selection-v2.md). The projects and their unreferenced locks
+have been retired. For Piper, MOSS and the first three Chatterbox variants,
+only the verified benchmark locks remain. They identify measured or
+superseded configurations. The two executable development projects are
+[Qwen 1.7B and Chatterbox](../../docs/development/setup.md#optional-local-speech-profiles).
+The installed packages have their own recipes.
 
 ## Verify the archive
 
-Run `pnpm.cmd test:python` from a [prepared development workspace](../../docs/development/setup.md#prepare-the-workspace).
-For a focused check of the published batch and bilingual records, run
+Run these offline checks from the root of a [prepared Git checkout](../../docs/development/setup.md#prepare-the-workspace).
+They use the Python service environment and need no model downloads or GPU.
 
 ```powershell
-uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_v4_authority.py services/tts/tests/test_benchmark_v8_authority.py
+uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_archive.py services/tts/tests/test_benchmark_corpus_authority.py
 ```
 
-The v4 and v8 checks validate the original archived data. A frozen
-configuration or an empty experiment does not establish a measured result.
-Commands embedded in frozen profiles such as [v12](profile-v12.json) record
-the original execution environment. Those commands have been retired.
-The [native handoff](service-handoff-result-v1-exact-host.json) measured
-the process boundary separately from the [incremental prototype](incremental-cancellation-prototype-result-v1.json).
-The dedicated host check remains available for authorized development work.
-It requires a clean Windows checkout, the verified [Qwen development profile](../../docs/development/setup.md#qwen-for-development-only)
-and effective outbound isolation for its interpreter. Keep the candidate
-environment and its lock separate from the service and installed runtimes.
-For live reader performance use the [reader measurements](../../docs/architecture/performance-budget.md#measuring-the-reader).
+- The [archive tests](../../services/tts/tests/test_benchmark_archive.py)
+  verify 17 published results, their original bytes and commit fields,
+  local schemas, recorded outcomes and linked inputs, including the
+  [v6 normalizer](../../services/tts/tests/fixtures/v6/README.md).
+- The [privacy check](../../services/tts/tests/test_benchmark_corpus_authority.py)
+  verifies Git exclusions and tracked artifacts, then scans the archive for
+  corpus text, private fields and paths. It inspects decoded JSON keys and
+  values in result files.
+
+These checks cannot recreate missing Git history or certify a new run.
+For a live measurement, see [reader performance](../../docs/architecture/performance-budget.md#measuring-the-reader)
+or the [Windows service handoff](../../docs/development/tts-service-organization.md#benchmark-tooling).
+
+## Understand a failed check
+
+| Diagnostic | What to check |
+| --- | --- |
+| `archive-drift` or a digest mismatch | Compare the file with the committed bytes and the [recorded inputs](#source-provenance). Check line endings and preserve the pinned hashes. |
+| `unexpected archive inventory` | Check for missing or extra result files against `RESULTS` in the [archive tests](../../services/tts/tests/test_benchmark_archive.py). The native handoff has its own records. |
+| `raw-results-not-ignored`, `tracked-raw-result` or `forbidden-tracked-artifact` | Review the [ignore rules](../../.gitignore) and the Git index for raw results, books, audio or model files. |
+| `unreadable-artifact` or `invalid-json` | Check file access, encoding and JSON syntax locally. Include untracked files in this directory. |
+| `private-result-field`, `sensitive-summary-content` or `private-path` | Inspect the affected content locally, including escaped JSON keys and values. Keep private outputs in the [ignored locations](../../docs/development/benchmark-safety-v1.md#listening-sessions-and-private-data). |
+
+In `tts-corpus-authority:<reason>:corpus`, the last field
+[hides discovered filenames](../../docs/plans/completed/EXP-0013-retire-obsolete-experimental-infrastructure.md#follow-up-on-filename-privacy).
+Only `corpus-v1.json`, `corpus-v4.json`, `corpus-v6.json` and
+`corpus-v7.json` can appear by name in this diagnostic.
+Share the check and reason code. Keep private paths, filenames and file
+contents out of [shared logs](../../docs/development/evidence-retention.md).
 
 ## Other historical records
 
+- V7 was superseded before measurement. The v10 compatibility stop produced
+  no performance summary. The proposed v13/v14 batch and v3 speaker
+  comparisons produced no measurements. Commands inside frozen profiles
+  such as [v12](profile-v12.json) describe the original environment.
+- The [native handoff](service-handoff-result-v1-exact-host.json) measured
+  the process boundary separately from the [incremental prototype](incremental-cancellation-prototype-result-v1.json).
 - The [v2 speaker screen](customvoice-spanish-screen-v2.json) selected
   [Serena](customvoice-spanish-screen-result-v2.json). V1 ended before scoring.
 - The [GPU batch](short-segment-batch-result-v4.json) and

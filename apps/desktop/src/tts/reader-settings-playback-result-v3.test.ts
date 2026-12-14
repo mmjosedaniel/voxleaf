@@ -49,7 +49,20 @@ function loadResult(): BoundaryDeferredResult {
 }
 
 describe("boundary-deferred playback result v3", () => {
-  it("records strict post-authority execution and exactly one complete passer", () => {
+  it("keeps the desktop CSP unchanged without a media source exception", () => {
+    const config = JSON.parse(
+      readFileSync(
+        resolve(REPOSITORY_ROOT, "apps/desktop/src-tauri/tauri.conf.json"),
+        "utf8",
+      ),
+    ) as { app: { security: { csp: string } } };
+    expect(config.app.security.csp).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src ipc: http://ipc.localhost",
+    );
+    expect(config.app.security.csp).not.toContain("media-src");
+  });
+
+  it("records two passing candidates and exactly one selected backend", () => {
     const result = loadResult();
     expect(result.schemaVersion).toBe(
       "voxleaf-boundary-deferred-playback-result-v3",

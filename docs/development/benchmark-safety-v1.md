@@ -2,8 +2,9 @@
 
 The standalone TTS runners and their commands were retired by
 [ADR-0082](../architecture/decisions/ADR-0082-retire-standalone-tts-evaluations.md).
-This guide covers existing sessions. The installed reader has no dependency
-on a measurement session or its power settings.
+This guide covers existing sessions. The [closed archive checks](../../benchmarks/tts/README.md#verify-the-archive)
+cannot validate private journals, restore power settings or finalize runs.
+The installed reader has no dependency on a measurement session or its power settings.
 
 ## Recover an interrupted session
 

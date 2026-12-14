@@ -3,6 +3,10 @@
 Status: Accepted
 Date: 2026-07-30
 
+[ADR-0084](ADR-0084-close-experimental-records.md) retired the v1 and v2
+executables after the comparisons closed. The original limits still apply
+to the recorded outcomes.
+
 ## Context
 
 ADR-0034 correctly retained `1.00x` after neither candidate in the frozen v1

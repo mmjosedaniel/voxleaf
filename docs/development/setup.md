@@ -219,6 +219,12 @@ Each profile needs all three values. When ready, [launch Tauri](#run-the-reader-
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
 checks interpreter paths and locks separately from hardware eligibility.
 
+Workspace setup installs the Python service tools. The speech engines
+use [separate environments](dependencies.md#where-to-check-versions).
+The Piper instructions below prepare one interpreter for both languages.
+The Qwen and Chatterbox commands assume that the matching development
+environment and model files already exist.
+
 ### Piper on CPU
 
 [Download the Piper voices](#download-the-piper-voices) before setting the

@@ -1,6 +1,7 @@
 # ExecPlan EXP-0012 — Review TTS request identity and simplify shared engine behavior
 
-**Completed locally on 2026-12-14.** Commit `eba0555` on
+**Completed.** [PR #31](https://github.com/mmjosedaniel/voxleaf/pull/31)
+merged into `main` as `f5a5d63` on 2026-12-14. Commit `eba0555` on
 `codex/exp-0012-tts-service-contracts` contains the implementation and
 [Windows build evidence](#piper-and-windows).
 
@@ -122,8 +123,8 @@ The preparation reviewer and the original regression controller reassessed
 the merge. The runtime and test inputs were unchanged. Both checks for
 Piper's module copy and v8 preparation passed again with the integrated
 builders. The implementation below is relative to `6b5ec96`.
-[EXP-0013](../EXP-0013-retire-obsolete-experimental-infrastructure.md)
-remains pending.
+[EXP-0013](EXP-0013-retire-obsolete-experimental-infrastructure.md)
+was still a proposal at that point.
 
 ### F3 — Sender responsibility
 

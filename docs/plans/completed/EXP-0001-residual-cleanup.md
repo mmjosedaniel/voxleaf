@@ -38,12 +38,12 @@ diff, original inputs, results and gaps.
    that the old sentence is detected and that cleaning the working copy
    cannot conceal a staged violation. Preserve redacted diagnostics and
    unrelated fixtures. Reuse existing cases where they cover the same risk.
-2. **Retired TTS evaluators.** In [the adapter manifest](../../../services/tts/benchmarks/adapters/manifest.py)
+2. **Retired TTS evaluators.** In [the adapter manifest](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/services/tts/benchmarks/adapters/manifest.py)
    remove only the unused `PROFILE_V3_` constants ending in `LOCK_SHA256`,
    `SCREEN_RESULT_SHA256`, `INSTRUCTION_SHA256` and `GENERATION_SHA256`.
    Keep the profile and configuration identities. Remove `validate_v8_raw_result`
-   and `validate_v12_raw_result` from the [v8](../../../services/tts/benchmarks/v8_authority.py)
-   and [v12](../../../services/tts/benchmarks/v12_authority.py) modules and
+   and `validate_v12_raw_result` from the [v8](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/services/tts/benchmarks/v8_authority.py)
+   and [v12](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/services/tts/benchmarks/v12_authority.py) modules and
    simplify branches reachable only from those entry points. Preserve frozen
    schema loading, summary validation, privacy checks, exact archived bytes,
    Git ancestry checks for new evidence and v12 Qwen quality validation.
@@ -231,7 +231,7 @@ V1 shares the duration formulas. Removed two V2 forwarding functions with
 no remaining callers. Kept all three historical comparisons at their
 original paths. The V3 comparison still copies the frozen V2 rates so
 later runtime edits cannot alter its history. Isolated the
-[transition table](../../../apps/desktop/src/reader/synchronization-transitions.ts)
+[transition table](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/apps/desktop/src/reader/synchronization-transitions.ts)
 for the authority tests.
 
 Compared the four frozen objects with the baseline by deep equality and

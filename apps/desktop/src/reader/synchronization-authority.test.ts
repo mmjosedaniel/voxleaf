@@ -4,30 +4,6 @@ import {
   SYNCHRONIZATION_AUTHORITY_V1,
   synchronizationFollowGeometry,
 } from "./synchronization-authority";
-import {
-  SYNCHRONIZATION_TRANSITION_TABLE_V1,
-  synchronizationTransitionFor,
-  type SynchronizationAuthorityEvent,
-} from "./synchronization-transitions";
-
-const ALL_EVENTS: readonly SynchronizationAuthorityEvent[] = Object.freeze([
-  "start",
-  "segment-started",
-  "segment-completed",
-  "pause",
-  "resume",
-  "buffer-exhausted",
-  "buffer-refilled",
-  "explicit-visual-navigation",
-  "previous-segment",
-  "next-segment",
-  "chapter-navigation",
-  "reflow",
-  "stop",
-  "publication-or-settings-replacement",
-  "service-failure",
-  "application-cleanup",
-]);
 
 describe("synchronization authority v1", () => {
   it("freezes segment-level timing, interaction, progress, and persistence policy", () => {
@@ -90,71 +66,6 @@ describe("synchronization authority v1", () => {
     expect(
       Object.isFrozen(SYNCHRONIZATION_AUTHORITY_V1.invalidation.ordering),
     ).toBe(true);
-  });
-
-  it("has one deterministic transition row for every closed event", () => {
-    expect(SYNCHRONIZATION_TRANSITION_TABLE_V1).toHaveLength(ALL_EVENTS.length);
-    expect(
-      SYNCHRONIZATION_TRANSITION_TABLE_V1.map((entry) => entry.event),
-    ).toEqual(ALL_EVENTS);
-    expect(
-      new Set(SYNCHRONIZATION_TRANSITION_TABLE_V1.map((entry) => entry.event))
-        .size,
-    ).toBe(ALL_EVENTS.length);
-    for (const event of ALL_EVENTS) {
-      const entry = synchronizationTransitionFor(event);
-      expect(entry.event).toBe(event);
-      expect(entry.from.length).toBeGreaterThan(0);
-      expect(Object.isFrozen(entry)).toBe(true);
-      expect(Object.isFrozen(entry.from)).toBe(true);
-    }
-  });
-
-  it("invalidates before cleanup for every navigation and terminal event", () => {
-    for (const event of [
-      "explicit-visual-navigation",
-      "previous-segment",
-      "next-segment",
-      "chapter-navigation",
-      "stop",
-      "publication-or-settings-replacement",
-      "service-failure",
-      "application-cleanup",
-    ] as const) {
-      const entry = synchronizationTransitionFor(event);
-      expect(entry.generation).toBe("invalidate-first");
-      expect(entry.highlight).toBe("clear");
-      expect(entry.persistence).toBe("latest-heard");
-    }
-    expect(
-      synchronizationTransitionFor("explicit-visual-navigation").restart,
-    ).toBe("if-play-intent");
-    expect(synchronizationTransitionFor("chapter-navigation").focus).toBe(
-      "reader-navigation-policy",
-    );
-  });
-
-  it("advances persistence only at audible segment boundaries", () => {
-    expect(synchronizationTransitionFor("segment-started")).toMatchObject({
-      positionAuthority: "active-segment-start",
-      highlight: "show-active-segment",
-      persistence: "segment-start",
-      focus: "preserve",
-      visualSampling: "suspend-until-follow-settled",
-    });
-    expect(synchronizationTransitionFor("segment-completed")).toMatchObject({
-      positionAuthority: "completed-segment-end",
-      highlight: "retain-last-heard",
-      persistence: "segment-end",
-      focus: "preserve",
-    });
-    expect(synchronizationTransitionFor("reflow")).toMatchObject({
-      nextPhase: "preserve",
-      positionAuthority: "preserve",
-      generation: "preserve",
-      persistence: "preserve",
-      focus: "preserve",
-    });
   });
 
   it("distinguishes a visible edge from a range outside the viewport", () => {

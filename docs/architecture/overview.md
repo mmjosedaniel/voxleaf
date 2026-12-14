@@ -215,7 +215,11 @@ refill, reservations, backpressure and underrun measurement.
 [Playback speed](decisions/ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md)
 changes at complete-unit boundaries. The [runtime rate module](../../apps/desktop/src/tts/narration-playback-rate.ts)
 owns the supported speeds, source-frame arithmetic and pending selection.
-The three historical comparison objects stay with their authority tests.
+The [comparison results](../../benchmarks/playback/boundary-deferred-v3-result.json)
+record both candidates and the selected backend. The
+[playback checks](../development/testing.md#speech-archive-and-playback-speed)
+cover the live rate calculations and transitions after the
+[experimental comparisons were retired](decisions/ADR-0084-close-experimental-records.md).
 Speed changes preserve the current unit, original PCM, synthesis rate and
 work identities. The player reports source-frame progress.
 [Segment highlighting](decisions/ADR-0017-segment-level-reader-narration-synchronization.md)

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted on 2026-07-30.
+Accepted on 2026-07-30. [ADR-0084](ADR-0084-close-experimental-records.md)
+retired the comparison code after the [v2 decision](ADR-0037-retain-fixed-speed-after-reduced-range-evaluation.md).
 
 ## Context
 

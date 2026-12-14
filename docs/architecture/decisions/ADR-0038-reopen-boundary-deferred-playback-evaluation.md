@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted on 2026-07-30.
+Accepted on 2026-07-30. [ADR-0084](ADR-0084-close-experimental-records.md)
+retired the executable comparison. The boundary rule remains in effect.
 
 ## Context
 

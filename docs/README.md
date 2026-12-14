@@ -25,12 +25,13 @@
 | Work on speech | [Profiles and hardware](architecture/tts-support-matrix-v2.md) | [TTS service](development/tts-service-organization.md), [audio budget](product/mvp.md#performance) |
 | Trace a speech request or error | [Service and adapter responsibilities](development/tts-service-organization.md#runtime-and-maintainer-tooling) | [Request IDs](architecture/tts-service-protocol-v1.md#identity-and-ordering), [error codes](architecture/tts-service-protocol-v1.md#failure-mapping), [focused checks](development/testing.md#speech-and-package-checks) |
 | Trace Play, Stop or a book change | [Profile checks and service startup](architecture/overview.md#profile-and-process-ownership) | [Cancellation and recovery](architecture/overview.md#cancellation-and-recovery), [Windows verification](development/testing.md#browser-and-windows-desktop) |
-| Measure performance | [Reader measurements](architecture/performance-budget.md#measuring-the-reader) | [Historical speech results](../benchmarks/tts/README.md), [interrupted session recovery](development/benchmark-safety-v1.md) |
+| Measure reader performance | [Chromium and WebView2 measurements](architecture/performance-budget.md#measuring-the-reader) | [What to report](architecture/performance-budget.md#benchmark-reporting) |
+| Check a past speech experiment | [Find the result](../benchmarks/tts/README.md#find-an-experiment) | [Verify the archive](../benchmarks/tts/README.md#verify-the-archive), [interpret a failure](../benchmarks/tts/README.md#understand-a-failed-check), [recover an interrupted session](development/benchmark-safety-v1.md) |
 | Review a release | [Release status and requirements](development/release-security-and-distribution.md#current-assessment) | [Dependencies](development/dependencies.md), [security](../SECURITY.md) |
 
 ## Contributor workflow
 
 - [Contributing](../CONTRIBUTING.md) · [Agent instructions](../AGENTS.md)
-- [Writing execution plans](../.agents/PLANS.md) · [Active plans](plans/) · [Completed plans](plans/completed/)
+- [Writing execution plans](../.agents/PLANS.md) · [Plans and evidence](plans/) · [Completed plans](plans/completed/)
 - [Change review](development/agentic-change-review.md) · [Refactoring](development/agentic-refactoring.md) · [Git workflow](development/git-workflow.md)
 - [Source provenance](architecture/decisions/ADR-0080-standalone-source-provenance.md)
