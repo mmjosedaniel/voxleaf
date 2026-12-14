@@ -318,7 +318,7 @@ try {
     return
   }
   Assert-CanonicalCargoLayout
-  Invoke-CheckedCommand node "apps/desktop/scripts/windows-release.mjs" "check" "--require-core"
+  Invoke-CheckedCommand node "apps/desktop/scripts/windows-release.mjs" "check" "--require-core" "--for-installer"
 
   $coreDirectory = Join-Path $repositoryRoot "services\tts\release\core"
   $optionalDirectory = Join-Path $repositoryRoot "services\tts\release\optional\chatterbox"

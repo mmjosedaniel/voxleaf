@@ -348,3 +348,42 @@ base, fixture correction and final candidate. The coordinator confirmed
 the seven reviewed files stayed unchanged during review and accepted
 the documented Windows build within the limits above. Ruff, ESLint and
 Prettier passed on the applicable changed files.
+
+## Follow-up in PR #29 — Check NSIS paths before packaging
+
+The plan review approved a build-only check against clean `6c6db36`.
+At that revision the 49-character checkout reached NSIS after compilation.
+Reconstructing all 2,027 source paths from the closed resource map and
+tracked Piper manifest reproduced the failing path exactly. Its 212-character
+suffix includes the relative segments Tauri passes to `makensis`.
+
+The ordinary, verified-core and signed installer commands now run
+`windows-release.mjs check --for-installer` before the Piper step.
+The PowerShell build also requests this check before Tauri. The check counts
+UTF-16 code units in each source path, including the bundled manifest itself.
+It reports the longest length and the available checkout length without
+printing the checkout path. The current 47-character allowance follows
+from the inputs. Validation of an existing package, evidence attachment
+and the local unbundled candidate keep their previous behavior.
+
+### Targeted verification
+
+- On Windows with Node 24.18.0, the two `NSIS source paths` cases and
+  `CCF-C16 release layout handles canonical identical-byte rebuild` passed
+  in [windows-release.node-test.mjs](../../../apps/desktop/scripts/windows-release.node-test.mjs).
+  They cover the boundary, a longer manifest entry, command ordering
+  and the PowerShell handoff to the build.
+- In two isolated fixtures, `pnpm.cmd package:windows` ran the real preflight
+  with a marker in place of Piper. A 47-character root (259 total) reached
+  the marker, which deliberately exited 23. A 48-character root (260 total)
+  exited 1 before the marker. In the latter fixture,
+  `pnpm.cmd package:windows:check` exited 0 with a matching manifest.
+  This exercised the configuration check only.
+- Direct Windows PowerShell 5.1 invocation in the 49-character checkout
+  rejected 261 characters before Tauri, even without a built core.
+  The Windows evidence file stayed unchanged. Prettier, ESLint and
+  PowerShell parsing passed for the applicable files.
+
+The [completed build](#completed-build) above remains the end-to-end
+installer evidence for `6c6db36`. This follow-up changed the preflight
+only. It did not rebuild, install, sign or publish the product.

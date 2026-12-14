@@ -39,9 +39,11 @@ PowerShell window so it can find them.
    Run the commands there one at a time. Stop if a command fails.
 
    For the current Windows package, keep the checkout path to **47 characters
-   or fewer**. Check it with `(Get-Location).Path.Length`. The longest ONNX
-   Runtime input adds 212 characters to the path passed to NSIS, including
-   the relative segments from Tauri's resource configuration.
+   or fewer**. Check it with `(Get-Location).Path.Length`. The installer
+   commands check the resource paths before building or checking Piper.
+   NSIS accepts up to 259 characters. The longest ONNX Runtime input
+   currently adds 212, including the `../../../` segments Tauri keeps.
+   The permitted checkout length changes with the resources and Piper manifest.
 
 2. Check the tool versions against the table above.
 
@@ -124,7 +126,7 @@ models/tts/
 | `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
 | `piper-core-staging-failed` | Check for an existing staging directory and make sure the build can write to the destination. Deep ONNX Runtime paths can reach the Windows path limit. Try a fresh checkout under a [short path](#prepare-the-workspace). |
 | `piper-core-runtime-manifest-stale` | Check the pinned tools, local service sources and lock against the same revision. [Review the payload changes](#build-the-piper-core-payload) before regenerating any release records. |
-| `makensis` reports `File: failed opening file` for an existing ONNX Runtime module | NSIS can exceed the Windows path limit even when the normalized path fits. Use a [shorter checkout path](#prepare-the-workspace) and rebuild there. |
+| `windows-release:nsis-source-path-too-long` | Use a [shorter checkout path](#prepare-the-workspace) within the limit shown in the message and retry the installer command. You can still run `pnpm.cmd package:windows:check` on an existing core. |
 | `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
 | `Get-AuthenticodeSignature` or `Microsoft.PowerShell.Security` fails | In Windows PowerShell 5.1, check that `Get-AuthenticodeSignature -LiteralPath .\scripts\build-windows-release.ps1` returns a status. The build imports the module shipped with that host. If verification stops, treat the build as incomplete even if an installer exists. |
 
