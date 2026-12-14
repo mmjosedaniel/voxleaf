@@ -272,22 +272,33 @@ def _read_supported_versions(
     return value
 
 
-def _expected_error_code(reason: str) -> str:
-    if reason in {"unsupported-protocol-version", "unsupported-schema-version"}:
-        return "unsupported-input"
-    if reason == "operation-cancelled":
-        return "operation-cancelled"
-    if reason in {"busy", "resource-exhausted"}:
-        return "resource-exhausted"
+def operational_error(reason: str) -> dict[str, object]:
+    """Classify a service reason or a schema-validated wire reason."""
     if reason in {
-        "engine-failure",
-        "torch-cuda-unavailable",
-        "engine-timeout",
-        "format-mismatch",
-        "sequence-gap",
+        ProtocolReason.UNSUPPORTED_PROTOCOL_VERSION,
+        ProtocolReason.UNSUPPORTED_SCHEMA_VERSION,
     }:
-        return "internal-failure"
-    return "invalid-input"
+        code, category, severity = "unsupported-input", "input", "recoverable"
+    elif reason == ProtocolReason.OPERATION_CANCELLED:
+        code, category, severity = "operation-cancelled", "cancellation", "recoverable"
+    elif reason in {ProtocolReason.BUSY, ProtocolReason.RESOURCE_EXHAUSTED}:
+        code, category, severity = "resource-exhausted", "resource", "recoverable"
+    elif reason in {
+        ProtocolReason.ENGINE_FAILURE,
+        ProtocolReason.TORCH_CUDA_UNAVAILABLE,
+        ProtocolReason.ENGINE_TIMEOUT,
+        ProtocolReason.FORMAT_MISMATCH,
+        ProtocolReason.SEQUENCE_GAP,
+    }:
+        code, category, severity = "internal-failure", "internal", "fatal"
+    else:
+        code, category, severity = "invalid-input", "input", "recoverable"
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "code": code,
+        "category": category,
+        "severity": severity,
+    }
 
 
 def _validate_locator_range(start: Mapping[str, object], end: Mapping[str, object]) -> None:
@@ -342,10 +353,8 @@ def _semantic_validate(message: Mapping[str, object]) -> None:
         sample_count = cast(int, frame["sampleCountSamples"])
         if cast(int, message["payloadBytes"]) != sample_count * BYTES_PER_SAMPLE:
             raise ProtocolFailure(ProtocolReason.FORMAT_MISMATCH)
-    elif kind == "error":
-        operational_error = cast(dict[str, object], message["error"])
-        if operational_error["code"] != _expected_error_code(cast(str, message["reason"])):
-            raise ProtocolFailure(ProtocolReason.INVALID_MESSAGE)
+    elif kind == "error" and message["error"] != operational_error(cast(str, message["reason"])):
+        raise ProtocolFailure(ProtocolReason.INVALID_MESSAGE)
 
 
 def decode_control_payload(

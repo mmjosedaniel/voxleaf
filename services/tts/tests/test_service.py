@@ -213,11 +213,24 @@ def test_mismatched_cancel_and_immediate_duplicate_request_fail_content_free() -
     assert service.has_active_request
 
     service.handle_control(load_control("valid-cancel.json"))
-    restarted, _ = make_ready()
-    restarted.handle_control(load_control("valid-synthesize.json"))
-    restarted.settle_active()
-    duplicate = restarted.handle_control(load_control("valid-synthesize.json"))
+    restarted, restarted_engine = make_ready()
+    first = load_control("valid-synthesize.json")
+    restarted.handle_control(first)
+    assert control_from(restarted.settle_active()[2])["kind"] == "completed"
+    duplicate = restarted.handle_control(first)
+    assert record_kinds(duplicate) == ["error"]
     assert control_from(duplicate[0])["reason"] == "duplicate-identity"
+    assert restarted_engine.observe().generation_count == 1
+    assert not restarted.has_active_request
+    assert restarted.settle_active() == ()
+
+    second = load_raw("valid-synthesize.json")
+    second["requestId"] = "request:synthetic-2"
+    restarted.handle_control(decode_control_payload(encode_control_message(second)))
+    settled = restarted.settle_active()
+    assert record_kinds(settled) == ["audioMetadata", "audio", "completed", "state"]
+    completed = cast(Mapping[str, object], control_from(settled[2])["workIdentity"])
+    assert completed["requestId"] == second["requestId"]
 
 
 @pytest.mark.parametrize(

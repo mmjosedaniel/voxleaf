@@ -1,4 +1,4 @@
-"""Deterministic framing and control-decoder coverage for protocol v1."""
+"""Deterministic framing and control-decoder coverage for the TTS protocol."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from voxleaf_tts.protocol import (
     FrameKind,
     ProtocolFailure,
     ProtocolReason,
+    ProtocolVersion,
     decode_control_payload,
     encode_control_message,
     encode_frame,
@@ -252,6 +253,21 @@ def test_control_decoder_accepts_all_shared_valid_kinds_and_rejects_invalids() -
     for path in invalid_names:
         with pytest.raises(ProtocolFailure):
             decode_control_payload(path.read_bytes())
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_control_decoder_checks_error_classification(version: ProtocolVersion) -> None:
+    message = load_fixture("valid-error.json")
+    message["protocolVersion"] = version
+    error = cast(dict[str, object], message["error"])
+    for field, value in (("code", "invalid-input"), ("category", "input"), ("severity", "fatal")):
+        invalid = {**message, "error": {**error, field: value}}
+        with pytest.raises(ProtocolFailure) as captured:
+            decode_control_payload(json.dumps(invalid).encode(), protocol_version=version)
+        assert captured.value.reason is ProtocolReason.INVALID_MESSAGE
+
+    decoded = decode_control_payload(json.dumps(message).encode(), protocol_version=version)
+    assert decoded["error"] == error
 
 
 def test_control_decoder_enforces_text_bytes_and_audio_arithmetic() -> None:

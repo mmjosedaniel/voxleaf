@@ -18,6 +18,7 @@ from types import ModuleType
 from typing import Any, Final, cast
 
 from ..engine import (
+    ActiveOperation,
     EngineCapabilities,
     EngineFailure,
     EngineFailureCode,
@@ -89,12 +90,6 @@ ARTIFACTS: Final = (
         1_920_163,
     ),
 )
-
-
-@dataclass(frozen=True, slots=True)
-class _ActiveOperation:
-    identity: WorkIdentity
-    text: str
 
 
 class _NullTextWriter(io.TextIOBase):
@@ -205,7 +200,7 @@ class ChatterboxMultilingualTtsEngine:
         self._model: Any | None = None
         self._torch: Any | None = None
         self._numpy: Any | None = None
-        self._active: _ActiveOperation | None = None
+        self._active: ActiveOperation | None = None
         self._retained_result: EngineResult | None = None
         self._warmed = False
 
@@ -364,27 +359,11 @@ class ChatterboxMultilingualTtsEngine:
     def begin(self, request_id: str, segment: Mapping[str, object]) -> WorkIdentity:
         if not self._warmed or self._active is not None:
             raise EngineFailure(EngineFailureCode.INVALID_STATE)
-        text = segment.get("text")
-        session_id = segment.get("sessionId")
-        generation_id = segment.get("generationId")
-        segment_id = segment.get("segmentId")
-        if not all(
-            isinstance(value, str) and value
-            for value in (
-                text,
-                session_id,
-                generation_id,
-                segment_id,
-            )
-        ):
+        operation = ActiveOperation.from_segment(request_id, segment)
+        identity = operation.identity
+        if not identity.session_id or not identity.generation_id or not identity.segment_id:
             raise EngineFailure(EngineFailureCode.INVALID_STATE)
-        identity = WorkIdentity(
-            request_id,
-            cast(str, session_id),
-            cast(str, generation_id),
-            cast(str, segment_id),
-        )
-        self._active = _ActiveOperation(identity, cast(str, text))
+        self._active = operation
         return identity
 
     def settle(self) -> tuple[WorkIdentity, EngineResult]:

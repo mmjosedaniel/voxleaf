@@ -2,7 +2,7 @@
 
 **Proposed on 2026-12-14 against `8fb9552`. Execution pending.**
 Recheck the actual base after [EXP-0011](completed/EXP-0011-tts-maintainer-simplification.md)
-and review the outcome of [EXP-0012](EXP-0012-tts-service-contracts.md).
+and review the outcome of [EXP-0012](completed/EXP-0012-tts-service-contracts.md).
 The initial audit was static. All candidates below are pending individual review.
 
 ## Outcome and scope

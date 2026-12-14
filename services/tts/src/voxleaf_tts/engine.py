@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
@@ -35,6 +35,30 @@ class WorkIdentity:
     session_id: str
     generation_id: str
     segment_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveOperation:
+    """One adapter-owned request with transient narration text."""
+
+    identity: WorkIdentity
+    text: str = field(repr=False)
+
+    @classmethod
+    def from_segment(cls, request_id: str, segment: Mapping[str, object]) -> ActiveOperation:
+        text = segment.get("text")
+        session_id = segment.get("sessionId")
+        generation_id = segment.get("generationId")
+        segment_id = segment.get("segmentId")
+        if (
+            not isinstance(text, str)
+            or not text
+            or not isinstance(session_id, str)
+            or not isinstance(generation_id, str)
+            or not isinstance(segment_id, str)
+        ):
+            raise EngineFailure(EngineFailureCode.INVALID_STATE)
+        return cls(WorkIdentity(request_id, session_id, generation_id, segment_id), text)
 
 
 @dataclass(frozen=True, slots=True)

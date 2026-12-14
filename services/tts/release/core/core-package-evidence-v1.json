@@ -1,6 +1,6 @@
 {
   "authority": {
-    "runtimeManifestSha256": "093a0503b6ba6c2af14a2e94a651bdada74b0076bdf0d281da72abbaaf887754",
+    "runtimeManifestSha256": "f9df108315aa70b56b546a4c165397d0cddb236d8634871263c6aae77a5836c6",
     "sourceManifestSha256": "e04b83230117a8def052053bc2a71df91fafa7a45dfe6180c184403fc1136044"
   },
   "distribution": {
@@ -27,16 +27,16 @@
     "Final clean-host, OS-level offline, install, repair, and uninstall evidence belongs to later M011 milestones."
   ],
   "measurements": {
-    "archiveSha256": "297941a0f04bf183576a16533f7acb09a50e5eaef9cdb28549e477ae3b5c43e7",
-    "compressedBytes": 213846688,
+    "archiveSha256": "432dd17ee667520d0cfd4f1c0d8d6ff755d5d7483e13b95d7307c4b492f5b7b7",
+    "compressedBytes": 213846635,
     "fileCount": 2020,
-    "installedBytes": 306588619
+    "installedBytes": 306588161
   },
   "offlineSmoke": {
     "audioPersisted": false,
-    "englishPayloadBytes": 225140,
+    "englishPayloadBytes": 219568,
     "networkProcessApisDenied": true,
-    "spanishPayloadBytes": 239628
+    "spanishPayloadBytes": 244088
   },
   "packageId": "voxleaf-piper-core-v1",
   "packageVersion": "1",

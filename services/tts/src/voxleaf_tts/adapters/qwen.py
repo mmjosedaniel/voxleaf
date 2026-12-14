@@ -19,6 +19,7 @@ from types import ModuleType
 from typing import Any, Final, cast
 
 from ..engine import (
+    ActiveOperation,
     EngineCapabilities,
     EngineFailure,
     EngineFailureCode,
@@ -127,12 +128,6 @@ AIDEN_ENGLISH_PROFILE: Final = QwenVoiceProfile(
     instruction=ENGLISH_INSTRUCTION,
     warm_text="This is a brief local narration test.",
 )
-
-
-@dataclass(frozen=True, slots=True)
-class _ActiveOperation:
-    identity: WorkIdentity
-    text: str
 
 
 class _NullTextWriter(io.TextIOBase):
@@ -271,7 +266,7 @@ class QwenSerenaTtsEngine:
         self._model: Any | None = None
         self._torch: Any | None = None
         self._numpy: Any | None = None
-        self._active: _ActiveOperation | None = None
+        self._active: ActiveOperation | None = None
         self._retained_result: EngineResult | None = None
         self._warmed = False
 
@@ -466,21 +461,8 @@ class QwenSerenaTtsEngine:
     def begin(self, request_id: str, segment: Mapping[str, object]) -> WorkIdentity:
         if not self._warmed or self._active is not None:
             raise EngineFailure(EngineFailureCode.INVALID_STATE)
-        text = segment.get("text")
-        session_id = segment.get("sessionId")
-        generation_id = segment.get("generationId")
-        segment_id = segment.get("segmentId")
-        if (
-            not isinstance(text, str)
-            or not text
-            or not isinstance(session_id, str)
-            or not isinstance(generation_id, str)
-            or not isinstance(segment_id, str)
-        ):
-            raise EngineFailure(EngineFailureCode.INVALID_STATE)
-        identity = WorkIdentity(request_id, session_id, generation_id, segment_id)
-        self._active = _ActiveOperation(identity=identity, text=text)
-        return identity
+        self._active = ActiveOperation.from_segment(request_id, segment)
+        return self._active.identity
 
     def settle(self) -> tuple[WorkIdentity, EngineResult]:
         operation = self._active

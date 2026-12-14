@@ -30,6 +30,7 @@ from .protocol import (
     ServiceState,
     decode_control_payload,
     encode_control_message,
+    operational_error,
     read_frame,
     validate_audio_payload,
     write_frame,
@@ -46,42 +47,6 @@ def _work_identity_dict(identity: WorkIdentity) -> dict[str, str]:
         "sessionId": identity.session_id,
         "generationId": identity.generation_id,
         "segmentId": identity.segment_id,
-    }
-
-
-def _operational_error(reason: ProtocolReason) -> dict[str, object]:
-    if reason in {
-        ProtocolReason.UNSUPPORTED_PROTOCOL_VERSION,
-        ProtocolReason.UNSUPPORTED_SCHEMA_VERSION,
-    }:
-        code, category, severity = "unsupported-input", "input", "recoverable"
-    elif reason is ProtocolReason.OPERATION_CANCELLED:
-        code, category, severity = (
-            "operation-cancelled",
-            "cancellation",
-            "recoverable",
-        )
-    elif reason in {ProtocolReason.BUSY, ProtocolReason.RESOURCE_EXHAUSTED}:
-        code, category, severity = (
-            "resource-exhausted",
-            "resource",
-            "recoverable",
-        )
-    elif reason in {
-        ProtocolReason.ENGINE_FAILURE,
-        ProtocolReason.TORCH_CUDA_UNAVAILABLE,
-        ProtocolReason.ENGINE_TIMEOUT,
-        ProtocolReason.FORMAT_MISMATCH,
-        ProtocolReason.SEQUENCE_GAP,
-    }:
-        code, category, severity = "internal-failure", "internal", "fatal"
-    else:
-        code, category, severity = "invalid-input", "input", "recoverable"
-    return {
-        "schemaVersion": SCHEMA_VERSION,
-        "code": code,
-        "category": category,
-        "severity": severity,
     }
 
 
@@ -125,9 +90,9 @@ class ModelFreeTtsService:
             encode_control_message(message, protocol_version=self._protocol_version),
         )
 
-    def _state_record(self, state: ServiceState | None = None) -> Frame:
+    def _state_record(self) -> Frame:
         message = self._base("state")
-        message["state"] = (state or self._state).value
+        message["state"] = self._state.value
         return self._control(message)
 
     def _capabilities_record(self) -> Frame:
@@ -157,7 +122,7 @@ class ModelFreeTtsService:
     ) -> Frame:
         message = self._base("error")
         message["reason"] = reason.value
-        message["error"] = _operational_error(reason)
+        message["error"] = operational_error(reason)
         if identity is not None:
             message["workIdentity"] = _work_identity_dict(identity)
         return self._control(message)

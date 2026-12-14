@@ -172,6 +172,18 @@ automatic synthesis retry and no automatic process restart.
 - Native invalidation is authoritative even if a late child completion is
   syntactically valid.
 
+The sender must allocate a fresh request ID for every synthesis. The native
+supervisor uses a process-wide atomic counter when it builds the request
+from the validated segment. It checks the returning unit against the active
+work before publishing audio. Direct protocol clients have the same
+obligation to issue unique IDs.
+
+The Python service rejects an immediate replay of the last finished request.
+It keeps no history of earlier IDs. Sending A, then B, then A in the same
+instance violates the sender contract even though the service can accept
+the third request. After cancellation or terminal failure, synthesis requires
+a new service instance, load and warm-up.
+
 ## Frozen limits
 
 All counts are exact nonnegative integers. Code-point counts iterate Unicode
