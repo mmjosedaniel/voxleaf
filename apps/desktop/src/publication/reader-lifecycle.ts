@@ -14,10 +14,7 @@ export interface ReaderPublicationSummary {
 }
 
 export type ReaderFailureReason =
-  | LocalPublicationOpenFailureReason
-  | "close-failed"
-  | "rendering-failed"
-  | "open-interrupted";
+  LocalPublicationOpenFailureReason | "rendering-failed" | "open-interrupted";
 
 export interface IdleReaderState {
   readonly status: "idle";

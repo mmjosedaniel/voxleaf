@@ -1,3 +1,4 @@
+import { decodeHostProfileCompatibilityReportV1 } from "@voxleaf/shared";
 import {
   act,
   cleanup,
@@ -10,10 +11,12 @@ import {
 import { cloneElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import report from "../../../../packages/shared/fixtures/contracts/host-profile-compatibility-report/v1/valid-synthetic.json" with { type: "json" };
 import { DEFAULT_READER_PREFERENCES } from "../reader/reader-preferences";
 import { DEFAULT_NARRATION_START_PREFERENCE_V1 } from "../persistence/narration-start-preference";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
+import { HostProfileDetectionClientError } from "../tts/host-profile-client";
 import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
 import type {
   ProductNarrationCoordinator,
@@ -61,6 +64,7 @@ function renderSettings(
   const optionalChatterbox = new OptionalChatterboxClient(async () => ({
     profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
     state: overrides.chatterboxState ?? "withheld",
+    removalSupported: overrides.chatterboxState === "installed",
     downloadBytes: null,
     downloadedBytes: 0,
     installedBytes: null,
@@ -199,6 +203,20 @@ function hardwareSource() {
   };
 }
 
+function chatterboxReport(major = 12) {
+  return decodeHostProfileCompatibilityReportV1({
+    ...report,
+    cudaComputeCapability: { status: "known", major, minor: 0 },
+  });
+}
+
+function chatterboxHardware(detect = async () => chatterboxReport()) {
+  return new HardwareProfileCompatibilityCoordinator({
+    detector: { detect },
+    developmentGate: { exactDemoAvailability: async () => "unavailable" },
+  });
+}
+
 describe("reader Settings dialog", () => {
   it("RAF-08 continuing narrator determines active label independently of fresh-start compatibility", async () => {
     const source = narrationSource();
@@ -234,10 +252,7 @@ describe("reader Settings dialog", () => {
     "NSL-01 F02 explains %s profile protection until a successful reread",
     async (preferenceStatus, message) => {
       const hardware = hardwareSource();
-      const available = {
-        ...hardware.observe(),
-        status: "compatible" as const,
-      };
+      const available = await chatterboxHardware().ensureChecked();
       hardware.publish({
         ...available,
         preferenceStatus,
@@ -775,8 +790,79 @@ describe("reader Settings dialog", () => {
     );
   });
 
+  it("EXP-0016 F03 blocks only activation on an incompatible device until a compatible recheck", async () => {
+    const detect = vi
+      .fn(async () => chatterboxReport())
+      .mockResolvedValueOnce(chatterboxReport(11));
+    const hardware = chatterboxHardware(detect);
+    const initial = await hardware.ensureChecked();
+    expect(initial.status).toBe("compatible");
+    expect(
+      initial.profiles.find(
+        (profile) => profile.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID,
+      )?.state,
+    ).toBe("incompatible");
+    const subject = renderSettings({
+      chatterboxState: "installed",
+      hardwareCompatibility: hardware,
+    });
+    const activate = await screen.findByRole("button", {
+      name: "Activate Chatterbox",
+    });
+    expect(activate).toBeDisabled();
+    fireEvent.click(activate);
+    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onRecoveryEpisodeReset).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Remove Chatterbox" }),
+    ).toBeEnabled();
+    const message = screen.getByText(
+      /does not currently meet the Chatterbox requirements/,
+    );
+    expect(message).toBeVisible();
+    expect(
+      screen.queryByText(/Activate it before starting narration/),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check compatibility again" }),
+    );
+    await waitFor(() => expect(activate).toBeEnabled());
+    expect(message).not.toBeInTheDocument();
+    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.download).not.toHaveBeenCalled();
+
+    let rejectProbe!: (failure: Error) => void;
+    detect.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectProbe = reject;
+        }),
+    );
+    act(() => {
+      void hardware.check("operating-system-resume");
+    });
+    expect(hardware.observe().status).toBe("checking");
+    expect(activate).toBeEnabled();
+    await act(async () => {
+      rejectProbe(
+        new HostProfileDetectionClientError("host-profile-probe-busy"),
+      );
+      await hardware.ensureChecked();
+    });
+    expect(hardware.observe().status).toBe("busy");
+    expect(activate).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Remove Chatterbox" }),
+    ).toBeEnabled();
+  });
+
   it("clears an existing recovery episode after Chatterbox activates", async () => {
-    const subject = renderSettings({ chatterboxState: "installed" });
+    const hardware = chatterboxHardware();
+    await hardware.ensureChecked();
+    const subject = renderSettings({
+      chatterboxState: "installed",
+      hardwareCompatibility: hardware,
+    });
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Activate Chatterbox" }),
@@ -802,8 +888,11 @@ describe("reader Settings dialog", () => {
   });
 
   it("preserves recovery when Chatterbox activation is rejected", async () => {
+    const hardware = chatterboxHardware();
+    await hardware.ensureChecked();
     const subject = renderSettings({
       chatterboxState: "installed",
+      hardwareCompatibility: hardware,
       onActivateChatterbox: vi.fn(async () => false),
     });
 

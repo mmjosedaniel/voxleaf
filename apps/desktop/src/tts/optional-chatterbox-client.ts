@@ -249,6 +249,10 @@ export class OptionalChatterboxClient {
     return this.#snapshot;
   }
 
+  public get hasSnapshot(): boolean {
+    return this.#snapshot !== INITIAL_SNAPSHOT;
+  }
+
   public get downloadPending(): boolean {
     return this.#downloadAttempt !== undefined;
   }

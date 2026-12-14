@@ -1,7 +1,7 @@
 # ExecPlan EXP-0017 — Simplify the reader lifecycle and narration settings
 
 **Planned.** Preserve the accepted behavior from
-[EXP-0016](EXP-0016-reader-and-narration-fixes.md). Check its actual
+[EXP-0016](completed/EXP-0016-reader-and-narration-fixes.md). Check its actual
 outcomes before changing overlapping paths. The audit used `ffd7504`.
 
 ## Outcome and limits

@@ -182,8 +182,9 @@ function preferenceStatus(
   return matches.preferenceState;
 }
 
-function canPersistProfile(
-  preference: HardwareProfilePreferenceReadResult,
+function canPersistPreference(
+  preference:
+    HardwareProfilePreferenceReadResult | NarrationLanguagePreferenceReadResult,
 ): boolean {
   return (
     preference.status !== "unavailable" &&
@@ -239,6 +240,22 @@ function admittedForLanguage(
     profile.state === "compatible" &&
     (profile.supportState === "supported" ||
       profile.supportState === "development-only")
+  );
+}
+
+export function canSelectNarrationProfile(
+  snapshot: HardwareCompatibilitySnapshotV1,
+  profileId: string,
+): boolean {
+  return (
+    snapshot.status !== "busy" &&
+    snapshot.canPersistSelection &&
+    snapshot.preferenceStatus !== "unavailable" &&
+    snapshot.profiles.some(
+      (profile) =>
+        profile.profileId === profileId &&
+        admittedForLanguage(profile, snapshot.language),
+    )
   );
 }
 
@@ -504,16 +521,10 @@ export class HardwareProfileCompatibilityCoordinator {
     if (
       this.#closed ||
       this.#profileWriteActive ||
-      this.#snapshot.status === "busy" ||
       isCurrent?.() === false ||
       (isCurrent !== undefined &&
         this.#preferenceRepository.writeReversible === undefined) ||
-      !this.#snapshot.profiles.some(
-        (profile) =>
-          profile.profileId === profileId &&
-          admittedForLanguage(profile, this.#snapshot.language),
-      ) ||
-      !this.#snapshot.canPersistSelection
+      !canSelectNarrationProfile(this.#snapshot, profileId)
     ) {
       return false;
     }
@@ -725,12 +736,10 @@ export class HardwareProfileCompatibilityCoordinator {
               profile.role === "cpu-fallback" &&
               admittedForLanguage(profile, language),
           ),
-        canPersistSelection: canPersistProfile(preference),
+        canPersistSelection: canPersistPreference(preference),
         language,
         languagePreferenceStatus: languagePreference.status,
-        canPersistLanguage: !isProtectedPreferenceStatus(
-          languagePreference.status,
-        ),
+        canPersistLanguage: canPersistPreference(languagePreference),
         languageReason:
           choice.profileId === undefined
             ? "no-profile-for-language"
@@ -774,14 +783,14 @@ export class HardwareProfileCompatibilityCoordinator {
             : (preference?.status ?? this.#snapshot.preferenceStatus),
         canPersistSelection:
           this.#snapshot.canPersistSelection &&
-          (preference === undefined || canPersistProfile(preference)),
+          (preference === undefined || canPersistPreference(preference)),
         language: languagePreference?.language ?? this.#snapshot.language,
         languagePreferenceStatus:
           languagePreference?.status ?? this.#snapshot.languagePreferenceStatus,
         canPersistLanguage:
           languagePreference === undefined
             ? this.#snapshot.canPersistLanguage
-            : !isProtectedPreferenceStatus(languagePreference.status),
+            : canPersistPreference(languagePreference),
         languageReason: busy ? undefined : "no-profile-for-language",
       }) satisfies HardwareCompatibilitySnapshotV1;
       if (!this.#closed && sequence === this.#sequence) {

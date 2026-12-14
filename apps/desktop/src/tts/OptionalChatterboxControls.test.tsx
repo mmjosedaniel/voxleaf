@@ -30,7 +30,13 @@ function deferred() {
 }
 
 function snapshot(
-  state: "absent" | "confirming" | "downloading" | "failed" | "installed",
+  state:
+    | "absent"
+    | "confirming"
+    | "downloading"
+    | "failed"
+    | "installed"
+    | "withheld",
   downloadedBytes = 0,
 ) {
   return {
@@ -57,10 +63,44 @@ function snapshot(
 }
 
 describe("optional Chatterbox controls", () => {
-  it("VF-0166 an unknown capability after the initial failure hides Remove", async () => {
-    const invoke = vi.fn(async () => {
-      throw "tts-optional-profile-unavailable";
+  it("EXP-0016 F04 waits for a real withheld decision and keeps it during the next read", async () => {
+    const first = deferred();
+    const next = deferred();
+    const invoke = vi.fn(() => next.promise).mockReturnValueOnce(first.promise);
+    const client = new OptionalChatterboxClient(invoke);
+    render(
+      <OptionalChatterboxControls
+        client={client}
+        onActivate={async () => true}
+        onRecheck={async () => true}
+        onRemove={async () => undefined}
+      />,
+    );
+    const section = screen.getByRole("region", {
+      name: "Chatterbox quality voice",
     });
+    const withheld = /not available to end users yet/;
+    expect(screen.queryByText(withheld)).toBeNull();
+    expect(section).toHaveAttribute("data-optional-profile-state", "checking");
+    expect(screen.getByRole("status")).toHaveTextContent(/Checking Chatterbox/);
+    first.resolve(snapshot("withheld"));
+    expect(await screen.findByText(withheld)).toBeVisible();
+    expect(section).toHaveAttribute("data-optional-profile-state", "withheld");
+    const refreshing = client.refresh();
+    expect(screen.getByText(withheld)).toBeVisible();
+    await act(async () => {
+      next.resolve(snapshot("installed"));
+      await refreshing;
+    });
+    expect(
+      screen.getByRole("button", { name: "Activate Chatterbox" }),
+    ).toBeEnabled();
+  });
+
+  it("VF-0166 an unknown capability after the initial failure hides Remove", async () => {
+    const invoke = vi
+      .fn(async () => snapshot("absent"))
+      .mockRejectedValueOnce("tts-optional-profile-unavailable");
     const client = new OptionalChatterboxClient(invoke);
     render(
       <OptionalChatterboxControls
@@ -74,6 +114,15 @@ describe("optional Chatterbox controls", () => {
     expect(
       screen.queryByRole("button", { name: "Remove Chatterbox" }),
     ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check Chatterbox again" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Review Chatterbox download" }),
+      ).toBeEnabled(),
+    );
+    expect(invoke).toHaveBeenCalledTimes(2);
   });
 
   it.each(["installed", "failed"] as const)(

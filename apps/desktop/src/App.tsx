@@ -56,7 +56,10 @@ import {
   type ReaderLocatorSettlementReason,
   type ReaderUserNavigationEvent,
 } from "./reader/ReaderPublication";
-import { createReaderLifecycle } from "./publication/reader-lifecycle";
+import {
+  createReaderLifecycle,
+  type ReaderLifecycleState,
+} from "./publication/reader-lifecycle";
 import {
   DEFAULT_READER_PREFERENCES,
   updateReaderPreference,
@@ -107,6 +110,10 @@ export interface AppProps {
     narrationPlaybackPreference: NarrationPlaybackPreferenceRepository,
   ) => ProductNarrationCoordinator;
   readonly ReadyPublicationContent?: ComponentType<ReadyPublicationContentProps>;
+}
+
+function hasBlockingCloseFailure(state: ReaderLifecycleState): boolean {
+  return state.status === "failure" && state.reason === "close-failed";
 }
 
 function createDefaultNarrationCoordinator(
@@ -561,6 +568,7 @@ export function App({
     if (
       file === null ||
       file === undefined ||
+      hasBlockingCloseFailure(readerLifecycle.state) ||
       pendingNarrationReset.current !== undefined
     ) {
       return;
@@ -817,15 +825,13 @@ export function App({
     viewState.status === "ready" &&
     (readyRestoration === undefined ||
       readyRestoration.settlement === "pending");
-  const hasBlockingCloseFailure =
-    viewState.status === "failure" && viewState.reason === "close-failed";
   const isBusy =
     viewState.status === "closing" ||
     viewState.status === "opening" ||
     isRestoringReader;
   const openDisabled =
     viewState.status === "closing" ||
-    hasBlockingCloseFailure ||
+    hasBlockingCloseFailure(viewState) ||
     narrationResetPending;
   const lifecyclePresentation: LifecyclePresentation =
     viewState.status === "failure"

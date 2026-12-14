@@ -14,6 +14,7 @@ import {
 } from "./publication-session";
 
 export type LocalPublicationOpenFailureReason =
+  | "close-failed"
   | "file-read-failed"
   | "file-too-large"
   | "internal-failure"
@@ -205,7 +206,7 @@ class DesktopLocalPublicationOpenFlow implements LocalPublicationOpenFlow {
       return CANCELLED_RESULT;
     }
     if (closeResult === undefined || closeResult.status === "rejected") {
-      return rejected("internal-failure");
+      return rejected("close-failed");
     }
     if (readResult === undefined) {
       return rejected("file-read-failed");
