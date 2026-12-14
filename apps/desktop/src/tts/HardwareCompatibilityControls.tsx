@@ -120,6 +120,10 @@ export function HardwareCompatibilityControls({
   const [selectionPending, setSelectionPending] = useState(false);
   const [selectionError, setSelectionError] = useState<string>();
   const snapshot = useCoordinatorSnapshot(coordinator);
+  const canReset =
+    snapshot.canPersistLanguage ||
+    (snapshot.languagePreferenceStatus === "unavailable" &&
+      onResetNarrationSettings !== undefined);
 
   const setNarrationSelectionPending = (pending: boolean): void => {
     setSelectionPending(pending);
@@ -248,8 +252,13 @@ export function HardwareCompatibilityControls({
               snapshot.language === "en" ? "English" : "Spanish"
             }.`}
       </p>
-      {!snapshot.canPersistLanguage ? (
-        <p>
+      {snapshot.languagePreferenceStatus === "unavailable" ? (
+        <p role="status">
+          Language preference storage is unavailable. To retry, select{" "}
+          <strong>Check compatibility again</strong> under Device compatibility.
+        </p>
+      ) : !snapshot.canPersistLanguage ? (
+        <p role="status">
           {snapshot.languagePreferenceStatus === "over-limit"
             ? "The saved language preference is too large to change."
             : "A newer saved language preference is preserved and cannot be changed by this version."}
@@ -299,7 +308,7 @@ export function HardwareCompatibilityControls({
           selectionPending ||
           disabled ||
           snapshot.status === "checking" ||
-          !snapshot.canPersistLanguage
+          !canReset
         }
         onClick={() => void handleReset()}
       >

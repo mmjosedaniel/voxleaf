@@ -611,6 +611,44 @@ describe("hardware compatibility controls", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("EXP-0016 F01 leaves profile and partial reset available when language storage is unavailable", async () => {
+    const language = languagePreference();
+    vi.mocked(language.read).mockResolvedValueOnce({
+      status: "unavailable",
+      language: "en",
+    });
+    const subject = coordinator({ languagePreference: language });
+    const reset = vi.fn(async () => false);
+    render(
+      <HardwareCompatibilityControls
+        coordinator={subject}
+        presentation="narration"
+        onResetNarrationSettings={reset}
+      />,
+    );
+    await ensureChecked(subject);
+    expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Spanish" })).toBeDisabled();
+    expect(
+      screen.getByText(/language preference storage is unavailable/i),
+    ).toBeVisible();
+    expect(screen.getByRole("radio", { name: /Piper and joe/ })).toBeEnabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset narration settings" }),
+    );
+    expect(
+      await screen.findByText(/Not all narration settings were reset/),
+    ).toBeVisible();
+    expect(reset).toHaveBeenCalledOnce();
+    await act(async () => {
+      await subject.check("explicit-recheck");
+    });
+    expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
+    expect(
+      screen.queryByText(/language preference storage is unavailable/i),
+    ).toBeNull();
+  });
+
   it("exposes one explicit narration reset that returns language to English", async () => {
     const languageRepository = languagePreference();
     const subject = coordinator({ languagePreference: languageRepository });

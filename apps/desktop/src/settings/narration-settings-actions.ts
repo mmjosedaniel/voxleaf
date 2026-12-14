@@ -1,6 +1,10 @@
 import type { NarrationStartPreferenceRepository } from "../persistence/narration-start-preference";
 import type { NarrationPlaybackPreferenceRepository } from "../persistence/narration-playback-preference";
-import type { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
+import {
+  canSelectNarrationProfile,
+  type HardwareCompatibilitySnapshotV1,
+  type HardwareProfileCompatibilityCoordinator,
+} from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { profileSupportsNarrationLanguageV1 } from "../tts/narration-profile-language-registry";
 import type { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
@@ -10,7 +14,6 @@ import {
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../tts/hardware-profile-registry";
-import type { HardwareCompatibilitySnapshotV1 } from "../tts/hardware-profile-compatibility";
 
 /** Reserve the operation before it can start, even when Settings closes. */
 export function runPendingSettingsAction<T>(
@@ -100,17 +103,7 @@ export function createNarrationSettingsActions(development: boolean) {
         const snapshot = hardware.observe?.();
         return (
           snapshot === undefined ||
-          (snapshot.status !== "busy" &&
-            snapshot.canPersistSelection &&
-            snapshot.preferenceStatus !== "unavailable" &&
-            profileSupportsNarrationLanguageV1(profileId, snapshot.language) &&
-            snapshot.profiles.some(
-              (profile) =>
-                profile.profileId === profileId &&
-                profile.state === "compatible" &&
-                (profile.supportState === "supported" ||
-                  profile.supportState === "development-only"),
-            ))
+          canSelectNarrationProfile(snapshot, profileId)
         );
       };
       if (!eligible()) return false;

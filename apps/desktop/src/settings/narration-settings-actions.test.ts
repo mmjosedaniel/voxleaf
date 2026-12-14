@@ -397,6 +397,78 @@ describe("narration settings actions", () => {
     },
   );
 
+  it("EXP-0016 F01 keeps Piper running until language storage recovers", async () => {
+    const f = fixture();
+    const detect = vi.fn(async () => supportedDevelopmentHost());
+    let unavailable = true;
+    let stored: string | null = null;
+    const language = createWebStorageNarrationLanguagePreferenceRepository(
+      () => ({
+        getItem: () => {
+          if (unavailable) throw new Error("synthetic read failure");
+          return stored;
+        },
+        setItem: (_key, value) => {
+          f.events.push("save");
+          stored = value;
+        },
+      }),
+    );
+    const write = vi.fn(language.write);
+    const hardware = new HardwareProfileCompatibilityCoordinator({
+      detector: { detect },
+      developmentGate: { exactDemoAvailability: async () => "unavailable" },
+      preferenceRepository: {
+        read: async () => ({ status: "missing" }),
+        write: vi.fn(),
+      },
+      languagePreferenceRepository: { ...language, write },
+    });
+    const coordinator = {
+      ...f.coordinator,
+      beginConfigurationChange: vi.fn(() => vi.fn()),
+    };
+    const select = () => f.actions.selectLanguage("es", hardware, coordinator);
+    try {
+      const initial = await hardware.ensureChecked();
+      expect(initial).toMatchObject({
+        language: "en",
+        activeProfileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+        languagePreferenceStatus: "unavailable",
+        canPersistSelection: true,
+      });
+      await expect(select()).resolves.toBe(false);
+      expect.soft(coordinator.beginConfigurationChange).not.toHaveBeenCalled();
+      expect.soft(f.events).toEqual([]);
+      expect.soft(write).not.toHaveBeenCalled();
+
+      detect.mockRejectedValueOnce(new Error("synthetic probe failure"));
+      expect.soft(await hardware.check("explicit-recheck")).toMatchObject({
+        status: "failed",
+        canPersistLanguage: false,
+        canPersistSelection: true,
+      });
+      unavailable = false;
+      await hardware.check("explicit-recheck");
+      await expect(select()).resolves.toBe(true);
+      expect(f.events).toEqual(["stop", "save", "refresh"]);
+      expect(hardware.observe()).toMatchObject({
+        language: "es",
+        activeProfileId: PIPER_CPU_FALLBACK_PROFILE_ID,
+      });
+
+      // A failure first discovered by the writer cannot prevent the prior stop.
+      unavailable = true;
+      await expect(
+        f.actions.selectLanguage("en", hardware, coordinator),
+      ).resolves.toBe(false);
+      expect(f.events).toEqual(["stop", "save", "refresh", "stop"]);
+      expect(hardware.observe().language).toBe("es");
+    } finally {
+      hardware.close();
+    }
+  });
+
   it("CFR-08 preserves an already loaded saved Piper profile", async () => {
     const f = fixture();
     const profileId = PIPER_ENGLISH_CPU_PROFILE_ID;

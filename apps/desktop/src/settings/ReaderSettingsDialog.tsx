@@ -23,6 +23,7 @@ import { HardwareCompatibilityControls } from "../tts/HardwareCompatibilityContr
 import { isSavedHealthyPiperSelection } from "./narration-settings-actions";
 import { OptionalChatterboxControls } from "../tts/OptionalChatterboxControls";
 import {
+  canSelectNarrationProfile,
   chatterboxAcquisitionPresentation,
   type HardwareProfileCompatibilityCoordinator,
 } from "../tts/hardware-profile-compatibility";
@@ -251,11 +252,10 @@ function OptionalChatterboxSettings({
       }}
       onRemove={onRemove}
       disabled={disabled}
-      activationAllowed={
-        compatibility.status !== "busy" &&
-        compatibility.canPersistSelection &&
-        compatibility.preferenceStatus !== "unavailable"
-      }
+      activationAllowed={canSelectNarrationProfile(
+        compatibility,
+        CHATTERBOX_BILINGUAL_PROFILE_ID,
+      )}
       acquisitionAllowed={acquisition.allowed}
       acquisitionBlockMessage={acquisition.message}
     />

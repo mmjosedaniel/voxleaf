@@ -7,6 +7,7 @@ import type {
   SensitivePublicationText,
 } from "@voxleaf/epub";
 import {
+  createOperationalErrorV1,
   createSchemaVersion,
   createIndex,
   decodeLocatorRangeV1,
@@ -27,6 +28,7 @@ import { StrictMode, useEffect, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
+import { readLocalEpubFile } from "./file-ingress/local-epub-file";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import type {
   ReaderPositionRepository,
@@ -52,11 +54,16 @@ import {
   type ReadyPublicationContentProps,
 } from "./reader/ReaderPublication";
 import * as settingsDialog from "./settings/ReaderSettingsDialog";
-import type {
-  LocalPublicationOpenFailureReason,
-  LocalPublicationOpenFlow,
-  LocalPublicationOpenResult,
+import {
+  createLocalPublicationOpenFlow,
+  type LocalPublicationOpenFailureReason,
+  type LocalPublicationOpenFlow,
+  type LocalPublicationOpenResult,
 } from "./publication/local-publication-open";
+import {
+  createPublicationSession,
+  type PublicationOpener,
+} from "./publication/publication-session";
 import type {
   ProductNarrationAudibleProgressObservation,
   ProductNarrationCloseOutcome,
@@ -3781,6 +3788,54 @@ describe("desktop reader lifecycle surface", () => {
     );
     expect(document.body).not.toHaveTextContent("private.epub");
     expect(screen.getByLabelText("Open a book")).toBeEnabled();
+  });
+
+  it("EXP-0016 F02 blocks replacement after a rejected publication close until restart", async () => {
+    const book = createTestPublication("Book A");
+    vi.mocked(book.close).mockRejectedValue(new Error("private-close-error"));
+    const openPublication = vi
+      .fn<PublicationOpener>()
+      .mockResolvedValueOnce({ ok: true, publication: book })
+      .mockResolvedValueOnce({
+        ok: false,
+        detail: "malformed-package",
+        error: createOperationalErrorV1("invalid-input"),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        publication: createTestPublication("Book C"),
+      });
+    const readFile = vi.fn(readLocalEpubFile);
+    const freshFlow = () =>
+      createLocalPublicationOpenFlow({
+        readFile,
+        session: createPublicationSession({ openPublication }),
+      });
+    const flow = freshFlow();
+    const app = render(<App openFlow={flow} />);
+    selectEpub("A.epub");
+    await screen.findByRole("heading", { name: "Book A" });
+    selectEpub("B.epub");
+    const failure = await screen.findByText(/VoxLeaf could not/);
+    expect.soft(failure).toHaveTextContent("Restart VoxLeaf");
+    expect.soft(screen.getByLabelText("Open a book")).toBeDisabled();
+    expect(document.body).not.toHaveTextContent("private-close-error");
+    // A picker already opened while B was pending may still deliver C.
+    selectEpub("C.epub");
+    expect.soft(readFile).toHaveBeenCalledTimes(2);
+    expect
+      .soft(screen.getByRole("status"))
+      .toHaveTextContent("Restart VoxLeaf");
+    expect(book.close).toHaveBeenCalledOnce();
+    expect(openPublication).toHaveBeenCalledOnce();
+    app.unmount();
+
+    render(<App openFlow={freshFlow()} />);
+    selectEpub("invalid.epub");
+    await screen.findByText("That file is not a valid supported EPUB.");
+    expect(screen.getByLabelText("Open a book")).toBeEnabled();
+    selectEpub("C.epub");
+    await screen.findByRole("heading", { name: "Book C" });
   });
 
   it("provides a recoverable empty-content state", async () => {

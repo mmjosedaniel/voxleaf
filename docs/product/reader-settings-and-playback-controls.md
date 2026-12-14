@@ -22,8 +22,10 @@ accessibility when changing the reader.
 
 Choose **Open a book** to open or replace an EPUB. To close the current
 book, exit VoxLeaf. There are no separate Replace or Close buttons.
-An unreadable replacement releases the previous book. If an import is
-interrupted, use the retry action when offered.
+An unreadable replacement releases the previous book. You can choose
+another file. If VoxLeaf cannot finish closing the previous EPUB, it
+disables **Open a book**. Restart VoxLeaf before opening another book.
+If an import is interrupted, use the retry action when offered.
 
 Once the book is ready, the [application bar](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
 shows **Settings**. Book information and narration controls stay above
@@ -185,10 +187,12 @@ and failure details out of preferences.
   parsing or allocating an unbounded copy, including during reset. Disable
   affected choices independently. A rejected profile edit leaves a valid
   language choice available and vice versa.
-- If profile storage is unavailable, use **Check compatibility again** to
-  reread the preference before selecting a profile. A temporary speed save
-  failure still allows a session speed change. A protected speed preference
-  preserves the current and pending playback speeds.
+- If language or profile storage is unavailable, use **Check compatibility
+  again** under **Device compatibility** to reread the affected preference.
+  An unavailable language preference leaves profile selection and partial
+  reset available. A temporary speed save failure still allows a session
+  speed change. A protected speed preference preserves the current and
+  pending playback speeds.
 - **Reset narration settings** blocks book replacement, Play and conflicting
   startup or speed edits until cleanup, preference writes, compatibility
   checks and narrator refresh settle. Closing Settings leaves this in effect.
@@ -329,6 +333,13 @@ installation to continue using it offline.
 To use an installed voice, open **Settings → Narration → Chatterbox quality
 voice** and select **Activate Chatterbox** when offered. Press **Play**
 separately.
+
+On first opening Settings, wait for the package check to finish. Later
+checks keep the last result visible until a new one arrives. If the
+installed voice is incompatible, review **Measured profile reasons** under
+**Device compatibility** and select **Check compatibility again** after
+conditions change. A recheck never activates the voice. You can still
+remove the package when removal is supported.
 
 Keep status, installed size, activation and removal accessible independently
 of profile selection. The [Windows guide](../user/windows-release.md#optional-chatterbox-download)

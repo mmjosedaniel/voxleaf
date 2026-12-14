@@ -152,10 +152,12 @@ function StatusCopy({
   snapshot,
   downloadRequested,
   active,
+  activationAllowed,
 }: Readonly<{
   snapshot: OptionalChatterboxSnapshot;
   downloadRequested: boolean;
   active: boolean;
+  activationAllowed: boolean;
 }>): ReactElement {
   if (downloadRequested && snapshot.state === "confirming") {
     return <p aria-live="polite">Starting the Chatterbox download.</p>;
@@ -187,7 +189,10 @@ function StatusCopy({
         <p>
           {active
             ? "The verified Chatterbox package is installed and selected."
-            : "The verified Chatterbox package is installed locally. Activate it before starting narration."}
+            : "The verified Chatterbox package is installed locally."}
+          {!active && activationAllowed
+            ? " Activate it before starting narration."
+            : null}
         </p>
       );
     case "removing":
@@ -367,7 +372,9 @@ export function OptionalChatterboxControls({
     <section
       className="optional-chatterbox-controls"
       aria-labelledby="optional-chatterbox-heading"
-      data-optional-profile-state={snapshot.state}
+      data-optional-profile-state={
+        client.hasSnapshot ? snapshot.state : "checking"
+      }
     >
       <h4 id="optional-chatterbox-heading">Chatterbox quality voice</h4>
       <details>
@@ -385,13 +392,16 @@ export function OptionalChatterboxControls({
         </button>
         {exportStatus ? <p role="status">{exportStatus}</p> : null}
       </details>
-      {hostDenied && acquisitionBlock ? (
+      {!client.hasSnapshot ? (
+        <p role="status">Checking Chatterbox package status.</p>
+      ) : hostDenied && acquisitionBlock ? (
         <p role="status">{acquisitionBlock}</p>
       ) : (
         <StatusCopy
           snapshot={snapshot}
           downloadRequested={downloadRequested}
           active={active}
+          activationAllowed={activationAllowed}
         />
       )}
       {actionFailure ? (
@@ -514,6 +524,12 @@ export function OptionalChatterboxControls({
       ) : null}
       {snapshot.state === "installed" ? (
         <div>
+          {!active && !activationAllowed && acquisitionBlock ? (
+            <p role="status">
+              {acquisitionBlock} Use <strong>Check compatibility again</strong>{" "}
+              under Device compatibility.
+            </p>
+          ) : null}
           {downloadRequested ? (
             <p role="status">
               Wait for the Chatterbox operation to finish before removing the
