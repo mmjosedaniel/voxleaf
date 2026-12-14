@@ -16,7 +16,7 @@ navigation, recovery and reopening at the saved position.
 Preserve the [EXP-0004 baseline](EXP-0004-narration-corrections.md#refactoring-baseline)
 for language changes, protected preferences, recovery, device checks and
 landmarks. Use the merged `App.test.tsx` case for pagehide position repair.
-This frontend work can proceed independently of [EXP-0006](../EXP-0006-native-runtime-simplification.md).
+This frontend work can proceed independently of [EXP-0006](EXP-0006-native-runtime-simplification.md).
 
 [EXP-0008](../EXP-0008-cancellable-profile-preflight.md) owns the remaining
 N01 repair. Preserve the configuration checks in `checkAvailability` and

@@ -151,7 +151,7 @@ struct OptionalPackageManifest {
     licences: OptionalLicences,
     limits: AcquisitionLimits,
     measurements: Option<AcquisitionMeasurements>,
-    model_artifacts: Vec<ModelArtifact>,
+    model_artifacts: Vec<DownloadArtifact>,
     requirements: OptionalRequirements,
     provenance: OptionalProvenance,
     runtime: OptionalRuntime,
@@ -254,16 +254,7 @@ struct AcquisitionMeasurements {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ModelArtifact {
-    filename: String,
-    url: String,
-    sha256: String,
-    download_bytes: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RuntimePart {
+struct DownloadArtifact {
     filename: String,
     url: String,
     sha256: String,
@@ -275,7 +266,7 @@ struct RuntimePart {
 struct RuntimeArtifact {
     archive_sha256: String,
     installed_bytes: u64,
-    parts: Vec<RuntimePart>,
+    parts: Vec<DownloadArtifact>,
     runtime_manifest_sha256: String,
 }
 
@@ -292,40 +283,6 @@ struct RuntimeCorrectionFile {
     path: String,
     sha256: String,
     size_bytes: u64,
-}
-
-trait DownloadIdentity {
-    fn url(&self) -> &str;
-    fn sha256(&self) -> &str;
-    fn download_bytes(&self) -> u64;
-}
-
-impl DownloadIdentity for ModelArtifact {
-    fn url(&self) -> &str {
-        &self.url
-    }
-
-    fn sha256(&self) -> &str {
-        &self.sha256
-    }
-
-    fn download_bytes(&self) -> u64 {
-        self.download_bytes
-    }
-}
-
-impl DownloadIdentity for RuntimePart {
-    fn url(&self) -> &str {
-        &self.url
-    }
-
-    fn sha256(&self) -> &str {
-        &self.sha256
-    }
-
-    fn download_bytes(&self) -> u64 {
-        self.download_bytes
-    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -713,26 +670,9 @@ fn copy_buffer() -> Vec<u8> {
     vec![0_u8; COPY_BUFFER_BYTES]
 }
 
-fn sha256_file(path: &Path) -> Result<String, OptionalProfileError> {
-    #[cfg(test)]
-    tests::run_hash_hook();
-    let mut file = File::open(path).map_err(|_| OptionalProfileError::VerificationFailed)?;
-    let mut digest = Sha256::new();
-    let mut buffer = copy_buffer();
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .map_err(|_| OptionalProfileError::VerificationFailed)?;
-        if read == 0 {
-            return Ok(encode_sha256(digest.finalize()));
-        }
-        digest.update(&buffer[..read]);
-    }
-}
-
-fn sha256_file_cancelled(
+fn sha256_file(
     path: &Path,
-    cancelled: &AtomicBool,
+    cancellation: Option<&AtomicBool>,
 ) -> Result<String, OptionalProfileError> {
     #[cfg(test)]
     tests::run_hash_hook();
@@ -740,9 +680,7 @@ fn sha256_file_cancelled(
     let mut digest = Sha256::new();
     let mut buffer = copy_buffer();
     loop {
-        if cancelled.load(Ordering::Acquire) {
-            return Err(OptionalProfileError::Cancelled);
-        }
+        check_acquisition_cancellation(cancellation)?;
         let read = file
             .read(&mut buffer)
             .map_err(|_| OptionalProfileError::VerificationFailed)?;
@@ -1198,16 +1136,6 @@ fn check_acquisition_cancellation(
     Ok(())
 }
 
-fn verification_hash(
-    path: &Path,
-    cancellation: Option<&AtomicBool>,
-) -> Result<String, OptionalProfileError> {
-    match cancellation {
-        Some(signal) => sha256_file_cancelled(path, signal),
-        None => sha256_file(path),
-    }
-}
-
 // Exact length of the published v9 runtime manifest, including its final newline.
 const MAXIMUM_RUNTIME_MANIFEST_BYTES: u64 = 2_671_690;
 
@@ -1285,7 +1213,7 @@ fn verify_runtime_cancellable(
         if !metadata.is_file()
             || is_symlink_or_reparse_point(&metadata)
             || metadata.len() != artifact.download_bytes
-            || verification_hash(&model, cancellation)? != artifact.sha256
+            || sha256_file(&model, cancellation)? != artifact.sha256
             || !actual.remove(&relative)
         {
             return Err(OptionalProfileError::VerificationFailed);
@@ -1303,7 +1231,7 @@ fn verify_runtime_cancellable(
             || is_symlink_or_reparse_point(&metadata)
             || metadata.len() != record.size_bytes
             || !validate_sha256(&record.sha256)
-            || verification_hash(&path, cancellation)? != record.sha256
+            || sha256_file(&path, cancellation)? != record.sha256
         {
             return Err(OptionalProfileError::VerificationFailed);
         }
@@ -1817,7 +1745,7 @@ fn redirect_allowed(
 }
 
 fn download_artifact(
-    artifact: &impl DownloadIdentity,
+    artifact: &DownloadArtifact,
     source: DownloadSource,
     maximum_redirects: usize,
     destination: &Path,
@@ -1830,7 +1758,7 @@ fn download_artifact(
     if let Some(result) = tests::run_download_hook(destination, cancelled) {
         return result;
     }
-    let initial = reqwest::Url::parse(artifact.url()).map_err(|error| {
+    let initial = reqwest::Url::parse(&artifact.url).map_err(|error| {
         diagnostic.fail(
             DownloadStage::Request,
             DownloadFailureKind::InvalidUrl,
@@ -1843,6 +1771,13 @@ fn download_artifact(
             DownloadFailureKind::RedirectRejected,
             None,
         ));
+    }
+    #[cfg(test)]
+    if let Some(result) = tests::TRANSFER_HOOK.with_borrow_mut(|hook| {
+        hook.as_mut()
+            .map(|transfer| transfer(destination, &on_progress, &diagnostic))
+    }) {
+        return result;
     }
     let client = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(30))
@@ -1868,13 +1803,13 @@ fn download_artifact(
                 Some(&error),
             )
         })?;
-    let response = send_download_request(
+    let response = download_transfer::start(
         client
-            .get(artifact.url())
+            .get(initial)
             .header(reqwest::header::USER_AGENT, "VoxLeaf-optional-profile/2"),
         cancelled,
-        &diagnostic,
         transfer_abort,
+        &diagnostic,
     )?;
     copy_download_response(
         artifact,
@@ -1886,17 +1821,8 @@ fn download_artifact(
     )
 }
 
-fn send_download_request<'a>(
-    request: reqwest::RequestBuilder,
-    cancelled: &AtomicBool,
-    diagnostic: &DownloadAttempt<'_>,
-    transfer_abort: &'a TransferAbort,
-) -> Result<TransferResponse<'a>, OptionalProfileError> {
-    download_transfer::start(request, cancelled, transfer_abort, diagnostic)
-}
-
 fn copy_download_response(
-    artifact: &impl DownloadIdentity,
+    artifact: &DownloadArtifact,
     mut response: TransferResponse<'_>,
     destination: &Path,
     cancelled: &AtomicBool,
@@ -1936,7 +1862,7 @@ fn copy_download_response(
         }
         downloaded = downloaded
             .checked_add(read as u64)
-            .filter(|value| *value <= artifact.download_bytes())
+            .filter(|value| *value <= artifact.download_bytes)
             .ok_or_else(|| {
                 diagnostic.fail(DownloadStage::Read, DownloadFailureKind::SizeLimit, None)
             })?;
@@ -1950,7 +1876,7 @@ fn copy_download_response(
         diagnostic.fail(DownloadStage::Flush, DownloadFailureKind::Io, Some(&error))
     })?;
     drop(output);
-    if downloaded != artifact.download_bytes() {
+    if downloaded != artifact.download_bytes {
         let _ = fs::remove_file(&partial);
         return Err(diagnostic.fail(DownloadStage::Verify, DownloadFailureKind::Incomplete, None));
     }
@@ -1968,7 +1894,7 @@ fn copy_download_response(
 }
 
 fn verify_downloaded_artifact(
-    artifact: &impl DownloadIdentity,
+    artifact: &DownloadArtifact,
     path: &Path,
     cancelled: &AtomicBool,
 ) -> Result<(), OptionalProfileError> {
@@ -1976,16 +1902,12 @@ fn verify_downloaded_artifact(
         fs::symlink_metadata(path).map_err(|_| OptionalProfileError::VerificationFailed)?;
     if !metadata.is_file()
         || is_symlink_or_reparse_point(&metadata)
-        || metadata.len() != artifact.download_bytes()
-        || sha256_file_cancelled(path, cancelled)? != artifact.sha256()
+        || metadata.len() != artifact.download_bytes
+        || sha256_file(path, Some(cancelled))? != artifact.sha256
     {
         return Err(OptionalProfileError::VerificationFailed);
     }
     Ok(())
-}
-
-fn sufficient_space(available: u64, required: u64) -> bool {
-    available >= required
 }
 
 fn reassemble_runtime(
@@ -2314,18 +2236,26 @@ impl OptionalChatterboxManager {
         }
     }
 
+    #[cfg(test)]
     fn select_at(&self, root: &Path) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-        let manifest = exact_manifest()?;
+        select_profile_at(self, root, &exact_manifest()?, true)
+    }
+
+    fn select_with_manifest(
+        &self,
+        root: &Path,
+        manifest: &OptionalPackageManifest,
+    ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
         if manifest.availability == "withheld" {
             with_installed_runtime_lock(|| clean_staging(root))?;
             return Ok(snapshot_from(
-                &manifest,
+                manifest,
                 OptionalProfileState::Withheld,
                 0,
                 None,
             ));
         }
-        let current = self.snapshot_at(root)?;
+        let current = self.snapshot_with_manifest(root, manifest)?;
         if matches!(
             current.state,
             OptionalProfileState::Installed
@@ -2343,7 +2273,7 @@ impl OptionalChatterboxManager {
             .lock()
             .map_err(|_| OptionalProfileError::Busy)?;
         if operation.post_commit_cleanup.is_some() {
-            return Ok(Self::snapshot_operation(&manifest, &operation));
+            return Ok(Self::snapshot_operation(manifest, &operation));
         }
         if let Some(
             OptionalProfileState::Confirming
@@ -2353,7 +2283,7 @@ impl OptionalChatterboxManager {
             | OptionalProfileState::Removing,
         ) = &operation.state
         {
-            return Ok(Self::snapshot_operation(&manifest, &operation));
+            return Ok(Self::snapshot_operation(manifest, &operation));
         }
         let previous = self
             .confirmation_counter
@@ -2367,7 +2297,7 @@ impl OptionalChatterboxManager {
             confirmation_id: Some((previous + 1).to_string()),
             ..Operation::default()
         };
-        Ok(Self::snapshot_operation(&manifest, &operation))
+        Ok(Self::snapshot_operation(manifest, &operation))
     }
 
     fn download_attempt_for(
@@ -2407,15 +2337,15 @@ impl OptionalChatterboxManager {
 
     #[cfg(test)]
     fn download_at(&self, root: &Path) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-        self.download_for_attempt(root, self.download_attempt()?)
+        self.download_for_attempt(root, &exact_manifest()?, self.download_attempt()?)
     }
 
     fn download_for_attempt(
         &self,
         root: &Path,
+        manifest: &OptionalPackageManifest,
         cancellation: Arc<AtomicBool>,
     ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-        let manifest = exact_manifest()?;
         let runtime_artifact = manifest
             .runtime_artifact
             .as_ref()
@@ -2451,7 +2381,7 @@ impl OptionalChatterboxManager {
             fs::create_dir_all(root).map_err(|_| OptionalProfileError::CleanupFailed)?;
             canonical_managed_root(root)?;
             clean_staging(root)?;
-            if !sufficient_space(available_space(root)?, measurements.minimum_free_bytes) {
+            if available_space(root)? < measurements.minimum_free_bytes {
                 return Err(OptionalProfileError::InsufficientSpace);
             }
             let staging = staging_root(root).join("operation");
@@ -2463,61 +2393,43 @@ impl OptionalChatterboxManager {
                 .and_then(|_| fs::create_dir_all(&model_downloads))
                 .map_err(|_| OptionalProfileError::CleanupFailed)?;
             let mut downloaded_base = 0_u64;
-            for (index, part) in runtime_artifact.parts.iter().enumerate() {
-                if cancellation.load(Ordering::Acquire) {
-                    return Err(OptionalProfileError::Cancelled);
-                }
-                let base = downloaded_base;
-                download_artifact(
-                    part,
+            for (source, directory, artifacts) in [
+                (
                     DownloadSource::GithubRelease,
-                    manifest.limits.maximum_redirects,
-                    &runtime_downloads.join(&part.filename),
-                    (&cancellation, &self.transfer_abort),
-                    |downloaded| {
-                        self.set_operation(
-                            OptionalProfileState::Downloading,
-                            base + downloaded,
-                            None,
-                            Some(Arc::clone(&cancellation)),
-                        );
-                    },
-                    DownloadAttempt::new(
-                        &self.last_download_error,
-                        DownloadSource::GithubRelease,
-                        (index + 1) as u8,
-                        part.download_bytes(),
-                    ),
-                )?;
-                downloaded_base += part.download_bytes;
-            }
-            for (index, model) in manifest.model_artifacts.iter().enumerate() {
-                if cancellation.load(Ordering::Acquire) {
-                    return Err(OptionalProfileError::Cancelled);
-                }
-                let base = downloaded_base;
-                download_artifact(
-                    model,
+                    &runtime_downloads,
+                    &runtime_artifact.parts,
+                ),
+                (
                     DownloadSource::HuggingFace,
-                    manifest.limits.maximum_redirects,
-                    &model_downloads.join(&model.filename),
-                    (&cancellation, &self.transfer_abort),
-                    |downloaded| {
-                        self.set_operation(
-                            OptionalProfileState::Downloading,
-                            base + downloaded,
-                            None,
-                            Some(Arc::clone(&cancellation)),
-                        );
-                    },
-                    DownloadAttempt::new(
-                        &self.last_download_error,
-                        DownloadSource::HuggingFace,
-                        (index + 1) as u8,
-                        model.download_bytes(),
-                    ),
-                )?;
-                downloaded_base += model.download_bytes;
+                    &model_downloads,
+                    &manifest.model_artifacts,
+                ),
+            ] {
+                for (index, artifact) in artifacts.iter().enumerate() {
+                    check_acquisition_cancellation(Some(&cancellation))?;
+                    download_artifact(
+                        artifact,
+                        source,
+                        manifest.limits.maximum_redirects,
+                        &directory.join(&artifact.filename),
+                        (&cancellation, &self.transfer_abort),
+                        |downloaded| {
+                            self.set_operation(
+                                OptionalProfileState::Downloading,
+                                downloaded_base + downloaded,
+                                None,
+                                Some(Arc::clone(&cancellation)),
+                            );
+                        },
+                        DownloadAttempt::new(
+                            &self.last_download_error,
+                            source,
+                            (index + 1) as u8,
+                            artifact.download_bytes,
+                        ),
+                    )?;
+                    downloaded_base += artifact.download_bytes;
+                }
             }
             self.set_operation(
                 OptionalProfileState::Verifying,
@@ -2560,7 +2472,7 @@ impl OptionalChatterboxManager {
                 .map_err(|_| OptionalProfileError::VerificationFailed)?;
             }
             with_installed_runtime_lock(|| {
-                promote(root, &extracted, &manifest, Some((self, &cancellation)))
+                promote(root, &extracted, manifest, Some((self, &cancellation)))
             })?;
             clean_staging(root)?;
             Ok(())
@@ -2569,7 +2481,7 @@ impl OptionalChatterboxManager {
             Ok(()) => {
                 self.clear_operation();
                 Ok(snapshot_from(
-                    &manifest,
+                    manifest,
                     OptionalProfileState::Installed,
                     measurements.download_bytes,
                     None,
@@ -2581,7 +2493,7 @@ impl OptionalChatterboxManager {
                     return Err(error);
                 }
                 self.clear_operation();
-                self.snapshot_with_manifest(root, &manifest)
+                self.snapshot_with_manifest(root, manifest)
             }
             Err(error) => {
                 let error = clean_staging(root).err().unwrap_or(error);
@@ -2600,7 +2512,7 @@ impl OptionalChatterboxManager {
                 .map_err(|_| OptionalProfileError::Busy)?;
             let Some(state) = operation.state.clone() else {
                 drop(operation);
-                return self.snapshot_at(root);
+                return self.snapshot_with_manifest(root, &manifest);
             };
             if let Some(cancellation) = &operation.cancellation {
                 cancellation.store(true, Ordering::Release);
@@ -2802,43 +2714,31 @@ pub(crate) fn configure_application_data_root(app: &AppHandle) -> Result<(), Opt
         .map_err(|_| OptionalProfileError::Unavailable)
 }
 
-fn select_at_if_host_admitted(
-    manager: &OptionalChatterboxManager,
-    root: &Path,
-    admitted: bool,
-) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-    if !admitted {
-        return Err(OptionalProfileError::IncompatibleHost);
-    }
-    manager.select_at(root)
-}
-
 fn select_profile_at(
     manager: &OptionalChatterboxManager,
     root: &Path,
     manifest: &OptionalPackageManifest,
     admitted: bool,
 ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
-    if cfg!(feature = "local-chatterbox-v8-candidate") && manifest.identity.package_version == "8" {
-        #[cfg(feature = "local-chatterbox-v8-candidate")]
-        {
-            if !admitted {
-                return Err(OptionalProfileError::IncompatibleHost);
-            }
-            let snapshot = exact_local_successor::candidate_snapshot(root, manifest)?;
-            return if snapshot.state == OptionalProfileState::Installed {
-                Ok(snapshot)
-            } else {
-                Err(OptionalProfileError::Unavailable)
-            };
-        }
+    if !admitted {
+        return Err(OptionalProfileError::IncompatibleHost);
     }
-    select_at_if_host_admitted(manager, root, admitted)
+    #[cfg(feature = "local-chatterbox-v8-candidate")]
+    if manifest.identity.package_version == "8" {
+        let snapshot = exact_local_successor::candidate_snapshot(root, manifest)?;
+        return if snapshot.state == OptionalProfileState::Installed {
+            Ok(snapshot)
+        } else {
+            Err(OptionalProfileError::Unavailable)
+        };
+    }
+    manager.select_with_manifest(root, manifest)
 }
 
 fn download_at_if_host_admitted(
     manager: &OptionalChatterboxManager,
     root: &Path,
+    manifest: &OptionalPackageManifest,
     confirmation_id: &str,
     admitted: impl FnOnce() -> Result<bool, OptionalProfileError>,
 ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
@@ -2848,7 +2748,7 @@ fn download_at_if_host_admitted(
     if !admitted()? {
         return Err(OptionalProfileError::IncompatibleHost);
     }
-    manager.download_for_attempt(root, attempt)
+    manager.download_for_attempt(root, manifest, attempt)
 }
 
 #[tauri::command]
@@ -2920,7 +2820,7 @@ pub async fn download_optional_chatterbox(
     tauri::async_runtime::spawn_blocking(move || {
         let manifest = exact_manifest()?;
         let root = OptionalChatterboxManager::profile_root_for()?;
-        download_at_if_host_admitted(&manager, root, &confirmation_id, || {
+        download_at_if_host_admitted(&manager, root, &manifest, &confirmation_id, || {
             host_is_admitted(&manifest)
         })
     })

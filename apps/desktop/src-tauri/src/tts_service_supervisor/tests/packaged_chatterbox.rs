@@ -285,7 +285,7 @@ fn packaged_v9_supervised_bilingual() {
             "This test preserves 0.25 % and 12:14:30 without saving audio."
         });
         let audio = supervisor.synthesize(segment.clone()).unwrap();
-        verify_exact_audio(&audio).unwrap();
+        host_diagnostics::verify_exact_audio(&audio).unwrap();
         assert!(
             audio
                 .chunks_exact(4)

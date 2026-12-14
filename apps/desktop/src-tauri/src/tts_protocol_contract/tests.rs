@@ -199,9 +199,11 @@ fn rust_fixture_surface_rejects_shared_invalid_controls() {
 
 #[test]
 fn rust_fixture_surface_keeps_frozen_maximum_arithmetic() {
-    let exact_text = "😀".repeat(512);
-    assert_eq!(exact_text.chars().count(), 512);
-    assert_eq!(exact_text.len(), MAX_NARRATION_UTF8_BYTES);
+    assert_eq!(MAX_IDENTIFIER_CODE_POINTS, 128);
+    assert_eq!(MAX_IDENTIFIER_UTF8_BYTES, 512);
+    assert_eq!(MAX_NARRATION_CODE_POINTS, 640);
+    assert_eq!(MAX_NARRATION_UTF8_BYTES, 2_048);
+    assert_eq!(MAX_AUDIO_SAMPLES, 480_000);
     assert_eq!(MAX_AUDIO_SAMPLES * 4, MAX_AUDIO_BYTES);
 }
 
@@ -213,16 +215,17 @@ fn rust_boundary_rejects_nested_narration_and_audio_drift() {
         .expect("synthesize fixture");
     let mut synthesize: Value =
         serde_json::from_str(synthesize_source).expect("valid synthesize fixture");
-    synthesize["segment"]
-        .as_object_mut()
-        .expect("segment object")
-        .insert(
-            "privateDebugText".to_owned(),
-            Value::String("must-not-cross".to_owned()),
-        );
-    assert!(!validate_control_value(&synthesize));
+    for exact in ["a".repeat(640), "\u{1f600}".repeat(512)] {
+        let mut message = synthesize.clone();
+        message["segment"]["text"] = Value::String(exact.clone());
+        assert!(validate_control_value(&message));
+        message["segment"]["text"] = Value::String(exact + "a");
+        assert!(!validate_control_value(&message));
+    }
+    let mut extra_field = synthesize.clone();
+    extra_field["segment"]["privateDebugText"] = Value::String("must-not-cross".to_owned());
+    assert!(!validate_control_value(&extra_field));
 
-    synthesize = serde_json::from_str(synthesize_source).expect("valid synthesize fixture");
     synthesize["segment"]["sourceRange"]["end"]["bookIdentity"]["value"] =
         Value::String("different-book".to_owned());
     assert!(!validate_control_value(&synthesize));
@@ -233,9 +236,23 @@ fn rust_boundary_rejects_nested_narration_and_audio_drift() {
         .expect("audio metadata fixture");
     let mut audio: Value =
         serde_json::from_str(audio_source).expect("valid audio metadata fixture");
-    audio["frame"]
-        .as_object_mut()
-        .expect("frame object")
-        .insert("unknown".to_owned(), Value::Bool(true));
+    audio["frame"]["sampleCountSamples"] = Value::from(480_000);
+    audio["payloadBytes"] = Value::from(1_920_000);
+    assert!(validate_control_value(&audio));
+    for (path, invalid) in [
+        ("/frame/sampleCountSamples", 480_001),
+        ("/payloadBytes", 1_920_001),
+        ("/frame/sampleRateHz", 24_001),
+        ("/frame/channelCount", 2),
+    ] {
+        let mut changed = audio.clone();
+        *changed.pointer_mut(path).unwrap() = Value::from(invalid);
+        assert!(!validate_control_value(&changed), "{path}");
+    }
+    let mut oversized = audio.clone();
+    oversized["frame"]["sampleCountSamples"] = Value::from(480_001);
+    oversized["payloadBytes"] = Value::from(1_920_004);
+    assert!(!validate_control_value(&oversized));
+    audio["frame"]["unknown"] = Value::Bool(true);
     assert!(!validate_control_value(&audio));
 }

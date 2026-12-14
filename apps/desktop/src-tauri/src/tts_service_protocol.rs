@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     fmt,
     io::{Read, Write},
 };
@@ -245,15 +244,14 @@ impl<'de> Visitor<'de> for StrictJsonVisitor {
     where
         A: MapAccess<'de>,
     {
-        let mut values = BTreeMap::new();
-        while let Some((key, value)) = entries.next_entry::<String, StrictJson>()? {
-            if values.insert(key, value.0).is_some() {
+        let mut values = Map::new();
+        while let Some(key) = entries.next_key::<String>()? {
+            let serde_json::map::Entry::Vacant(entry) = values.entry(key) else {
                 return Err(serde::de::Error::custom("duplicate JSON key"));
-            }
+            };
+            entry.insert(entries.next_value::<StrictJson>()?.0);
         }
-        Ok(StrictJson(Value::Object(
-            values.into_iter().collect::<Map<String, Value>>(),
-        )))
+        Ok(StrictJson(Value::Object(values)))
     }
 }
 

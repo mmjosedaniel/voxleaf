@@ -3028,8 +3028,8 @@
       "id": "cargo:futures-io@0.3.33",
       "inclusion": {
         "processBoundary": "native Tauri desktop/build boundary",
-        "purpose": "Windows x64 desktop runtime or build dependency.",
-        "runtimeReachability": "required by the frozen release graph"
+        "purpose": "Retained Cargo lock and licence evidence.",
+        "runtimeReachability": "outside the Windows release normal/build graph"
       },
       "integrity": {
         "algorithm": "SHA-256",
@@ -3098,8 +3098,8 @@
       "id": "cargo:futures-sink@0.3.33",
       "inclusion": {
         "processBoundary": "native Tauri desktop/build boundary",
-        "purpose": "Windows x64 desktop runtime or build dependency.",
-        "runtimeReachability": "required by the frozen release graph"
+        "purpose": "Retained Cargo lock and licence evidence.",
+        "runtimeReachability": "outside the Windows release normal/build graph"
       },
       "integrity": {
         "algorithm": "SHA-256",

@@ -26,7 +26,7 @@ model and typed contracts suffice. If a fix requires a new cross-process
 cancellation identity, admission policy, lock order or IPC result, record
 the reproduction, proposed contract, callers and acceptance cases for a
 dedicated repair plan before changing that boundary. Hold overlapping
-work in [EXP-0006](../EXP-0006-native-runtime-simplification.md) until the
+work in [EXP-0006](EXP-0006-native-runtime-simplification.md) until the
 affected behavior has a verified baseline. Unrelated work may proceed.
 
 Leave component decomposition to [EXP-0005](EXP-0005-desktop-src-architecture.md)
@@ -168,7 +168,7 @@ existing case where possible. Run the relevant Playwright journeys in
 [reader narration](../../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts)
 and desktop type checking for affected frontend contracts. For native
 paths use focused Cargo filters in both configurations as described in
-[EXP-0006](../EXP-0006-native-runtime-simplification.md#verification).
+[EXP-0006](EXP-0006-native-runtime-simplification.md#verification).
 Check affected Windows integration on WebView2. A synthetic smoke run
 cannot establish real voice, GPU or screen reader behavior.
 

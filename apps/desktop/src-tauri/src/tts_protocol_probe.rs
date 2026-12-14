@@ -9,16 +9,11 @@ use std::{
 
 use tauri::ipc::Response;
 
+use crate::tts_service_protocol::{self, Frame, FrameKind, TtsNativeFailure};
+
 pub const CHILD_ARGUMENT: &str = "--voxleaf-tts-protocol-probe-child";
 pub const HOST_ARGUMENT: &str = "--voxleaf-tts-protocol-probe-host";
 
-const MAGIC: [u8; 4] = *b"VLTP";
-const PROTOCOL_VERSION: u16 = 1;
-const HEADER_BYTES: usize = 12;
-const CONTROL_KIND: u8 = 1;
-const AUDIO_KIND: u8 = 2;
-const MAX_CONTROL_PAYLOAD_BYTES: usize = 16_384;
-const MAX_AUDIO_PAYLOAD_BYTES: usize = 1_920_000;
 const PROBE_SAMPLE_RATE_HZ: usize = 24_000;
 const PROBE_SAMPLE_COUNT: usize = 4_800;
 const PROBE_AUDIO_BYTES: usize = PROBE_SAMPLE_COUNT * size_of::<f32>();
@@ -29,12 +24,7 @@ static PROBE_ACTIVE: Mutex<bool> = Mutex::new(false);
 
 #[cfg(test)]
 mod frozen_authority {
-    pub const MAX_IDENTIFIER_CODE_POINTS: usize = 128;
-    pub const MAX_IDENTIFIER_UTF8_BYTES: usize = 512;
-    pub const MAX_NARRATION_CODE_POINTS: usize = 640;
-    pub const MAX_NARRATION_UTF8_BYTES: usize = 2_048;
     pub const MAX_AUDIO_RECORDS: usize = 1;
-    pub const MAX_AUDIO_SAMPLE_COUNT: usize = 480_000;
     pub const MAX_ACTIVE_REQUESTS: usize = 1;
     pub const MAX_QUEUED_REQUESTS: usize = 0;
     pub const MAX_PENDING_CONTROL_WRITES: usize = 1;
@@ -53,49 +43,6 @@ mod frozen_authority {
     pub const TERMINATION_TIMEOUT_MS: u64 = 2_000;
     pub const SHUTDOWN_TIMEOUT_MS: u64 = 5_000;
     pub const CLEANUP_TIMEOUT_MS: u64 = 5_000;
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum FrameKind {
-    Control,
-    Audio,
-}
-
-impl FrameKind {
-    fn code(self) -> u8 {
-        match self {
-            Self::Control => CONTROL_KIND,
-            Self::Audio => AUDIO_KIND,
-        }
-    }
-
-    fn maximum_payload_bytes(self) -> usize {
-        match self {
-            Self::Control => MAX_CONTROL_PAYLOAD_BYTES,
-            Self::Audio => MAX_AUDIO_PAYLOAD_BYTES,
-        }
-    }
-
-    fn minimum_payload_bytes(self) -> usize {
-        match self {
-            Self::Control => 1,
-            Self::Audio => size_of::<f32>(),
-        }
-    }
-
-    fn from_code(code: u8) -> Result<Self, ProbeFailure> {
-        match code {
-            CONTROL_KIND => Ok(Self::Control),
-            AUDIO_KIND => Ok(Self::Audio),
-            _ => Err(ProbeFailure::ProtocolRejected),
-        }
-    }
-}
-
-#[derive(Debug, Eq, PartialEq)]
-struct Frame {
-    kind: FrameKind,
-    payload: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -144,65 +91,24 @@ impl Drop for ActiveProbeGuard {
     }
 }
 
-fn encode_header(
-    kind: FrameKind,
-    payload_bytes: usize,
-) -> Result<[u8; HEADER_BYTES], ProbeFailure> {
-    if payload_bytes < kind.minimum_payload_bytes() {
-        return Err(ProbeFailure::ProtocolRejected);
-    }
-    if payload_bytes > kind.maximum_payload_bytes() || payload_bytes > u32::MAX as usize {
-        return Err(ProbeFailure::ResourceLimit);
-    }
-
-    let mut header = [0_u8; HEADER_BYTES];
-    header[0..4].copy_from_slice(&MAGIC);
-    header[4..6].copy_from_slice(&PROTOCOL_VERSION.to_be_bytes());
-    header[6] = kind.code();
-    header[7] = 0;
-    header[8..12].copy_from_slice(&(payload_bytes as u32).to_be_bytes());
-    Ok(header)
-}
-
 fn write_frame(
     writer: &mut impl Write,
     kind: FrameKind,
     payload: &[u8],
 ) -> Result<(), ProbeFailure> {
-    let header = encode_header(kind, payload.len())?;
-    writer
-        .write_all(&header)
-        .and_then(|_| writer.write_all(payload))
-        .map_err(|_| ProbeFailure::ChildUnavailable)
+    tts_service_protocol::write_frame(writer, kind, payload).map_err(|failure| match failure {
+        TtsNativeFailure::ResourceLimit => ProbeFailure::ResourceLimit,
+        TtsNativeFailure::ChildUnavailable => ProbeFailure::ChildUnavailable,
+        _ => ProbeFailure::ProtocolRejected,
+    })
 }
 
 fn read_frame(reader: &mut impl Read) -> Result<Frame, ProbeFailure> {
-    let mut header = [0_u8; HEADER_BYTES];
-    reader
-        .read_exact(&mut header)
-        .map_err(|_| ProbeFailure::ProtocolRejected)?;
-
-    if header[0..4] != MAGIC
-        || u16::from_be_bytes([header[4], header[5]]) != PROTOCOL_VERSION
-        || header[7] != 0
-    {
-        return Err(ProbeFailure::ProtocolRejected);
-    }
-
-    let kind = FrameKind::from_code(header[6])?;
-    let payload_bytes = u32::from_be_bytes([header[8], header[9], header[10], header[11]]) as usize;
-    if payload_bytes < kind.minimum_payload_bytes() {
-        return Err(ProbeFailure::ProtocolRejected);
-    }
-    if payload_bytes > kind.maximum_payload_bytes() {
-        return Err(ProbeFailure::ResourceLimit);
-    }
-
-    let mut payload = vec![0_u8; payload_bytes];
-    reader
-        .read_exact(&mut payload)
-        .map_err(|_| ProbeFailure::ProtocolRejected)?;
-    Ok(Frame { kind, payload })
+    // A short header is malformed probe input, even when the service would report child loss.
+    tts_service_protocol::read_frame(reader).map_err(|failure| match failure {
+        TtsNativeFailure::ResourceLimit => ProbeFailure::ResourceLimit,
+        _ => ProbeFailure::ProtocolRejected,
+    })
 }
 
 fn probe_metadata() -> Vec<u8> {

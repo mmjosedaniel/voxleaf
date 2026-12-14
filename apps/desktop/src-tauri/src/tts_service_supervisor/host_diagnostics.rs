@@ -3,9 +3,11 @@ use std::{sync::Arc, thread, time::Instant};
 use serde_json::Value;
 
 use super::{
-    CancelScope, HANDSHAKE_TIMEOUT, NORMAL_SCENARIO, POLL_INTERVAL, TtsNativeFailure,
-    TtsServiceSupervisor,
+    CHATTERBOX_PROFILE_ID, CancelScope, ExactRuntime, HANDSHAKE_TIMEOUT, NORMAL_SCENARIO,
+    PIPER_ENGLISH_PROFILE_ID, PIPER_SPANISH_PROFILE_ID, POLL_INTERVAL, QWEN_AIDEN_PROFILE_ID,
+    QWEN_SERENA_PROFILE_ID, ServiceChild, TtsNativeFailure, TtsServiceSupervisor,
 };
+use crate::tts_protocol_contract::MAX_AUDIO_BYTES;
 #[cfg(windows)]
 use crate::tts_service_fake_child::DESCENDANT_SCENARIO;
 use crate::tts_service_fake_child::{CRASH_SCENARIO, PENDING_SCENARIO};
@@ -58,18 +60,12 @@ pub fn run_host() -> Result<(), &'static str> {
             .child_configuration
             .lock()
             .map_err(|_| TtsNativeFailure::InternalFailure.code())? =
-            super::ServiceChild::Fake(NORMAL_SCENARIO);
+            ServiceChild::Fake(NORMAL_SCENARIO);
         supervisor.start().map_err(TtsNativeFailure::code)?;
         supervisor.prepare().map_err(TtsNativeFailure::code)?;
         supervisor.shutdown().map_err(TtsNativeFailure::code)?;
     }
-    let segment: Value = serde_json::from_str::<Value>(include_str!(
-        "../../../../../packages/shared/fixtures/contracts/tts-protocol-control/v1/valid-synthesize.json"
-    ))
-    .map_err(|_| TtsNativeFailure::InternalFailure.code())?
-    .get("segment")
-    .cloned()
-    .ok_or(TtsNativeFailure::InternalFailure.code())?;
+    let segment = diagnostic_segment()?;
 
     let normal = TtsServiceSupervisor::new(NORMAL_SCENARIO);
     // CLB-03: real framed child errors must be contained before a replacement.
@@ -142,7 +138,7 @@ pub fn run_host() -> Result<(), &'static str> {
             .child_configuration
             .lock()
             .map_err(|_| TtsNativeFailure::InternalFailure.code())? =
-            super::ServiceChild::Fake(NORMAL_SCENARIO);
+            ServiceChild::Fake(NORMAL_SCENARIO);
         supervisor.start().map_err(TtsNativeFailure::code)?;
         if supervisor.shutdown_instance(Some(&failed_id)) != Err(TtsNativeFailure::Cancelled) {
             return Err(TtsNativeFailure::ProtocolRejected.code());
@@ -201,31 +197,184 @@ pub fn run_host() -> Result<(), &'static str> {
     Ok(())
 }
 
+fn diagnostic_segment() -> Result<Value, &'static str> {
+    serde_json::from_str::<Value>(include_str!(
+        "../../../../../packages/shared/fixtures/contracts/tts-protocol-control/v1/valid-synthesize.json"
+    ))
+    .map_err(|_| TtsNativeFailure::InternalFailure.code())?
+    .get("segment")
+    .cloned()
+    .ok_or(TtsNativeFailure::InternalFailure.code())
+}
+
 fn cancel_when_generation_becomes_active(
     supervisor: &TtsServiceSupervisor,
 ) -> Result<(), &'static str> {
+    let scope = wait_for_generation(supervisor)?;
+    supervisor
+        .cancel(scope)
+        .map(|_| ())
+        .map_err(TtsNativeFailure::code)
+}
+
+fn wait_for_generation(supervisor: &TtsServiceSupervisor) -> Result<CancelScope, &'static str> {
     let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
     loop {
-        let active = supervisor
-            .lifecycle
-            .lock()
-            .map_err(|_| TtsNativeFailure::InternalFailure.code())?
-            .active
-            .clone();
-        if let Some(identity) = active {
-            supervisor
-                .cancel(CancelScope {
-                    session_id: identity.session_id,
-                    generation_id: identity.generation_id,
-                    segment_id: identity.segment_id,
-                })
-                .map_err(TtsNativeFailure::code)?;
-            break;
+        match supervisor.active_cancel_scope() {
+            Ok(scope) => return Ok(scope),
+            Err(TtsNativeFailure::InvalidState) => {}
+            Err(error) => return Err(error.code()),
         }
         if Instant::now() >= deadline {
             return Err(TtsNativeFailure::TimedOut.code());
         }
         thread::sleep(POLL_INTERVAL);
+    }
+}
+
+pub fn run_exact_host() -> Result<(), &'static str> {
+    #[cfg(feature = "release-locked-runtime")]
+    {
+        Err(TtsNativeFailure::ChildUnavailable.code())
+    }
+    #[cfg(not(feature = "release-locked-runtime"))]
+    {
+        let runtime = ExactRuntime::from_environment().map_err(TtsNativeFailure::code)?;
+        run_profile_host(runtime, verify_exact_capabilities)
+    }
+}
+
+pub fn run_piper_host() -> Result<(), &'static str> {
+    let runtime =
+        ExactRuntime::piper(PIPER_SPANISH_PROFILE_ID, None).map_err(TtsNativeFailure::code)?;
+    run_profile_host(runtime, verify_piper_capabilities)
+}
+
+pub fn run_bilingual_profile_host(profile_id: &str, language: &str) -> Result<(), &'static str> {
+    let runtime =
+        ExactRuntime::for_profile(profile_id, Some(language)).map_err(TtsNativeFailure::code)?;
+    let verify = match profile_id {
+        PIPER_SPANISH_PROFILE_ID | PIPER_ENGLISH_PROFILE_ID => verify_piper_capabilities,
+        QWEN_SERENA_PROFILE_ID | QWEN_AIDEN_PROFILE_ID | CHATTERBOX_PROFILE_ID => {
+            verify_exact_capabilities
+        }
+        _ => return Err(TtsNativeFailure::InvalidInput.code()),
+    };
+    run_profile_host(runtime, verify)
+}
+
+fn run_profile_host(
+    runtime: ExactRuntime,
+    verify_capabilities: fn(&[Value]) -> Result<(), &'static str>,
+) -> Result<(), &'static str> {
+    let segment = diagnostic_segment()?;
+    let supervisor = Arc::new(TtsServiceSupervisor::with_child(ServiceChild::Exact(
+        runtime,
+    )));
+
+    supervisor.start().map_err(TtsNativeFailure::code)?;
+    let prepared = supervisor.prepare().map_err(TtsNativeFailure::code)?;
+    verify_capabilities(&prepared)?;
+    let first = supervisor
+        .synthesize(segment.clone())
+        .map_err(TtsNativeFailure::code)?;
+    verify_exact_audio(&first)?;
+    drop(first);
+    supervisor.health().map_err(TtsNativeFailure::code)?;
+
+    let generation = Arc::clone(&supervisor);
+    let pending_segment = segment.clone();
+    let worker = thread::spawn(move || generation.synthesize(pending_segment));
+    let scope = wait_for_generation(&supervisor)?;
+    if supervisor.synthesize(segment.clone()) != Err(TtsNativeFailure::Busy) {
+        return Err(TtsNativeFailure::ProtocolRejected.code());
+    }
+    supervisor.cancel(scope).map_err(TtsNativeFailure::code)?;
+    if worker
+        .join()
+        .map_err(|_| TtsNativeFailure::InternalFailure.code())?
+        != Err(TtsNativeFailure::Cancelled)
+    {
+        return Err(TtsNativeFailure::ProtocolRejected.code());
+    }
+
+    supervisor.start().map_err(TtsNativeFailure::code)?;
+    let reloaded = supervisor.prepare().map_err(TtsNativeFailure::code)?;
+    verify_capabilities(&reloaded)?;
+    let after_reload = supervisor
+        .synthesize(segment)
+        .map_err(TtsNativeFailure::code)?;
+    verify_exact_audio(&after_reload)?;
+    drop(after_reload);
+    supervisor.shutdown().map_err(TtsNativeFailure::code)?;
+    Ok(())
+}
+
+fn verify_piper_capabilities(records: &[Value]) -> Result<(), &'static str> {
+    let supported = records.iter().any(|record| {
+        record.get("kind").and_then(Value::as_str) == Some("capabilities")
+            && record
+                .pointer("/report/capabilities/localSpeechGeneration")
+                .and_then(Value::as_str)
+                == Some("supported")
+            && record
+                .pointer("/report/capabilities/hardwareAcceleration")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+            && record
+                .pointer("/report/capabilities/streamingGeneration")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+            && record
+                .pointer("/report/capabilities/generationCancellation")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+            && record
+                .pointer("/report/capabilities/cpuFallback")
+                .and_then(Value::as_str)
+                == Some("supported")
+    });
+    if supported {
+        Ok(())
+    } else {
+        Err(TtsNativeFailure::ProtocolRejected.code())
+    }
+}
+
+pub(crate) fn verify_exact_capabilities(records: &[Value]) -> Result<(), &'static str> {
+    let supported = records.iter().any(|record| {
+        record.get("kind").and_then(Value::as_str) == Some("capabilities")
+            && record
+                .pointer("/report/capabilities/localSpeechGeneration")
+                .and_then(Value::as_str)
+                == Some("supported")
+            && record
+                .pointer("/report/capabilities/hardwareAcceleration")
+                .and_then(Value::as_str)
+                == Some("supported")
+            && record
+                .pointer("/report/capabilities/streamingGeneration")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+            && record
+                .pointer("/report/capabilities/generationCancellation")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+            && record
+                .pointer("/report/capabilities/cpuFallback")
+                .and_then(Value::as_str)
+                == Some("unsupported")
+    });
+    if supported {
+        Ok(())
+    } else {
+        Err(TtsNativeFailure::ProtocolRejected.code())
+    }
+}
+
+pub(super) fn verify_exact_audio(audio: &[u8]) -> Result<(), &'static str> {
+    if audio.is_empty() || !audio.len().is_multiple_of(4) || audio.len() as u64 > MAX_AUDIO_BYTES {
+        return Err(TtsNativeFailure::ProtocolRejected.code());
     }
     Ok(())
 }

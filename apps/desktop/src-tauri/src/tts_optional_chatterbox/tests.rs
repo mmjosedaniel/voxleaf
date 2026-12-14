@@ -223,7 +223,9 @@ fn caf_r8_2_disk_probe_follows_owned_staging_reclamation() {
         });
         let result = manager.download_at(&root.0);
         assert!(observed.load(Ordering::Acquire));
-        if extra == 1 {
+        if extra == 0 {
+            assert_eq!(result.unwrap().state, OptionalProfileState::Absent);
+        } else {
             assert_eq!(result, Err(OptionalProfileError::InsufficientSpace));
         }
         assert!(!staging.exists());
@@ -491,7 +493,9 @@ fn n02_ui_and_optional_host_checks_share_admission_and_retry() {
                     observed.fetch_add(1, Ordering::SeqCst);
                     Err(OptionalProfileError::DownloadFailed)
                 })));
-                download_at_if_host_admitted(&manager, &root.0, &id, || host_is_admitted(&manifest))
+                download_at_if_host_admitted(&manager, &root.0, &manifest, &id, || {
+                    host_is_admitted(&manifest)
+                })
             } else {
                 host_is_admitted(&manifest)
                     .and_then(|admitted| select_profile_at(&manager, &root.0, &manifest, admitted))
@@ -546,9 +550,10 @@ fn five_pass_2_1_reselection_preserves_preflight_confirmation() {
     let result = download_at_if_host_admitted(
         &manager,
         &root.0,
+        &exact_manifest().unwrap(),
         &manager.current_confirmation_id(),
         || {
-            let selected = select_at_if_host_admitted(&manager, &root.0, true).unwrap();
+            let selected = manager.select_at(&root.0).unwrap();
             assert_eq!(selected.state, OptionalProfileState::Confirming);
             retained = Arc::ptr_eq(&token, &manager.download_attempt().unwrap());
             Ok(true)
@@ -572,6 +577,7 @@ fn five_pass_2_1_reselection_preserves_preflight_confirmation() {
 
 #[test]
 fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
+    let manifest = exact_manifest().unwrap();
     let root = TestRoot::new();
     let manager = OptionalChatterboxManager::default();
     let transfers = Arc::new(AtomicU64::new(0));
@@ -588,6 +594,7 @@ fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
     let result = download_at_if_host_admitted(
         &manager,
         &root.0,
+        &manifest,
         &manager.current_confirmation_id(),
         || {
             manager.cancel_at(&root.0).unwrap();
@@ -598,15 +605,13 @@ fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
     assert_eq!(result, Err(OptionalProfileError::Cancelled));
     assert_eq!(
-        manager
-            .operation_snapshot(&exact_manifest().unwrap())
-            .unwrap()
-            .state,
+        manager.operation_snapshot(&manifest).unwrap().state,
         OptionalProfileState::Confirming
     );
     let replacement = download_at_if_host_admitted(
         &manager,
         &root.0,
+        &manifest,
         &manager.current_confirmation_id(),
         || Ok(true),
     );
@@ -630,6 +635,7 @@ fn raf_16_preflight_cannot_acquire_replacement_confirmation() {
 #[cfg(windows)]
 #[test]
 fn nov23_late_download_cannot_capture_replacement_confirmation() {
+    let manifest = exact_manifest().unwrap();
     let root = TestRoot::new();
     let manager = OptionalChatterboxManager::default();
     let transfers = Arc::new(AtomicU64::new(0));
@@ -648,16 +654,18 @@ fn nov23_late_download_cannot_capture_replacement_confirmation() {
     let first_id = first.confirmation_id.unwrap();
     let replacement_id = replacement.confirmation_id.unwrap();
     assert_ne!(first_id, replacement_id);
-    let stale = download_at_if_host_admitted(&manager, &root.0, &first_id, || {
+    let stale = download_at_if_host_admitted(&manager, &root.0, &manifest, &first_id, || {
         panic!("stale confirmation reached host probe")
     });
     assert_eq!(stale, Err(OptionalProfileError::Cancelled));
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
-    let denied = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || Ok(false));
+    let denied =
+        download_at_if_host_admitted(&manager, &root.0, &manifest, &replacement_id, || Ok(false));
     assert_eq!(denied, Err(OptionalProfileError::IncompatibleHost));
     assert_eq!(transfers.load(Ordering::SeqCst), 0);
     assert_eq!(manager.current_confirmation_id(), replacement_id);
-    let retry = download_at_if_host_admitted(&manager, &root.0, &replacement_id, || Ok(true));
+    let retry =
+        download_at_if_host_admitted(&manager, &root.0, &manifest, &replacement_id, || Ok(true));
     assert_eq!(retry, Err(OptionalProfileError::DownloadFailed));
     DOWNLOAD_HOOK.with(|slot| slot.borrow_mut().take());
 }
@@ -697,11 +705,11 @@ fn r7_02_cancel_before_transfer_handle_publication_joins_and_cleans() {
                 1,
                 100,
             );
-            send_download_request(
+            download_transfer::start(
                 client.get("http://127.0.0.1:9/"),
                 cancelled,
-                &diagnostic,
                 &downloading.transfer_abort,
+                &diagnostic,
             )
             .map(|_| ())
         }))
@@ -743,11 +751,11 @@ fn r7_02_normal_transfer_verifies_bytes_and_releases_task() {
         .read_timeout(Duration::from_secs(5))
         .build()
         .unwrap();
-    let response = send_download_request(
+    let response = download_transfer::start(
         client.get(format!("http://{address}/")),
         &cancelled,
-        &diagnostic,
         &abort,
+        &diagnostic,
     )
     .unwrap();
     let mut artifact = runtime_artifact("0".repeat(64)).parts.remove(0);
@@ -848,11 +856,11 @@ fn r7_stalled_transfer(body: bool) {
                     1,
                     100,
                 );
-                let response = send_download_request(
+                let response = download_transfer::start(
                     client.get(format!("http://{address}/")),
                     cancelled,
-                    &diagnostic,
                     &downloading.transfer_abort,
+                    &diagnostic,
                 )?;
                 let mut artifact = runtime_artifact("0".repeat(64)).parts.remove(0);
                 artifact.download_bytes = 100;
@@ -994,11 +1002,11 @@ fn saf16_cancelled_error_headers_preserve_diagnostic_and_clean_staging() {
                         1,
                         100,
                     );
-                    let response = send_download_request(
+                    let response = download_transfer::start(
                         client.get(format!("http://{address}/")),
                         cancelled,
-                        &diagnostic,
                         &downloading_manager.transfer_abort,
+                        &diagnostic,
                     )?;
                     let mut artifact = runtime_artifact("0".repeat(64)).parts.remove(0);
                     artifact.download_bytes = 100;
@@ -1163,16 +1171,16 @@ fn vaf_cancelled_request_before_headers_preserves_diagnostic_and_cleans_staging(
                     .timeout(Duration::from_secs(5))
                     .build()
                     .unwrap();
-                send_download_request(
+                download_transfer::start(
                     client.get(format!("http://{address}/")),
                     cancelled,
+                    &downloading_manager.transfer_abort,
                     &DownloadAttempt::new(
                         &downloading_manager.last_download_error,
                         DownloadSource::GithubRelease,
                         1,
                         100,
                     ),
-                    &downloading_manager.transfer_abort,
                 )
                 .map(|_| ())
             }));
@@ -1250,11 +1258,11 @@ fn sac02_cancelled_blocked_response_read_preserves_diagnostic_and_cleans_staging
                     1,
                     100,
                 );
-                let response = send_download_request(
+                let response = download_transfer::start(
                     client.get(format!("http://{address}/")),
                     cancelled,
-                    &attempt,
                     &downloading_manager.transfer_abort,
+                    &attempt,
                 )?;
                 let mut artifact = runtime_artifact("0".repeat(64)).parts.remove(0);
                 artifact.download_bytes = 100;
@@ -1411,6 +1419,94 @@ fn download_diagnostic_is_one_memory_only_record_independent_of_cleanup() {
             .lock()
             .unwrap()
             .is_none()
+    );
+}
+
+type TransferHook =
+    Box<dyn FnMut(&Path, &dyn Fn(u64), &DownloadAttempt<'_>) -> Result<(), OptionalProfileError>>;
+thread_local! {
+    pub(super) static TRANSFER_HOOK: std::cell::RefCell<Option<TransferHook>> = const { std::cell::RefCell::new(None) };
+}
+
+#[test]
+fn download_retries_in_source_order_with_cumulative_progress_and_local_indices() {
+    let root = TestRoot::new();
+    let manager = Arc::new(OptionalChatterboxManager::default());
+    let manifest = exact_manifest().unwrap();
+    let downloads = staging_root(&root.0).join("operation/downloads");
+    let parts = &manifest.runtime_artifact.as_ref().unwrap().parts;
+    let expected: Vec<_> = parts
+        .iter()
+        .map(|part| ("runtime", part))
+        .chain(
+            manifest
+                .model_artifacts
+                .iter()
+                .map(|model| ("models", model)),
+        )
+        .map(|(directory, file)| {
+            (
+                downloads.join(directory).join(&file.filename),
+                file.download_bytes,
+            )
+        })
+        .collect();
+
+    for failure in [
+        Some((0, "github-release", 1)),
+        Some((parts.len() + 1, "hugging-face", 2)),
+        None,
+    ] {
+        manager.select_at(&root.0).unwrap();
+        CAF_SPACE_PROBE.set(Some(Box::new(|_| Ok(u64::MAX))));
+        let observer = Arc::clone(&manager);
+        let mut requests = expected.clone().into_iter().enumerate();
+        let transferred = std::rc::Rc::new(std::cell::Cell::new(0));
+        let completed = transferred.clone();
+        TRANSFER_HOOK.set(Some(Box::new(move |destination, progress, diagnostic| {
+            let (index, (path, bytes)) = requests.next().unwrap();
+            assert_eq!(destination, path);
+            progress(1);
+            assert_eq!(
+                observer.operation.lock().unwrap().downloaded_bytes,
+                completed.get() + 1
+            );
+            if failure.is_some_and(|(target, _, _)| index == target) {
+                return Err(diagnostic.fail(DownloadStage::Read, DownloadFailureKind::Io, None));
+            }
+            progress(bytes);
+            completed.set(completed.get() + bytes);
+            assert_eq!(
+                observer.operation.lock().unwrap().downloaded_bytes,
+                completed.get()
+            );
+            Ok(())
+        })));
+        let result = manager.download_at(&root.0);
+        TRANSFER_HOOK.set(None);
+        if let Some((index, source, local_index)) = failure {
+            assert_eq!(result, Err(OptionalProfileError::DownloadFailed));
+            let report = manager.last_download_error.lock().unwrap().unwrap();
+            assert_eq!(
+                (report.source, report.artifact_index),
+                (source, local_index)
+            );
+            assert_eq!(report.expected_bytes, expected[index].1);
+            assert_eq!(report.kind, DownloadFailureKind::Io);
+        } else {
+            // All transfers reported success, but no real parts exist for assembly.
+            assert_eq!(
+                transferred.get(),
+                manifest.measurements.as_ref().unwrap().download_bytes
+            );
+            assert_eq!(result, Err(OptionalProfileError::VerificationFailed));
+        }
+        assert!(!staging_root(&root.0).exists());
+        assert!(!package_root(&root.0).exists());
+    }
+    assert_eq!(
+        manager.select_at(&root.0).unwrap().state,
+        OptionalProfileState::Confirming
     );
 }
 
@@ -1979,7 +2075,7 @@ fn reselection_preserves_busy_operation_and_worker_cancellation() {
         let manager = OptionalChatterboxManager::default();
         let signal = Arc::new(AtomicBool::new(false));
         manager.set_operation(state.clone(), 1024, None, Some(Arc::clone(&signal)));
-        let selected = select_at_if_host_admitted(&manager, &root.0, true).unwrap();
+        let selected = manager.select_at(&root.0).unwrap();
         assert_eq!(selected.state, state);
         assert_eq!(selected.downloaded_bytes, 1024);
         assert!(Arc::ptr_eq(
@@ -2024,8 +2120,13 @@ fn b07_confirmation_cancel_reserves_cleanup_against_concurrent_commands() {
             manager.select_at(&root.0)?.state,
             OptionalProfileState::Removing
         );
-        let download =
-            download_at_if_host_admitted(&manager, &root.0, &confirmation_id, || Ok(false));
+        let download = download_at_if_host_admitted(
+            &manager,
+            &root.0,
+            &exact_manifest().unwrap(),
+            &confirmation_id,
+            || Ok(false),
+        );
         assert_eq!(manager.remove_at(&root.0), Err(OptionalProfileError::Busy));
         Ok((worker, download))
     })
@@ -2236,6 +2337,7 @@ fn nov17_staging_cleanup_rejects_a_non_directory_ancestor() {
 #[cfg(windows)]
 #[test]
 fn nov17_cancel_and_download_refuse_unowned_staging_before_mutation() {
+    let manifest = exact_manifest().unwrap();
     for download in [false, true] {
         let root = TestRoot::new();
         let manager = OptionalChatterboxManager::default();
@@ -2257,6 +2359,7 @@ fn nov17_cancel_and_download_refuse_unowned_staging_before_mutation() {
             download_at_if_host_admitted(
                 &manager,
                 &root.0,
+                &manifest,
                 &manager.current_confirmation_id(),
                 || Ok(true),
             )
@@ -2278,6 +2381,7 @@ fn nov17_cancel_and_download_refuse_unowned_staging_before_mutation() {
                 download_at_if_host_admitted(
                     &manager,
                     &root.0,
+                    &manifest,
                     &manager.current_confirmation_id(),
                     || Ok(true)
                 ),
@@ -2539,7 +2643,7 @@ fn runtime_artifact(runtime_manifest_sha256: String) -> RuntimeArtifact {
     RuntimeArtifact {
         archive_sha256: "0".repeat(64),
         installed_bytes: 1_024,
-        parts: vec![RuntimePart {
+        parts: vec![DownloadArtifact {
             filename: "voxleaf-chatterbox-runtime-v9.zip.part-001".to_owned(),
             url: "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-001".to_owned(),
             sha256: "1".repeat(64),
@@ -2602,7 +2706,7 @@ fn write_runtime(root: &Path) -> OptionalPackageManifest {
         .expect("model directory should be created");
     fs::write(&model, b"model").expect("model should be written");
     let mut authority = downloadable_package_manifest();
-    authority.model_artifacts = vec![ModelArtifact {
+    authority.model_artifacts = vec![DownloadArtifact {
         filename: "model.safetensors".to_owned(),
         url: "https://huggingface.co/example/model.safetensors".to_owned(),
         sha256: encode_sha256(Sha256::digest(b"model")),
@@ -2904,7 +3008,7 @@ fn manifest_rejects_mutable_model_revision_and_unexpected_files() {
 fn downloaded_file_validation_rejects_truncation_oversize_hash_and_cancellation() {
     let root = TestRoot::new();
     let path = root.0.join("artifact.bin");
-    let mut artifact = RuntimePart {
+    let mut artifact = DownloadArtifact {
         filename: "artifact.bin".to_owned(),
         url: "https://example.invalid/artifact.bin".to_owned(),
         sha256: encode_sha256(Sha256::digest(b"data")),
@@ -2950,13 +3054,13 @@ fn runtime_reassembly_is_ordered_bounded_and_cancellable() {
         archive_sha256: encode_sha256(Sha256::digest(b"abcdef")),
         installed_bytes: 1,
         parts: vec![
-            RuntimePart {
+            DownloadArtifact {
                 filename: "part-1".to_owned(),
                 url: "https://github.com/part-1".to_owned(),
                 sha256: encode_sha256(Sha256::digest(b"abc")),
                 download_bytes: 3,
             },
-            RuntimePart {
+            DownloadArtifact {
                 filename: "part-2".to_owned(),
                 url: "https://github.com/part-2".to_owned(),
                 sha256: encode_sha256(Sha256::digest(b"def")),
@@ -3323,12 +3427,6 @@ fn verified_runtime_receipt_rechecks_tree_and_authority_changes() {
 }
 
 #[test]
-fn free_space_gate_is_inclusive_and_result_blind() {
-    assert!(sufficient_space(20, 20));
-    assert!(!sufficient_space(19, 20));
-}
-
-#[test]
 fn runtime_discovery_rejects_mutated_stale_and_traversal_payloads() {
     let root = TestRoot::new();
     let authority = write_runtime(&root.0);
@@ -3537,7 +3635,7 @@ fn hashes_optional_payloads_without_a_large_stack_allocation() {
     let expected = "c406296b30d433e27c08e2989ad557c7e9ae7825d1bea14c42aa4ef53c9e8a9d";
     let actual = std::thread::Builder::new()
         .stack_size(256 * 1024)
-        .spawn(move || sha256_file(&path))
+        .spawn(move || sha256_file(&path, None))
         .expect("bounded-stack worker should start")
         .join()
         .expect("bounded-stack hashing should not overflow")
@@ -3583,6 +3681,7 @@ fn native_host_gate_rejects_before_confirmation_staging_or_network_work() {
         download_at_if_host_admitted(
             &manager,
             &root.0,
+            &manifest,
             &manager.current_confirmation_id(),
             || Ok(false)
         ),

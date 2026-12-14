@@ -148,14 +148,6 @@ fn ncc_storage_unknown_and_denied_never_fall_back_to_executable() {
     }
 }
 
-struct InjectedProbe(NativeHostSnapshot);
-
-impl HostProbePort for InjectedProbe {
-    fn snapshot(&self) -> NativeHostSnapshot {
-        self.0.clone()
-    }
-}
-
 fn gibibytes(value: u64) -> u64 {
     value * 1_024 * MEBIBYTE_BYTES
 }
@@ -426,10 +418,6 @@ fn optional_download_gate_requires_the_closed_platform_cuda_and_bfloat16_facts()
     assert!(!optional_profile_admitted(unknown));
 }
 
-fn report(snapshot: NativeHostSnapshot) -> HostProfileCompatibilityReportV1 {
-    normalize_snapshot(InjectedProbe(snapshot).snapshot())
-}
-
 fn collect_keys(value: &Value, keys: &mut BTreeSet<String>) {
     match value {
         Value::Array(values) => {
@@ -449,7 +437,7 @@ fn collect_keys(value: &Value, keys: &mut BTreeSet<String>) {
 
 #[test]
 fn normalizes_complete_snapshot_without_identity_or_support_claims() {
-    let report = report(complete_snapshot());
+    let report = normalize_snapshot(complete_snapshot());
     assert_eq!(report.schema_version, 1);
     assert_eq!(report.probe_status, ProbeStatus::Complete);
     assert_eq!(
@@ -530,13 +518,13 @@ fn normalizes_complete_snapshot_without_identity_or_support_claims() {
 fn distinguishes_partial_permission_denied_and_malformed_observations() {
     let mut partial = complete_snapshot();
     partial.memory = ProbeValue::Unknown;
-    let partial = report(partial);
+    let partial = normalize_snapshot(partial);
     assert_eq!(partial.probe_status, ProbeStatus::Partial);
     assert_eq!(partial.memory.total_physical_mi_b, Quantity::Unknown);
 
     let mut denied = complete_snapshot();
     denied.application_volume_available_bytes = ProbeValue::PermissionDenied;
-    let denied = report(denied);
+    let denied = normalize_snapshot(denied);
     assert_eq!(denied.probe_status, ProbeStatus::PermissionDenied);
     assert_eq!(
         denied.storage.application_volume_available_mi_b,
@@ -548,7 +536,7 @@ fn distinguishes_partial_permission_denied_and_malformed_observations() {
         total_bytes: gibibytes(8),
         available_bytes: gibibytes(9),
     });
-    let malformed = report(malformed);
+    let malformed = normalize_snapshot(malformed);
     assert_eq!(malformed.probe_status, ProbeStatus::Partial);
     assert_eq!(malformed.memory.total_physical_mi_b, Quantity::Unknown);
 }
@@ -585,7 +573,7 @@ fn selects_default_cuda_and_best_directml_candidate() {
         },
     ]);
     snapshot.directml_devices = snapshot.cuda_devices.clone();
-    let report = report(snapshot.clone());
+    let report = normalize_snapshot(snapshot.clone());
     assert_eq!(report.probe_status, ProbeStatus::Complete);
     assert_eq!(
         report.providers.cuda.dedicated_memory_mi_b,
@@ -677,7 +665,7 @@ fn discarded_unusable_adapter_does_not_poison_a_known_provider() {
         },
     ]);
 
-    let report = report(snapshot);
+    let report = normalize_snapshot(snapshot);
 
     assert_eq!(report.probe_status, ProbeStatus::Complete);
     assert_eq!(
@@ -696,7 +684,7 @@ fn selected_provider_with_unknown_memory_remains_partial() {
         available_dedicated_memory_bytes: None,
     }]);
 
-    let report = report(snapshot);
+    let report = normalize_snapshot(snapshot);
 
     assert_eq!(report.probe_status, ProbeStatus::Partial);
     assert_eq!(
@@ -725,7 +713,7 @@ fn preserves_integrated_only_low_memory_and_no_provider_scenarios() {
         luid: 3,
         precisions: directml_precisions(),
     }]);
-    let integrated = report(integrated);
+    let integrated = normalize_snapshot(integrated);
     assert_eq!(integrated.probe_status, ProbeStatus::Complete);
     assert_eq!(
         integrated.memory.available_physical_mi_b,
@@ -744,7 +732,7 @@ fn preserves_integrated_only_low_memory_and_no_provider_scenarios() {
     no_provider.adapters = ProbeValue::Known(Vec::new());
     no_provider.cuda_devices = ProbeValue::Unavailable;
     no_provider.directml_devices = ProbeValue::Unavailable;
-    let no_provider = report(no_provider);
+    let no_provider = normalize_snapshot(no_provider);
     assert_eq!(no_provider.probe_status, ProbeStatus::Complete);
     assert_eq!(
         no_provider.providers.cuda.availability,
@@ -760,7 +748,7 @@ fn preserves_integrated_only_low_memory_and_no_provider_scenarios() {
 fn fails_closed_for_unknown_provider_and_ambiguous_exact_tie() {
     let mut unknown = complete_snapshot();
     unknown.cuda_devices = ProbeValue::Unknown;
-    let unknown = report(unknown);
+    let unknown = normalize_snapshot(unknown);
     assert_eq!(unknown.probe_status, ProbeStatus::Partial);
     assert_eq!(unknown.providers.cuda.availability, Availability::Unknown);
 
@@ -797,7 +785,7 @@ fn fails_closed_for_unknown_provider_and_ambiguous_exact_tie() {
             },
         },
     ]);
-    let tied = report(tied);
+    let tied = normalize_snapshot(tied);
     assert_eq!(tied.probe_status, ProbeStatus::Partial);
     assert_eq!(tied.providers.directml.availability, Availability::Unknown);
 }
