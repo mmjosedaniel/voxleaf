@@ -1,8 +1,10 @@
 # ExecPlan EXP-0006 — Simplify the native desktop runtime
 
-**Completed on 2026-12-13.** The static audit examined `ff98085`.
-The execution base is `617dd579a442c9ef098893bcbee642ed262ac43d` after
-EXP-0005. All four stages form one candidate for a future PR.
+**Completed.** [PR #25](https://github.com/mmjosedaniel/voxleaf/pull/25)
+merged all four stages into `main` as `bab859e` on 2026-12-13.
+
+The static audit examined `ff98085`. Execution started at
+`617dd579a442c9ef098893bcbee642ed262ac43d` after EXP-0005.
 
 ## Outcome and sequencing
 
@@ -471,11 +473,13 @@ also omitted blocking and retained native TLS.
   about a JavaScript chunk above 500 kB. Frontend sources did not change.
 
 Following the [evidence guidance](../../development/evidence-retention.md),
-these checks cover the local Windows candidate. No installer, model
-download, real synthesis, installed model replay, hardware eligibility
-claim, remote advisory scan or hosted CI result is included. No speed
-or binary-size improvement was measured.
+these checks cover the local Windows candidate. They excluded the installer,
+model downloads, real synthesis, installed model replay, hardware eligibility
+and remote advisory scans. No speed or binary-size improvement was measured.
 
 The independent integrated reviewer returned APPROVE and the coordinator
-accepted the reviewed native and inventory changes. The preflight issue
-remains open in EXP-0008. Publication and Git operations remain separate.
+accepted the reviewed native and inventory changes. All five GitHub Actions
+jobs passed on `c15f0b3` across [Foundation checks](https://github.com/mmjosedaniel/voxleaf/actions/runs/49191658196)
+and [Release dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49191658213).
+The merged tree matches the tested PR commit. The preflight issue remains
+open in EXP-0008.
