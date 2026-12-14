@@ -1,8 +1,9 @@
 # ExecPlan EXP-0005 — Simplify reader and narration responsibilities
 
-**Proposed on 2026-12-13. All four stages pending.** Reference revision
-`ff98085` on `main` includes [EXP-0003](completed/EXP-0003-desktop-src.md).
-Confirm the actual starting revision when this plan is scheduled.
+**Proposed on 2026-12-13. All four stages pending.** The planning branch
+`codex/exp-0005-desktop-src-architecture` starts at `2884f9c` on `main`
+after [EXP-0004](completed/EXP-0004-narration-corrections.md).
+Confirm the actual execution baseline before editing.
 
 ## Outcome and prerequisites
 
@@ -12,12 +13,17 @@ remove the navigation module's type dependency on the narration coordinator.
 Preserve observable behavior from opening a book through playback,
 navigation, recovery and reopening at the saved position.
 
-Review [EXP-0004](completed/EXP-0004-narration-corrections.md) first. Use the accepted
-outcomes for language changes, protected preferences, recovery and landmarks
-as the baseline. Check the disposition of native cancellation and device
-admission before touching those callers. Hold only changes that overlap an
-unresolved finding. The recommended order puts [EXP-0006](EXP-0006-native-runtime-simplification.md)
-before this work. There is no dependency on its internal Rust layout.
+Preserve the [EXP-0004 baseline](completed/EXP-0004-narration-corrections.md#refactoring-baseline)
+for language changes, protected preferences, recovery, device checks and
+landmarks. Use the merged `App.test.tsx` case for pagehide position repair.
+This frontend work can proceed independently of [EXP-0006](EXP-0006-native-runtime-simplification.md).
+
+[EXP-0008](EXP-0008-cancellable-profile-preflight.md) owns the remaining
+N01 repair. Preserve the configuration checks in `checkAvailability` and
+the `start-service` action, the `startPreflight` handling in Stop and the
+handoff to the typed client. Keep their timing and ownership unchanged.
+If a proposed extraction crosses this boundary, defer that extraction,
+document why and continue with the independent work in the same stage.
 
 Keep the existing feature folders, storage formats, worklet URL, public
 commands, dependencies, CI routes and historical verification modules.
@@ -141,12 +147,16 @@ Build packages on a fresh checkout. Select only affected cases with
 Settings and position persistence for stage 1, reader and coordinator
 placement for stages 2–3, and the coordinator and affected owner suites
 for stage 4. Check desktop types, changed-file lint and formatting.
-Verify that filters select live cases. Reuse matching results.
+Verify that filters select live cases. Reuse matching results. Extend an
+existing case only when essential behavior lacks coverage.
 
 For integrated behavior select the affected [Chromium journeys](../../apps/desktop/tests/browser/reader-narration-bugfixes.smoke.spec.ts).
 Useful cases include SAF-09 for stale selection, CCF-C12 for reset,
 VF-0136 for keyboard movement, RCF-17 for paused reflow and RCF-16 for
-completion. Follow the [Windows prerequisites](../development/setup.md#native-smoke-prerequisites)
+completion. Group related corrections before repeating expensive checks.
+Verify the stable integrated candidate and repeat earlier host checks
+only when the affected behavior requires them.
+Follow the [Windows prerequisites](../development/setup.md#native-smoke-prerequisites)
 and run `pnpm.cmd build:packages` and `pnpm.cmd test:native-startup` for
 the affected WebView2 paths. Record any gaps in real voice, assistive
 technology or host coverage. A missing or failing baseline blocks the

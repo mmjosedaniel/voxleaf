@@ -1,12 +1,12 @@
 # ExecPlan EXP-0004 — Resolve narration and Settings findings
 
-**Completed on 2026-12-13.** The coordinator accepted all five stages
-for one future PR. The preflight portion of N01 remains open as a
-[separate IPC repair](#stage-2--n01). No Git publication is part of this
-acceptance.
+**Completed.** [PR #23](https://github.com/mmjosedaniel/voxleaf/pull/23)
+merged all five accepted stages into `main` as `2884f9c` on 2026-12-13.
+The [preflight portion of N01](#stage-2--n01) remains open in
+[EXP-0008](../EXP-0008-cancellable-profile-preflight.md).
 
 Execution started on 2026-12-13 at `8d71e14`. The planning branch
-`codex/exp-0004-narration-corrections` starts at `ff98085` on `main`,
+`codex/exp-0004-narration-corrections` started at `ff98085` on `main`,
 after [EXP-0003](EXP-0003-desktop-src.md).
 The checkout and index were clean. The independent plan review returned
 APPROVE. Source snapshots cover desktop TS, styles, native source and
@@ -180,7 +180,7 @@ refactoring. A deferred repair remains open until verified separately.
 | Finding | Status | Evidence or next decision |
 | --- | --- | --- |
 | F03 | Confirmed and corrected | Delayed work fenced, replacement and explicit Play verified |
-| N01 | Confirmed | Owned starts corrected. Preflight needs its own IPC plan |
+| N01 | Partially corrected | Owned starts corrected. EXP-0008 covers preflight cancellation |
 | N02 | Confirmed and corrected | Shared detection, continuation and consent verified |
 | F01 | Confirmed and corrected | Independent protection at hydration, on write and on reset |
 | F02 | Confirmed and corrected | Accurate feedback and recovery after a valid reread |
@@ -749,6 +749,10 @@ A fresh integrated final review returned APPROVE on `cf7b21b30587`.
 The coordinator checked the final source digest, working tree, index,
 evidence hygiene and plan links. Local logs and their command index
 remain in the ignored evidence directory.
+
+After local acceptance, `227c574` updated the pagehide position-repair
+case in `App.test.tsx` to wait for reader effects and distinguish the
+saved and repaired locators. Use the merged version for later comparisons.
 
 ### Refactoring baseline
 
