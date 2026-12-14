@@ -2287,7 +2287,7 @@ describe("product narration coordinator", () => {
         expect(save.schedulePassive(END_LOCATOR)).toBe(false);
         expect(save.schedulePassive(END_LOCATOR, true)).toBe(true);
         expect(coordinator.observe()).toMatchObject({
-          availability: "checking",
+          availability: outcome === "stop" ? "check-cancelled" : "checking",
           navigation: { playIntent: "inactive", settling: false },
         });
         expect(prepareNarration).toHaveBeenCalledTimes(1);
@@ -2301,10 +2301,18 @@ describe("product narration coordinator", () => {
         await checking;
         expect(prepareNarration).toHaveBeenCalledTimes(1);
         expect(coordinator.observe().navigation.playIntent).toBe("inactive");
-        if (outcome === "unavailable") {
+        if (outcome !== "available") {
+          expect(coordinator.observe().availability).toBe(
+            outcome === "stop" ? "check-cancelled" : "unavailable",
+          );
+          coordinator.startAtVisibleLocator();
+          expect(coordinator.observe().navigation.playIntent).toBe("inactive");
+          expect(prepareNarration).toHaveBeenCalledTimes(1);
           client.availability = "available";
           await coordinator.refreshSelectedProfile();
         }
+        expect(coordinator.observe().availability).toBe("available");
+        expect(prepareNarration).toHaveBeenCalledTimes(1);
         coordinator.startAtVisibleLocator();
         await settleUntil(() => prepareNarration.mock.calls.length === 2);
         expect(prepareNarration.mock.calls[1]![0].startLocator).toEqual(
