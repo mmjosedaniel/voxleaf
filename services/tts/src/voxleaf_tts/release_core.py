@@ -214,7 +214,7 @@ def _excluded_site_file(path: Path) -> bool:
         "piper/phonemize_thai.py",
     }
     normalized = path.as_posix()
-    dormant_voxleaf_paths = {
+    excluded_modules_and_metadata = {
         "voxleaf_tts/chatterbox_adapter.py",
         "voxleaf_tts/adapters/chatterbox.py",
         "voxleaf_tts/chatterbox_service.py",
@@ -226,13 +226,18 @@ def _excluded_site_file(path: Path) -> bool:
         "voxleaf_tts/release_core.py",
         "voxleaf_tts-0.0.0.dist-info/RECORD",
         "voxleaf_tts-0.0.0.dist-info/uv_cache.json",
+        # These RECORDs hash unbundled launchers that embed the absolute build environment path.
+        "jsonschema-4.26.0.dist-info/RECORD",
+        "numpy-2.5.1.dist-info/RECORD",
+        "onnxruntime-1.31.0.dist-info/RECORD",
+        "piper_tts-1.8.0.dist-info/RECORD",
     }
     return (
         "__pycache__" in path.parts
         or path.suffix == ".pyc"
         or path.name in {"direct_url.json", "INSTALLER", "REQUESTED"}
         or normalized in dormant_piper_paths
-        or normalized in dormant_voxleaf_paths
+        or normalized in excluded_modules_and_metadata
         or path.parts[:2] == ("voxleaf_tts", "packaging")
         or normalized.startswith("piper/train/")
         or normalized.startswith("piper/hebrew/")

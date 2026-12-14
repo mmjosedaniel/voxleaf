@@ -114,7 +114,10 @@ models/tts/
 | --- | --- |
 | `ERR_PNPM_UNSUPPORTED_ENGINE` | [Check which Node.js and pnpm versions PowerShell is using](#select-the-pinned-tools). |
 | `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
+| `piper-core-staging-failed` | Check for an existing staging directory and make sure the build can write to the destination. Deep ONNX Runtime paths can reach the Windows path limit. Try a fresh checkout under a [short path](#prepare-the-workspace). |
+| `piper-core-runtime-manifest-stale` | Check the pinned tools, local service sources and lock against the same revision. [Review the payload changes](#build-the-piper-core-payload) before regenerating any release records. |
 | `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
+| `Get-AuthenticodeSignature` cannot load `Microsoft.PowerShell.Security` | A PowerShell 7 host can pass incompatible module paths through pnpm to Windows PowerShell. Open Windows PowerShell 5.1 from Start, select the pinned tools and check `Import-Module Microsoft.PowerShell.Security`. A failed signature check leaves the installer verification incomplete. |
 
 ## Select the pinned tools
 
@@ -287,6 +290,13 @@ with this verified core, use `pnpm.cmd package:windows:verified-core`
 in place of `pnpm.cmd package:windows`. Reserve
 `pnpm.cmd package:piper-core:write-manifest` for intentional changes to
 the tracked runtime manifest and package evidence.
+
+When updating the core lock, review the exact `.dist-info/RECORD` exclusions
+in the [builder](../../services/tts/src/voxleaf_tts/release_core.py).
+Windows launchers under `Scripts/` embed the build path. Their hashes can
+change those installation records even though the launchers stay outside
+the package. Check a new manifest and ZIP with an ordinary build in a
+second short checkout before accepting the new identity.
 
 ### Check the optional Chatterbox package
 
