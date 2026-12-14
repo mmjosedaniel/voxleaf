@@ -17,9 +17,12 @@ import type {
   NarrationPreparationBatchMeasurements,
   NarrationPreparationFailure,
   NarrationPreparationFailureDetail,
+  NarrationPreparationProfileId,
+  NarrationPreparationRequest as ValidatedNarrationPreparationRequest,
   NarrationPreparationResult,
   NarrationPreparationStart,
   NarrationPreparationStartRelation,
+  NarrationSegmentPolicy,
   PreparedNarrationSegment,
 } from "../document/narration-model.js";
 import {
@@ -38,7 +41,11 @@ import {
   NARRATION_V1_SEGMENT_POLICY,
   NARRATION_V1_SOURCE_WINDOW_POLICY,
 } from "./narration-policy.js";
-import { narrationSegmentPolicy } from "./narration-piper-policy.js";
+import { NARRATION_CHATTERBOX_V1_SEGMENT_POLICY } from "./narration-chatterbox-policy.js";
+import {
+  NARRATION_PIPER_V1_SEGMENT_POLICY,
+  NARRATION_PIPER_V2_SEGMENT_POLICY,
+} from "./narration-piper-policy.js";
 import {
   prepareNarrationSourceLeaf,
   type PreparedNarrationBlock,
@@ -62,17 +69,20 @@ import type {
   NarrationSourceTokenLeafEvent,
 } from "./narration-source.js";
 
-interface ValidatedNarrationPreparationRequest {
-  readonly startLocator: unknown;
-  readonly profile:
-    | "narration-v1"
-    | "narration-bilingual-v2"
-    | "narration-chatterbox-v1"
-    | "narration-piper-v1"
-    | "narration-piper-v2";
-  readonly defaultLanguage: "und" | "es" | "en";
-  readonly maximumSegments: number;
-  readonly signal?: AbortSignal;
+function narrationSegmentPolicy(
+  profile: NarrationPreparationProfileId,
+): NarrationSegmentPolicy {
+  switch (profile) {
+    case "narration-chatterbox-v1":
+      return NARRATION_CHATTERBOX_V1_SEGMENT_POLICY;
+    case "narration-piper-v1":
+      return NARRATION_PIPER_V1_SEGMENT_POLICY;
+    case "narration-piper-v2":
+      return NARRATION_PIPER_V2_SEGMENT_POLICY;
+    case "narration-v1":
+    case "narration-bilingual-v2":
+      return NARRATION_V1_SEGMENT_POLICY;
+  }
 }
 
 interface MutablePreparationMeasurements {
@@ -938,9 +948,7 @@ export async function prepareNarrationBatch(
               leaf.sourceTokens,
               quotationEnd,
               end,
-              request.profile === "narration-bilingual-v2" ||
-                request.profile === "narration-chatterbox-v1" ||
-                request.profile === "narration-piper-v2"
+              mutableNormalization
                 ? isBilingualApostropheContext
                 : isApostropheContext,
               quotationSummary,

@@ -27,11 +27,11 @@ import {
   type NarrationNormalizedStream,
 } from "./narration-normalizer.js";
 import { NARRATION_V1_SOURCE_WINDOW_POLICY } from "./narration-policy.js";
-import { projectNarrationSource } from "./narration-source-projector.js";
 import {
   mapNarrationSourceTokens,
-  type NarrationSourceTokenLeafEvent,
-} from "./narration-source.js";
+  projectNarrationSource,
+} from "../../test-support/narration-source-reference.js";
+import type { NarrationSourceTokenLeafEvent } from "./narration-source.js";
 
 const DOCUMENT_ID = "document:boundaries" as ContentDocumentId;
 

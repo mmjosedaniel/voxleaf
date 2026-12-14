@@ -2,6 +2,7 @@ import { createIndex } from "@voxleaf/shared";
 import type { Index } from "@voxleaf/shared";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
+import type { NarrationSegmentPolicy } from "../document/narration-model.js";
 import { isLexicalExpansionInterior } from "./narration-bilingual-normalizer.js";
 import type {
   NarrationBoundaryBlockMetadata,
@@ -20,7 +21,6 @@ import {
   NARRATION_PIPER_V1_SEGMENT_POLICY,
   NARRATION_PIPER_V2_SEGMENT_POLICY,
   piperSpeechExpansionCodePointUnits,
-  type NarrationSegmentPolicy,
 } from "./narration-piper-policy.js";
 import type { NarrationSourceSpan } from "./narration-source.js";
 import { NARRATION_CHATTERBOX_V1_SEGMENT_POLICY } from "./narration-chatterbox-policy.js";

@@ -15,6 +15,7 @@ import type {
   SemanticInline,
   SensitivePublicationText,
 } from "../document/document-model.js";
+import type { NarrationSegmentPolicy } from "../document/narration-model.js";
 import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
 import { createPublicationLocatorIndex } from "../locator/locator-index.js";
 import { createEpubProcessingBudget } from "../security/processing-budget.js";
@@ -28,7 +29,6 @@ import {
   NARRATION_PIPER_V1_SEGMENT_POLICY,
   NARRATION_PIPER_V2_SEGMENT_POLICY,
   piperSpeechExpansionCodePointUnits,
-  type NarrationSegmentPolicy,
 } from "./narration-piper-policy.js";
 import {
   NARRATION_V1_SEGMENT_POLICY,
@@ -38,11 +38,11 @@ import {
   packNarrationBoundaryScan,
   type NarrationPackedBlock,
 } from "./narration-segment-packer.js";
-import { projectNarrationSource } from "./narration-source-projector.js";
 import {
   mapNarrationSourceTokens,
-  type NarrationSourceTokenLeafEvent,
-} from "./narration-source.js";
+  projectNarrationSource,
+} from "../../test-support/narration-source-reference.js";
+import type { NarrationSourceTokenLeafEvent } from "./narration-source.js";
 
 const DOCUMENT_ID = "document:segment-packer" as ContentDocumentId;
 const IMAGE_ID = "resource:packing-image" as RasterImageResourceId;

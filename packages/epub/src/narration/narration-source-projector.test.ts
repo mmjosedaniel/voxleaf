@@ -18,7 +18,7 @@ import {
   projectNarrationSource,
   type NarrationSourceEvent,
   type NarrationSourceLeafEvent,
-} from "./narration-source-projector.js";
+} from "../../test-support/narration-source-reference.js";
 
 const IMAGE_ID = "resource:synthetic" as RasterImageResourceId;
 const DOCUMENT_ID = "document:0" as ContentDocumentId;

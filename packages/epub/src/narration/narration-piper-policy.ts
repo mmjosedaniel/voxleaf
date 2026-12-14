@@ -1,18 +1,4 @@
-import { NARRATION_V1_SEGMENT_POLICY } from "./narration-policy.js";
-import { NARRATION_CHATTERBOX_V1_SEGMENT_POLICY } from "./narration-chatterbox-policy.js";
-
-export type NarrationSegmentPolicy = Readonly<{
-  sourceCodePointsTarget: number;
-  sourceCodePointsHardMaximum: number;
-  narrationCodePointsTarget: number;
-  narrationCodePointsHardMaximum: number;
-  narrationUtf8BytesTarget: number;
-  narrationUtf8BytesHardMaximum: number;
-  sentencesTarget: number;
-  sentencesHardMaximum: number;
-  piperSpeechExpansionUnitsTarget?: number;
-  piperSpeechExpansionUnitsHardMaximum?: number;
-}>;
+import type { NarrationSegmentPolicy } from "../document/narration-model.js";
 
 /**
  * Exact Piper product segment authority. Aggregate retention and public batch
@@ -59,25 +45,4 @@ export function piperSpeechExpansionCodePointUnits(codePoint: string): number {
     return 3;
   }
   return UNICODE_UPPERCASE_LETTER.test(codePoint) ? 2 : 1;
-}
-
-export function narrationSegmentPolicy(
-  profile:
-    | "narration-v1"
-    | "narration-bilingual-v2"
-    | "narration-chatterbox-v1"
-    | "narration-piper-v1"
-    | "narration-piper-v2",
-): NarrationSegmentPolicy {
-  switch (profile) {
-    case "narration-chatterbox-v1":
-      return NARRATION_CHATTERBOX_V1_SEGMENT_POLICY;
-    case "narration-piper-v1":
-      return NARRATION_PIPER_V1_SEGMENT_POLICY;
-    case "narration-piper-v2":
-      return NARRATION_PIPER_V2_SEGMENT_POLICY;
-    case "narration-v1":
-    case "narration-bilingual-v2":
-      return NARRATION_V1_SEGMENT_POLICY;
-  }
 }

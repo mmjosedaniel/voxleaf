@@ -18,6 +18,9 @@ import type {
 
 import {
   assessSemanticDocumentRendering,
+  changesTextDirection,
+  inheritTextContext,
+  languageOverride,
   LargeChapterRenderScheduler,
   scheduleLargeChapterBrowserYield,
   type ScheduleLargeChapterYield,
@@ -43,10 +46,7 @@ import {
   type ObserveRasterImageVisibility,
 } from "./images/SemanticRasterImage";
 
-interface EffectiveTextContext {
-  readonly language?: string;
-  readonly direction?: SemanticTextDirection;
-  readonly autoDirectionScope?: number;
+interface EffectiveTextContext extends SemanticTextContext {
   readonly autoDirections?: ReadonlyMap<number, ResolvedTextDirection>;
 }
 
@@ -92,28 +92,10 @@ function effectiveTextContext(
   value: SemanticTextContext,
   inherited: EffectiveTextContext,
 ): EffectiveTextContext {
-  return {
-    ...(inherited.autoDirections === undefined
-      ? {}
-      : { autoDirections: inherited.autoDirections }),
-    ...(value.direction === undefined
-      ? inherited.autoDirectionScope === undefined
-        ? {}
-        : { autoDirectionScope: inherited.autoDirectionScope }
-      : value.autoDirectionScope === undefined
-        ? {}
-        : { autoDirectionScope: value.autoDirectionScope }),
-    ...(value.language === undefined
-      ? inherited.language === undefined
-        ? {}
-        : { language: inherited.language }
-      : { language: value.language }),
-    ...(value.direction === undefined
-      ? inherited.direction === undefined
-        ? {}
-        : { direction: inherited.direction }
-      : { direction: value.direction }),
-  };
+  const context = inheritTextContext(value, inherited);
+  return inherited.autoDirections === undefined
+    ? context
+    : { autoDirections: inherited.autoDirections, ...context };
 }
 
 function renderedDirection(
@@ -133,19 +115,12 @@ function textContextAttributes(
   current: EffectiveTextContext,
   inherited: EffectiveTextContext,
 ): TextContextAttributes {
+  const lang = languageOverride(current, inherited);
   return {
-    ...(current.language === undefined ||
-    current.language === inherited.language
-      ? {}
-      : { lang: current.language }),
-    ...(current.direction === undefined ||
-    (current.direction === inherited.direction &&
-      (current.direction !== "auto" ||
-        current.autoDirectionScope === inherited.autoDirectionScope))
-      ? {}
-      : {
-          dir: renderedDirection(current)!,
-        }),
+    ...(lang === undefined ? {} : { lang }),
+    ...(changesTextDirection(current, inherited)
+      ? { dir: renderedDirection(current)! }
+      : {}),
   };
 }
 

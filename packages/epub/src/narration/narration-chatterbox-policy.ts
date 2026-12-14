@@ -1,4 +1,4 @@
-import type { NarrationSegmentPolicy } from "./narration-piper-policy.js";
+import type { NarrationSegmentPolicy } from "../document/narration-model.js";
 
 /**
  * Chatterbox produces one complete waveform per narration segment. These

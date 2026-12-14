@@ -3,7 +3,6 @@ import type {
   SemanticDocument,
   SemanticInline,
   SemanticTextContext,
-  SemanticTextDirection,
 } from "@voxleaf/epub";
 import { AUTO_DIRECTION_PROBE_NODE_COUNT } from "./semantic-auto-direction";
 
@@ -27,13 +26,7 @@ export type SemanticDocumentRenderCapacity =
       projectedDomNodeCount: number;
     }>;
 
-interface EffectiveTextContext {
-  readonly language?: string;
-  readonly direction?: SemanticTextDirection;
-  readonly autoDirectionScope?: number;
-}
-
-const EMPTY_TEXT_CONTEXT: EffectiveTextContext = Object.freeze({});
+const EMPTY_TEXT_CONTEXT: SemanticTextContext = Object.freeze({});
 
 class CapacityExceeded {
   public constructor(public readonly reason: LargeChapterRejectionReason) {}
@@ -59,42 +52,38 @@ class SemanticDocumentCapacityCounter {
   }
 }
 
-function effectiveTextContext(
+export function inheritTextContext(
   value: SemanticTextContext,
-  inherited: EffectiveTextContext,
-): EffectiveTextContext {
+  inherited: SemanticTextContext,
+): SemanticTextContext {
+  const language =
+    value.language === undefined ? inherited.language : value.language;
+  // A direction declaration replaces its scope, even when both are Auto.
+  const { direction, autoDirectionScope } =
+    value.direction === undefined ? inherited : value;
   return {
-    ...(value.direction === undefined
-      ? inherited.autoDirectionScope === undefined
-        ? {}
-        : { autoDirectionScope: inherited.autoDirectionScope }
-      : value.autoDirectionScope === undefined
-        ? {}
-        : { autoDirectionScope: value.autoDirectionScope }),
-    ...(value.language === undefined
-      ? inherited.language === undefined
-        ? {}
-        : { language: inherited.language }
-      : { language: value.language }),
-    ...(value.direction === undefined
-      ? inherited.direction === undefined
-        ? {}
-        : { direction: inherited.direction }
-      : { direction: value.direction }),
+    ...(autoDirectionScope === undefined ? {} : { autoDirectionScope }),
+    ...(language === undefined ? {} : { language }),
+    ...(direction === undefined ? {} : { direction }),
   };
 }
 
-function changesTextContext(
-  current: EffectiveTextContext,
-  inherited: EffectiveTextContext,
+export function languageOverride(
+  current: SemanticTextContext,
+  inherited: SemanticTextContext,
+): string | undefined {
+  return current.language === inherited.language ? undefined : current.language;
+}
+
+export function changesTextDirection(
+  current: SemanticTextContext,
+  inherited: SemanticTextContext,
 ): boolean {
   return (
-    (current.language !== undefined &&
-      current.language !== inherited.language) ||
-    (current.direction !== undefined &&
-      (current.direction !== inherited.direction ||
-        (current.direction === "auto" &&
-          current.autoDirectionScope !== inherited.autoDirectionScope)))
+    current.direction !== undefined &&
+    (current.direction !== inherited.direction ||
+      (current.direction === "auto" &&
+        current.autoDirectionScope !== inherited.autoDirectionScope))
   );
 }
 
@@ -105,7 +94,7 @@ function unreachable(value: never): never {
 
 function countInline(
   inline: SemanticInline,
-  inherited: EffectiveTextContext,
+  inherited: SemanticTextContext,
   counter: SemanticDocumentCapacityCounter,
 ): void {
   switch (inline.kind) {
@@ -113,7 +102,7 @@ function countInline(
     case "direction-span":
     case "emphasis":
     case "strong": {
-      const current = effectiveTextContext(inline, inherited);
+      const current = inheritTextContext(inline, inherited);
       counter.addDomNodes(1);
       for (const child of inline.children) {
         countInline(child, current, counter);
@@ -121,7 +110,7 @@ function countInline(
       return;
     }
     case "internal-link": {
-      const current = effectiveTextContext(inline, inherited);
+      const current = inheritTextContext(inline, inherited);
       // Count the larger inert presentation: outer/label/status spans plus
       // two fixed status text nodes. An available button is smaller.
       counter.addDomNodes(5);
@@ -139,8 +128,11 @@ function countInline(
       counter.addDomNodes(4);
       return;
     case "text": {
-      const current = effectiveTextContext(inline, inherited);
-      counter.addDomNodes(changesTextContext(current, inherited) ? 2 : 1);
+      const current = inheritTextContext(inline, inherited);
+      const needsSpan =
+        languageOverride(current, inherited) !== undefined ||
+        changesTextDirection(current, inherited);
+      counter.addDomNodes(needsSpan ? 2 : 1);
       return;
     }
     default:
@@ -150,7 +142,7 @@ function countInline(
 
 function countBlock(
   block: SemanticBlock,
-  inherited: EffectiveTextContext,
+  inherited: SemanticTextContext,
   counter: SemanticDocumentCapacityCounter,
 ): void {
   counter.addSemanticBlock();
@@ -158,7 +150,7 @@ function countBlock(
 
   switch (block.kind) {
     case "block-quote": {
-      const current = effectiveTextContext(block, inherited);
+      const current = inheritTextContext(block, inherited);
       for (const child of block.children) {
         countBlock(child, current, counter);
       }
@@ -166,14 +158,14 @@ function countBlock(
     }
     case "heading":
     case "paragraph": {
-      const current = effectiveTextContext(block, inherited);
+      const current = inheritTextContext(block, inherited);
       for (const child of block.children) {
         countInline(child, current, counter);
       }
       return;
     }
     case "list": {
-      const current = effectiveTextContext(block, inherited);
+      const current = inheritTextContext(block, inherited);
       for (const item of block.items) {
         counter.addDomNodes(1);
         for (const child of item.children) {
@@ -191,7 +183,7 @@ export function assessSemanticDocumentRendering(
   document: SemanticDocument,
 ): SemanticDocumentRenderCapacity {
   const counter = new SemanticDocumentCapacityCounter();
-  const context = effectiveTextContext(document, EMPTY_TEXT_CONTEXT);
+  const context = inheritTextContext(document, EMPTY_TEXT_CONTEXT);
 
   try {
     if ((document.autoDirectionScopeCount ?? 0) > 0)
