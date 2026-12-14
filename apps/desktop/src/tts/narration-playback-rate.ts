@@ -1,7 +1,4 @@
-import {
-  ADAPTIVE_BUFFER_AUTHORITY_V1,
-  playableMillisecondsFromSampleFrames,
-} from "./adaptive-buffer-authority";
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
 
 export type NarrationPlaybackRatePercentV3 = 100 | 95 | 90 | 85 | 80 | 75;
 
@@ -104,7 +101,11 @@ export function activateNarrationPlaybackRateAtBoundaryV3(
   });
 }
 
-function assertBoundedSourceSampleFrames(sampleFrames: number): void {
+export function effectiveListeningMillisecondsFromSampleFramesV3(
+  sampleFrames: number,
+  playbackRatePercent: NarrationPlaybackRatePercentV3,
+): number {
+  const rate = narrationPlaybackRateForPercentV3(playbackRatePercent);
   if (
     !Number.isSafeInteger(sampleFrames) ||
     sampleFrames < 0 ||
@@ -112,39 +113,20 @@ function assertBoundedSourceSampleFrames(sampleFrames: number): void {
   ) {
     throw new RangeError("Invalid bounded source sample-frame count.");
   }
-}
-
-export function sourceMediaMillisecondsFromSampleFramesV3(
-  sampleFrames: number,
-): number {
-  assertBoundedSourceSampleFrames(sampleFrames);
-  return playableMillisecondsFromSampleFrames(sampleFrames);
-}
-
-interface PlaybackRateRatio {
-  readonly numerator: number;
-  readonly denominator: 100;
-}
-
-export function effectiveListeningMillisecondsAtRate(
-  sampleFrames: number,
-  rate: PlaybackRateRatio,
-): number {
-  assertBoundedSourceSampleFrames(sampleFrames);
   const sampleRateHz = ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.sampleRateHz;
   return Math.floor(
     (sampleFrames * 1_000 * rate.denominator) / (sampleRateHz * rate.numerator),
   );
 }
 
-export function minimumSourceSampleFramesAtRate(
+export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
   effectiveListeningMilliseconds: number,
-  rate: PlaybackRateRatio,
+  playbackRatePercent: NarrationPlaybackRatePercentV3,
 ): number {
   const maximumEffectiveListeningMilliseconds =
-    effectiveListeningMillisecondsAtRate(
+    effectiveListeningMillisecondsFromSampleFramesV3(
       ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
-      rate,
+      playbackRatePercent,
     );
   if (
     !Number.isSafeInteger(effectiveListeningMilliseconds) ||
@@ -155,27 +137,7 @@ export function minimumSourceSampleFramesAtRate(
   }
   const sampleRateHz = ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.sampleRateHz;
   return Math.ceil(
-    (effectiveListeningMilliseconds * sampleRateHz * rate.numerator) /
-      (1_000 * rate.denominator),
-  );
-}
-
-export function effectiveListeningMillisecondsFromSampleFramesV3(
-  sampleFrames: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV3,
-): number {
-  return effectiveListeningMillisecondsAtRate(
-    sampleFrames,
-    narrationPlaybackRateForPercentV3(playbackRatePercent),
-  );
-}
-
-export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-  effectiveListeningMilliseconds: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV3,
-): number {
-  return minimumSourceSampleFramesAtRate(
-    effectiveListeningMilliseconds,
-    narrationPlaybackRateForPercentV3(playbackRatePercent),
+    (effectiveListeningMilliseconds * sampleRateHz * playbackRatePercent) /
+      100_000,
   );
 }

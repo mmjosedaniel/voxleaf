@@ -38,10 +38,12 @@ Synchronization is segment-level:
 
 ## Frozen transition table
 
-The [transition table](../../apps/desktop/src/reader/synchronization-transitions.ts)
-provides one row per event for the authority tests. The reader imports
-[runtime policy and geometry](../../apps/desktop/src/reader/synchronization-authority.ts)
-separately.
+The table below records the interaction contract. The reader uses
+[runtime policy and geometry](../../apps/desktop/src/reader/synchronization-authority.ts).
+[Coordinator](../../apps/desktop/src/tts/product-narration-coordinator.test.ts),
+[highlight](../../apps/desktop/src/reader/segment-highlight-controller.test.tsx)
+and [persistence](../../apps/desktop/src/persistence/narration-position-save-bridge.test.ts)
+tests check the effects of these transitions.
 
 | Event                                                 | Resulting phase | Position/persistence authority      | Highlight/follow                                  | Work             |
 | ----------------------------------------------------- | --------------- | ----------------------------------- | ------------------------------------------------- | ---------------- |

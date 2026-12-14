@@ -33,24 +33,41 @@ closes the standalone measurement, speaker screen, listening, batch,
 dual-worker and prototype commands. Their historical results keep their
 original meaning. Pre-export runs can require the original Git history.
 
-Keep the profiles, candidate manifests, isolated dependency locks, corpora,
-[schemas](schemas/) and published results together. [Fixtures](fixtures/)
-supply synthetic inputs. The offline checks still verify archived identities.
-The runtime and release packages use their own adapters and manifests.
+[ADR-0084](../../docs/architecture/decisions/ADR-0084-close-experimental-records.md)
+closes the archive to new standalone results. Keep the measurements,
+decisions, profiles, candidate identities, linked [schemas](schemas/),
+corpora and hash-bound locks together. The original executable validators
+and unused proposal formats can be inspected at `f5a5d63`. The original
+runners predate that revision. See [interrupted sessions](#interrupted-sessions)
+for recovery.
+
+The v1 manifest's Qwen 0.6B and Supertonic project paths describe the
+original setup. Their rejection remains documented in
+[selection v2](selection-v2.md). The projects and their unreferenced locks
+have been retired. For Piper, MOSS and the first three Chatterbox variants,
+only the verified benchmark locks remain. They identify measured or
+superseded configurations. The two executable development projects are
+[Qwen 1.7B and Chatterbox](../../docs/development/setup.md#optional-local-speech-profiles).
+The installed packages have their own recipes.
 
 ## Verify the archive
 
-Run `pnpm.cmd test:python` from a [prepared development workspace](../../docs/development/setup.md#prepare-the-workspace).
-For a focused check of the published batch and bilingual records, run
+From a [prepared workspace](../../docs/development/setup.md#prepare-the-workspace)
+run the offline checks for published results and content safety.
 
 ```powershell
-uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_v4_authority.py services/tts/tests/test_benchmark_v8_authority.py
+uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_archive.py services/tts/tests/test_benchmark_corpus_authority.py
 ```
 
-The v4 and v8 checks validate the original archived data. A frozen
-configuration or an empty experiment does not establish a measured result.
-Commands embedded in frozen profiles such as [v12](profile-v12.json) record
-the original execution environment. Those commands have been retired.
+The checks bind each published result including its original commit
+fields, validate its schema locally, and distinguish measured outcomes
+from later selections. They verify linked inputs including the isolated
+v6 normalizer. They cannot certify another run, recreate missing Git
+history or admit a new profile. V7 was superseded before measurement.
+The v10 compatibility stop produced no performance summary. The proposed
+v13/v14 batch and v3 speaker comparisons produced no measurements.
+Commands inside frozen profiles such as [v12](profile-v12.json) describe
+the original environment.
 The [native handoff](service-handoff-result-v1-exact-host.json) measured
 the process boundary separately from the [incremental prototype](incremental-cancellation-prototype-result-v1.json).
 The dedicated host check remains available for authorized development work.

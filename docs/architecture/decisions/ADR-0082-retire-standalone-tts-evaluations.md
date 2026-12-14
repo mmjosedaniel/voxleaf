@@ -9,6 +9,8 @@ standalone experiment portions of [ADR-0051](ADR-0051-defer-qwen3-and-prioritize
 [ADR-0076](ADR-0076-prospective-benchmark-safety-evidence.md) and
 [ADR-0077](ADR-0077-exclusive-ready-quality-operations.md).
 The Qwen development integration and its existing support limits remain.
+[ADR-0084](ADR-0084-close-experimental-records.md) narrows the offline
+checks and inputs retained below to the published archive and its dependencies.
 
 ## Context
 

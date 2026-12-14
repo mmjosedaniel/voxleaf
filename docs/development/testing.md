@@ -41,11 +41,17 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/hardware-profile-regi
 uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py
 ```
 
-For the frozen bilingual v7 intake, include the v8 supersession and archived
-result checks. The full Python suite already collects both modules.
+For [archived speech measurements](../../benchmarks/tts/README.md#verify-the-archive),
+check published outcomes, their inputs and the separate privacy guard.
+The frozen feasibility profiles refer to the original validators and
+candidate environments. [ADR-0084](../architecture/decisions/ADR-0084-close-experimental-records.md)
+identifies the historical sources.
+For playback, check the live six-rate contract, selected backend evidence
+and desktop content security policy.
 
 ```powershell
-uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_v7_authority.py services/tts/tests/test_benchmark_v8_authority.py
+uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_archive.py services/tts/tests/test_benchmark_corpus_authority.py
+pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/narration-playback-rate.test.ts src/tts/reader-settings-playback-result-v3.test.ts
 ```
 
 ## Integration checks

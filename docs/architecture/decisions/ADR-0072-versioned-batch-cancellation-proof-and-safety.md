@@ -7,6 +7,8 @@ cancellation proof and observation ownership. It did not measure hardware
 performance or establish engine viability. See [ADR-0076](ADR-0076-prospective-benchmark-safety-evidence.md) for the
 companion evidence that was required for these runs. The runner was retired
 by [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md).
+[ADR-0084](ADR-0084-close-experimental-records.md) retired the unmeasured
+v13 and v14 inputs and the trial derivation code.
 
 ## Context
 

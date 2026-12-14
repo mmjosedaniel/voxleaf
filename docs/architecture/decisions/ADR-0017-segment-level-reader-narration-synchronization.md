@@ -16,7 +16,7 @@ player can confirm without inventing timing or moving keyboard focus.
 ## Decision
 
 The [synchronization policy](../synchronization-authority-v1.md) and
-[transition table](../../../apps/desktop/src/reader/synchronization-transitions.ts)
+[transition table](../synchronization-authority-v1.md#frozen-transition-table)
 define the segment transitions.
 
 VoxLeaf synchronizes at the prepared-segment source-range level. Exact

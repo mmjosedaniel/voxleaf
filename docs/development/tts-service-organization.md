@@ -49,9 +49,13 @@ respective builders. Neither installed service needs Git or a checkout.
 ## Benchmark tooling
 
 The [TTS archive](../../benchmarks/tts/README.md) records earlier experiments.
-The [remaining modules](../../services/tts/benchmarks/) verify historical
-profiles and results and support the native handoff observer. The isolated
-candidate locks also identify development environments used by the supervisor.
+[Archive tests](../../services/tts/tests/test_benchmark_archive.py)
+verify the closed results and their inputs. A separate
+[privacy check](../../services/tts/tests/test_benchmark_corpus_authority.py)
+guards raw output, content and paths. The [benchmark modules](../../services/tts/benchmarks/)
+support native handoff. Only Qwen 1.7B and Chatterbox v3 configuration 4
+still have executable development projects here. Five other locks identify
+historical inputs. The Piper builder uses the [core project](../../services/tts/release/core/).
 
 The `test:tts:handoff-host` command builds the desktop host and runs
 [`service_handoff_cli.py`](../../services/tts/benchmarks/service_handoff_cli.py).

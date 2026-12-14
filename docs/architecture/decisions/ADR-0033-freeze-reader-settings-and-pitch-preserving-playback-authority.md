@@ -6,6 +6,7 @@ Accepted on 2026-07-30 for layout and preferences. [ADR-0041](ADR-0041-simplify-
 the shell. The v1 rates and mid-unit switching below are historical.
 [ADR-0040](ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md) selects WSOLA with six rates from 1.00x through 0.75x.
 The newest selection applies at the next complete unit.
+[ADR-0084](ADR-0084-close-experimental-records.md) retired the comparison code.
 See [current controls](../../product/reader-settings-and-playback-controls.md).
 
 ## Context

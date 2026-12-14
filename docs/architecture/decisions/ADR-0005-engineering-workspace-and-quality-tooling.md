@@ -52,7 +52,9 @@ Tool versions are resolved and committed through the root `pnpm-lock.yaml`. None
 - Manage `services/tts` as one [uv project](https://docs.astral.sh/uv/guides/projects/) with `pyproject.toml`, a service-local `.venv`, and a committed `services/tts/uv.lock`.
 - Use `services/tts/pyproject.toml` for the service development environment.
   Benchmark candidates under `services/tts/benchmarks/candidates` have
-  isolated locks. The packaged Piper core uses `services/tts/release/core`.
+  isolated locks. [ADR-0084](ADR-0084-close-experimental-records.md)
+  distinguishes the two development projects from historical locks kept as data.
+  The packaged Piper core uses `services/tts/release/core`.
   Optional Chatterbox builds use the reviewed release profile lock selected
   by [ADR-0079](ADR-0079-chatterbox-v9-distribution.md). Preserve the independent frozen inputs.
 - Use `uv sync --locked` for reproducible environments and `uv run --locked` for project commands.

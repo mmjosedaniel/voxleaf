@@ -39,7 +39,7 @@ exact licence provenance and required notice still have a maintained home.
 Check unused `_sequence` definitions in the v10 and v11 benchmark modules.
 Remove only imports that become unused. Evaluate the v7/v8
 `validate_schemas` option against all supported callers. Keep mandatory
-schema verification. In the [candidate manifest](../../../services/tts/benchmarks/adapters/manifest.py),
+schema verification. In the [candidate manifest](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/services/tts/benchmarks/adapters/manifest.py),
 check construction, equality, serialization and field access before removing
 `PiperGenerationSettings` or its field. Preserve strict validation of every
 frozen setting and the resulting candidate identity.
@@ -61,7 +61,7 @@ update. Keep the helper if removing it would lose behavior or compatibility.
 
 ## Stage 3 — Avoid repeated validation work (R6)
 
-- In [v12](../../../services/tts/benchmarks/v12_authority.py), check whether the
+- In [v12](https://github.com/mmjosedaniel/voxleaf/blob/f5a5d63a08a15d62c205eb81f131c5a5a73c29e7/services/tts/benchmarks/v12_authority.py), check whether the
   v8 object obtained through v11, v10 and v9 can serve the same load. Reuse
   it only within that operation and preserve all identity checks. A fresh
   load must still detect modified inputs. Avoid a global cache.
