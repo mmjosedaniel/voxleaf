@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import urllib.request
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -417,43 +419,72 @@ def _write_notices(
     )
 
 
-def _clean_staging(parent: Path) -> None:
-    prefix = f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}"
+@contextmanager
+def _staging_directory(parent: Path) -> Iterator[Path]:
+    staging = parent / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
     try:
-        for path in parent.iterdir() if parent.is_dir() else ():
-            if path.name.startswith(prefix) and path.is_dir():
-                shutil.rmtree(path)
+        staging.mkdir()
     except OSError:
-        raise ReleaseCoreError("piper-core-cleanup-failed") from None
+        raise ReleaseCoreError("piper-core-staging-failed") from None
+    try:
+        yield staging
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
-def _remove_output(path: Path) -> None:
-    if path.is_dir():
+def _output_present(path: Path, *, directory: bool) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    expected = stat.S_ISDIR if directory else stat.S_ISREG
+    if not expected(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise OSError("Unexpected package output type")
+    return True
+
+
+def _remove_output(path: Path, *, directory: bool) -> None:
+    if not _output_present(path, directory=directory):
+        return
+    if directory:
         shutil.rmtree(path)
     else:
         path.unlink(missing_ok=True)
 
 
-def _recover_outputs(targets: list[Path]) -> None:
+def _preflight_outputs(targets: list[Path], tree: Path | None) -> list[tuple[Path, Path]]:
     recoverable: list[tuple[Path, Path]] = []
-    for target in targets:
-        backup = target.with_name(f".{target.name}.previous")
-        if backup.exists():
-            if target.exists():
-                raise ReleaseCoreError("piper-core-recovery-required")
-            recoverable.append((backup, target))
-    for backup, target in recoverable:
+    try:
+        for target in targets:
+            backup = target.with_name(f".{target.name}.previous")
+            present = _output_present(target, directory=target == tree)
+            if _output_present(backup, directory=target == tree):
+                if present:
+                    raise ReleaseCoreError("piper-core-recovery-required")
+                recoverable.append((backup, target))
+    except OSError:
+        raise ReleaseCoreError("piper-core-recovery-required") from None
+    return recoverable
+
+
+def _recover_outputs(targets: list[Path], *, tree: Path | None = None) -> None:
+    for backup, target in _preflight_outputs(targets, tree):
         backup.replace(target)
 
 
-def _promote_outputs(outputs: list[tuple[Path, Path]]) -> None:
+def _promote_outputs(outputs: list[tuple[Path, Path]], *, tree: Path) -> None:
     """Compensate pre-commit failures; retain backups if restoration fails."""
+    # A backup that appeared during preparation belongs to a different operation.
+    if _preflight_outputs([target for _, target in outputs], tree):
+        raise ReleaseCoreError("piper-core-recovery-required")
     moved: list[tuple[Path, Path]] = []
     promoted: list[Path] = []
     try:
         for candidate, target in outputs:
             backup = target.with_name(f".{target.name}.previous")
-            if target.exists():
+            if _output_present(target, directory=target == tree):
                 target.replace(backup)
                 moved.append((target, backup))
             candidate.replace(target)
@@ -461,21 +492,23 @@ def _promote_outputs(outputs: list[tuple[Path, Path]]) -> None:
     except OSError as error:
         for target in reversed(promoted):
             try:
-                _remove_output(target)
+                _remove_output(target, directory=target == tree)
             except OSError:
                 error.add_note("Candidate removal failed; previous output retained in backup.")
         for target, backup in reversed(moved):
             try:
-                if target.exists():
+                if _output_present(target, directory=target == tree):
                     raise OSError("candidate still present")
+                if not _output_present(backup, directory=target == tree):
+                    raise OSError("previous output missing")
                 backup.replace(target)
             except OSError:
                 error.add_note("Previous output retained in promotion backup; recovery required.")
         raise
     # All verified candidates are committed. Cleanup cannot roll back this set.
     try:
-        for _, backup in moved:
-            _remove_output(backup)
+        for target, backup in moved:
+            _remove_output(backup, directory=target == tree)
     except OSError:
         raise ReleaseCoreError("piper-core-cleanup-failed-after-commit") from None
 
@@ -483,17 +516,16 @@ def _promote_outputs(outputs: list[tuple[Path, Path]]) -> None:
 def atomic_stage(target: Path, populate: Callable[[Path], None]) -> None:
     parent = target.parent
     parent.mkdir(parents=True, exist_ok=True)
-    _recover_outputs([target])
-    _clean_staging(parent)
-    staging = parent / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
-    staging.mkdir(parents=True)
-    try:
-        populate(staging)
-        _promote_outputs([(staging, target)])
-    except OSError:
-        raise ReleaseCoreError("piper-core-promotion-failed") from None
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
+    with _staging_directory(parent) as staging:
+        _recover_outputs([target], tree=target)
+        # Keep the exclusive parent until cleanup, even after the candidate moves.
+        candidate = staging / "p"
+        candidate.mkdir()
+        try:
+            populate(candidate)
+            _promote_outputs([(candidate, target)], tree=target)
+        except OSError:
+            raise ReleaseCoreError("piper-core-promotion-failed") from None
 
 
 def _zip_package(package_root: Path, archive_path: Path) -> None:
@@ -677,13 +709,11 @@ def build_package(*, write_manifest: bool = False, sync: bool = True) -> Package
     authority = root / "services/tts/release/core/runtime-manifest-v1.json"
     evidence = authority.parent / PACKAGE_EVIDENCE_NAME
     targets = [target, archive] + ([authority, evidence] if write_manifest else [])
-    _recover_outputs(targets)
     dist.mkdir(parents=True, exist_ok=True)
-    _clean_staging(dist)
-    staging = dist / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
-    candidate = staging / PACKAGE_DIRECTORY_NAME
-    candidate.mkdir(parents=True)
-    try:
+    with _staging_directory(dist) as staging:
+        _recover_outputs(targets, tree=target)
+        candidate = staging / PACKAGE_DIRECTORY_NAME
+        candidate.mkdir()
         _assemble_staging(candidate, root, source_manifest, cache, write_manifest)
         manifest = _load_json(
             candidate / RUNTIME_MANIFEST_NAME, "piper-core-runtime-manifest-invalid"
@@ -721,10 +751,8 @@ def build_package(*, write_manifest: bool = False, sync: bool = True) -> Package
                 )
             )
             outputs.extend([(staged_authority, authority), (staged_evidence, evidence)])
-        _promote_outputs(outputs)
+        _promote_outputs(outputs, tree=target)
         return measurement
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
 
 
 def package_evidence(

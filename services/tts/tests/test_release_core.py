@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import socket
 import sys
 import threading
@@ -446,6 +447,143 @@ def spm_core_outputs(root: Path) -> list[Path]:
     ]
 
 
+def _snapshot(root: Path) -> dict[Path, str]:
+    return {
+        path.relative_to(root): _sha256(path.read_bytes()) if path.is_file() else "dir"
+        for path in root.rglob("*")
+    }
+
+
+@pytest.mark.parametrize("operation", ["atomic", "builder"])
+def test_core_staging_preserves_other_owners(spm_core_builder: Path, operation: str) -> None:
+    target = spm_core_outputs(spm_core_builder)[0]
+    dist = target.parent
+    staging = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-{os.getpid()}"
+    other = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-other"
+    _write_tree(target, {"marker": b"old"})
+    _write_tree(staging, {"keep": b"collision"})
+    _write_tree(other, {"keep": b"another build"})
+
+    def run() -> None:
+        if operation == "atomic":
+            atomic_stage(target, lambda path: _write_tree(path, {"marker": b"new"}))
+        else:
+            release_core.build_package(write_manifest=True, sync=False)
+
+    before = _snapshot(dist.parent)
+    try:
+        with pytest.raises(ReleaseCoreError, match="piper-core-staging-failed"):
+            run()
+    finally:
+        assert _snapshot(dist.parent) == before
+
+    staging.rename(spm_core_builder / "saved")
+    run()
+    assert not staging.exists()
+    assert (other / "keep").read_bytes() == b"another build"
+    if operation == "atomic":
+        assert (target / "marker").read_bytes() == b"new"
+    else:
+        release_core.check_tracked_manifest()
+
+
+@pytest.mark.parametrize("fault", ["tree", "zip", "zip-backup", "manifest", "late-evidence"])
+def test_core_refuses_wrong_output_type_before_any_move(
+    spm_core_builder: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    release_core.build_package(write_manifest=True, sync=False)
+    outputs = spm_core_outputs(spm_core_builder)
+    tree, archive, manifest, evidence = outputs
+    core = manifest.parent
+    slot = {
+        "tree": tree,
+        "zip": archive,
+        "zip-backup": archive,
+        "manifest": manifest,
+        "late-evidence": evidence,
+    }[fault]
+    slot.rename(spm_core_builder / "original")
+    obstacle = slot
+    tree_backup = tree.with_name(f".{tree.name}.previous")
+    if fault == "zip-backup":
+        tree.rename(tree_backup)
+        obstacle = archive.with_name(f".{archive.name}.previous")
+    if fault == "tree":
+        tree.write_bytes(b"foreign file")
+    else:
+        _write_tree(obstacle, {"keep": b"foreign directory"})
+    before = _snapshot(core)
+    moves: list[tuple[Path, Path]] = []
+    replace = Path.replace
+
+    def observe(path: Path, destination: Path) -> Path:
+        if path in outputs or destination in outputs:
+            moves.append((path, destination))
+        return replace(path, destination)
+
+    monkeypatch.setattr(Path, "replace", observe)
+    with monkeypatch.context() as patch:
+        if fault == "late-evidence":
+            pending = obstacle.rename(spm_core_builder / "pending")
+
+            def insert_obstacle(_candidate: Path, language: str) -> int:
+                if language == "en":
+                    pending.rename(obstacle)
+                return 48
+
+            patch.setattr(release_core, "_offline_smoke", insert_obstacle)
+        try:
+            with pytest.raises(ReleaseCoreError, match="^piper-core-recovery-required$"):
+                release_core.build_package(write_manifest=True, sync=False)
+        finally:
+            assert (moves, _snapshot(core)) == ([], before)
+
+    saved = obstacle.rename(spm_core_builder / "saved")
+    release_core.build_package(write_manifest=True, sync=False)
+    release_core.check_tracked_manifest()
+    if fault == "zip-backup":
+        assert (tree_backup, tree) in moves
+    if fault == "tree":
+        assert saved.read_bytes() == b"foreign file"
+    else:
+        assert (saved / "keep").read_bytes() == b"foreign directory"
+    assert not list(core.rglob(".*.previous"))
+
+
+def test_core_build_without_manifest_leaves_metadata_backups_alone(spm_core_builder: Path) -> None:
+    release_core.build_package(write_manifest=True, sync=False)
+    _, _, manifest, evidence = spm_core_outputs(spm_core_builder)
+    for metadata in (manifest, evidence):
+        _write_tree(metadata.with_name(f".{metadata.name}.previous"), {"keep": b"unrelated"})
+    before = _snapshot(manifest.parent)
+    release_core.build_package(write_manifest=False, sync=False)
+    release_core.check_tracked_manifest()
+    assert _snapshot(manifest.parent) == before
+
+
+def test_core_nested_creation_failure_cleans_owned_staging(
+    spm_core_builder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = spm_core_outputs(spm_core_builder)[0].parent
+    staging = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-{os.getpid()}"
+    mkdir = Path.mkdir
+
+    def fail_nested(
+        path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
+    ) -> None:
+        if path == staging / PACKAGE_DIRECTORY_NAME and staging.exists():
+            raise OSError("injected nested creation failure")
+        mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", fail_nested)
+        with pytest.raises(OSError, match="injected nested creation failure"):
+            release_core.build_package(write_manifest=True, sync=False)
+    assert not staging.exists()
+    release_core.build_package(write_manifest=True, sync=False)
+    release_core.check_tracked_manifest()
+
+
 @pytest.mark.parametrize(
     "stage",
     [
@@ -569,10 +707,10 @@ def test_spm_core_retains_recovery_material_and_reports_commit_boundary(
             raise OSError("injected rollback failure")
         return replace(path, target)
 
-    def fail_remove(path: Path) -> None:
+    def fail_remove(path: Path, *, directory: bool) -> None:
         if path == backup:
             raise OSError("injected backup cleanup failure")
-        remove(path)
+        remove(path, directory=directory)
 
     if stage == "rollback":
         monkeypatch.setattr(Path, "replace", fail_replace)
