@@ -7,6 +7,28 @@ import {
 } from "@voxleaf/shared/testing";
 
 describe("@voxleaf/shared", () => {
+  it("compares book identities by scheme, scheme version and value", () => {
+    const { createBookId, createSchemaVersion, sameBookIdentity } =
+      sharedPackage;
+    const book = {
+      scheme: "synthetic",
+      schemeVersion: createSchemaVersion(1),
+      value: createBookId("book:one"),
+    };
+
+    expect(sameBookIdentity(book, { ...book })).toBe(true);
+    expect(sameBookIdentity(book, { ...book, scheme: "other" })).toBe(false);
+    expect(
+      sameBookIdentity(book, {
+        ...book,
+        schemeVersion: createSchemaVersion(2),
+      }),
+    ).toBe(false);
+    expect(
+      sameBookIdentity(book, { ...book, value: createBookId("book:two") }),
+    ).toBe(false);
+  });
+
   it("resolves its production and testing entry points independently", () => {
     expect(sharedPackage.createBookId("book:synthetic-1")).toBe(
       "book:synthetic-1",

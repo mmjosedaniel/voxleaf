@@ -1,7 +1,7 @@
 import { validatePersistedReadingStateV1Wire } from "../generated/validators/index.js";
 import { createBookId, createSchemaVersion } from "../primitives/index.js";
 import type { SchemaVersion } from "../primitives/index.js";
-import type { BookIdentityV1 } from "./book.js";
+import { sameBookIdentity, type BookIdentityV1 } from "./book.js";
 import { LocatorContractError, decodeReadingLocatorV1 } from "./locator.js";
 import type { ReadingLocatorV1 } from "./locator.js";
 
@@ -87,17 +87,6 @@ function createPlaybackRate(value: number): PlaybackRate {
   return value as PlaybackRate;
 }
 
-function bookIdentitiesMatch(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 function decodeNestedLocator(input: unknown): ReadingLocatorV1 {
   try {
     return decodeReadingLocatorV1(input);
@@ -127,7 +116,7 @@ export function decodePersistedReadingStateV1(
     value: createBookId(input.bookIdentity.value),
   });
 
-  if (!bookIdentitiesMatch(bookIdentity, locator.bookIdentity)) {
+  if (!sameBookIdentity(bookIdentity, locator.bookIdentity)) {
     return malformedPersistedReadingState();
   }
 

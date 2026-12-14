@@ -16,7 +16,7 @@ import type {
   SchemaVersion,
   SpineItemId,
 } from "../primitives/index.js";
-import type { BookIdentityV1 } from "./book.js";
+import { sameBookIdentity, type BookIdentityV1 } from "./book.js";
 
 const LOCATOR_SCHEMA_VERSION_V1 = createSchemaVersion(1);
 const LOCATOR_RANGE_SCHEMA_VERSION_V1 = createSchemaVersion(1);
@@ -139,17 +139,6 @@ function createDomainLocator(
   });
 }
 
-function bookIdentitiesMatch(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 function structuralAnchorsMatch(
   left: StructuralAnchorV1,
   right: StructuralAnchorV1,
@@ -216,7 +205,7 @@ export function decodeLocatorRangeV1(input: unknown): LocatorRangeV1 {
   const start = createDomainLocator(input.start, startSchemaVersion);
   const end = createDomainLocator(input.end, endSchemaVersion);
 
-  if (!bookIdentitiesMatch(start.bookIdentity, end.bookIdentity)) {
+  if (!sameBookIdentity(start.bookIdentity, end.bookIdentity)) {
     return malformedLocatorContract();
   }
 

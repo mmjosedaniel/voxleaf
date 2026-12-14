@@ -1,15 +1,6 @@
-import type { BookIdentityV1, ReadingLocatorV1 } from "@voxleaf/shared";
+import { sameBookIdentity, type ReadingLocatorV1 } from "@voxleaf/shared";
 
-export function sameBookIdentity(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
+export { sameBookIdentity };
 
 export function locatorsEqual(
   left: ReadingLocatorV1,

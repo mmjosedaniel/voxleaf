@@ -1,7 +1,6 @@
-import { decodeBookV1 } from "../contracts/book.js";
+import { decodeBookV1, sameBookIdentity } from "../contracts/book.js";
 import { decodeReadingLocatorV1 } from "../contracts/locator.js";
 import type {
-  BookIdentityV1,
   BookV1,
   LocalResourcePath,
   ReadingLocatorV1,
@@ -172,17 +171,6 @@ function freezeBlock<TBlock extends SyntheticDocumentBlock>(
   return Object.freeze(block);
 }
 
-function bookIdentitiesMatch(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 const SYNTHETIC_BOOK = decodeBookV1(createSyntheticBookInput());
 const SYNTHETIC_IMAGE_RESOURCE = SYNTHETIC_BOOK.resources.find(
   (resource) => resource.path === "images/lantern.svg",
@@ -340,7 +328,7 @@ export function findSyntheticDocumentBlock(
   fixture: SyntheticDocumentFixture,
   locator: ReadingLocatorV1,
 ): SyntheticDocumentBlock | undefined {
-  if (!bookIdentitiesMatch(fixture.book.identity, locator.bookIdentity)) {
+  if (!sameBookIdentity(fixture.book.identity, locator.bookIdentity)) {
     return undefined;
   }
 
