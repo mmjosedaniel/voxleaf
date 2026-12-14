@@ -121,7 +121,7 @@ for the held read, the next Play and the late cancellation.
 
 ### Chatterbox download fails with HTTP 404
 
-The [v9 release is private](release-security-and-distribution.md#current-assessment).
+The [v9 public download is unavailable](release-security-and-distribution.md#current-assessment).
 All three runtime URLs returned HTTP 404 to anonymous requests. VoxLeaf
 does not use a browser's GitHub session. Retrying cannot restore access.
 Keep a verified installation or select a bundled Piper voice.

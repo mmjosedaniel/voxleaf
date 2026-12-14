@@ -94,9 +94,11 @@ free on the drive where VoxLeaf stores its voice data.
 
 ## Optional Chatterbox download
 
-**New Chatterbox v9 downloads are currently unavailable.** The GitHub
-release is private. Even if Settings offers the download, VoxLeaf cannot
-fetch the files. [Use a bundled Piper voice](#listen-with-piper) instead.
+**New Chatterbox v9 downloads are currently unavailable.** Settings may
+offer the download, but the three runtime files are unavailable at the
+addresses VoxLeaf uses. Signing in to GitHub in a browser will not help.
+V9 is the only supported download. [Use a bundled Piper voice](#listen-with-piper)
+while you wait.
 
 If you have a verified v9 installation on a compatible computer, you can
 use it offline. In **Settings → Narration → Chatterbox quality voice**,
@@ -176,7 +178,7 @@ You can reinstall Chatterbox only after public downloads resume.
 | Narration failed | **Restart local narration**, when offered, retries once from your last listening position. If audio never started, it uses your original starting point, even if you scrolled away. If prompted, choose a compatible profile in Settings. |
 | The voice reads the wrong language | Stop playback and [choose the language and voice](#listen-with-piper) for the current passage. |
 | Chatterbox will not start | Check [hardware and space](#before-downloading). To keep listening, select a compatible Piper voice manually. |
-| Chatterbox download failed (HTTP 404) | The [runtime files are private](#optional-chatterbox-download). Retrying cannot restore access. Choose Piper. |
+| Chatterbox download failed (HTTP 404) | The [runtime files are unavailable](#optional-chatterbox-download). Keep any verified v9 installation and choose Piper. |
 | Another download error | [Export the error](#exporting-a-download-error) if needed. Once downloads are available, check the connection and free space before selecting **Review Chatterbox download again** and confirming. |
 | Removal failed | Close applications using the files and try **Remove Chatterbox** again. |
 

@@ -240,15 +240,28 @@ acquisition and installer validation remain separate.
 ### Authorized publication refresh
 
 Verify the [bundled assets and notices](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets)
-before any prerelease. For an authorized refresh verify the release ID,
-preparation commit and all three asset IDs, names, URLs, sizes and SHA-256
-digests. Save the GitHub release API response in private scratch and set
-`$publicReadback` to its absolute path. Set `$corePython` and `$v9Python` to
-the exact absolute interpreter paths. The write commands below replace
-tracked acquisition, licence and inventory records.
+before any prerelease. Follow [ADR-0085](../architecture/decisions/ADR-0085-chatterbox-v9-delivery-provenance.md)
+for a new delivery of the original bytes. Keep the historical pins during
+preparation. After publication, read the public release anonymously and
+compare its repository, tag, flags, ID, timestamp and three asset IDs with
+the publication result. Compare each name, URL, size and digest with the
+original part in its assigned position.
+
+Resolve `refs/tags/chatterbox-runtime-v9` independently without credentials.
+Follow annotated tag objects to the commit. Stop unless that SHA and the
+release's `target_commitish` both match the reviewed preparation commit.
+Set `$resolvedTagCommit` to the resolved SHA. Save the anonymous release
+response in private scratch outside the checkout and set `$publicReadback`
+to its absolute path. Keep the response and redirects out of reports.
+
+In a follow-up change, set `DELIVERY` in the [v9 authority](../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py)
+to the reviewed commit, release ID, publication time and asset IDs in
+part order. Preserve `ORIGINAL_DELIVERY`, the build and the part hashes.
+Set `$corePython` and `$v9Python` to the exact absolute interpreter paths.
+The write commands replace tracked acquisition, licence and inventory records.
 
 ```powershell
-pnpm.cmd package:chatterbox-optional:v9:write-acquisition --publication $publicReadback
+pnpm.cmd package:chatterbox-optional:v9:write-acquisition --publication $publicReadback --resolved-tag-commit $resolvedTagCommit
 pnpm.cmd package:chatterbox-optional:v9:check-acquisition
 uv run --project services/tts --locked python scripts/release_inventory.py --capture-python-licenses --python $corePython --python $v9Python
 pnpm.cmd inventory:release
@@ -256,6 +269,9 @@ pnpm.cmd inventory:release:check
 pnpm.cmd audit:release
 ```
 
+Compare the generated files against the historical records. The v9 acquisition
+manifest must remain byte-identical. Reconcile changed bundled resources with
+the [Windows builder](setup.md#build-the-windows-package) before installed checks.
 Use the [release requirements](release-security-and-distribution.md) for
 the remaining distribution checks. A draft, local build or candidate
 audit cannot establish delivery to installed clients.

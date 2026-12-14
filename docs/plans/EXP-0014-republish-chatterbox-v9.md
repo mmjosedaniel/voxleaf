@@ -1,6 +1,6 @@
 # ExecPlan EXP-0014 — Republish the Chatterbox v9 runtime
 
-**Proposed on 2026-12-14 against `904885f`. Execution pending.**
+**In progress since 2026-12-14. Public delivery and acceptance pending.**
 
 ## Outcome and scope
 
@@ -128,8 +128,61 @@ Record only essential [checks](../development/testing.md) and sanitized
 After acceptance [archive the plan](../../.agents/PLANS.md), repair links
 including EXP-0015 and record the PR and commit when merged.
 
-- [ ] Baseline, permissions, original bytes, notices and plan review.
+- [x] Baseline, permissions for inspection, original bytes, notices and plan review.
 - [ ] Preparation commit, provenance decision, reviews and release gates.
 - [ ] Authorized public prerelease and independent metadata verification.
 - [ ] Refreshed records, anonymous delivery and installed-client results.
 - [ ] Final reviews, documentation, remaining limitations and acceptance.
+
+### Execution log · 2026-12-14
+
+- Started on `codex/exp-0014-republish-chatterbox-v9` at clean `7e1cd3c`.
+  Only the two plans changed since `904885f`. Read-only Git inspection
+  authorized. Independent plan review **APPROVE**. The regression controller
+  recorded the receipt, manifest, evidence, transactional writer, native
+  download and installed-client boundaries before edits.
+- The public destination had no releases, drafts or matching tag. Anonymous
+  HEAD returned 404 for each of the three pinned URLs. The original release,
+  build, timestamp and three asset identities matched the historical receipt.
+  The [receipt](../../services/tts/release/optional/chatterbox/publication-v9.json)
+  and [build evidence](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json)
+  matched the Git base byte for byte.
+- Verified the three original parts once in private scratch. Streamed sizes
+  and SHA-256 matched all three [part identities](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json).
+  Ordered concatenation yielded 5,031,935,515 bytes and
+  `84aeab013c82746531032f710a26c6993295f8bb16eb7118e97088815a8e7a62`.
+  Checked the ZIP layout, CRCs, runtime manifest
+  `dc3a35119b505b44e1ec640d9b2ae099b35cb1211b7760f247f6870dced51e76`,
+  and all 13,139 listed files with `verify_package_tree`. The extracted
+  tree including the manifest totaled 5,028,364,731 bytes. This was an
+  authenticated original transfer and isolated extraction.
+- All nine frozen modules, recipe, lock, notices and [three permitted
+  resources](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#bundled-dependency-assets)
+  matched. Compared resource lengths and hashes with the manifest and
+  distribution `RECORD` rows, the two bundled licence texts with the
+  distributions and the Resemble AI notice with both pinned upstream
+  licences. No voice files or unexpected payloads. All four direct URL
+  versions and origins agreed with their lock and inventory pins. No
+  separate upstream wheel or source archive downloads were used.
+- Both v9 checks in step 1 passed on Windows with Node 24.18.0, pnpm
+  11.15.1 and locked uv 0.11.29. A synthetic distinct delivery target
+  reproduced the original rejection. The preparation patch passed the
+  acquisition check again, strict mypy on the three changed Python files,
+  Ruff lint and format checks, and 17 selected v9 authority cases
+  (14 deselected). [ADR-0085](../architecture/decisions/ADR-0085-chatterbox-v9-delivery-provenance.md)
+  separates build and delivery. The cases cover missing or incorrect
+  tag proof, release and part drift, offline validation, rollback and retry.
+  Native inputs and the acquisition manifest remain unchanged.
+- The original build commit's Foundation run succeeded. Its Release audit
+  failed on the then-selected **v7** graph. The original v9 lock matches
+  the preserved v9 lock. The [Foundation](https://github.com/mmjosedaniel/voxleaf/actions/runs/49340156572)
+  and [Release audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49340156509)
+  results for `904885f` cover the earlier public base only. Require both
+  full workflows on the reviewed preparation commit and reconcile the
+  historical evidence before authorizing distribution.
+- Independent preparation patch review **APPROVE**. The same regression
+  controller found no static behavior regression and identified outdated
+  availability wording in the [MVP](../product/mvp.md#implementation-status).
+  Aligned it with the public URL check. `pnpm.cmd check:evidence` passed.
+  The preparation commit, normal branch push and two full CI runs are
+  authorized. Tag creation, uploads and publication remain separate gates.

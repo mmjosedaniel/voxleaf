@@ -84,10 +84,10 @@ before running it.
 
 - Use a reflowable EPUB without DRM. Fixed layouts, scripts and remote
   content are unsupported. See [supported EPUB formats](docs/product/mvp.md#implementation-status).
-- New [Chatterbox v9 downloads](docs/user/windows-release.md#optional-chatterbox-download)
-  are currently unavailable. If you already have a verified installation,
-  you can use it offline on a compatible NVIDIA GPU. Both bundled Piper
-  voices work independently of Chatterbox.
+- [Chatterbox v9](docs/user/windows-release.md#optional-chatterbox-download)
+  is the only runtime offered for download. Its three files are currently
+  unavailable. Keep a verified v9 installation for offline use on a
+  compatible NVIDIA GPU. Both Piper voices work independently of Chatterbox.
 
 ## Documentation
 

@@ -36,20 +36,25 @@ data, generated narration or provider secrets.
 
 The [v9 manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
 pins three GitHub assets under `mmjosedaniel/voxleaf` and the tag
-`chatterbox-runtime-v9`. As of 2026-12-12, the original release is in a
-private repository. All three URLs returned HTTP 404 without authentication.
+`chatterbox-runtime-v9`. On 2026-12-14, the public destination had no
+matching tag or release. All three URLs returned HTTP 404 without authentication.
 VoxLeaf downloads without a GitHub session, so it cannot retrieve the
 runtime even if a signed-in maintainer can. The six model files come
 from Hugging Face separately. Piper ships with the installer.
 
-Before announcing availability, verify the public release, source commit
-and all three parts against [ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
-Reusing the repository name and tag alone cannot establish provenance.
-For a replacement, follow [ADR-0080](../architecture/decisions/ADR-0080-standalone-source-provenance.md)
-and update the manifest and native URL restrictions to match the approved
-source. Verify anonymous access and the migration path for existing clients.
-On a compatible computer, use the installed app to download, verify and
-activate the package.
+For identical v9 bytes, keep the existing client URLs and native restrictions.
+Verify the build against [ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md)
+and the tag and release independently under [ADR-0085](../architecture/decisions/ADR-0085-chatterbox-v9-delivery-provenance.md).
+Require the distribution checks below on the preparation commit. Compare
+the frozen sources, lock and original archive with the build evidence.
+Resolve any gaps before exposure. Stop on an unknown draft, conflicting
+tag, partial upload or mismatch. Never replace a part or move the tag.
+
+After publication, [refresh the records](dependencies.md#authorized-publication-refresh)
+and verify the final installer and audits. Before announcing availability,
+use an installed client on an isolated compatible host to cancel and retry,
+download all parts and models anonymously, activate v9 and play both
+languages offline. Verify that an existing v9 installation still works.
 
 ## Minimum distributable MVP
 

@@ -39,5 +39,6 @@ At export, the three runtime parts were hosted on a public GitHub release.
 See the [current release assessment](../../development/release-security-and-distribution.md#current-assessment)
 for availability. Before moving or restricting that host, admit a new
 distribution, verify the local manifest, native URLs and published parts,
-and check installed clients.
+and check installed clients. [ADR-0085](ADR-0085-chatterbox-v9-delivery-provenance.md)
+defines how to verify a new delivery of the unchanged v9 parts.
 No installer, model weights, or release assets are embedded in this repository.

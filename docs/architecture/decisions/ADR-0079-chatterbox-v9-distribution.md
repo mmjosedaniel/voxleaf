@@ -50,7 +50,9 @@ authorized. The upstream resources stay out of Git.
 ### Admission and rollback
 
 The original `chatterbox-runtime-v9` prerelease used preparation commit
-`1283448f9b9635a730cb86f9a2fd7948576786a6`. See the
+`1283448f9b9635a730cb86f9a2fd7948576786a6`.
+[ADR-0085](ADR-0085-chatterbox-v9-delivery-provenance.md) preserves that
+build identity when a new delivery uses a different tag commit. See the
 [current release assessment](../../development/release-security-and-distribution.md#current-assessment)
 for download availability.
 Bind its three ordered parts to the reviewed archive and runtime manifest.

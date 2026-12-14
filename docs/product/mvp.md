@@ -19,7 +19,7 @@ VoxLeaf is in **Alpha** for Windows x64.
 | --- | --- | --- |
 | Reading | Reflowable EPUB 3 with XHTML navigation and a [bounded EPUB 2 profile](../architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md) with OPF 2.0 and NCX | No general EPUB conformance, DRM or fixed-layout support |
 | Windows narration | Bundled Piper CPU voices, joe for English and davefx for Spanish | Qwen remains [development-only](../architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md) |
-| Optional narration | A verified Chatterbox v9 installation supports both languages on [compatible devices](../architecture/tts-support-matrix-v2.md#chatterbox-admission) | New downloads are blocked because the runtime release is private. |
+| Optional narration | A verified Chatterbox v9 installation supports both languages on [compatible devices](../architecture/tts-support-matrix-v2.md#chatterbox-admission) | New downloads are blocked at the three public runtime URLs. |
 | Distribution | Unsigned installer for controlled local evaluation | Full live v9 delivery and a matching installer lifecycle remain unverified. Public signing is pending. |
 
 The [release assessment](../development/release-security-and-distribution.md#current-assessment)
