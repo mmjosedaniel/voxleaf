@@ -34,18 +34,13 @@ export function runPendingSettingsAction<T>(
   return operation;
 }
 
-type HardwareSettings = Pick<
-  HardwareProfileCompatibilityCoordinator,
-  "selectProfile" | "selectLanguage"
->;
 type NarrationSettings = Pick<
   ProductNarrationCoordinator,
-  | "stop"
+  | "stopForConfigurationChange"
   | "refreshSelectedProfile"
   | "resetStartPreference"
   | "resetPlaybackPreference"
 > & {
-  stopForConfigurationChange?(): Promise<"contained" | "failed">;
   beginConfigurationChange?(): () => void;
   isHealthyLoadedProfile?(profileId: string): boolean;
 };
@@ -69,17 +64,16 @@ export function isSavedHealthyPiperSelection(
 async function stopForConfigurationChange(
   coordinator: NarrationSettings | undefined,
 ) {
-  if (coordinator?.stopForConfigurationChange !== undefined) {
-    if ((await coordinator.stopForConfigurationChange()) !== "contained")
-      throw new Error("Narration cleanup did not complete.");
-  } else await coordinator?.stop();
+  if (coordinator === undefined) return;
+  if ((await coordinator.stopForConfigurationChange()) !== "contained")
+    throw new Error("Narration cleanup did not complete.");
 }
 
 export function createNarrationSettingsActions(development: boolean) {
   return {
     async selectProfile(
       profileId: string,
-      hardware: Pick<HardwareSettings, "selectProfile"> &
+      hardware: Pick<HardwareProfileCompatibilityCoordinator, "selectProfile"> &
         Partial<Pick<HardwareProfileCompatibilityCoordinator, "observe">>,
       coordinator: NarrationSettings | undefined,
       optional: Pick<OptionalChatterboxClient, "select">,
@@ -131,9 +125,6 @@ export function createNarrationSettingsActions(development: boolean) {
       } finally {
         release?.();
       }
-    },
-    activateChatterbox(selectProfile: (profileId: string) => Promise<boolean>) {
-      return selectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
     },
     async removeChatterbox(
       coordinator: NarrationSettings | undefined,

@@ -45,8 +45,6 @@ const FAILURE_MESSAGE: Readonly<Record<ReaderFailureReason, string>> =
 
 function statusMessage(state: LifecyclePresentation): string {
   switch (state.status) {
-    case "closing":
-      return "Closing the current EPUB.";
     case "empty":
       return "This EPUB has no supported readable content.";
     case "failure":
@@ -202,7 +200,7 @@ export function EmptyPublicationNotice() {
   );
 }
 
-export function OpenBookControl({
+function OpenBookControl({
   lifecycle,
   restoration,
   disabled,

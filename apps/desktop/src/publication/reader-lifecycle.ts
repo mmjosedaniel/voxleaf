@@ -40,12 +40,7 @@ export interface FailedReaderState {
   readonly reason: ReaderFailureReason;
 }
 
-export interface ClosingReaderState {
-  readonly status: "closing";
-}
-
 export type ReaderLifecycleState =
-  | ClosingReaderState
   | EmptyReaderState
   | FailedReaderState
   | IdleReaderState
@@ -60,7 +55,6 @@ export interface ReaderLifecycle {
   readonly state: ReaderLifecycleState;
   subscribe(listener: () => void): () => void;
   open(file: File): Promise<void>;
-  close(): Promise<void>;
   failRendering(): void;
   cleanup(): Promise<void>;
 }
@@ -68,7 +62,6 @@ export interface ReaderLifecycle {
 const IDLE_STATE: IdleReaderState = Object.freeze({ status: "idle" });
 const OPENING_STATE: OpeningReaderState = Object.freeze({ status: "opening" });
 const EMPTY_STATE: EmptyReaderState = Object.freeze({ status: "empty" });
-const CLOSING_STATE: ClosingReaderState = Object.freeze({ status: "closing" });
 const CLOSE_FAILURE_RESULT: LocalPublicationCloseResult = Object.freeze({
   status: "rejected",
   reason: "internal-failure",
@@ -122,7 +115,7 @@ async function closeSafely(
 /**
  * Owns the presentation-independent publication lifecycle visible to the
  * reader shell. State values expose publication data only while fully ready;
- * every opening, empty, failure, and closing transition drops that reference.
+ * every other state drops that reference.
  */
 class DesktopReaderLifecycle implements ReaderLifecycle {
   readonly #openFlow: LocalPublicationOpenFlow;
@@ -130,7 +123,6 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
   #state: ReaderLifecycleState = IDLE_STATE;
   #intentVersion = 0;
   #publicationSequence = 0;
-  #closePromise: Promise<void> | undefined;
 
   public constructor(openFlow: LocalPublicationOpenFlow) {
     this.#openFlow = openFlow;
@@ -183,26 +175,6 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
     this.setState(stateForOpenResult(result, this.#publicationSequence));
   }
 
-  public close(): Promise<void> {
-    if (this.#closePromise !== undefined) {
-      return this.#closePromise;
-    }
-
-    const intentVersion = ++this.#intentVersion;
-    this.setState(CLOSING_STATE);
-    const closePromise = (async () => {
-      const result = await closeSafely(this.#openFlow);
-      if (intentVersion !== this.#intentVersion) {
-        return;
-      }
-
-      this.setState(
-        result.status === "closed" ? IDLE_STATE : failed("close-failed"),
-      );
-    })();
-    return this.trackClose(closePromise);
-  }
-
   public failRendering(): void {
     if (this.#state.status !== "ready") {
       return;
@@ -210,16 +182,14 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
 
     const intentVersion = ++this.#intentVersion;
     this.setState(failed("rendering-failed"));
-    const closePromise = (async () => {
-      const result = await closeSafely(this.#openFlow);
+    void closeSafely(this.#openFlow).then((result) => {
       if (
         result.status === "rejected" &&
         intentVersion === this.#intentVersion
       ) {
         this.setState(failed("close-failed"));
       }
-    })();
-    void this.trackClose(closePromise);
+    });
   }
 
   public async cleanup(): Promise<void> {
@@ -237,16 +207,6 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
         // A presentation subscriber cannot interrupt lifecycle cleanup.
       }
     }
-  }
-
-  private trackClose(closePromise: Promise<void>): Promise<void> {
-    this.#closePromise = closePromise;
-    void closePromise.then(() => {
-      if (this.#closePromise === closePromise) {
-        this.#closePromise = undefined;
-      }
-    });
-    return closePromise;
   }
 }
 

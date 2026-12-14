@@ -102,7 +102,6 @@ function fixture(development = false) {
       events.push("stop");
       return Promise.resolve("contained");
     }),
-    legacyStop: call("legacy-stop", undefined),
     refresh: call("refresh", undefined),
     start: call("start", true),
     playback: call("playback", true),
@@ -125,7 +124,6 @@ function fixture(development = false) {
     notify: vi.fn(() => events.push("presentation")),
   };
   const coordinator = {
-    stop: steps.legacyStop,
     stopForConfigurationChange: steps.stop,
     refreshSelectedProfile: steps.refresh,
     resetStartPreference: steps.start,
@@ -158,8 +156,11 @@ function fixture(development = false) {
     remove: () => actions.removeChatterbox(coordinator, optional),
     reset: () => actions.reset(reset),
     activation: () =>
-      actions.activateChatterbox((id) =>
-        actions.selectProfile(id, hardware, coordinator, optional),
+      actions.selectProfile(
+        CHATTERBOX_BILINGUAL_PROFILE_ID,
+        hardware,
+        coordinator,
+        optional,
       ),
   };
   return {
@@ -582,7 +583,6 @@ describe("narration settings actions", () => {
       const pending = f.run[kind]();
       expect(f.events).toEqual([]);
       expect(f.steps.stop.mock.contexts).toEqual([f.coordinator]);
-      expect(f.steps.legacyStop).not.toHaveBeenCalled();
       const error = new Error("stop rejected");
       const rejected = expect(pending).rejects.toBe(error);
       stop.reject(error);
@@ -603,28 +603,15 @@ describe("narration settings actions", () => {
     },
   );
 
-  it("supports legacy and absent coordinators", async () => {
+  it("selects language and profile without a coordinator", async () => {
     const f = fixture();
-    const legacy = {
-      stop: f.steps.legacyStop,
-      refreshSelectedProfile: f.steps.refresh,
-      resetStartPreference: f.steps.start,
-      resetPlaybackPreference: f.steps.playback,
-    };
-    await f.actions.selectLanguage("es", f.hardware, legacy);
-    await f.actions.selectProfile(
-      "ordinary",
-      f.hardware,
-      undefined,
-      f.optional,
-    );
-    expect(f.events).toEqual([
-      "legacy-stop",
-      "language",
-      "hardware-check",
-      "refresh",
-      "profile",
-    ]);
+    await expect(
+      f.actions.selectLanguage("es", f.hardware, undefined),
+    ).resolves.toBe(true);
+    await expect(
+      f.actions.selectProfile("ordinary", f.hardware, undefined, f.optional),
+    ).resolves.toBe(true);
+    expect(f.events).toEqual(["language", "hardware-check", "profile"]);
   });
 
   it.each([

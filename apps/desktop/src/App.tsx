@@ -758,10 +758,7 @@ export function App({
     [containNarrationForReplacement, narrationCoordinator, optionalChatterbox],
   );
   const handleChatterboxActivation = useCallback(
-    () =>
-      narrationSettingsActions.activateChatterbox(
-        handleHardwareProfileSelection,
-      ),
+    () => handleHardwareProfileSelection(CHATTERBOX_BILINGUAL_PROFILE_ID),
     [handleHardwareProfileSelection],
   );
   const handleNarrationLanguageSelection = useCallback(
@@ -825,14 +822,9 @@ export function App({
     viewState.status === "ready" &&
     (readyRestoration === undefined ||
       readyRestoration.settlement === "pending");
-  const isBusy =
-    viewState.status === "closing" ||
-    viewState.status === "opening" ||
-    isRestoringReader;
+  const isBusy = viewState.status === "opening" || isRestoringReader;
   const openDisabled =
-    viewState.status === "closing" ||
-    hasBlockingCloseFailure(viewState) ||
-    narrationResetPending;
+    hasBlockingCloseFailure(viewState) || narrationResetPending;
   const lifecyclePresentation: LifecyclePresentation =
     viewState.status === "failure"
       ? { status: "failure", reason: viewState.reason }
