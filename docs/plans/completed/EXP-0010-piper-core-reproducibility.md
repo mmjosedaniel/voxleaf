@@ -1,8 +1,10 @@
 # ExecPlan EXP-0010 — Reproduce the Piper core from the checked-in inputs
 
-**Completed on 2026-12-14.** Proposed on 2026-12-13 against `037dee6`.
-Execution started
-on clean `6db995ca90872148a5f167a938b5afe5640f3673` after
+**Completed.** [PR #29](https://github.com/mmjosedaniel/voxleaf/pull/29)
+merged the Piper and Windows build changes into `main` as `c7f5e54` on 2026-12-14.
+
+Proposed on 2026-12-13 against `037dee6`. Execution started on clean
+`6db995ca90872148a5f167a938b5afe5640f3673` after
 [EXP-0009](EXP-0009-tts-package-recovery.md). Its recovery changes
 affected the builders and their tests. The ten Piper source files were unchanged.
 
@@ -243,9 +245,8 @@ coordinator verified the eight candidate file hashes before and after review.
 Prettier passed for the three generated JSON files.
 
 The coordinator accepted F4 and the local Windows verification within the
-limits above. The archived plan and incoming links close EXP-0010. EXP-0011
-and EXP-0012 remain pending. No commit, pull request or release was made
-during execution.
+limits above. No installer was released. For the subsequent build with
+updated service code, see [EXP-0012](EXP-0012-tts-service-contracts.md#piper-and-windows).
 
 ## Follow-up in [PR #29](https://github.com/mmjosedaniel/voxleaf/pull/29) — Standard Windows build
 

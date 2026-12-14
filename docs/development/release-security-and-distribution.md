@@ -11,6 +11,12 @@ each artifact separately.
 | Windows installer | Unsigned, for controlled local evaluation. | Repeat the [lifecycle checks](setup.md#check-the-installer-lifecycle) on the exact candidate. Earlier results apply only to the tested build. Public release also requires [signing and approval](#public-windows-installer). |
 | [Chatterbox v9 runtime](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md) | **Public downloads blocked.** Existing verified installations can still run offline on compatible devices. | Restore verified public access, then test a full download and the matching installer lifecycle. [Local checks](setup.md#check-the-optional-chatterbox-package) cover only the recipe and metadata. |
 
+The [EXP-0012 Windows build](../plans/completed/EXP-0012-tts-service-contracts.md#piper-and-windows)
+verified the [Piper package](../../services/tts/release/core/core-package-evidence-v1.json)
+with both voices and recorded the [installer and application hashes](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json).
+That run stopped before installation. It provides no lifecycle or signing
+evidence for this installer.
+
 The [Chatterbox notice](../../services/tts/release/optional/chatterbox/THIRD-PARTY-NOTICES.md)
 bundled with the installer and copied into the runtime describes v2 download
 conditions. Use the [v9 manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)

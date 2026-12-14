@@ -70,6 +70,21 @@ verified Play in the next book.
 
 ### Speech and package checks
 
+For request replay and error classification, run these focused checks
+from the repository root. They need no voice downloads or GPU.
+
+```powershell
+uv run --project services/tts --locked pytest services/tts/tests/test_service.py::test_mismatched_cancel_and_immediate_duplicate_request_fail_content_free
+uv run --project services/tts --locked pytest services/tts/tests/test_protocol.py::test_control_decoder_checks_error_classification
+```
+
+The [service case](../../services/tts/tests/test_service.py) checks that a
+repeated ID produces no second synthesis and the next fresh request succeeds.
+The [decoder cases](../../services/tts/tests/test_protocol.py) reject a
+mismatched code, category or severity in v1 and v2, then accept a valid record.
+See [which modules ship](tts-service-organization.md#distribution-inclusion-policies)
+before applying these results to a package.
+
 - For Chatterbox v9, run `pnpm.cmd package:chatterbox-optional:v9:check-source`
   for the recipe and `pnpm.cmd package:chatterbox-optional:v9:check-acquisition`
   for local acquisition metadata. Live download, loading, emitted audio and

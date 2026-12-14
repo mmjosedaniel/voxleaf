@@ -1,6 +1,10 @@
 # ExecPlan EXP-0012 — Review TTS request identity and simplify shared engine behavior
 
-**Completed on 2026-12-14.** Proposed on 2026-12-13 against `037dee6`.
+**Completed locally on 2026-12-14.** Commit `eba0555` on
+`codex/exp-0012-tts-service-contracts` contains the implementation and
+[Windows build evidence](#piper-and-windows).
+
+Proposed on 2026-12-13 against `037dee6`.
 Execution followed the packaging work in
 [EXP-0010](EXP-0010-piper-core-reproducibility.md) and
 [EXP-0011](EXP-0011-tts-maintainer-simplification.md).
@@ -117,7 +121,8 @@ main and on the working branch. The updated lock remained intact.
 The preparation reviewer and the original regression controller reassessed
 the merge. The runtime and test inputs were unchanged. Both checks for
 Piper's module copy and v8 preparation passed again with the integrated
-builders. The implementation below is relative to `6b5ec96`. EXP-0013
+builders. The implementation below is relative to `6b5ec96`.
+[EXP-0013](../EXP-0013-retire-obsolete-experimental-infrastructure.md)
 remains pending.
 
 ### F3 — Sender responsibility
@@ -265,7 +270,7 @@ each stable stage and the Ruff correction. The coordinator checked the
 individual results, the packaged process and the combined build. Prettier
 passed for the three generated JSON files. The independent integrated
 reviewer returned APPROVE. The coordinator accepted all three stages
-and the verified package changes. The implementation remains local.
+and the verified package changes.
 
 Follow [plan closure](../../../.agents/PLANS.md) and
 [evidence retention](../../development/evidence-retention.md). Keep

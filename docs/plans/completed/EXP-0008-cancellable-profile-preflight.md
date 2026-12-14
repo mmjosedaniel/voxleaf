@@ -1,6 +1,9 @@
 # ExecPlan EXP-0008 — Cancel native profile checks before narration starts
 
-**Completed locally on 2026-12-13.** The proposal used `2884f9c`. Execution started
+**Completed.** [PR #26](https://github.com/mmjosedaniel/voxleaf/pull/26)
+merged into `main` as `46ce26f` on 2026-12-13.
+
+The proposal used `2884f9c`. Execution started
 at `d2f3bf206944dc2666c3bb7aeecb278c027a5361` on
 `codex/exp-0008-cancellable-profile-preflight`. The only change from
 `main` at `bab859e` to that base was the closure record for EXP-0005 and EXP-0006.
