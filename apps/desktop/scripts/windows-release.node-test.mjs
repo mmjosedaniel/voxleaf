@@ -26,6 +26,7 @@ import {
   loadReleaseDocuments,
   releaseResourceSources,
   repositoryRoot,
+  validateNsisSourcePaths,
   validateOrdinaryChatterboxReceipt,
   writePackageEvidence,
   validateClosedReleaseValues,
@@ -185,6 +186,9 @@ for (const scenario of [
             `
 $ErrorActionPreference = 'Stop'
 function node {
+  if ($args[1] -eq 'check' -and $args -contains '--require-core' -and $args -contains '--for-installer') {
+    $script:installerPreflight = $true
+  }
   if ($args[1] -eq 'evidence') {
     Add-Content -LiteralPath $env:CCF_LAYOUT_TRACE -Value 'evidence'
     if ($env:CCF_LAYOUT_TEST_LOCK -eq '1') {
@@ -220,6 +224,13 @@ function node {
   $global:LASTEXITCODE = 0
 }
 function pnpm.cmd {
+  if (!$script:installerPreflight) { throw 'missing-installer-preflight' }
+  # The artifact observer below is a function. Require the real host cmdlet before Tauri.
+  $native = Get-Command Get-AuthenticodeSignature -CommandType Cmdlet -ListImported -ErrorAction Stop
+  if ($native.Module.Path -ne (Join-Path $PSHOME 'Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1')) {
+    throw 'wrong-signature-module'
+  }
+  $null = & $native -LiteralPath $env:CCF_LAYOUT_SCRIPT -ErrorAction Stop
   Add-Content -LiteralPath $env:CCF_LAYOUT_TRACE -Value 'builder'
   if ($env:CCF_LAYOUT_CANONICAL -eq '1') {
     [IO.File]::WriteAllText($env:CCF_LAYOUT_BINARY, 'synthetic binary')
@@ -1566,6 +1577,67 @@ SectionEnd
     }
   },
 );
+
+// The accepted NSIS build at this checkout length used a 259-unit source.
+const nsisBoundaryRoot = "C:\\fixture".padEnd(47, "x");
+
+test("NSIS source paths retain parent segments at the 259-character limit", async () => {
+  const { files } = JSON.parse(
+    await readFile(
+      path.join(
+        repositoryRoot(),
+        "services/tts/release/core/runtime-manifest-v1.json",
+      ),
+      "utf8",
+    ),
+  );
+  validateNsisSourcePaths(nsisBoundaryRoot, files);
+  assert.throws(() => validateNsisSourcePaths(nsisBoundaryRoot + "x", files), {
+    message:
+      "windows-release:nsis-source-path-too-long (260 > 259). " +
+      `Use a shorter checkout path (at most ${nsisBoundaryRoot.length} characters) and retry.`,
+  });
+  const longer = [...files, { path: "x".repeat(150) }];
+  assert.throws(
+    () => validateNsisSourcePaths(nsisBoundaryRoot, longer),
+    /nsis-source-path-too-long/,
+  );
+});
+
+test("NSIS source paths gate installer commands before Piper", async () => {
+  const root = repositoryRoot();
+  const { rootPackage } = await loadReleaseDocuments(root);
+  const preflight =
+    "node apps/desktop/scripts/windows-release.mjs check --for-installer";
+  for (const [name, piper] of [
+    ["package:windows", "package:piper-core"],
+    ["package:windows:verified-core", "package:piper-core:check"],
+    ["package:windows:signed", "package:piper-core"],
+  ]) {
+    const [first, next] = rootPackage.scripts[name].split(" && ");
+    assert.equal(first, preflight);
+    assert.equal(next, `pnpm run ${piper}`);
+  }
+  assert.doesNotMatch(
+    rootPackage.scripts["package:windows:check"],
+    /--for-installer/u,
+  );
+  // Exercise the real CLI and shell gate with a harmless next step.
+  const result = spawnSync(`${preflight} && echo reached-piper`, {
+    cwd: root,
+    shell: true,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (root.length <= nsisBoundaryRoot.length) {
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /reached-piper/u);
+  } else {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /nsis-source-path-too-long/u);
+    assert.doesNotMatch(result.stdout, /reached-piper/u);
+  }
+});
 
 test("the checked-in Windows release configuration is closed and current", async () => {
   assert.equal(

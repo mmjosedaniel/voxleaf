@@ -12,8 +12,11 @@ Already have the installer and its `.sha256` file? Follow the
 [Windows installation guide](../user/windows-release.md#install).
 
 Use **PowerShell on Windows x64** with internet access for the first build.
-You can skip the browser preview, development voice settings, test drivers
-and Chatterbox. Piper runs on the CPU.
+You can start from PowerShell 7. The packaging command calls Windows
+PowerShell 5.1 and checks its own Authenticode module before compiling
+the desktop app. Leave the system module paths unchanged. You can skip
+the browser preview, development voice settings, test drivers and
+Chatterbox. Piper runs on the CPU.
 
 ### Prerequisite version matrix
 
@@ -34,6 +37,13 @@ PowerShell window so it can find them.
 1. Download or clone the repository into a short local path such as
    `C:\src\voxleaf`. Open PowerShell in the folder containing `pnpm-workspace.yaml`.
    Run the commands there one at a time. Stop if a command fails.
+
+   For the current Windows package, keep the checkout path to **47 characters
+   or fewer**. Check it with `(Get-Location).Path.Length`. The installer
+   commands check the resource paths before building or checking Piper.
+   NSIS accepts up to 259 characters. The longest ONNX Runtime input
+   currently adds 212, including the `../../../` segments Tauri keeps.
+   The permitted checkout length changes with the resources and Piper manifest.
 
 2. Check the tool versions against the table above.
 
@@ -114,7 +124,11 @@ models/tts/
 | --- | --- |
 | `ERR_PNPM_UNSUPPORTED_ENGINE` | [Check which Node.js and pnpm versions PowerShell is using](#select-the-pinned-tools). |
 | `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
+| `piper-core-staging-failed` | Check for an existing staging directory and make sure the build can write to the destination. Deep ONNX Runtime paths can reach the Windows path limit. Try a fresh checkout under a [short path](#prepare-the-workspace). |
+| `piper-core-runtime-manifest-stale` | Check the pinned tools, local service sources and lock against the same revision. [Review the payload changes](#build-the-piper-core-payload) before regenerating any release records. |
+| `windows-release:nsis-source-path-too-long` | Use a [shorter checkout path](#prepare-the-workspace) within the limit shown in the message and retry the installer command. You can still run `pnpm.cmd package:windows:check` on an existing core. |
 | `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
+| `Get-AuthenticodeSignature` or `Microsoft.PowerShell.Security` fails | In Windows PowerShell 5.1, check that `Get-AuthenticodeSignature -LiteralPath .\scripts\build-windows-release.ps1` returns a status. The build imports the module shipped with that host. If verification stops, treat the build as incomplete even if an installer exists. |
 
 ## Select the pinned tools
 
@@ -287,6 +301,13 @@ with this verified core, use `pnpm.cmd package:windows:verified-core`
 in place of `pnpm.cmd package:windows`. Reserve
 `pnpm.cmd package:piper-core:write-manifest` for intentional changes to
 the tracked runtime manifest and package evidence.
+
+When updating the core lock, review the exact `.dist-info/RECORD` exclusions
+in the [builder](../../services/tts/src/voxleaf_tts/release_core.py).
+Windows launchers under `Scripts/` embed the build path. Their hashes can
+change those installation records even though the launchers stay outside
+the package. Check a new manifest and ZIP with an ordinary build in a
+second short checkout before accepting the new identity.
 
 ### Check the optional Chatterbox package
 

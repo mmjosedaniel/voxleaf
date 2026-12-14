@@ -1,7 +1,7 @@
 # ExecPlan EXP-0011 — Simplify TTS packaging and benchmark tools
 
 **Proposed on 2026-12-13 against `037dee6`. Execution pending.** Reassess
-after EXP-0009 and [EXP-0010](EXP-0010-piper-core-reproducibility.md).
+after EXP-0009 and [EXP-0010](completed/EXP-0010-piper-core-reproducibility.md).
 Preserve their accepted file ownership, recovery and package identities.
 
 ## Outcome and scope

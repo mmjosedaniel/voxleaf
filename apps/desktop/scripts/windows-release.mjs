@@ -349,9 +349,44 @@ export function validateClosedReleaseValues(documents) {
   }
 }
 
-export async function validateReleaseConfiguration(root, requireCore = false) {
+export function validateNsisSourcePaths(root, files) {
+  // Tauri passes the literal "../../../" segments to makensis. Resolving
+  // the sources first would undercount the UTF-16 units used by Windows.
+  const sources = [
+    ...releaseResourceSources(),
+    `${PIPER_CORE_RESOURCE}runtime-manifest-v1.json`,
+    ...files.map((file) => PIPER_CORE_RESOURCE + file.path),
+  ];
+  const srcTauri = path.join(root, "apps/desktop/src-tauri");
+  const longest = sources.reduce(
+    (maximum, source) => Math.max(maximum, `${srcTauri}/${source}`.length),
+    0,
+  );
+  const limit = 259; // MAX_PATH includes a terminating null.
+  if (longest > limit) {
+    const maxRoot = root.length - (longest - limit);
+    const advice =
+      maxRoot < 3
+        ? "Shorten the packaged resource paths before building the installer."
+        : `Use a shorter checkout path (at most ${maxRoot} characters) and retry.`;
+    fail(`nsis-source-path-too-long (${longest} > ${limit}). ${advice}`);
+  }
+}
+
+export async function validateReleaseConfiguration(
+  root,
+  requireCore = false,
+  { forInstaller = false } = {},
+) {
   const documents = await loadReleaseDocuments(root);
   validateClosedReleaseValues(documents);
+  const trackedManifest = path.join(
+    root,
+    "services/tts/release/core/runtime-manifest-v1.json",
+  );
+  if (forInstaller) {
+    validateNsisSourcePaths(root, (await readJson(trackedManifest)).files);
+  }
   const srcTauri = path.join(root, "apps/desktop/src-tauri");
   for (const source of releaseResourceSources(requireCore)) {
     const resolved = path.resolve(srcTauri, source);
@@ -366,10 +401,6 @@ export async function validateReleaseConfiguration(root, requireCore = false) {
     const builtManifest = path.join(
       root,
       "services/tts/release/core/dist/voxleaf-piper-core-v1/runtime-manifest-v1.json",
-    );
-    const trackedManifest = path.join(
-      root,
-      "services/tts/release/core/runtime-manifest-v1.json",
     );
     if (
       (await readFile(builtManifest)).compare(
@@ -681,7 +712,9 @@ async function main(arguments_) {
   const [command, ...rest] = arguments_;
   const root = repositoryRoot();
   if (command === "check") {
-    await validateReleaseConfiguration(root, rest.includes("--require-core"));
+    await validateReleaseConfiguration(root, rest.includes("--require-core"), {
+      forInstaller: rest.includes("--for-installer"),
+    });
     process.stdout.write("windows-release:current\n");
     return;
   }

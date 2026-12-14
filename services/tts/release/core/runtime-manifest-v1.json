@@ -732,11 +732,6 @@
       "sizeBytes": 7592
     },
     {
-      "path": "runtime/Lib/site-packages/jsonschema-4.26.0.dist-info/RECORD",
-      "sha256": "145b93507debc66da87399fb39e6e8d9590cc313f4b72a56812af1ba97e71de5",
-      "sizeBytes": 4095
-    },
-    {
       "path": "runtime/Lib/site-packages/jsonschema-4.26.0.dist-info/WHEEL",
       "sha256": "58b82a17209f9bf2804afe161f2632d0fde933f9bb2792fd936b2474a2e2ac2f",
       "sizeBytes": 87
@@ -1090,11 +1085,6 @@
       "path": "runtime/Lib/site-packages/numpy-2.5.1.dist-info/METADATA",
       "sha256": "6ae45122ee97050e48849438320430d05f01814f72e66e69cbeed027d2c6a1e8",
       "sizeBytes": 6584
-    },
-    {
-      "path": "runtime/Lib/site-packages/numpy-2.5.1.dist-info/RECORD",
-      "sha256": "17881cd557bc63d03f5563867b9584b27961f3ed78260dd60176c3be4197c3b6",
-      "sizeBytes": 88011
     },
     {
       "path": "runtime/Lib/site-packages/numpy-2.5.1.dist-info/WHEEL",
@@ -5822,11 +5812,6 @@
       "sizeBytes": 6000
     },
     {
-      "path": "runtime/Lib/site-packages/onnxruntime-1.31.0.dist-info/RECORD",
-      "sha256": "32eefda0b3fc25587da1098fec8909e0d68166d3dc69d631831dc2132a79e00c",
-      "sizeBytes": 35517
-    },
-    {
       "path": "runtime/Lib/site-packages/onnxruntime-1.31.0.dist-info/WHEEL",
       "sha256": "547199cfb31450578b25778938b82f94e190e69e750e6c850e3b6d657fa1a30f",
       "sizeBytes": 101
@@ -9622,11 +9607,6 @@
       "sizeBytes": 2730
     },
     {
-      "path": "runtime/Lib/site-packages/piper_tts-1.8.0.dist-info/RECORD",
-      "sha256": "b4acf5cecf630638137018ba390d1cabac5b3657587fa2d5aae07400ba19700c",
-      "sizeBytes": 38377
-    },
-    {
       "path": "runtime/Lib/site-packages/piper_tts-1.8.0.dist-info/WHEEL",
       "sha256": "628b409d021c972dea9b7eb8c562b66e5891b762d3e365bff62667f61e530604",
       "sizeBytes": 94
@@ -9873,8 +9853,8 @@
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/engine.py",
-      "sha256": "29784f682d3d1201069b99abe757d286edf71ed3bcb55be4908aef7f4b63350b",
-      "sizeBytes": 2100
+      "sha256": "6964075a6496cad340af733abb2471c081502e325ebe23aceb2676ce85c0d527",
+      "sizeBytes": 2154
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/generated/__init__.py",
@@ -9883,8 +9863,8 @@
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/generated/protocol_schemas.py",
-      "sha256": "bd6cf2e3b0c49b3ca2ba9877bf2ccd6ea83bac1630b086c0b8f65f538d7e64b5",
-      "sizeBytes": 38079
+      "sha256": "9a5ea07ef73c71ab0c8ee095924ba789ef68314c245744b87a8b2d50eed45665",
+      "sizeBytes": 46811
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/piper_service.py",
@@ -9893,13 +9873,13 @@
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/protocol.py",
-      "sha256": "452dc2ac91ec463eae093af5bba49bae0034196f4755bde4e47416e2e3a9e3af",
-      "sizeBytes": 13959
+      "sha256": "d16cc465a0652ae95b858172ea556c7c8bf8674b8823af8f2f2d343599ca7350",
+      "sizeBytes": 14913
     },
     {
       "path": "runtime/Lib/site-packages/voxleaf_tts/service.py",
-      "sha256": "f8a10d5420f21d8f12f3acd7eb1d925d18452afdfa182a344d35e2bf9f5f8f70",
-      "sizeBytes": 15081
+      "sha256": "4c6a8bda48ff8eba8649e9d0795f2cce1fdee8b8099b4bd4b7b29b48b8433ea9",
+      "sizeBytes": 16325
     },
     {
       "path": "runtime/_asyncio.pyd",
@@ -10119,7 +10099,7 @@
   ],
   "packageId": "voxleaf-piper-core-v1",
   "packageVersion": "1",
-  "payloadBytes": 306336783,
+  "payloadBytes": 306181767,
   "platform": "windows-x86_64",
   "runtime": {
     "profiles": [

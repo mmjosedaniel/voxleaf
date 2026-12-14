@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -72,11 +73,15 @@ def test_actual_piper_module_copy_has_closed_engine_dependencies(tmp_path: Path)
     )
     target = tmp_path / "payload"
     _copy_site_packages(source, target)
+    package = target / "voxleaf_tts"
     modules = {
-        path.relative_to(target / "voxleaf_tts").as_posix()
-        for path in (target / "voxleaf_tts").rglob("*.py")
+        path.relative_to(package).as_posix(): (
+            path.stat().st_size,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+        )
+        for path in package.rglob("*.py")
     }
-    assert modules == {
+    assert set(modules) == {
         "__init__.py",
         "engine.py",
         "protocol.py",
@@ -87,4 +92,11 @@ def test_actual_piper_module_copy_has_closed_engine_dependencies(tmp_path: Path)
         "adapters/fake.py",
         "generated/__init__.py",
         "generated/protocol_schemas.py",
+    }
+    manifest = repository_root() / "services/tts/release/core/runtime-manifest-v1.json"
+    prefix = "runtime/Lib/site-packages/voxleaf_tts/"
+    assert modules == {
+        entry["path"].removeprefix(prefix): (entry["sizeBytes"], entry["sha256"])
+        for entry in json.loads(manifest.read_bytes())["files"]
+        if entry["path"].startswith(prefix)
     }

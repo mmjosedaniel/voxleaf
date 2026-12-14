@@ -161,6 +161,9 @@ def test_core_copy_excludes_the_whole_maintainer_tree_and_keeps_runtime_siblings
 ) -> None:
     source, target = tmp_path / "source", tmp_path / "target"
     retained = {
+        "attrs-26.1.0.dist-info/RECORD": b"portable record",
+        "piper_tts-1.8.0.dist-info/METADATA": b"version",
+        "piper_tts-1.8.0.dist-info/licenses/COPYING": b"licence",
         "voxleaf_tts/adapters/__init__.py": b"",
         "voxleaf_tts/adapters/piper.py": b"piper",
         "voxleaf_tts/adapters/fake.py": b"fake",
@@ -173,6 +176,10 @@ def test_core_copy_excludes_the_whole_maintainer_tree_and_keeps_runtime_siblings
         "voxleaf_tts/packaging_extra/helper.py": b"similarly named directory",
     }
     excluded = {
+        "jsonschema-4.26.0.dist-info/RECORD": b"launcher hash",
+        "numpy-2.5.1.dist-info/RECORD": b"launcher hashes",
+        "onnxruntime-1.31.0.dist-info/RECORD": b"launcher hash",
+        "piper_tts-1.8.0.dist-info/RECORD": b"launcher hash",
         "voxleaf_tts/adapters/chatterbox.py": b"optional engine",
         "voxleaf_tts/adapters/qwen.py": b"development engine",
         "voxleaf_tts/chatterbox_service.py": b"optional entrypoint",
@@ -571,7 +578,7 @@ def test_core_nested_creation_failure_cleans_owned_staging(
     def fail_nested(
         path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
     ) -> None:
-        if path == staging / PACKAGE_DIRECTORY_NAME and staging.exists():
+        if path == staging / "p" and staging.exists():
             raise OSError("injected nested creation failure")
         mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
 
