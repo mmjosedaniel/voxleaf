@@ -12,7 +12,7 @@ flowchart LR
 
     BOOK["User-selected local EPUB"]:::external
     AUDIO["Speakers or headphones"]:::external
-    MODEL_SOURCE["Chatterbox v9 files<br/>public downloads blocked"]:::external
+    MODEL_SOURCE["Chatterbox v9 files<br/>GitHub and Hugging Face"]:::external
 
     subgraph DEVICE["User's Windows PC"]
         subgraph APP["VoxLeaf desktop application"]
@@ -47,4 +47,4 @@ flowchart LR
 - The reader, audible highlight and saved progress share stable EPUB
   locations that survive changes in layout.
 - The Windows package includes Piper. A verified Chatterbox installation
-  can run offline on a compatible computer. [New v9 downloads are blocked](../user/windows-release.md#optional-chatterbox-download).
+  can run offline on a compatible computer. [Download v9 in Settings](../user/windows-release.md#optional-chatterbox-download).

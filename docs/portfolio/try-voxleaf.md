@@ -92,7 +92,8 @@ for this walkthrough.
 
 The Windows installer ends in `-setup.exe`. GitHub releases named
 `chatterbox-runtime-vN` contain only optional voice components.
-[New Chatterbox v9 downloads are unavailable](../user/windows-release.md#optional-chatterbox-download).
+Use [Settings in the Windows app](../user/windows-release.md#optional-chatterbox-download)
+to download Chatterbox v9 on a compatible device.
 The walkthrough above works with the bundled Piper voices.
 
 ## Browser preview

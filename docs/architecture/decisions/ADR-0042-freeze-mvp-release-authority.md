@@ -59,10 +59,11 @@ unsigned-local, and signed-public claims before implementation.
   must preserve that limitation.
 - A signing certificate remains required for general public installer
   publication, but not for a truthfully labelled local portfolio build.
-- At the original decision, release artifacts were pending. The optional
-  [v9 runtime parts](ADR-0079-chatterbox-v9-distribution.md) are now published. Full live delivery and a
-  matching installer lifecycle remain unverified. Keep sizes, locks, digests
-  and host observations tied to the exact artifacts evaluated.
+- At the original decision, release artifacts were pending. The
+  [release assessment](../../development/release-security-and-distribution.md#current-assessment)
+  tracks delivery of the [v9 runtime parts](ADR-0079-chatterbox-v9-distribution.md)
+  and the matching installer lifecycle. Keep sizes, locks, digests and
+  host observations tied to the exact artifacts evaluated.
 
 ## Alternatives considered
 

@@ -152,9 +152,8 @@ flowchart TD
 
 The core installer includes Piper and the metadata required to verify
 optional downloads. Only a compatible host with explicit user consent can
-start a Chatterbox transfer. The diagram shows the intended download path.
-[New v9 downloads are currently blocked](../development/release-security-and-distribution.md#current-assessment)
-at the GitHub step.
+start a Chatterbox transfer. The [release assessment](../development/release-security-and-distribution.md#current-assessment)
+records the installed download checks separately from installer signing.
 
 ```mermaid
 flowchart TB
@@ -208,13 +207,12 @@ Use the [MVP](../product/mvp.md#implementation-status) and
 [decision index](decisions/README.md#current-decisions) for current behavior.
 The [release assessment](../development/release-security-and-distribution.md#current-assessment)
 separates the unsigned installer, published runtime parts, live delivery
-and installation checks. Full v9 delivery and a matching installer lifecycle
-remain unverified.
+and installation checks.
 
 | Evidence | Scope |
 | --- | --- |
 | [TTS experiments](../../benchmarks/tts/README.md#find-an-experiment) and [playback comparison](../../benchmarks/playback/boundary-deferred-v3-result.json) | Historical workloads and measured builds |
 | [Component inventory](../../services/tts/release/component-inventory-v1.json) and [Piper evidence](../../services/tts/release/core/core-package-evidence-v1.json) | Dependencies and the recorded core build |
-| [Chatterbox runtime](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json) | Local build identity for the three runtime parts |
-| [Windows installer](../../apps/desktop/src-tauri/release/windows-package-evidence-v2.json) | The specific recorded installer and installed payload |
+| [Chatterbox runtime](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json) | Original build and current delivery of the three runtime parts |
+| [Windows installer](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json) | Installer, compiled and installed binaries, and results for this build |
 | [Source provenance](decisions/ADR-0080-standalone-source-provenance.md) | Frozen inputs and limits on historical re-derivation |

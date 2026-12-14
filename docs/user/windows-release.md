@@ -94,9 +94,10 @@ free on the drive where VoxLeaf stores its voice data.
 
 ## Optional Chatterbox download
 
-**New Chatterbox v9 downloads are currently unavailable.** The GitHub
-release is private. Even if Settings offers the download, VoxLeaf cannot
-fetch the files. [Use a bundled Piper voice](#listen-with-piper) instead.
+V9 is the only supported Chatterbox download. Use **Settings** in the
+Windows app. After you confirm, VoxLeaf downloads three runtime files
+from GitHub and six voice model files from Hugging Face. You can leave
+Chatterbox uninstalled and [listen with Piper](#listen-with-piper).
 
 If you have a verified v9 installation on a compatible computer, you can
 use it offline. In **Settings → Narration → Chatterbox quality voice**,
@@ -134,8 +135,6 @@ before you confirm. Older retained packages can take up additional space.
 
 ### Download and activate Chatterbox
 
-These steps apply once [public downloads resume](#optional-chatterbox-download).
-
 1. Under **Settings** → **Narration** → **Chatterbox quality voice**, select
    **Review Chatterbox download**. Review the requirements and licences.
 2. Select **Download Chatterbox** to fetch the runtime and six voice model
@@ -161,7 +160,7 @@ You can keep reading while the voice loads.
 To free disk space, choose **Remove Chatterbox** in Settings. This removes
 the current and retained VoxLeaf Chatterbox packages and their temporary
 files. Piper, books, preferences and reading positions remain available.
-You can reinstall Chatterbox only after public downloads resume.
+Reinstalling the voice requires another full download.
 
 ## Troubleshooting
 
@@ -176,8 +175,8 @@ You can reinstall Chatterbox only after public downloads resume.
 | Narration failed | **Restart local narration**, when offered, retries once from your last listening position. If audio never started, it uses your original starting point, even if you scrolled away. If prompted, choose a compatible profile in Settings. |
 | The voice reads the wrong language | Stop playback and [choose the language and voice](#listen-with-piper) for the current passage. |
 | Chatterbox will not start | Check [hardware and space](#before-downloading). To keep listening, select a compatible Piper voice manually. |
-| Chatterbox download failed (HTTP 404) | The [runtime files are private](#optional-chatterbox-download). Retrying cannot restore access. Choose Piper. |
-| Another download error | [Export the error](#exporting-a-download-error) if needed. Once downloads are available, check the connection and free space before selecting **Review Chatterbox download again** and confirming. |
+| Chatterbox download failed (HTTP 404) | A required file could not be found. Keep any verified v9 installation, use Piper if needed and retry later. You do not need to sign in to GitHub. |
+| Another download error | [Export the error](#exporting-a-download-error) if needed. Check your connection and free space before selecting **Review Chatterbox download again** and confirming. |
 | Removal failed | Close applications using the files and try **Remove Chatterbox** again. |
 
 ### Exporting a download error
@@ -206,7 +205,7 @@ in memory only.
 
 In Windows **Installed apps**, choose VoxLeaf and select **Uninstall**.
 Review the two independent choices before proceeding. To keep an installed
-voice while downloads are unavailable, clear **Remove Chatterbox optional data**.
+voice, clear **Remove Chatterbox optional data**.
 
 | Choice | Default | Effect if selected |
 | --- | --- | --- |

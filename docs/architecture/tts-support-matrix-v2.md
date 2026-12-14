@@ -2,9 +2,8 @@
 
 For offline narration on Windows, start with the included [Piper voices](#piper-on-cpu).
 [Chatterbox v9](#chatterbox-admission) requires a verified local installation.
-**New downloads are blocked** because the runtime release is private.
 The [Windows guide](../user/windows-release.md#optional-chatterbox-download)
-explains how to keep an installed voice.
+explains how to download, activate and keep the voice.
 
 ## Status
 
@@ -42,15 +41,22 @@ Chatterbox profile ID. Its `v3` model and `v4` profile labels do not select a
 runtime package. The accepted integration admits **voxleaf-chatterbox-v9** under
 [ADR-0079](decisions/ADR-0079-chatterbox-v9-distribution.md), using the
 [v9 acquisition manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json).
-V4 and v8 are local candidates.
-Installed package v2/v3/v5/v6/v7 data is cleanup-only. These executable updates do not
-change the support decisions or host gates below.
+V9 is the only ordinary distribution target. [Delivery provenance](decisions/ADR-0085-chatterbox-v9-delivery-provenance.md)
+can change while protocol v1, the `cb/9` installation and the six separate
+model downloads stay fixed.
+
+| Earlier runtime | Status |
+| --- | --- |
+| v1 | Withheld |
+| v2, v3, v5, v6, v7 | Obsolete for installation. Recognize owned roots for explicit cleanup only. |
+| v4 | Unpublished local candidate |
+| v8 | [Opt-in local protocol v2 candidate](decisions/ADR-0078-version-chatterbox-provider-loss.md) |
 
 | Profile | Language | Current state | Scope |
 | --- | --- | --- | --- |
 | Piper 1.8.0 / davefx | Spanish | Supported | Windows x64 CPU, ONNX Runtime 1.31.0 |
 | Piper 1.8.0 / joe | English | Supported | Windows x64 CPU, ONNX Runtime 1.31.0 |
-| Chatterbox Multilingual V3 / default conditioning | Spanish and English | Supported on compatible hosts | Verified v9 installations only. Public downloads are unavailable. |
+| Chatterbox Multilingual V3 / default conditioning | Spanish and English | Supported on compatible hosts | Download v9 in Settings or reuse a verified v9 installation. |
 | Qwen3-TTS 1.7B CustomVoice / Serena / CUDA bfloat16 v8 | Spanish | Development-only | Explicit native gate, measured CUDA host and constrained buffering |
 | Qwen3-TTS 1.7B CustomVoice / Aiden / CUDA bfloat16 v8 | English | Development-only | Explicit native gate, measured CUDA host and constrained buffering |
 | MOSS-TTS-Nano 100M ONNX / Ava | Spanish and English | Deferred | [Bilingual screen](decisions/ADR-0029-advance-chatterbox-retain-qwen-defer-moss.md) retained the candidate for possible dialogue, punctuation and voice evaluation |

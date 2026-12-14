@@ -841,12 +841,19 @@ def main(arguments: list[str] | None = None) -> int:
     )
     parser.add_argument("--no-sync", action="store_true")
     parser.add_argument("--publication", type=Path)
+    parser.add_argument(
+        "--resolved-tag-commit", help="Commit independently resolved from the public v9 tag"
+    )
     parser.add_argument("--output-root", type=Path)
     parser.add_argument(
         "--package-version", choices=("2", "3", "4", "5", "6", "7", "8", "9"), default="2"
     )
     args = parser.parse_args(sys.argv[1:] if arguments is None else arguments)
     version = cast(PackageVersion, args.package_version)
+    if args.resolved_tag_commit is not None and (
+        version != "9" or args.command != "write-acquisition"
+    ):
+        parser.error("--resolved-tag-commit requires write-acquisition --package-version 9")
     if args.output_root is not None and args.command not in {"build", "check-local"}:
         parser.error("--output-root requires build or check-local")
     if args.command == "check-local":
@@ -888,7 +895,9 @@ def main(arguments: list[str] | None = None) -> int:
         if version not in {"3", "5", "6", "7", "9"} or args.publication is None:
             parser.error("write-acquisition requires version 3, 5, 6, 7 or 9 and --publication")
         if version == "9":
-            chatterbox_v9_authority.write_security_authority(args.publication)
+            chatterbox_v9_authority.write_security_authority(
+                args.publication, resolved_tag_commit=args.resolved_tag_commit
+            )
         elif version == "7":
             chatterbox_v7_authority.write_security_authority(args.publication)
         elif version == "6":

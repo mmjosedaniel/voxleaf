@@ -84,10 +84,10 @@ peaks, reserves and the other hardware requirements.
 The original journey covered installation, cancelled and completed downloads,
 verification, offline Spanish and English narration, restart, removal, both
 Piper voices, reacquisition and uninstall. These results apply to the tested
-manifest and installer. [Publication of the v9 runtime](decisions/ADR-0079-chatterbox-v9-distribution.md)
-leaves full live v9 delivery and the corresponding installer lifecycle unverified.
+manifest and installer. See the [release assessment](../development/release-security-and-distribution.md#current-assessment)
+for the separate v9 delivery and installer checks.
 
-The [Windows package record](../../apps/desktop/src-tauri/release/windows-package-evidence-v2.json)
+The [original Windows package record](../../apps/desktop/src-tauri/release/windows-package-evidence-v2.json)
 separates installer and installed-payload identities. Regenerate them after
 each rebuild. Its `publicPublicationAllowed` flag is `false`.
 

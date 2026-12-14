@@ -255,7 +255,7 @@ signals outstanding checks before shutting down the service.
 
 The Windows core includes Piper and its two voices. The native package
 manager requests [Chatterbox v9](decisions/ADR-0079-chatterbox-v9-distribution.md)
-only after consent. [Public access to the runtime is currently blocked](../development/release-security-and-distribution.md#current-assessment).
+only after consent. It uses [public download URLs](../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary).
 Bind the confirmation to the current request, check it on both sides of
 the native host probe and verify the runtime parts and six official model
 files before promotion.
