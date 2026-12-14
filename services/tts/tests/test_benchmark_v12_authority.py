@@ -135,6 +135,7 @@ def _qwen_summary(candidate_id: str) -> dict[str, object]:
 
 def test_v12_authority_freezes_full_chatterbox_and_two_qwen_controls() -> None:
     authority = load_frozen_v12_authority(REPOSITORY_ROOT)
+    assert authority.v8 is authority.v11.base.base.base
     profiles = cast(list[dict[str, object]], authority.candidates["profiles"])
     assert [value["candidateId"] for value in profiles] == [
         CHATTERBOX_CANDIDATE_ID,

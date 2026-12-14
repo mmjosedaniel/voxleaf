@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, NoReturn, cast
@@ -66,12 +66,6 @@ def _mapping(value: object, code: str) -> Mapping[str, object]:
     if not isinstance(value, dict):
         _fail(code)
     return cast(Mapping[str, object], value)
-
-
-def _sequence(value: object, code: str) -> Sequence[object]:
-    if not isinstance(value, list):
-        _fail(code)
-    return cast(Sequence[object], value)
 
 
 def _sha256(path: Path) -> str:

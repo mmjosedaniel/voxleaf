@@ -22,12 +22,9 @@ from .packaging.core_integrity import PACKAGE_DIRECTORY_NAME as PACKAGE_DIRECTOR
 from .packaging.core_integrity import RUNTIME_MANIFEST_NAME as RUNTIME_MANIFEST_NAME
 from .packaging.core_integrity import ReleaseCoreError as ReleaseCoreError
 from .packaging.core_integrity import _exact_keys as _exact_keys
-from .packaging.core_integrity import _file_record as _file_record
 from .packaging.core_integrity import _json_array as _json_array
 from .packaging.core_integrity import _json_object as _json_object
 from .packaging.core_integrity import _load_json as _load_json
-from .packaging.core_integrity import _manifest_records as _manifest_records
-from .packaging.core_integrity import _nonnegative_int as _nonnegative_int
 from .packaging.core_integrity import _positive_int as _positive_int
 from .packaging.core_integrity import _sha256_text as _sha256_text
 from .packaging.core_integrity import _text as _text
