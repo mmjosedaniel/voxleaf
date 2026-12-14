@@ -1,7 +1,7 @@
 # ExecPlan EXP-0019 — Simplify EPUB preparation and semantic rendering
 
 **Planned.** The audit used `ffd7504`. Recheck the current shared API
-and rebuild affected package inputs if [EXP-0018](EXP-0018-shared-contracts-and-epub-paths.md)
+and rebuild affected package inputs if [EXP-0018](completed/EXP-0018-shared-contracts-and-epub-paths.md)
 changed them. Record the actual execution base.
 
 ## Outcome and scope

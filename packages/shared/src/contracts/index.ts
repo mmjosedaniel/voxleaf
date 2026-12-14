@@ -11,7 +11,7 @@ export {
   decodeBufferStatusV1,
   getBufferStatusWorkIdentity,
 } from "./buffer-status.js";
-export { BookContractError, decodeBookV1 } from "./book.js";
+export { BookContractError, decodeBookV1, sameBookIdentity } from "./book.js";
 export {
   CapabilityReportContractError,
   decodeCapabilityReportV1,

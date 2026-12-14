@@ -14,7 +14,7 @@ import type {
   SegmentId,
   SessionId,
 } from "../primitives/index.js";
-import type { BookIdentityV1 } from "./book.js";
+import { sameBookIdentity, type BookIdentityV1 } from "./book.js";
 import { LocatorContractError, decodeLocatorRangeV1 } from "./locator.js";
 import type { LocatorRangeV1 } from "./locator.js";
 import type { GenerationWorkIdentityV1 } from "./reading-session.js";
@@ -84,17 +84,6 @@ function readSupportedVersion(value: unknown): SchemaVersion {
   return version;
 }
 
-function bookIdentitiesMatch(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
-}
-
 function decodeSourceRange(input: unknown): LocatorRangeV1 {
   try {
     return decodeLocatorRangeV1(input);
@@ -131,7 +120,7 @@ export function decodeNarrationSegmentV1(input: unknown): NarrationSegmentV1 {
     value: createBookId(input.bookIdentity.value),
   });
 
-  if (!bookIdentitiesMatch(bookIdentity, sourceRange.start.bookIdentity)) {
+  if (!sameBookIdentity(bookIdentity, sourceRange.start.bookIdentity)) {
     return malformedNarrationSegment();
   }
 

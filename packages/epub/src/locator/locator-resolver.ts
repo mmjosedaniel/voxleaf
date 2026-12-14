@@ -1,5 +1,9 @@
-import { decodeReadingLocatorV1, LocatorContractError } from "@voxleaf/shared";
-import type { BookIdentityV1, ReadingLocatorV1 } from "@voxleaf/shared";
+import {
+  decodeReadingLocatorV1,
+  LocatorContractError,
+  sameBookIdentity,
+  type ReadingLocatorV1,
+} from "@voxleaf/shared";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type { EpubProcessingBudget } from "../security/processing-budget.js";
@@ -43,17 +47,6 @@ function decodeLocator(input: unknown): ReadingLocatorV1 {
     }
     return fail("internal-failure");
   }
-}
-
-function bookIdentitiesMatch(
-  left: BookIdentityV1,
-  right: BookIdentityV1,
-): boolean {
-  return (
-    left.scheme === right.scheme &&
-    left.schemeVersion === right.schemeVersion &&
-    left.value === right.value
-  );
 }
 
 function findMatchingSpine(
@@ -189,7 +182,7 @@ export function resolvePublicationLocator(
 ): LocatorResolution {
   budget.checkpoint();
   const locator = decodeLocator(input);
-  if (!bookIdentitiesMatch(index.bookIdentity, locator.bookIdentity)) {
+  if (!sameBookIdentity(index.bookIdentity, locator.bookIdentity)) {
     return fail("locator-unresolved");
   }
 

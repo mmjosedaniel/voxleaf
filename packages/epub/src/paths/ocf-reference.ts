@@ -1,4 +1,9 @@
-import { hasEncodedPathHazard, parseArchiveEntryPath } from "./archive-path.js";
+import {
+  hasEncodedPathHazard,
+  hasForbiddenCodePoint,
+  isWellFormedUnicode,
+  parseArchiveEntryPath,
+} from "./archive-path.js";
 import type { ArchiveFilePath } from "./archive-path.js";
 import { EpubPathError } from "./path-error.js";
 import { DEFAULT_EPUB_INGESTION_POLICY } from "../security/ingestion-policy.js";
@@ -27,45 +32,6 @@ function resourceLimitExceeded(): never {
   throw new EpubPathError("resource-limit-exceeded");
 }
 
-function isWellFormedUnicode(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const codeUnit = value.charCodeAt(index);
-
-    if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
-      const nextCodeUnit = value.charCodeAt(index + 1);
-      if (
-        index + 1 >= value.length ||
-        nextCodeUnit < 0xdc00 ||
-        nextCodeUnit > 0xdfff
-      ) {
-        return false;
-      }
-
-      index += 1;
-    } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-function hasControlCodePoint(value: string): boolean {
-  for (const character of value) {
-    const codePoint = character.codePointAt(0);
-    if (
-      codePoint === undefined ||
-      codePoint <= 0x1f ||
-      (codePoint >= 0x7f && codePoint <= 0x9f) ||
-      codePoint === 0xfeff
-    ) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 function decodeReferencePart(value: string): string {
   let decoded: string;
 
@@ -75,7 +41,7 @@ function decodeReferencePart(value: string): string {
     return brokenReference();
   }
 
-  if (!isWellFormedUnicode(decoded) || hasControlCodePoint(decoded)) {
+  if (!isWellFormedUnicode(decoded) || hasForbiddenCodePoint(decoded)) {
     return brokenReference();
   }
 
@@ -88,7 +54,7 @@ export function parseOcfReference(
 ): OcfReference {
   if (
     !isWellFormedUnicode(input) ||
-    hasControlCodePoint(input) ||
+    hasForbiddenCodePoint(input) ||
     input.includes("\\")
   ) {
     return brokenReference();

@@ -30,7 +30,7 @@ function resourceLimitExceeded(): never {
   throw new EpubPathError("resource-limit-exceeded");
 }
 
-function isWellFormedUnicode(value: string): boolean {
+export function isWellFormedUnicode(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const codeUnit = value.charCodeAt(index);
 
@@ -53,7 +53,7 @@ function isWellFormedUnicode(value: string): boolean {
   return true;
 }
 
-function hasForbiddenCodePoint(value: string): boolean {
+export function hasForbiddenCodePoint(value: string): boolean {
   for (const character of value) {
     const codePoint = character.codePointAt(0);
 

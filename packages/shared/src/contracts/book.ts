@@ -43,6 +43,17 @@ export interface BookIdentityV1 {
   readonly value: BookId;
 }
 
+export function sameBookIdentity(
+  left: BookIdentityV1,
+  right: BookIdentityV1,
+): boolean {
+  return (
+    left.scheme === right.scheme &&
+    left.schemeVersion === right.schemeVersion &&
+    left.value === right.value
+  );
+}
+
 export interface PublicationMetadataV1 {
   readonly title: string;
   readonly authors: readonly string[];
