@@ -9,6 +9,10 @@ with original user state and firewall restored. Repository/browser/native
 checks and fresh PR CI also pass for integration commit `194846a`. Exact
 evidence is recorded in the completed security refresh plan.
 
+[ADR-0062](ADR-0062-admit-filelock-setuptools-chatterbox-v6.md) replaced v5 with v6.
+[ADR-0086](ADR-0086-retire-chatterbox-maintenance-interfaces.md) retired the
+v5 generator while preserving the published records.
+
 ## Context
 
 PR #266's release audit found vulnerable certifi and Pillow in the published

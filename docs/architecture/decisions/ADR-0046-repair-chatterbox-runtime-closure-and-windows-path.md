@@ -5,6 +5,10 @@
 Accepted on 2026-08-02; clarified on 2026-08-02 after installed first-use
 diagnostics.
 
+The repair below applies to v2 only. [ADR-0052](ADR-0052-admit-security-refreshed-chatterbox-v3.md)
+replaced that runtime. See [ADR-0079](ADR-0079-chatterbox-v9-distribution.md)
+for current admission and rollback.
+
 ## Context
 
 The first installed-package Chatterbox activation completed the closed download,

@@ -47,11 +47,23 @@ respective builders. Neither installed service needs Git or a checkout.
 | Validate the v9 publication, acquisition manifest and runtime evidence | [v9 record builder](../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py) and [staging and rollback](../../services/tts/src/voxleaf_tts/packaging/chatterbox_publication.py) |
 | Check inherited inputs | [Source and acquisition checks](../../services/tts/src/voxleaf_tts/packaging/chatterbox_authority.py) and [original records](../../services/tts/release/optional/chatterbox/) |
 
-Use the [versioned package commands](../../package.json). Select v9 for ordinary
-distribution, v4 only for the adapter layout checks and v8 only for the
-provider-loss experiment. The Python CLI requires `--package-version`.
-[ADR-0086](../architecture/decisions/ADR-0086-retire-chatterbox-maintenance-interfaces.md)
-records the retired commands, generators and wheel exports.
+### Chatterbox package commands
+
+For the Windows app, start with the [two local v9 checks](setup.md#check-the-optional-chatterbox-package).
+The [package scripts](../../package.json) pass the version to the Python
+builder. When calling `voxleaf_tts.release_chatterbox` directly, include
+the number, for example `--package-version 9`.
+
+| Version | Use | Check the build recipe |
+| --- | --- | --- |
+| v9 | [Windows distribution](dependencies.md#local-chatterbox-v9-preparation) | `pnpm.cmd package:chatterbox-optional:v9:check-source` |
+| v4 | Local adapter layout checks | `pnpm.cmd package:chatterbox-optional:v4:check-source` |
+| v8 | Local [provider-loss experiment](../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md) | `pnpm.cmd package:chatterbox-optional:v8:check-source` |
+
+Only v9 supports acquisition records and the [runtime smoke check](dependencies.md#runtime-probes).
+The old unversioned commands selected v2. If a script uses a
+[retired command](../architecture/decisions/ADR-0086-retire-chatterbox-maintenance-interfaces.md)
+for v2, v3, v5, v6 or v7, check its purpose before choosing a version above.
 
 ## Benchmark tooling
 

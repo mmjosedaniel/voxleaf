@@ -286,5 +286,6 @@ and [v9 admission](../../../services/tts/tests/test_chatterbox_v9_authority.py).
   version explicitly. There is no promise of a historical rebuild. The
   [distribution assessment](../../development/release-security-and-distribution.md#current-assessment)
   retains its original host and release limits.
-- Archived after acceptance. No commit, push, pull request or merge was
-  authorized for EXP-0015. Record the PR and merge commit if integrated.
+- [PR #34](https://github.com/mmjosedaniel/voxleaf/pull/34) merged into `main`
+  as [`4870238`](https://github.com/mmjosedaniel/voxleaf/commit/48702382acf532771cd015c1c28761a8df8e8e41)
+  with the same tree as the reviewed [`3d39519`](https://github.com/mmjosedaniel/voxleaf/commit/3d39519edea39f902a76f76dfe29270cd3c33081).
