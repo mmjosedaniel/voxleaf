@@ -95,6 +95,8 @@ def test_raw_results_are_ignored_and_tracked_benchmark_artifacts_are_content_saf
         path = BENCHMARK_ROOT / f"corpus-v{version}.json"
         try:
             corpus = json.loads(path.read_bytes())
+        except OSError:
+            fail("unreadable-artifact", path.name)
         except (ValueError, RecursionError):
             fail("invalid-json", path.name)
         cases = corpus["units" if version == 4 else "cases"]
@@ -105,15 +107,20 @@ def test_raw_results_are_ignored_and_tracked_benchmark_artifacts_are_content_saf
         )
         sensitive[path] = [case[field].casefold() for case in cases for field in fields]
 
+    # Unlike the fixed corpus names above, discovered filenames can contain private text.
     for path in BENCHMARK_ROOT.rglob("*"):
-        if not path.is_file() or "raw" in path.parts:
-            continue
-        result = "result" in path.name and path.parent == BENCHMARK_ROOT and path.suffix == ".json"
         try:
+            if not path.is_file() or "raw" in path.parts:
+                continue
+            result = (
+                "result" in path.name and path.parent == BENCHMARK_ROOT and path.suffix == ".json"
+            )
             content = path.read_text(encoding="utf-8")
             pending = [json.loads(content)] if result else []
+        except OSError:
+            fail("unreadable-artifact")
         except (ValueError, RecursionError):
-            fail("invalid-json", path.name)
+            fail("invalid-json")
         if result:
             # Scan decoded keys and values so JSON escapes cannot conceal a path or canary.
             while pending:
@@ -122,7 +129,7 @@ def test_raw_results_are_ignored_and_tracked_benchmark_artifacts_are_content_saf
                     if PRIVATE_RESULT_FIELDS.intersection(item) or (
                         "source" in item and path.name != "cpu-fallback-result-v6.json"
                     ):
-                        fail("private-result-field", path.name)
+                        fail("private-result-field")
                     pending.extend(item.keys())
                     pending.extend(item.values())
                 elif isinstance(item, list):
@@ -136,6 +143,6 @@ def test_raw_results_are_ignored_and_tracked_benchmark_artifacts_are_content_saf
             if path != source and (source == CORPUS_PATH or path not in sensitive)
             for value in values
         ):
-            fail("sensitive-summary-content", path.name)
+            fail("sensitive-summary-content")
         if any(marker in folded for marker in PRIVATE_PATH_MARKERS):
-            fail("private-path", path.name)
+            fail("private-path")
