@@ -10,7 +10,8 @@ through the [wire protocol](../architecture/tts-service-protocol-v1.md).
 | Run a voice in development | [Select the profile](../architecture/tts-support-matrix-v2.md) and [configure its interpreter](setup.md#optional-local-speech-profiles). |
 | Diagnose a failed start | [Check the launch mode and device](troubleshooting.md#narration-controls-are-unavailable) before changing an adapter. |
 | Change a speech adapter | [Locate the runtime code](#runtime-and-maintainer-tooling) and check [which files ship](#distribution-inclusion-policies). |
-| Check historical results or the native service boundary | See the [remaining benchmark tooling](#benchmark-tooling). |
+| Check historical results | [Verify the TTS archive](../../benchmarks/tts/README.md#verify-the-archive) with the service test environment. |
+| Check the native service boundary | Review the [Windows host requirements](#benchmark-tooling) before running the handoff check. |
 
 ## Runtime and maintainer tooling
 
@@ -48,20 +49,19 @@ respective builders. Neither installed service needs Git or a checkout.
 
 ## Benchmark tooling
 
-The [TTS archive](../../benchmarks/tts/README.md) records earlier experiments.
-[Archive tests](../../services/tts/tests/test_benchmark_archive.py)
-verify the closed results and their inputs. A separate
-[privacy check](../../services/tts/tests/test_benchmark_corpus_authority.py)
-guards raw output, content and paths. The [benchmark modules](../../services/tts/benchmarks/)
-support native handoff. Only Qwen 1.7B and Chatterbox v3 configuration 4
-still have executable development projects here. Five other locks identify
-historical inputs. The Piper builder uses the [core project](../../services/tts/release/core/).
+The [archive checks](../../benchmarks/tts/README.md#verify-the-archive)
+read recorded results without loading a voice. For an interrupted historical
+experiment, use the [recovery guide](benchmark-safety-v1.md).
 
-The `test:tts:handoff-host` command builds the desktop host and runs
-[`service_handoff_cli.py`](../../services/tts/benchmarks/service_handoff_cli.py).
-Its Windows firewall and process memory observations remain part of that
-host check. Use the [testing guide](testing.md) for local service checks and
-the [recovery guide](benchmark-safety-v1.md) for old private sessions.
+The native handoff check runs a real voice. It requires a clean Windows
+checkout, the [Qwen development environment](setup.md#qwen-for-development-only)
+and an effective outbound firewall block for that interpreter. On an
+authorized host, `pnpm.cmd test:tts:handoff-host` builds the desktop app
+and runs the [handoff observer](../../services/tts/benchmarks/service_handoff_cli.py).
+It checks the [committed profiles and schemas](../../services/tts/benchmarks/service_handoff_v2_authority.py),
+observes process memory and network activity, and verifies cleanup.
+See the [development and package locks](dependencies.md#where-to-check-versions)
+when identifying the interpreter.
 
 ## Distribution inclusion policies
 

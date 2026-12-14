@@ -21,8 +21,17 @@ checks from distribution approval.
 | WebView and TypeScript packages | [Desktop](../../apps/desktop/package.json), [EPUB](../../packages/epub/package.json), [shared](../../packages/shared/package.json), [workspace tools](../../package.json) | [pnpm lock](../../pnpm-lock.yaml) |
 | Native shell and build | [Cargo manifest](../../apps/desktop/src-tauri/Cargo.toml) | [Cargo lock](../../apps/desktop/src-tauri/Cargo.lock) |
 | Local Python service, build and development tools | [Service project](../../services/tts/pyproject.toml) | [Service lock](../../services/tts/uv.lock) |
+| Qwen 1.7B development voices | [Qwen project](../../services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/pyproject.toml) | [Qwen lock](../../services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/uv.lock) |
+| Chatterbox development voice | [Chatterbox project](../../services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/pyproject.toml) | [Development lock](../../services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/uv.lock) |
 | Packaged Piper core | [Core project](../../services/tts/release/core/pyproject.toml) and [source manifest](../../services/tts/release/core/source-manifest-v1.json) | [Core lock](../../services/tts/release/core/uv.lock) |
 | Optional Chatterbox runtime | [v9 requirements](../../services/tts/release/profiles/chatterbox-v9/requirements.in) and [source manifest](../../services/tts/release/optional/chatterbox/source-manifest-v9.json) | [v9 hashed lock](../../services/tts/release/profiles/chatterbox-v9/requirements.lock) |
+
+The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+embeds the Qwen and Chatterbox development locks and the Piper core lock.
+Both [Piper development voices](setup.md#piper-on-cpu) use that core.
+The five candidate directories with only a lockfile preserve the identity
+of [historical experiments](../../benchmarks/tts/README.md#source-provenance).
+Leave those locks unchanged when updating a development environment.
 
 Inspect direct dependencies from the repository root with the
 [pinned tools](setup.md#select-the-pinned-tools).

@@ -1,9 +1,13 @@
 # ExecPlan EXP-0013 — Retire obsolete experimental infrastructure
 
-**Completed locally on 2026-12-14.** Proposed against `8fb9552`. Executed on
-`f5a5d63` after [EXP-0011](EXP-0011-tts-maintainer-simplification.md)
-and [EXP-0012](EXP-0012-tts-service-contracts.md).
-See the [execution record](#execution-record) for decisions and results.
+**Completed locally on 2026-12-14.** [PR #32](https://github.com/mmjosedaniel/voxleaf/pull/32)
+includes the [retirement of experimental tooling](#execution-record) in
+`6bceeb4` and the [diagnostic privacy fix](#follow-up-on-filename-privacy)
+in `4268f29`.
+
+Proposed against `8fb9552`. Execution started at `f5a5d63` after
+[EXP-0011](EXP-0011-tts-maintainer-simplification.md) and
+[EXP-0012](EXP-0012-tts-service-contracts.md).
 
 ## Outcome and scope
 
@@ -407,7 +411,28 @@ the lowercase SHA-256 of its bytes or `-` for a deletion, and LF, hashed
 together with SHA-256. All 90 retained data and environment files in the
 original inventory matched the base byte for byte.
 
-The coordinator accepted all five stages locally. No unresolved blocker
-remains. Only this closure, the archive move and the related links follow
-the reviewed snapshot. Reuse the original source for recovery. Any new
-study requires separate evidence. Publication remains outside this task.
+The coordinator accepted all five stages locally. The closure, archive
+move and related links followed that review. The fingerprint above
+applies to the original review, before the follow-up below.
+
+### Follow-up on filename privacy
+
+The [archive privacy check](../../../services/tts/tests/test_benchmark_corpus_authority.py)
+could print a discovered filename in a pytest failure. Commit `4268f29`
+keeps the reason code and uses the fixed label `corpus` for those files.
+See the [diagnostic guide](../../../benchmarks/tts/README.md#understand-a-failed-check)
+for the known corpus names and the meaning of the reason codes.
+
+On Windows, the same disposable filename appeared twice per failure at
+`6bceeb4` and zero times after the fix with `pytest --tb=long`. Malformed
+JSON, a forbidden field, an escaped canary and an escaped private path
+still failed for their original reasons. File inspection and read errors
+returned `unreadable-artifact` without exposing the filename. A malformed
+known corpus retained its fixed identifier. The unchanged archive passed,
+as did Ruff and mypy for the affected file.
+
+Independent plan, patch and final reviews approved the correction. The
+same regression reviewer found no change to the detection rules. The
+checks covered individual files under the usual pytest settings. Errors
+while enumerating directories and output with `--showlocals` were outside
+the verification scope.

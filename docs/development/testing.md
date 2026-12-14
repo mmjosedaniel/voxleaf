@@ -41,16 +41,21 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/hardware-profile-regi
 uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py
 ```
 
-For [archived speech measurements](../../benchmarks/tts/README.md#verify-the-archive),
-check published outcomes, their inputs and the separate privacy guard.
-The frozen feasibility profiles refer to the original validators and
-candidate environments. [ADR-0084](../architecture/decisions/ADR-0084-close-experimental-records.md)
-identifies the historical sources.
-For playback, check the live six-rate contract, selected backend evidence
-and desktop content security policy.
+### Speech archive and playback speed
+
+For historical speech results, [run the archive checks](../../benchmarks/tts/README.md#verify-the-archive).
+They cover published outcomes, input identities and privacy. If a check
+fails, [look up the reason code](../../benchmarks/tts/README.md#understand-a-failed-check).
+The feasibility profiles describe the [original experiment setup](../architecture/decisions/ADR-0084-close-experimental-records.md).
+For a current development build, use the [active voice environments](dependencies.md#where-to-check-versions).
+
+For playback speed, the [rate tests](../../apps/desktop/src/tts/narration-playback-rate.test.ts)
+exercise all six speeds, duration rounding and when a pending speed takes
+effect. The [result tests](../../apps/desktop/src/tts/reader-settings-playback-result-v3.test.ts)
+check the recorded WSOLA selection and current desktop content security
+policy. Run both from the repository root.
 
 ```powershell
-uv run --project services/tts --locked pytest services/tts/tests/test_benchmark_archive.py services/tts/tests/test_benchmark_corpus_authority.py
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/narration-playback-rate.test.ts src/tts/reader-settings-playback-result-v3.test.ts
 ```
 
@@ -138,6 +143,10 @@ for bot PRs. Every route checks evidence and Markdown privacy on Ubuntu.
 | Foundation | Production EPUB narration and desktop speech TypeScript, native Rust source, Python benchmark modules and production code on the WebView2 paths below | Windows and Ubuntu suites including Python, shared tests, both Rust configurations, compiled NSIS checks and WebView2 on the built executable. Chromium runs in full except for the isolated changes below. |
 | Full | Everything else, including shared contracts, release and dependency inputs, the distribution policy, the bundled Windows guide, CI policy, unknown paths or incomplete history | Foundation plus the production audits and inventory check. Inventory still runs after a graph failure. |
 
+The editorial rule for `docs/plans/` covers files directly in that folder.
+Moving a plan into `docs/plans/completed/` selects the full run, as do
+changes to `benchmarks/tts/` and `services/tts/tests/`.
+
 The WebView2 paths cover desktop file ingress, publication, persistence,
 reader images, `ReaderPublication`, `SemanticDocument` and reflow restoration.
 They include EPUB resources, opening a publication, XHTML projection and
@@ -195,7 +204,9 @@ job. Standalone commands still prepare their own inputs as described above.
 For the reasons behind these choices, see the
 [CI timing comparisons](../plans/completed/ci-optimization.md#execution-record)
 and [test coverage review](../plans/completed/essential-test-suite.md).
-Their timings and case counts apply to the revisions tested.
+[EXP-0013](../plans/completed/EXP-0013-retire-obsolete-experimental-infrastructure.md#stage-5--integration-and-test-accounting)
+separates retired experiments from checks moved to the archive or the
+live player. Case counts alone cannot establish a change in CI duration.
 
 ### Request a full run
 
