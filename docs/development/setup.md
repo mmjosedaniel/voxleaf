@@ -125,6 +125,7 @@ models/tts/
 | `ERR_PNPM_UNSUPPORTED_ENGINE` | [Check which Node.js and pnpm versions PowerShell is using](#select-the-pinned-tools). |
 | `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
 | `piper-core-staging-failed` | Check for an existing staging directory and make sure the build can write to the destination. Deep ONNX Runtime paths can reach the Windows path limit. Try a fresh checkout under a [short path](#prepare-the-workspace). |
+| `piper-core-recovery-required` | Wait for other builds to finish. Keep the output and any `.previous` backup. [Check for conflicting copies or unexpected file types](#recover-an-interrupted-piper-build) before retrying. |
 | `piper-core-runtime-manifest-stale` | Check the pinned tools, local service sources and lock against the same revision. [Review the payload changes](#build-the-piper-core-payload) before regenerating any release records. |
 | `windows-release:nsis-source-path-too-long` | Use a [shorter checkout path](#prepare-the-workspace) within the limit shown in the message and retry the installer command. You can still run `pnpm.cmd package:windows:check` on an existing core. |
 | `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
@@ -300,7 +301,11 @@ notices and the matching Piper and eSpeak NG sources. To package Windows
 with this verified core, use `pnpm.cmd package:windows:verified-core`
 in place of `pnpm.cmd package:windows`. Reserve
 `pnpm.cmd package:piper-core:write-manifest` for intentional changes to
-the tracked runtime manifest and package evidence.
+the tracked runtime manifest and package evidence. Review the
+[runtime manifest](../../services/tts/release/core/runtime-manifest-v1.json)
+and [core package record](../../services/tts/release/core/core-package-evidence-v1.json)
+together. A change to a [shipped service module](tts-service-organization.md#distribution-inclusion-policies)
+can change the package even when the voices and dependencies stay the same.
 
 When updating the core lock, review the exact `.dist-info/RECORD` exclusions
 in the [builder](../../services/tts/src/voxleaf_tts/release_core.py).
@@ -308,6 +313,25 @@ Windows launchers under `Scripts/` embed the build path. Their hashes can
 change those installation records even though the launchers stay outside
 the package. Check a new manifest and ZIP with an ordinary build in a
 second short checkout before accepting the new identity.
+
+### Recover an interrupted Piper build
+
+The [Piper builder](../../services/tts/src/voxleaf_tts/release_core.py)
+checks the package directory and ZIP together before replacing either.
+When writing a new manifest it also checks the manifest and evidence files.
+Each backup sits beside its output. For example, the backup of
+`voxleaf-piper-core-v1.zip` is `.voxleaf-piper-core-v1.zip.previous`.
+
+- If an output is missing and only its valid backup remains, retry the same
+  command with no other build running. The builder restores the backup
+  after checking all the paths.
+- If both copies exist, a path is a link or an output has the wrong type,
+  preserve the files. Identify the unexpected item before moving it aside.
+  If its origin is unclear, use a fresh checkout and keep both copies.
+
+After a successful build, run `pnpm.cmd package:piper-core:check`.
+The [recovery cases](../plans/completed/EXP-0009-tts-package-recovery.md#follow-up-in-pr-28--piper-output-types)
+document which conflicts the builder detects.
 
 ### Check the optional Chatterbox package
 

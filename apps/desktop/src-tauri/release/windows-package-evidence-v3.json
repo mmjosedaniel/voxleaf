@@ -7,7 +7,7 @@
   },
   "authority": {
     "releaseConfigSha256": "94b551a85e2ac77ef9b8cabb8e29e85a65169d6565ac7fabeba1f22ee3a9546d",
-    "piperRuntimeManifestSha256": "093a0503b6ba6c2af14a2e94a651bdada74b0076bdf0d281da72abbaaf887754",
+    "piperRuntimeManifestSha256": "f9df108315aa70b56b546a4c165397d0cddb236d8634871263c6aae77a5836c6",
     "optionalChatterboxManifestSha256": "57852d7877f84ad098209260e528c120a94b04a43e90745458856ed444b83ced",
     "optionalChatterboxRuntimeEvidenceSha256": "96562a6c10b7fd47ad7bfac066b7a8d298038b4a27f5acbca65f7f812b9518bc"
   },
@@ -18,13 +18,13 @@
     "updaterIncluded": false,
     "installer": {
       "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
-      "sizeBytes": 203962070,
-      "sha256": "c81a54233612efdfc90e4c15b1ccca29b9b770727283748760c9f06e04c64a18"
+      "sizeBytes": 203964439,
+      "sha256": "4cbbcf25a9ca7bccf8179c844077861293c8b6bea3a0a7244fec94bc50b35492"
     },
     "applicationBinary": {
       "fileName": "voxleaf-desktop.exe",
       "sizeBytes": 12172288,
-      "sha256": "9e19f4d14bae4f2400e80c7d5be1a1f59ffd598a761a2a14ab3aa8742b680608"
+      "sha256": "b237dbd76d6a8b518bbd61794d1bed0dcb6f7f37a068b806ec212a552ec36c27"
     }
   },
   "payload": {

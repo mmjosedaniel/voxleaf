@@ -1,8 +1,11 @@
 # ExecPlan EXP-0007 — Decouple native runtime responsibilities
 
-**Completed on 2026-12-13.** Reassessed against
-the accepted [EXP-0006](EXP-0006-native-runtime-simplification.md)
-and [EXP-0008](EXP-0008-cancellable-profile-preflight.md) changes.
+**Completed.** [PR #27](https://github.com/mmjosedaniel/voxleaf/pull/27)
+merged into `main` as `037dee6` on 2026-12-13.
+
+The review accounted for the accepted changes in
+[EXP-0006](EXP-0006-native-runtime-simplification.md) and
+[EXP-0008](EXP-0008-cancellable-profile-preflight.md).
 
 ## Decision and scope
 
@@ -379,8 +382,7 @@ The coordinator accepted the integrated candidate after the three
 independent stage approvals, the same controller's baseline and
 follow-up comparisons, and a fresh integrated APPROVE. The reviewed Rust
 digest stayed at `b048c46182a6`. The architecture overview records the
-installation and removal owners. This closes the local execution plan.
-Publication and merge remain separate.
+installation and removal owners.
 
 After archiving, 187 local links in the changed Markdown files resolved,
 including 30 anchors. The diff and new files passed whitespace checks.

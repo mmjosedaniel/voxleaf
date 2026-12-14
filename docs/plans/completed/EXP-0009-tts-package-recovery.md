@@ -1,6 +1,7 @@
 # ExecPlan EXP-0009 — Protect TTS package files during cleanup and recovery
 
-**Completed locally on 2026-12-13.** The coordinator accepted F1 and F2.
+**Completed.** [PR #28](https://github.com/mmjosedaniel/voxleaf/pull/28)
+merged F1, F2 and the Piper output checks into `main` as `6db995c` on 2026-12-13.
 
 ## Original scope and acceptance criteria
 
@@ -254,8 +255,8 @@ in temporary directories. They did not build a distribution, download or
 install packages or weights, run inference, launch the desktop or invoke CI.
 Concurrent promotion by separate writers to one destination remains untested.
 The release manifests, locks, frozen inputs and application runtime were
-unchanged. The Piper manifest discrepancy stays in EXP-0010. EXP-0011 and
-EXP-0012 remain pending.
+unchanged. [EXP-0010](EXP-0010-piper-core-reproducibility.md) subsequently
+resolved the Piper manifest discrepancy.
 
 A fresh integrated reviewer returned APPROVE for the combined failure and
 retry paths. The coordinator accepted the reviewed inputs and archived
@@ -265,7 +266,7 @@ this record under the [plan closure](../../../.agents/PLANS.md) and
 
 ### Follow-up in PR #28 — Piper output types
 
-[Draft PR #28](https://github.com/mmjosedaniel/voxleaf/pull/28) started with
+PR #28 started with
 the original fix at `5202661a71e16b3cde053f481817701c549468c1`. The staging
 fix left a separate risk at the final output paths. On that clean base,
 five cases of `test_core_refuses_wrong_output_type_before_any_move` failed.

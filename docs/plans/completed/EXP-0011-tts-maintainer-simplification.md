@@ -1,7 +1,10 @@
 # ExecPlan EXP-0011 — Simplify TTS packaging and benchmark tools
 
-**Completed on 2026-12-14.** Proposed on 2026-12-13 against `037dee6`.
-Execution followed EXP-0009 and [EXP-0010](EXP-0010-piper-core-reproducibility.md).
+**Completed.** [PR #30](https://github.com/mmjosedaniel/voxleaf/pull/30)
+merged into `main` as `1ea9dd1` on 2026-12-14.
+
+Proposed on 2026-12-13 against `037dee6`. Execution followed
+[EXP-0009](EXP-0009-tts-package-recovery.md) and [EXP-0010](EXP-0010-piper-core-reproducibility.md).
 
 ## Outcome and scope
 
@@ -195,5 +198,6 @@ The readiness reviewer and three independent patch reviewers returned
 APPROVE. The same regression controller checked the pre-edit base and each
 stable stage. The coordinator compared the candidate hashes before and
 after review. The independent integrated reviewer returned APPROVE. The
-coordinator accepted the three stages within the limits above. EXP-0012
-remains pending.
+coordinator accepted the three stages within the limits above.
+[EXP-0012](EXP-0012-tts-service-contracts.md#execution-record) covers the
+subsequent service and adapter changes.

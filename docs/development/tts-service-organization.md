@@ -14,12 +14,26 @@ through the [wire protocol](../architecture/tts-service-protocol-v1.md).
 
 ## Runtime and maintainer tooling
 
-The [service package](../../services/tts/src/voxleaf_tts/) contains the engine
-interface, protocol and request loop. The Piper, Chatterbox and Qwen service
-entry points load their respective [adapters](../../services/tts/src/voxleaf_tts/adapters/).
-Keep provider imports isolated. The fake engine is for testing. The separate
-`chatterbox_service_v2.py` entry point belongs to the
-[local v8 candidate](../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md).
+Follow a request through the current source in this order.
+
+1. The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+   assigns a [fresh request ID](../architecture/tts-service-protocol-v1.md#identity-and-ordering)
+   and checks the response against the active work before returning audio.
+2. [protocol.py](../../services/tts/src/voxleaf_tts/protocol.py) validates
+   framing, schemas and [error classification](../architecture/tts-service-protocol-v1.md#failure-mapping).
+   [service.py](../../services/tts/src/voxleaf_tts/service.py) owns the state
+   machine, accepts one active request and rejects an immediate duplicate.
+3. The [engine contract](../../services/tts/src/voxleaf_tts/engine.py) defines
+   `ActiveOperation`, which holds the work identity and transient text.
+   [Piper](../../services/tts/src/voxleaf_tts/adapters/piper.py),
+   [Chatterbox](../../services/tts/src/voxleaf_tts/adapters/chatterbox.py) and
+   [Qwen](../../services/tts/src/voxleaf_tts/adapters/qwen.py) share this
+   representation. Each adapter owns its model, cancellation and cleanup.
+
+Use the [fake engine](../../services/tts/src/voxleaf_tts/adapters/fake.py)
+for [focused checks](testing.md#speech-and-package-checks). Keep provider
+imports isolated. The separate [protocol v2 entry point](../../services/tts/src/voxleaf_tts/chatterbox_service_v2.py)
+belongs to the [local v8 candidate](../architecture/decisions/ADR-0078-version-chatterbox-provider-loss.md).
 
 The maintainer wheel includes the release tools. The packaged Piper and
 Chatterbox services include only the runtime files specified by their
@@ -52,13 +66,19 @@ bounded production service, the two voices, relevant notices and exact source
 fulfilment. Development tools, arbitrary models and maintainer credentials
 do not belong in the runtime.
 
+When changing a shared module, check the [Piper runtime manifest](../../services/tts/release/core/runtime-manifest-v1.json)
+and [rebuild the affected payload](setup.md#build-the-piper-core-payload).
+The [EXP-0012 build record](../plans/completed/EXP-0012-tts-service-contracts.md#piper-and-windows)
+shows how the updated service was verified in the Piper package.
+
 The [Chatterbox source resolver](../../services/tts/src/voxleaf_tts/packaging/chatterbox_sources.py)
 selects exact package inputs by version. The frozen files
 are readable source payloads, outside the Python import tree. V2 uses the seven
 original modules shared with v3. V3 adds the generated initializer and schema.
 V5, v6 and v7 reuse this set with separate dependency locks. V9 replaces the
 generated schema with the C05 correction. V4 and the v8 provider-loss variant
-are separate local builds that use listed development files.
+are separate local builds that use listed development files. Editing the
+current service code leaves the distributed v9 runtime unchanged.
 
 Preserve file sizes, SHA-256 digests and LF bytes. Do not regenerate these
 payloads from today's development tree. Check the source lock, release

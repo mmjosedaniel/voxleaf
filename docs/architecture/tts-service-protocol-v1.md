@@ -2,20 +2,20 @@
 
 ## Status
 
-Accepted, frozen, implemented, and validated by completed M007. Deterministic,
-release parent/child, packaged WebView2, exact-adapter, exact-host handoff, and
-required pull-request CI evidence passes.
+Protocol v1 is accepted and frozen. [ADR-0016](decisions/ADR-0016-rust-owned-stdio-tts-protocol.md)
+records the original transport decision and its validation with the
+Qwen/Serena development service.
 
-This authority was frozen for ADR-0015's exact one-GPU
-Qwen3-TTS 12Hz 1.7B CustomVoice/Serena constrained development demo. M010
-Milestone 6 reuses the unchanged transport and control boundary for the
-separately admitted Piper CPU fallback. Protocol v1 itself does not select a
-profile, approve distribution, or claim native model streaming, cooperative
-engine cancellation, continuous playback, or general hardware support.
+Piper and the [ordinary Chatterbox v9 package](decisions/ADR-0079-chatterbox-v9-distribution.md)
+use protocol v1. The development Qwen service also uses v1. Only the
+[local Chatterbox v8 candidate](decisions/ADR-0078-version-chatterbox-provider-loss.md)
+uses protocol v2. Package versions and protocol versions are independent.
+
+Use the [support matrix](tts-support-matrix-v2.md) for voice availability
+and the [service guide](../development/tts-service-organization.md) to find
+the implementation and the modules included in each package.
 
 ## Ownership and topology
-
-The selected boundary is:
 
 ```text
 React typed client
@@ -37,8 +37,9 @@ identifier, unrestricted shell operation, raw standard error, or process
 command. No socket, WebSocket, HTTP endpoint, port, discovery file, or network
 listener is created.
 
-The service accepts one active synthesis request. It owns no scheduling queue.
-Completed M008 owns scheduling and playback buffering outside this protocol.
+The service accepts one active synthesis request and queues none. The
+[desktop scheduler and player](overview.md#buffering-and-audible-progress)
+own preparation, buffering and playback outside the service.
 
 ## Versioning
 
@@ -106,9 +107,8 @@ the active request as a whole. No partial audio becomes eligible.
 | `error`             | Carries one closed operational error and one closed protocol reason.      |
 | `protocolRejected`  | Rejects the peer version or framing and then closes the process boundary. |
 
-The exact JSON shapes are frozen in
-`packages/shared/schemas/tts-protocol-control/v1.schema.json`, with one closed
-root union covering all 15 control kinds. Every message has
+The [v1 control schema](../../packages/shared/schemas/tts-protocol-control/v1.schema.json)
+defines a closed union of 15 control kinds. Every message has
 `schemaVersion: 1`, `protocolVersion: 1`, its exact `kind`, and only the
 fields admitted for that kind. Work-bearing messages reuse the existing
 session, generation, segment, locator-range, audio-frame, capability, and
@@ -145,13 +145,13 @@ starting -> handshaking -> unloaded -> loading -> warming -> ready
 ready -> generating -> ready
 generating -> cancelling -> stopped
 any live state -> stopping -> stopped
-any protocol violation, crash, or unrecoverable engine failure -> failed
+unrecoverable engine failure -> failed
 ```
 
-`stopped` and `failed` accept no work. Cancellation of an in-flight Qwen call
-invalidates the identity first and then terminates the worker, so the service
-must be started, loaded, and warmed again before another request. There is no
-automatic synthesis retry and no automatic process restart.
+`stopped` and `failed` accept no work. The supervisor invalidates obsolete
+work before terminating a worker. A crash or protocol rejection ends the
+session. A recoverable request error such as `busy` leaves the active
+synthesis in place. There is no automatic synthesis retry or process restart.
 
 ## Identity and ordering
 
@@ -159,18 +159,27 @@ automatic synthesis retry and no automatic process restart.
   asynchronous work authority.
 - `requestId`, `serviceInstanceId`, and `frameId` use the same closed shared
   identifier syntax and limits.
-- A request identity is unique within one service instance and is never
-  reused after success, failure, cancellation, crash, or timeout.
+- The sender must issue a fresh `requestId` for each synthesis in a service
+  instance, including after a successful request.
 - `synthesize` contains exactly one `NarrationSegmentV1`. Its session,
   generation, segment, book, source range, and sequence must already be valid.
 - `audioMetadata`, the following audio record, and `completed` must match the
   active service, request, session, generation, segment, and frame identities.
 - One complete service unit maps to one `AudioFrameV1` with frame sequence
   zero and `endOfSegment: true`.
-- Unknown, duplicate, stale, missing, reordered, or mismatched identity fails
-  the complete unit. Stale work contributes zero publishable bytes.
+- The supervisor rejects unknown, duplicate, stale, missing, reordered or
+  mismatched replies. Stale work contributes zero publishable bytes.
 - Native invalidation is authoritative even if a late child completion is
   syntactically valid.
+
+The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+assigns IDs with a process-wide atomic counter. Direct clients must also
+ensure uniqueness. The [Python service](../../services/tts/src/voxleaf_tts/service.py)
+remembers only the last finished ID. In A → A → B it rejects the second A
+with `duplicate-identity`, emits no audio for it and can accept B. A → B → A
+violates the sender contract even though the service can accept the third
+request. After cancellation or terminal failure, synthesis requires a new
+service instance, load and warm-up.
 
 ## Frozen limits
 
@@ -294,16 +303,18 @@ external requests.
 
 ## Capability semantics
 
-For this exact constrained service:
+The [adapters](../../services/tts/src/voxleaf_tts/adapters/) report
+`localSpeechGeneration` as `unknown` before warm-up and `supported` when
+ready. The ready profiles differ in two fields.
 
-- `localSpeechGeneration` is `supported` only after the verified candidate is
-  ready on the exact configured host;
-- `streamingGeneration` is `unsupported`;
-- `generationCancellation` is `unsupported` as a cooperative model
-  capability;
-- `hardwareAcceleration` may be `supported` only as an exact configured-host
-  observation and is not a general hardware claim; and
-- `cpuFallback` is `unsupported`.
+| Ready adapter | `hardwareAcceleration` | `cpuFallback` |
+| --- | --- | --- |
+| Piper | `unsupported` | `supported` |
+| Chatterbox and development Qwen | `supported` | `unsupported` |
+
+These values describe the loaded engine. All three adapters report
+`streamingGeneration` and cooperative `generationCancellation` as
+`unsupported`.
 
 The protocol additionally reports the closed containment value
 `identity-invalidation-then-worker-termination`. This value describes native
@@ -314,51 +325,53 @@ containment and must not be presented as cooperative generation cancellation.
 No error contains a message, path, command line, environment value, process
 identifier, exception, text, audio, or raw frame.
 
-| Protocol reason                                                | Operational error mapping                                 |
-| -------------------------------------------------------------- | --------------------------------------------------------- |
-| malformed/unknown/over-limit request                           | `invalid-input` / `input` / `recoverable`                 |
-| unsupported protocol or payload version                        | `unsupported-input` / `input` / `recoverable`, then close |
-| missing verified local runtime or unavailable exact capability | `capability-unavailable` / `availability` / `recoverable` |
-| identity invalidated or cancellation settled                   | `operation-cancelled` / `cancellation` / `recoverable`    |
-| bounded allocation or retained-state limit                     | `resource-exhausted` / `resource` / `recoverable`         |
-| engine failure, crash, partial output, protocol corruption     | `internal-failure` / `internal` / `fatal`                 |
+For an `error` record, the reason determines the entire operational error.
+The [current Python codec](../../services/tts/src/voxleaf_tts/protocol.py)
+checks the same classification on input and output. For example, a `busy`
+error with `fatal` severity fails validation even if the code is correct.
+The [Chatterbox v9 package](../development/tts-service-organization.md#distribution-inclusion-policies)
+ships its own frozen copy of the codec.
 
-The detailed protocol reason is a closed content-free enum owned by the v1
-schema. Unknown reasons are themselves protocol rejection.
+| v1 reason | Code | Category | Severity |
+| --- | --- | --- | --- |
+| `unsupported-protocol-version`, `unsupported-schema-version` | `unsupported-input` | `input` | `recoverable` |
+| `operation-cancelled` | `operation-cancelled` | `cancellation` | `recoverable` |
+| `busy`, `resource-exhausted` | `resource-exhausted` | `resource` | `recoverable` |
+| `engine-failure`, `engine-timeout`, `format-mismatch`, `sequence-gap` | `internal-failure` | `internal` | `fatal` |
+| All other valid v1 reasons, including `duplicate-identity` and `invalid-state` | `invalid-input` | `input` | `recoverable` |
+
+Unknown reasons fail schema validation. A `protocolRejected` record reports
+the reason without an operational error object and ends the session.
+The desktop checks [runtime availability](overview.md#profile-and-process-ownership)
+separately. Only the local v8 worker can report `torch-cuda-unavailable` during `load`
+under [protocol v2](decisions/ADR-0078-version-chatterbox-provider-loss.md).
 
 ## Native-only exact-profile configuration
 
-Rust may read only the keys for the explicitly selected exact profile:
+For [development profiles](../development/setup.md#optional-local-speech-profiles),
+Rust checks the selected profile's enable flag, interpreter and model root.
+English and Spanish Piper use separate settings. The installed app uses
+the [bundled Piper core and verified optional runtime](overview.md#distribution-and-privacy).
+The native supervisor accepts a profile ID and verifies the selected
+profile before starting one process tree. Missing or mismatched settings
+make the profile unavailable. Runtime paths and configuration values stay
+out of the renderer, protocol messages, logs and errors. The profile ID
+stays outside protocol v1.
 
-| Key                            | Meaning                                                    |
-| ------------------------------ | ---------------------------------------------------------- |
-| `VOXLEAF_TTS_DEV_ENABLED`      | Must be exactly `1` to enable the constrained Qwen adapter. |
-| `VOXLEAF_TTS_DEV_PYTHON`       | Absolute verified Qwen candidate-environment interpreter.  |
-| `VOXLEAF_TTS_DEV_MODEL_ROOT`   | Absolute verified local Qwen model-artifact root.           |
-| `VOXLEAF_TTS_PIPER_ENABLED`    | Must be exactly `1` to enable the admitted Piper adapter.   |
-| `VOXLEAF_TTS_PIPER_PYTHON`     | Absolute verified Piper candidate-environment interpreter. |
-| `VOXLEAF_TTS_PIPER_MODEL_ROOT` | Absolute verified local Piper voice-artifact root.          |
+## Historical implementation evidence
 
-Values are never returned to the renderer, serialized into protocol messages,
-logged, committed, persisted, or included in errors. Missing, relative,
-unverified, or mismatched values produce the fixed unavailable state. This is
-an exact local configuration boundary, not an installer or distribution
-decision. The native start command accepts only a bounded executable profile
-ID, verifies that profile immediately before child start, and starts one
-corresponding process tree. Profile identity is deliberately not added to
-protocol v1.
+The milestones below describe the builds and hosts used at the time.
+See [EXP-0012](../plans/completed/EXP-0012-tts-service-contracts.md#execution-record)
+for the later checks of request identity, error classification and packaged Piper.
 
-## Implementation evidence and remaining product work
+The Milestone 1 prototype used the packaged VoxLeaf executable as a
+synthetic child. The parent sent one framed control record, validated one
+metadata record with its identity plus 19,200 bytes of deterministic finite
+float32-le PCM, and exposed the bytes through one binary Tauri response.
+The probe accepted one active request, rejected a second, discarded child
+standard error, used fixed content-free failures and retained no audio.
 
-The Milestone 1 prototype uses the packaged VoxLeaf executable as a
-repository-authored synthetic child. The parent sends one framed control
-record, validates one framed identity-bearing metadata record plus 19,200
-bytes of deterministic finite float32-le PCM, and exposes the bytes through
-one binary Tauri response. The probe accepts one active request, rejects a
-second instead of queueing it, discards child standard error, uses fixed
-content-free failures, and retains no audio after its observation.
-
-Deterministic evidence currently proves:
+The checks covered the following cases.
 
 - exact and maximum-plus-one control/audio frame lengths;
 - rejection before payload allocation for over-limit declared lengths;
@@ -379,8 +392,8 @@ response arrived as binary data and the authoritative packaged smoke passed
 the probe, the existing application matrix, zero runtime-error checks, and zero
 external-request checks.
 
-Milestone 2 adds `voxleaf_tts.protocol`, `voxleaf_tts.fake_engine`, and
-`voxleaf_tts.service`. The protocol module reads the fixed header before any
+Milestone 2 introduced the protocol, the [fake engine](../../services/tts/src/voxleaf_tts/adapters/fake.py)
+and the service loop. The protocol module reads the fixed header before any
 payload allocation, rejects duplicate JSON keys and non-finite JSON numbers,
 validates canonical message shape plus semantic identity/format relationships,
 and writes only bounded records. The service loop implements the frozen
@@ -389,7 +402,8 @@ transitions with one active synthesis and no queue. The deterministic fake
 models successful complete output, pending work, late completion, failure,
 timeout, crash, invalid audio, cancellation, and cleanup without model
 libraries, CUDA, an audio device, private content, or retained narration text.
-Milestone 3 adds a production native supervisor around one persistent
+
+Milestone 3 added a production native supervisor around one persistent
 repository-authored model-free Rust child. Rust owns framed reads/writes,
 strict control/audio validation, lifecycle state, frozen timeouts, one-active
 backpressure, process-tree termination, zero automatic restart, and
@@ -397,7 +411,9 @@ application-exit cleanup. A typed desktop client independently validates
 control order, service/work identity, finite PCM, stale completion, and one
 complete-unit ownership outside React state. Packaged WebView2 evidence covers
 normal binary delivery, cancellation, crash recovery, cleanup, and zero
-external requests. Milestone 4 adds `QwenSerenaTtsEngine` and makes the same
+external requests.
+
+Milestone 4 added `QwenSerenaTtsEngine` and made the same
 supervisor start the exact Python service only when the three frozen
 development keys resolve to the reviewed candidate interpreter and local
 artifacts. Rust byte-verifies the unchanged candidate lock; the adapter
@@ -413,8 +429,8 @@ connections, zero persisted audio, and zero descendant RAM/VRAM at each
 cleanup checkpoint. The adapter still exposes only complete units, with
 first-audio and completion p95 both about 21.38 seconds on the exact host.
 Subsequent M008-M009 work implements product narration dispatch, playback, and
-synchronization within the exact-profile boundary; production packaging and
-general hardware support remain unresolved.
+synchronization within the exact-profile boundary. Production packaging and
+general hardware support were outside that evaluation.
 
 Milestone 6 reviewed the complete implementation and exact-host evidence and
 retains protocol version 1 unchanged. No observed case requires another
@@ -423,8 +439,8 @@ M008 schedules multiple complete units in its separately bounded playback
 owner, but the service remains one-active/no-queue and every unit continues to
 cross this exact protocol-v1 boundary.
 
-M010 Milestone 6 adds `PiperTtsEngine` behind the same common service engine
-boundary and one-tree supervisor. It verifies exact Piper/ONNX Runtime
+M010 Milestone 6 added the [Piper adapter](../../services/tts/src/voxleaf_tts/adapters/piper.py)
+behind the same engine interface and supervisor. It verifies exact Piper/ONNX Runtime
 ownership, the frozen voice artifacts, CPU-only provider use, and offline
 controls. The adapter publishes no native 22,050-Hz frame: it performs a
 bounded linear conversion of the complete waveform to protocol v1's exact
