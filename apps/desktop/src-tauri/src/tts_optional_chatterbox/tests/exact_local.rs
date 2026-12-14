@@ -3,7 +3,7 @@
 use super::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-type LocalSources = Rc<HashMap<PathBuf, (PathBuf, RuntimePart)>>;
+type LocalSources = Rc<HashMap<PathBuf, (PathBuf, DownloadArtifact)>>;
 
 fn arm_local_download(sources: LocalSources, seen: Rc<RefCell<HashSet<PathBuf>>>) {
     DOWNLOAD_HOOK.with(|slot| {
@@ -68,15 +68,7 @@ fn exact_local_acquisition_replay(inference: bool) {
     for model in &authority.model_artifacts {
         sources.insert(
             downloads.join("models").join(&model.filename),
-            (
-                models.join(&model.filename),
-                RuntimePart {
-                    filename: model.filename.clone(),
-                    url: model.url.clone(),
-                    sha256: model.sha256.clone(),
-                    download_bytes: model.download_bytes,
-                },
-            ),
+            (models.join(&model.filename), model.clone()),
         );
     }
     assert_eq!(sources.len(), 9);

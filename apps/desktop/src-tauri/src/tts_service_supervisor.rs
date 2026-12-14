@@ -26,8 +26,8 @@ use crate::{
         InstalledChatterboxRuntime, OptionalProfileError, discover_installed_chatterbox_runtime,
     },
     tts_protocol_contract::{
-        MAX_AUDIO_BYTES, MAX_IDENTIFIER_CODE_POINTS, MAX_IDENTIFIER_UTF8_BYTES,
-        MAX_NARRATION_CODE_POINTS, MAX_NARRATION_UTF8_BYTES, valid_identifier,
+        MAX_IDENTIFIER_CODE_POINTS, MAX_IDENTIFIER_UTF8_BYTES, MAX_NARRATION_CODE_POINTS,
+        MAX_NARRATION_UTF8_BYTES, valid_identifier,
     },
     tts_release_core::{PackagedCoreError, discover_packaged_piper_runtime},
     tts_service_fake_child::NORMAL_SCENARIO,
@@ -40,7 +40,8 @@ use crate::{
 
 mod host_diagnostics;
 
-pub use host_diagnostics::run_host;
+pub(crate) use host_diagnostics::verify_exact_capabilities;
+pub use host_diagnostics::{run_bilingual_profile_host, run_exact_host, run_host, run_piper_host};
 
 pub const HOST_ARGUMENT: &str = "--voxleaf-tts-service-supervisor-host";
 pub const EXACT_HOST_ARGUMENT: &str = "--voxleaf-tts-exact-service-host";
@@ -207,6 +208,31 @@ struct ExactRuntime {
 }
 
 #[cfg(not(feature = "release-locked-runtime"))]
+fn development_python(
+    python_key: &str,
+    runtime_directory: &str,
+    expected_lock: &[u8],
+) -> Result<(PathBuf, PathBuf), TtsNativeFailure> {
+    let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()
+        .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
+    let runtime = repository_root.join(runtime_directory);
+    let expected_python = runtime
+        .join(".venv/Scripts/python.exe")
+        .canonicalize()
+        .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
+    let python = absolute_existing_path(python_key, false)?;
+    if python != expected_python
+        || fs::read(runtime.join("uv.lock")).map_err(|_| TtsNativeFailure::ChildUnavailable)?
+            != expected_lock
+    {
+        return Err(TtsNativeFailure::ChildUnavailable);
+    }
+    Ok((repository_root, python))
+}
+
+#[cfg(not(feature = "release-locked-runtime"))]
 fn development_service_paths(
     repository_root: &Path,
 ) -> Result<(PathBuf, PathBuf), TtsNativeFailure> {
@@ -232,30 +258,14 @@ impl ExactRuntime {
         if std::env::var_os(DEV_ENABLED_KEY).as_deref() != Some(std::ffi::OsStr::new("1")) {
             return Err(TtsNativeFailure::ChildUnavailable);
         }
-        let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../..")
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let expected_python = repository_root
-            .join(
-                "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/.venv/Scripts/python.exe",
-            )
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let configured_python = absolute_existing_path(DEV_PYTHON_KEY, false)?;
-        if configured_python != expected_python {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
-        let candidate_lock = repository_root
-            .join("services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/uv.lock");
-        if fs::read(candidate_lock).map_err(|_| TtsNativeFailure::ChildUnavailable)?
-            != CANDIDATE_LOCK_BYTES
-        {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
+        let (repository_root, python) = development_python(
+            DEV_PYTHON_KEY,
+            "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda",
+            CANDIDATE_LOCK_BYTES,
+        )?;
         let (service_source, service_site_packages) = development_service_paths(&repository_root)?;
         Ok(Self {
-            python: configured_python,
+            python,
             model_root: absolute_existing_path(DEV_MODEL_ROOT_KEY, true)?,
             service_source,
             service_site_packages,
@@ -299,27 +309,11 @@ impl ExactRuntime {
         if std::env::var_os(enabled_key).as_deref() != Some(std::ffi::OsStr::new("1")) {
             return Err(TtsNativeFailure::ChildUnavailable);
         }
-        let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../..")
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let expected_python = repository_root
-            .join("services/tts/release/core/.venv/Scripts/python.exe")
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let configured_python = absolute_existing_path(python_key, false)?;
-        if configured_python != expected_python {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
-        let candidate_lock = repository_root.join("services/tts/release/core/uv.lock");
-        if fs::read(candidate_lock).map_err(|_| TtsNativeFailure::ChildUnavailable)?
-            != PIPER_LOCK_BYTES
-        {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
+        let (repository_root, python) =
+            development_python(python_key, "services/tts/release/core", PIPER_LOCK_BYTES)?;
         let (service_source, service_site_packages) = development_service_paths(&repository_root)?;
         Ok(Self {
-            python: configured_python,
+            python,
             model_root: absolute_existing_path(model_root_key, true)?,
             service_source,
             service_site_packages,
@@ -375,30 +369,14 @@ impl ExactRuntime {
         if std::env::var_os(CHATTERBOX_ENABLED_KEY).as_deref() != Some(std::ffi::OsStr::new("1")) {
             return Err(TtsNativeFailure::ChildUnavailable);
         }
-        let repository_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../..")
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let expected_python = repository_root
-            .join(
-                "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/.venv/Scripts/python.exe",
-            )
-            .canonicalize()
-            .map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-        let configured_python = absolute_existing_path(CHATTERBOX_PYTHON_KEY, false)?;
-        if configured_python != expected_python {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
-        let candidate_lock = repository_root
-            .join("services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/uv.lock");
-        if fs::read(candidate_lock).map_err(|_| TtsNativeFailure::ChildUnavailable)?
-            != CHATTERBOX_LOCK_BYTES
-        {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
+        let (repository_root, python) = development_python(
+            CHATTERBOX_PYTHON_KEY,
+            "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4",
+            CHATTERBOX_LOCK_BYTES,
+        )?;
         let (service_source, service_site_packages) = development_service_paths(&repository_root)?;
         Ok(Self {
-            python: configured_python,
+            python,
             model_root: absolute_existing_path(CHATTERBOX_MODEL_ROOT_KEY, true)?,
             service_source,
             service_site_packages,
@@ -1376,19 +1354,11 @@ impl TtsServiceSupervisor {
     }
 
     fn acquire_operation(&self) -> Result<std::sync::MutexGuard<'_, ()>, TtsNativeFailure> {
-        match self.operation.try_lock() {
-            Ok(guard) => Ok(guard),
-            Err(TryLockError::WouldBlock) => Err(TtsNativeFailure::Busy),
-            Err(TryLockError::Poisoned(_)) => Err(TtsNativeFailure::InternalFailure),
-        }
+        self.operation.try_lock().map_err(supervisor_lock_error)
     }
 
     fn acquire_admission(&self) -> Result<std::sync::MutexGuard<'_, ()>, TtsNativeFailure> {
-        match self.admission.try_lock() {
-            Ok(guard) => Ok(guard),
-            Err(TryLockError::WouldBlock) => Err(TtsNativeFailure::Busy),
-            Err(TryLockError::Poisoned(_)) => Err(TtsNativeFailure::InternalFailure),
-        }
+        self.admission.try_lock().map_err(supervisor_lock_error)
     }
 
     pub(crate) fn stop_for_optional_removal(
@@ -2008,7 +1978,6 @@ impl TtsServiceSupervisor {
             .map_err(|_| TtsNativeFailure::InternalFailure)?
             .record_termination(&session);
         slot.take();
-        self.set_state("stopped")?;
         Ok(vec![
             state_control(&session.service_instance_id, "cancelling"),
             json!({
@@ -2043,10 +2012,7 @@ impl TtsServiceSupervisor {
                     .lock()
                     .map_err(|_| TtsNativeFailure::InternalFailure)?;
                 if let Some(id) = lifecycle.settled_start_instance(request) {
-                    return Ok(vec![
-                        state_control(id, "stopping"),
-                        state_control(id, "stopped"),
-                    ]);
+                    return Ok(start_retirement_controls(id));
                 }
             }
         }
@@ -2124,10 +2090,7 @@ impl TtsServiceSupervisor {
                 return Err(TtsNativeFailure::Cancelled);
             }
             lifecycle.state = "stopped".to_owned();
-            return Ok(vec![
-                state_control(&id, "stopping"),
-                state_control(&id, "stopped"),
-            ]);
+            return Ok(start_retirement_controls(&id));
         }
         if operation.is_none() {
             let session = slot.as_ref().ok_or(TtsNativeFailure::InvalidState)?;
@@ -2152,11 +2115,7 @@ impl TtsServiceSupervisor {
                 .map_err(|_| TtsNativeFailure::InternalFailure)?
                 .record_termination(session);
             slot.take();
-            self.set_state("stopped")?;
-            return Ok(vec![
-                state_control(&id, "stopping"),
-                state_control(&id, "stopped"),
-            ]);
+            return Ok(start_retirement_controls(&id));
         }
         drop(slot);
         let session = self.active_session()?;
@@ -2252,6 +2211,13 @@ impl TtsServiceSupervisor {
             lifecycle.retired_start = None;
         }
         Ok(())
+    }
+}
+
+fn supervisor_lock_error<T>(error: TryLockError<T>) -> TtsNativeFailure {
+    match error {
+        TryLockError::WouldBlock => TtsNativeFailure::Busy,
+        TryLockError::Poisoned(_) => TtsNativeFailure::InternalFailure,
     }
 }
 
@@ -2492,180 +2458,6 @@ fn validate_start_request_id(value: &str) -> Result<(), TtsNativeFailure> {
     } else {
         Err(TtsNativeFailure::InvalidInput)
     }
-}
-
-pub fn run_exact_host() -> Result<(), &'static str> {
-    #[cfg(feature = "release-locked-runtime")]
-    {
-        Err(TtsNativeFailure::ChildUnavailable.code())
-    }
-    #[cfg(not(feature = "release-locked-runtime"))]
-    {
-        let runtime = ExactRuntime::from_environment().map_err(TtsNativeFailure::code)?;
-        run_profile_host(runtime, verify_exact_capabilities)
-    }
-}
-
-pub fn run_piper_host() -> Result<(), &'static str> {
-    let runtime =
-        ExactRuntime::piper(PIPER_SPANISH_PROFILE_ID, None).map_err(TtsNativeFailure::code)?;
-    run_profile_host(runtime, verify_piper_capabilities)
-}
-
-pub fn run_bilingual_profile_host(profile_id: &str, language: &str) -> Result<(), &'static str> {
-    let runtime =
-        ExactRuntime::for_profile(profile_id, Some(language)).map_err(TtsNativeFailure::code)?;
-    let verify = match profile_id {
-        PIPER_SPANISH_PROFILE_ID | PIPER_ENGLISH_PROFILE_ID => verify_piper_capabilities,
-        QWEN_SERENA_PROFILE_ID | QWEN_AIDEN_PROFILE_ID | CHATTERBOX_PROFILE_ID => {
-            verify_exact_capabilities
-        }
-        _ => return Err(TtsNativeFailure::InvalidInput.code()),
-    };
-    run_profile_host(runtime, verify)
-}
-
-fn run_profile_host(
-    runtime: ExactRuntime,
-    verify_capabilities: fn(&[Value]) -> Result<(), &'static str>,
-) -> Result<(), &'static str> {
-    let segment: Value = serde_json::from_str::<Value>(include_str!(
-        "../../../../packages/shared/fixtures/contracts/tts-protocol-control/v1/valid-synthesize.json"
-    ))
-    .map_err(|_| TtsNativeFailure::InternalFailure.code())?
-    .get("segment")
-    .cloned()
-    .ok_or(TtsNativeFailure::InternalFailure.code())?;
-    let supervisor = Arc::new(TtsServiceSupervisor::with_child(ServiceChild::Exact(
-        runtime,
-    )));
-
-    supervisor.start().map_err(TtsNativeFailure::code)?;
-    let prepared = supervisor.prepare().map_err(TtsNativeFailure::code)?;
-    verify_capabilities(&prepared)?;
-    let first = supervisor
-        .synthesize(segment.clone())
-        .map_err(TtsNativeFailure::code)?;
-    verify_exact_audio(&first)?;
-    drop(first);
-    supervisor.health().map_err(TtsNativeFailure::code)?;
-
-    let generation = Arc::clone(&supervisor);
-    let pending_segment = segment.clone();
-    let worker = thread::spawn(move || generation.synthesize(pending_segment));
-    let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
-    let active = loop {
-        if let Some(identity) = supervisor
-            .lifecycle
-            .lock()
-            .map_err(|_| TtsNativeFailure::InternalFailure.code())?
-            .active
-            .clone()
-        {
-            break identity;
-        }
-        if Instant::now() >= deadline {
-            return Err(TtsNativeFailure::TimedOut.code());
-        }
-        thread::sleep(POLL_INTERVAL);
-    };
-    if supervisor.synthesize(segment.clone()) != Err(TtsNativeFailure::Busy) {
-        return Err(TtsNativeFailure::ProtocolRejected.code());
-    }
-    supervisor
-        .cancel(CancelScope {
-            session_id: active.session_id,
-            generation_id: active.generation_id,
-            segment_id: active.segment_id,
-        })
-        .map_err(TtsNativeFailure::code)?;
-    if worker
-        .join()
-        .map_err(|_| TtsNativeFailure::InternalFailure.code())?
-        != Err(TtsNativeFailure::Cancelled)
-    {
-        return Err(TtsNativeFailure::ProtocolRejected.code());
-    }
-
-    supervisor.start().map_err(TtsNativeFailure::code)?;
-    let reloaded = supervisor.prepare().map_err(TtsNativeFailure::code)?;
-    verify_capabilities(&reloaded)?;
-    let after_reload = supervisor
-        .synthesize(segment)
-        .map_err(TtsNativeFailure::code)?;
-    verify_exact_audio(&after_reload)?;
-    drop(after_reload);
-    supervisor.shutdown().map_err(TtsNativeFailure::code)?;
-    Ok(())
-}
-
-fn verify_piper_capabilities(records: &[Value]) -> Result<(), &'static str> {
-    let supported = records.iter().any(|record| {
-        record.get("kind").and_then(Value::as_str) == Some("capabilities")
-            && record
-                .pointer("/report/capabilities/localSpeechGeneration")
-                .and_then(Value::as_str)
-                == Some("supported")
-            && record
-                .pointer("/report/capabilities/hardwareAcceleration")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/streamingGeneration")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/generationCancellation")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/cpuFallback")
-                .and_then(Value::as_str)
-                == Some("supported")
-    });
-    if supported {
-        Ok(())
-    } else {
-        Err(TtsNativeFailure::ProtocolRejected.code())
-    }
-}
-
-pub(crate) fn verify_exact_capabilities(records: &[Value]) -> Result<(), &'static str> {
-    let supported = records.iter().any(|record| {
-        record.get("kind").and_then(Value::as_str) == Some("capabilities")
-            && record
-                .pointer("/report/capabilities/localSpeechGeneration")
-                .and_then(Value::as_str)
-                == Some("supported")
-            && record
-                .pointer("/report/capabilities/hardwareAcceleration")
-                .and_then(Value::as_str)
-                == Some("supported")
-            && record
-                .pointer("/report/capabilities/streamingGeneration")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/generationCancellation")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/cpuFallback")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-    });
-    if supported {
-        Ok(())
-    } else {
-        Err(TtsNativeFailure::ProtocolRejected.code())
-    }
-}
-
-fn verify_exact_audio(audio: &[u8]) -> Result<(), &'static str> {
-    if audio.is_empty() || !audio.len().is_multiple_of(4) || audio.len() as u64 > MAX_AUDIO_BYTES {
-        return Err(TtsNativeFailure::ProtocolRejected.code());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

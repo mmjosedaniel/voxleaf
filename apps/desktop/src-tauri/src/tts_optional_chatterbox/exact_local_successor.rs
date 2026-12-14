@@ -90,7 +90,7 @@ fn local_artifact(
             return Err(OptionalProfileError::Invalid);
         }
         total += part.size_bytes;
-        parts.push(RuntimePart {
+        parts.push(DownloadArtifact {
             filename: part.filename,
             url: String::new(),
             sha256: part.sha256,

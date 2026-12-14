@@ -1,7 +1,7 @@
 # ExecPlan EXP-0007 — Decouple native runtime responsibilities
 
-**Conditional proposal on 2026-12-13. Awaiting the outcome of
-[EXP-0006](EXP-0006-native-runtime-simplification.md). No stages started.**
+**Conditional proposal on 2026-12-13. Reassess after
+[EXP-0006](completed/EXP-0006-native-runtime-simplification.md). No stages started.**
 
 ## Decision and scope
 
@@ -100,7 +100,7 @@ changes to `code_worker` with one writer per worktree. Use the same
 A fresh `final_reviewer` checks the integrated journeys before coordinator
 acceptance. [Git operations](../development/git-workflow.md) remain separate.
 
-Apply the [native verification matrix](EXP-0006-native-runtime-simplification.md#verification)
+Apply the [native verification matrix](completed/EXP-0006-native-runtime-simplification.md#verification)
 to the actual baseline and stable changes. Use focused module filters,
 both Rust configurations, affected local v8 paths and relevant Windows
 integration. Confirm the intended checks ran after any moves. Reuse only

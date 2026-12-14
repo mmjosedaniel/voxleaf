@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use serde_json::{Map, Value};
 
 pub const PROTOCOL_VERSION: u64 = 1;
@@ -11,12 +9,8 @@ pub const MAX_NARRATION_UTF8_BYTES: usize = 2_048;
 pub const MAX_AUDIO_SAMPLES: u64 = 480_000;
 pub const MAX_AUDIO_BYTES: u64 = 1_920_000;
 
-fn keys(names: &[&str]) -> BTreeSet<String> {
-    names.iter().map(|name| (*name).to_owned()).collect()
-}
-
 fn exact_keys(object: &Map<String, Value>, names: &[&str]) -> bool {
-    object.keys().cloned().collect::<BTreeSet<_>>() == keys(names)
+    object.len() == names.len() && names.iter().all(|name| object.contains_key(*name))
 }
 
 // Match the explicit ECMAScript edge-whitespace set in the primitive schema.

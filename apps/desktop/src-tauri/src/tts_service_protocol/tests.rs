@@ -28,6 +28,19 @@ fn strict_control_decoder_rejects_duplicate_keys() {
         decode_control(payload),
         Err(TtsNativeFailure::ProtocolRejected)
     );
+
+    let cancel = include_str!(
+        "../../../../../packages/shared/fixtures/contracts/tts-protocol-control/v1/valid-cancel.json"
+    );
+    assert!(decode_control(cancel.as_bytes()).is_ok());
+    let repeated = cancel.replace(
+        r#""requestId":"#,
+        r#""requestId":"request:synthetic-1","requestId":"#,
+    );
+    assert_eq!(
+        decode_control(repeated.as_bytes()),
+        Err(TtsNativeFailure::ProtocolRejected)
+    );
 }
 
 #[test]
@@ -48,13 +61,36 @@ fn validates_exact_audio_and_rejects_non_finite_values() {
 #[test]
 fn frame_round_trip_keeps_kind_and_payload() {
     let payload = br#"{"kind":"synthetic"}"#;
-    let parsed = read_frame(&mut Cursor::new(framed(FrameKind::Control, payload))).unwrap();
+    let bytes = b"VLTP\x00\x01\x01\x00\x00\x00\x00\x14{\"kind\":\"synthetic\"}";
+    assert_eq!(framed(FrameKind::Control, payload), bytes);
+    assert_eq!(
+        read_frame(&mut &bytes[..11]),
+        Err(TtsNativeFailure::ChildUnavailable)
+    );
+    assert_eq!(
+        read_frame(&mut &bytes[..bytes.len() - 1]),
+        Err(TtsNativeFailure::ProtocolRejected)
+    );
+    let parsed = read_frame(&mut bytes.as_slice()).unwrap();
     assert_eq!(parsed.kind, FrameKind::Control);
     assert_eq!(parsed.payload, payload);
 }
 
 #[test]
 fn vf0114_negotiated_version_is_strict_at_both_wire_boundaries() {
+    let wire_v2 = b"VLTP\x00\x02\x02\x00\x00\x00\x00\x04\x00\x00\x80\x3f";
+    assert_eq!(
+        read_frame(&mut wire_v2.as_slice()),
+        Err(TtsNativeFailure::ProtocolRejected)
+    );
+    let audio = read_child_frame(&mut wire_v2.as_slice(), TtsChildProtocol::V2).unwrap();
+    assert_eq!(audio.kind, FrameKind::Audio);
+    assert_eq!(audio.payload, 1.0_f32.to_le_bytes());
+    let unknown_version = b"VLTP\x00\x03\x02\x00\x00\x00\x00\x04\x00\x00\x80\x3f";
+    assert_eq!(
+        read_child_frame(&mut unknown_version.as_slice(), TtsChildProtocol::V2),
+        Err(TtsNativeFailure::ProtocolRejected)
+    );
     let healthy_v1 = serde_json::json!({
         "schemaVersion": 1, "protocolVersion": 1, "kind": "state",
         "serviceInstanceId": "service:test", "state": "loading",

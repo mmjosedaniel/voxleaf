@@ -2,34 +2,9 @@ use std::io::Cursor;
 
 use super::frozen_authority::*;
 use super::*;
-
-#[cfg(test)]
-fn dimensions_within_limit(
-    code_points: usize,
-    utf8_bytes: usize,
-    maximum_code_points: usize,
-    maximum_utf8_bytes: usize,
-) -> bool {
-    code_points > 0
-        && code_points <= maximum_code_points
-        && utf8_bytes > 0
-        && utf8_bytes <= maximum_utf8_bytes
-}
-
-#[cfg(test)]
-fn audio_dimensions_are_valid(
-    sample_rate_hz: usize,
-    channel_count: usize,
-    sample_count: usize,
-    payload_bytes: usize,
-) -> bool {
-    sample_rate_hz == PROBE_SAMPLE_RATE_HZ
-        && channel_count == 1
-        && sample_count > 0
-        && sample_count <= MAX_AUDIO_SAMPLE_COUNT
-        && payload_bytes == sample_count * size_of::<f32>()
-        && payload_bytes <= MAX_AUDIO_PAYLOAD_BYTES
-}
+use crate::tts_service_protocol::{
+    HEADER_BYTES, MAX_AUDIO_PAYLOAD_BYTES, MAX_CONTROL_PAYLOAD_BYTES,
+};
 
 fn frame_bytes(kind: FrameKind, payload: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -38,10 +13,11 @@ fn frame_bytes(kind: FrameKind, payload: &[u8]) -> Vec<u8> {
 }
 
 fn declared_frame(kind: FrameKind, declared_bytes: usize) -> Vec<u8> {
-    let mut header = [0_u8; HEADER_BYTES];
-    header[0..4].copy_from_slice(&MAGIC);
-    header[4..6].copy_from_slice(&PROTOCOL_VERSION.to_be_bytes());
-    header[6] = kind.code();
+    let mut header = *b"VLTP\x00\x01\x00\x00\x00\x00\x00\x00";
+    header[6] = match kind {
+        FrameKind::Control => 1,
+        FrameKind::Audio => 2,
+    };
     header[8..12].copy_from_slice(&(declared_bytes as u32).to_be_bytes());
     header.to_vec()
 }
@@ -71,6 +47,10 @@ fn rejects_maximum_plus_one_before_reading_a_payload() {
             read_frame(&mut Cursor::new(bytes)),
             Err(ProbeFailure::ResourceLimit)
         );
+        assert_eq!(
+            write_frame(&mut std::io::sink(), kind, &vec![0; payload_bytes]),
+            Err(ProbeFailure::ResourceLimit)
+        );
     }
 }
 
@@ -90,7 +70,9 @@ fn rejects_below_minimum_payload_lengths_before_allocation() {
 
 #[test]
 fn rejects_partial_unknown_or_mutated_headers() {
-    let valid = frame_bytes(FrameKind::Control, PROBE_REQUEST);
+    let valid = b"VLTP\x00\x01\x01\x00\x00\x00\x00\x02{}".to_vec();
+    assert_eq!(frame_bytes(FrameKind::Control, b"{}"), valid);
+    assert_eq!(read_frame(&mut valid.as_slice()).unwrap().payload, b"{}");
     let mut wrong_magic = valid.clone();
     wrong_magic[0] = b"X"[0];
     let mut wrong_version = valid.clone();
@@ -117,7 +99,13 @@ fn rejects_partial_unknown_or_mutated_headers() {
 
 #[test]
 fn rejects_truncated_payloads_without_partial_publication() {
-    let bytes = frame_bytes(FrameKind::Audio, &probe_audio());
+    let bytes = b"VLTP\x00\x01\x02\x00\x00\x00\x00\x04\x00\x00\x80\x3f";
+    assert_eq!(frame_bytes(FrameKind::Audio, &1.0_f32.to_le_bytes()), bytes);
+    let mut full: &mut [u8] = &mut [];
+    assert_eq!(
+        write_frame(&mut full, FrameKind::Audio, &bytes[12..]),
+        Err(ProbeFailure::ChildUnavailable)
+    );
     assert_eq!(
         read_frame(&mut Cursor::new(&bytes[..bytes.len() - 1])),
         Err(ProbeFailure::ProtocolRejected)
@@ -204,74 +192,12 @@ fn exposes_only_fixed_content_free_failure_codes() {
 
 #[test]
 fn pins_historical_authority_values_and_audio_dimensions() {
-    assert!(dimensions_within_limit(
-        MAX_IDENTIFIER_CODE_POINTS,
-        MAX_IDENTIFIER_UTF8_BYTES,
-        MAX_IDENTIFIER_CODE_POINTS,
-        MAX_IDENTIFIER_UTF8_BYTES,
-    ));
-    assert!(!dimensions_within_limit(
-        MAX_IDENTIFIER_CODE_POINTS + 1,
-        MAX_IDENTIFIER_UTF8_BYTES,
-        MAX_IDENTIFIER_CODE_POINTS,
-        MAX_IDENTIFIER_UTF8_BYTES,
-    ));
-    assert!(!dimensions_within_limit(
-        MAX_IDENTIFIER_CODE_POINTS,
-        MAX_IDENTIFIER_UTF8_BYTES + 1,
-        MAX_IDENTIFIER_CODE_POINTS,
-        MAX_IDENTIFIER_UTF8_BYTES,
-    ));
-
-    assert!(dimensions_within_limit(
-        MAX_NARRATION_CODE_POINTS,
-        MAX_NARRATION_UTF8_BYTES,
-        MAX_NARRATION_CODE_POINTS,
-        MAX_NARRATION_UTF8_BYTES,
-    ));
-    assert!(!dimensions_within_limit(
-        MAX_NARRATION_CODE_POINTS + 1,
-        MAX_NARRATION_UTF8_BYTES,
-        MAX_NARRATION_CODE_POINTS,
-        MAX_NARRATION_UTF8_BYTES,
-    ));
-    assert!(!dimensions_within_limit(
-        MAX_NARRATION_CODE_POINTS,
-        MAX_NARRATION_UTF8_BYTES + 1,
-        MAX_NARRATION_CODE_POINTS,
-        MAX_NARRATION_UTF8_BYTES,
-    ));
-
-    assert!(audio_dimensions_are_valid(
-        PROBE_SAMPLE_RATE_HZ,
-        1,
-        MAX_AUDIO_SAMPLE_COUNT,
-        MAX_AUDIO_PAYLOAD_BYTES,
-    ));
-    assert!(!audio_dimensions_are_valid(
-        PROBE_SAMPLE_RATE_HZ,
-        1,
-        MAX_AUDIO_SAMPLE_COUNT + 1,
-        MAX_AUDIO_PAYLOAD_BYTES,
-    ));
-    assert!(!audio_dimensions_are_valid(
-        PROBE_SAMPLE_RATE_HZ,
-        1,
-        MAX_AUDIO_SAMPLE_COUNT,
-        MAX_AUDIO_PAYLOAD_BYTES + 1,
-    ));
-    assert!(!audio_dimensions_are_valid(
-        PROBE_SAMPLE_RATE_HZ + 1,
-        1,
-        MAX_AUDIO_SAMPLE_COUNT,
-        MAX_AUDIO_PAYLOAD_BYTES,
-    ));
-    assert!(!audio_dimensions_are_valid(
-        PROBE_SAMPLE_RATE_HZ,
-        2,
-        MAX_AUDIO_SAMPLE_COUNT,
-        MAX_AUDIO_PAYLOAD_BYTES,
-    ));
+    let metadata: serde_json::Value = serde_json::from_slice(&probe_metadata()).unwrap();
+    assert_eq!(metadata["sampleRateHz"], 24_000);
+    assert_eq!(metadata["channelCount"], 1);
+    assert_eq!(metadata["sampleCountSamples"], 4_800);
+    assert_eq!(metadata["payloadBytes"], 19_200);
+    assert_eq!(MAX_AUDIO_PAYLOAD_BYTES, 1_920_000);
 
     // These are historical authority values, independent of runtime enforcement.
     for (actual, frozen) in [

@@ -24,7 +24,7 @@ TypeScript–Rust interface. Preserve [session ownership](../architecture/decisi
 [reader behavior](../product/reader-settings-and-playback-controls.md),
 hardware admission, download consent, package integrity, storage formats,
 child protocol and [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md).
-Keep the refactors in [EXP-0006](EXP-0006-native-runtime-simplification.md)
+Keep the refactors in [EXP-0006](completed/EXP-0006-native-runtime-simplification.md)
 and [EXP-0007](EXP-0007-native-runtime-boundaries.md) separate. Only work
 that changes this ownership or lock boundary depends on the repair.
 
