@@ -12,8 +12,11 @@ Already have the installer and its `.sha256` file? Follow the
 [Windows installation guide](../user/windows-release.md#install).
 
 Use **PowerShell on Windows x64** with internet access for the first build.
-You can skip the browser preview, development voice settings, test drivers
-and Chatterbox. Piper runs on the CPU.
+You can start from PowerShell 7. The packaging command calls Windows
+PowerShell 5.1 and checks its own Authenticode module before compiling
+the desktop app. Leave the system module paths unchanged. You can skip
+the browser preview, development voice settings, test drivers and
+Chatterbox. Piper runs on the CPU.
 
 ### Prerequisite version matrix
 
@@ -34,6 +37,11 @@ PowerShell window so it can find them.
 1. Download or clone the repository into a short local path such as
    `C:\src\voxleaf`. Open PowerShell in the folder containing `pnpm-workspace.yaml`.
    Run the commands there one at a time. Stop if a command fails.
+
+   For the current Windows package, keep the checkout path to **47 characters
+   or fewer**. Check it with `(Get-Location).Path.Length`. The longest ONNX
+   Runtime input adds 212 characters to the path passed to NSIS, including
+   the relative segments from Tauri's resource configuration.
 
 2. Check the tool versions against the table above.
 
@@ -116,8 +124,9 @@ models/tts/
 | `piper-core-artifact-invalid` | Compare all six [voice files](#download-the-piper-voices) with the folder layout above. The build checks their sizes and SHA-256 hashes against the [source manifest](../../services/tts/release/core/source-manifest-v1.json). |
 | `piper-core-staging-failed` | Check for an existing staging directory and make sure the build can write to the destination. Deep ONNX Runtime paths can reach the Windows path limit. Try a fresh checkout under a [short path](#prepare-the-workspace). |
 | `piper-core-runtime-manifest-stale` | Check the pinned tools, local service sources and lock against the same revision. [Review the payload changes](#build-the-piper-core-payload) before regenerating any release records. |
+| `makensis` reports `File: failed opening file` for an existing ONNX Runtime module | NSIS can exceed the Windows path limit even when the normalized path fits. Use a [shorter checkout path](#prepare-the-workspace) and rebuild there. |
 | `windows-release-cargo-layout` | Confirm that `rustc -vV` reports `x86_64-pc-windows-msvc` as the host. Look for Cargo settings that override the target or output directory. |
-| `Get-AuthenticodeSignature` cannot load `Microsoft.PowerShell.Security` | A PowerShell 7 host can pass incompatible module paths through pnpm to Windows PowerShell. Open Windows PowerShell 5.1 from Start, select the pinned tools and check `Import-Module Microsoft.PowerShell.Security`. A failed signature check leaves the installer verification incomplete. |
+| `Get-AuthenticodeSignature` or `Microsoft.PowerShell.Security` fails | In Windows PowerShell 5.1, check that `Get-AuthenticodeSignature -LiteralPath .\scripts\build-windows-release.ps1` returns a status. The build imports the module shipped with that host. If verification stops, treat the build as incomplete even if an installer exists. |
 
 ## Select the pinned tools
 

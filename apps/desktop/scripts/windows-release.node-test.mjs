@@ -220,6 +220,12 @@ function node {
   $global:LASTEXITCODE = 0
 }
 function pnpm.cmd {
+  # The artifact observer below is a function. Require the real host cmdlet before Tauri.
+  $native = Get-Command Get-AuthenticodeSignature -CommandType Cmdlet -ListImported -ErrorAction Stop
+  if ($native.Module.Path -ne (Join-Path $PSHOME 'Modules\\Microsoft.PowerShell.Security\\Microsoft.PowerShell.Security.psd1')) {
+    throw 'wrong-signature-module'
+  }
+  $null = & $native -LiteralPath $env:CCF_LAYOUT_SCRIPT -ErrorAction Stop
   Add-Content -LiteralPath $env:CCF_LAYOUT_TRACE -Value 'builder'
   if ($env:CCF_LAYOUT_CANONICAL -eq '1') {
     [IO.File]::WriteAllText($env:CCF_LAYOUT_BINARY, 'synthetic binary')

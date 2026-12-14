@@ -246,3 +246,105 @@ The coordinator accepted F4 and the local Windows verification within the
 limits above. The archived plan and incoming links close EXP-0010. EXP-0011
 and EXP-0012 remain pending. No commit, pull request or release was made
 during execution.
+
+## Follow-up in [PR #29](https://github.com/mmjosedaniel/voxleaf/pull/29) — Standard Windows build
+
+The follow-up started from clean `0412b561bd56ac9027e8a57b5b43ab8ae2932de2`.
+The plan was to reproduce the module and path failures, preserve the
+existing release checks and package identity, and exercise the documented
+Windows command in one uninterrupted run. The original installer and
+its separate finalization records stayed intact.
+
+### Failure and correction
+
+From PowerShell 7.6.9, `pnpm.cmd exec powershell.exe` started Windows
+PowerShell 5.1 with inherited module paths. Querying the build script's
+signature failed with `CouldNotAutoloadMatchingModule`. Importing the
+Security manifest from that host's `$PSHOME` yielded `NotSigned` for
+the same file. The build now imports that module in local scope and
+invokes its cmdlet before Tauri or evidence attachment. The local
+Chatterbox candidate returns earlier. The two artifact signature checks,
+status policy and release locks remain in place.
+
+An isolated copy matched all 960 tracked base files before applying the
+reviewed changes. Its root length matched the checkout at 49 characters.
+The original ONNX Runtime copy failed at 266 characters. With a five-digit
+PID, the same file was present at 246 characters under the shorter `p`
+child. Piper still creates the exclusive parent and uses the same final
+directory, archive names and recovery operations.
+
+### Focused checks
+
+- Six cases passed with `uv run --project services/tts --locked pytest`
+  in [test_release_core.py](../../../services/tts/tests/test_release_core.py).
+  They covered both staging collisions, nested creation failure and retry,
+  rollback at `promote-3`, failed restoration and post-commit cleanup.
+- In [windows-release.node-test.mjs](../../../apps/desktop/scripts/windows-release.node-test.mjs)
+  the canonical CCF-C16 check failed against the original script because the
+  cmdlet had not been loaded before Tauri. The first fixture compared
+  `ModuleBase`, which resolves to the host directory on 5.1. Comparing
+  `Module.Path` checks the exact manifest. The canonical case and VF-0072
+  then passed with the real cmdlet at the build boundary. Their artifact
+  observer still checks ordering and locking. CAF-R1.5 passed the signature
+  status matrix.
+
+### Installer path limit
+
+With the 49-character root, `pnpm.cmd package:windows` built the accepted
+core and passed the signature preflight. The desktop compiled. NSIS then
+failed on the `File` instruction for `RuntimeOptimizationRecordContainerEntry.py`
+and the command exited 1. No installer or new Windows evidence resulted.
+The source existed at 229 characters after normalization and the Tauri
+resource path measured 250. The actual NSIS input preserved
+`apps/desktop/src-tauri/../../../`, reaching 261 characters. Of the 2,027
+resource paths in the generated installer script, only this one exceeded 259.
+
+The [closed resource map](../../../apps/desktop/scripts/windows-release.mjs)
+and release configuration already agreed. We preserved both and documented
+the 212-character overhead of the current NSIS layout in the
+[setup guide](../../development/setup.md#prepare-the-workspace). A second
+isolated root of 47 characters reduced the longest NSIS input to 259.
+The original staging path would have measured 264. The shorter candidate
+measured 244.
+
+### Completed build
+
+In the 47-character root, `pnpm.cmd package:windows` ran from PowerShell 7
+through pnpm 11.15.1 and Windows PowerShell 5.1 with the inherited module
+paths. It produced one installer, printed `windows-release:built` and
+exited 0. The official command performed the signature checks and wrote
+the evidence in the same invocation. No temporary finalization script or
+module path override was used. `pnpm.cmd package:windows:check` exited 0
+with `windows-release:current`.
+
+Both roots reproduced the accepted ZIP SHA-256 `297941a0…3b5c43e7` above.
+`pnpm.cmd package:piper-core:check` passed in the first root. In the
+successful build all 2,020 ZIP entries were checked against the accepted
+manifest and its digest. The embedded adapter smoke produced 249,660
+Spanish bytes and 216,224 English bytes. The runtime manifest and core
+evidence remained byte-identical to the base.
+
+| New local artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| NSIS installer | 203,962,070 | `c81a54233612efdfc90e4c15b1ccca29b9b770727283748760c9f06e04c64a18` |
+| Desktop binary | 12,172,288 | `9e19f4d14bae4f2400e80c7d5be1a1f59ffd598a761a2a14ab3aa8742b680608` |
+
+The executable embedded the exact trusted manifest. The Tauri resource
+tree matched the 2,020 Piper files and seven additional resources. The
+installer checksum, binary and installer hashes, four authority hashes
+and [generated Windows record](../../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json)
+agreed. Logs and artifacts for this follow-up are separate in ignored
+`tmp/evidence/exp-0010-pr29-0412b56/`.
+
+This was a local unsigned build. Installation, lifecycle, signing,
+antivirus scanning and publication were outside scope. The two installer
+identities belong to distinct builds. Reproducibility applies to Piper.
+
+### Follow-up acceptance
+
+The plan, code patch, combined evidence and integrated reviews each
+returned APPROVE. The same regression controller checked the original
+base, fixture correction and final candidate. The coordinator confirmed
+the seven reviewed files stayed unchanged during review and accepted
+the documented Windows build within the limits above. Ruff, ESLint and
+Prettier passed on the applicable changed files.

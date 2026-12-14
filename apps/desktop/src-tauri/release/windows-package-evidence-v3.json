@@ -18,13 +18,13 @@
     "updaterIncluded": false,
     "installer": {
       "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
-      "sizeBytes": 203956367,
-      "sha256": "a21b72d43c5b96597445b804ac96014480ee97efeecd293ecf339f861a960712"
+      "sizeBytes": 203962070,
+      "sha256": "c81a54233612efdfc90e4c15b1ccca29b9b770727283748760c9f06e04c64a18"
     },
     "applicationBinary": {
       "fileName": "voxleaf-desktop.exe",
       "sizeBytes": 12172288,
-      "sha256": "4e4f516eb5ecc9a4555895e7e36ec11e829e33aa00e0521cbc64f5a60bfa07c0"
+      "sha256": "9e19f4d14bae4f2400e80c7d5be1a1f59ffd598a761a2a14ab3aa8742b680608"
     }
   },
   "payload": {

@@ -717,7 +717,8 @@ def build_package(*, write_manifest: bool = False, sync: bool = True) -> Package
     dist.mkdir(parents=True, exist_ok=True)
     with _staging_directory(dist) as staging:
         _recover_outputs(targets, tree=target)
-        candidate = staging / PACKAGE_DIRECTORY_NAME
+        # Reserve path space for deeply nested ONNX Runtime modules on Windows.
+        candidate = staging / "p"
         candidate.mkdir()
         _assemble_staging(candidate, root, source_manifest, cache, write_manifest)
         manifest = _load_json(

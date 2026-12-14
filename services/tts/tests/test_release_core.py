@@ -578,7 +578,7 @@ def test_core_nested_creation_failure_cleans_owned_staging(
     def fail_nested(
         path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
     ) -> None:
-        if path == staging / PACKAGE_DIRECTORY_NAME and staging.exists():
+        if path == staging / "p" and staging.exists():
             raise OSError("injected nested creation failure")
         mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
 

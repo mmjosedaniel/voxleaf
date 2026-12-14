@@ -276,10 +276,17 @@ try {
     )
     return
   }
+  if ($AttachOrdinaryEvidence -and ($Sign -or !$LifecycleReceipt -or !$OrdinaryChatterboxReceipt)) {
+    throw 'windows-release-attach-arguments'
+  }
+
+  # pnpm can pass PowerShell 7 module paths to Windows PowerShell 5.1.
+  # Exercise this host's cmdlet before building or observing release artifacts.
+  $securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+  Import-Module -Name $securityModule -Scope Local -ErrorAction Stop
+  $null = Microsoft.PowerShell.Security\Get-AuthenticodeSignature -LiteralPath $PSCommandPath -ErrorAction Stop
+
   if ($AttachOrdinaryEvidence) {
-    if ($Sign -or !$LifecycleReceipt -or !$OrdinaryChatterboxReceipt) {
-      throw 'windows-release-attach-arguments'
-    }
     $binary = Join-Path $srcTauri "target\release\voxleaf-desktop.exe"
     $installer = Join-Path $srcTauri "target\release\bundle\nsis\VoxLeaf_0.1.0_x64-setup.exe"
     $binaryHash = Get-LockedReleaseHash $binary
