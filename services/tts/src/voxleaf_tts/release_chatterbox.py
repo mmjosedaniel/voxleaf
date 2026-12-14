@@ -436,7 +436,7 @@ def _preflight_recovery(targets: list[Path], layout: PackageLayout | None) -> di
     candidates: dict[Path, Path] = {}
     backups: dict[Path, Path] = {}
     # A standalone split owns only the parts. Its archive is a read-only input.
-    for target in (targets if layout else [archive, *parts]):
+    for target in targets if layout else [archive, *parts]:
         paths = [target]
         if target in targets:
             paths.append(target.with_name(f".{target.name}.previous"))

@@ -1240,12 +1240,15 @@ def test_spm_split_success_removes_stale_parts_only_after_preparation(tmp_path: 
 def test_split_refuses_unowned_directory_before_replacement(tmp_path: Path, conflict: str) -> None:
     archive = tmp_path / "runtime.zip"
     archive.write_bytes(b"new")
-    obstacle = tmp_path / {
-        "part": "runtime.zip.part-001",
-        "stale": "runtime.zip.part-004",
-        "backup": ".runtime.zip.part-002.previous",
-        "workspace": f".runtime.zip.parts-{os.getpid()}",
-    }[conflict]
+    obstacle = (
+        tmp_path
+        / {
+            "part": "runtime.zip.part-001",
+            "stale": "runtime.zip.part-004",
+            "backup": ".runtime.zip.part-002.previous",
+            "workspace": f".runtime.zip.parts-{os.getpid()}",
+        }[conflict]
+    )
     _write_tree(obstacle, {"keep": b"unrelated"})
     if conflict != "part":
         (tmp_path / "runtime.zip.part-001").write_bytes(b"old")
