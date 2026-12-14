@@ -2,9 +2,11 @@
 
 ## Status
 
-Accepted for the bounded security refresh. The rebuilt installed journey passes
-on the representative compatible host; exact identities and independent review
-are tracked separately in the Chatterbox security dependency refresh plan.
+Accepted for the v3 security refresh. The [v3 preparation record](../../plans/evidence/chatterbox-security-refresh/host-validation.md)
+covers dependency checks, repeatable assembly and adapter runs on one host.
+The installed application passed a separate check on a representative
+compatible computer. See the [release assessment](../../development/release-security-and-distribution.md#current-assessment)
+for the current package and download status.
 
 ## Context
 

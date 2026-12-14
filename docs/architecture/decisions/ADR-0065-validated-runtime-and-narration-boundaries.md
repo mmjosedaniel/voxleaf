@@ -46,6 +46,10 @@ failure contains the owner. Continuation grants no download/replacement admissio
 
 ### Session and playback ownership
 
+Before service dispatch, [ADR-0083](ADR-0083-cancellable-profile-checks.md)
+assigns each desktop profile check its own `checkRequestId`. The start
+identity below takes over when the client dispatches a service start.
+
 The typed client creates bounded opaque `startRequestId` before native start
 dispatch. Additive optional native start/shutdown IPC arguments bind pending
 shutdown to that request, retained in the session before acknowledgement. A

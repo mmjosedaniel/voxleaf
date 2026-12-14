@@ -4,6 +4,8 @@
 
 Accepted on 2026-10-20. [ADR-0057](ADR-0057-reader-acquisition-correctness.md#lazy-epub-resources) replaces the
 cumulative traffic limit for lazy reads. The deadlines still apply.
+[ADR-0083](ADR-0083-cancellable-profile-checks.md) covers profile checks
+that are still reading files when the cleanup deadline expires.
 
 ## Context
 

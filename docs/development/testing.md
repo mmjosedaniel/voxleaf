@@ -62,6 +62,12 @@ A browser pass establishes browser behavior. The WebView2 check runs the
 executable from the build directory. Neither check verifies installation,
 a working voice or GPU performance.
 
+For cancellation before a service starts, the startup smoke cannot show
+when a blocked file read releases the installation lock. The
+[EXP-0008 Windows checks](../plans/completed/EXP-0008-cancellable-profile-preflight.md#3-windows-integration-and-the-next-play)
+used a synthetic installation to compare early and delayed release, then
+verified Play in the next book.
+
 ### Speech and package checks
 
 - For Chatterbox v9, run `pnpm.cmd package:chatterbox-optional:v9:check-source`
@@ -164,6 +170,11 @@ The desktop Node tests use the locked Python environment even on
 frontend runs. The full commands above build shared and EPUB packages during
 type checking, then reuse those outputs for tests and builds within the same
 job. Standalone commands still prepare their own inputs as described above.
+
+For the reasons behind these choices, see the
+[CI timing comparisons](../plans/completed/ci-optimization.md#execution-record)
+and [test coverage review](../plans/completed/essential-test-suite.md).
+Their timings and case counts apply to the revisions tested.
 
 ### Request a full run
 

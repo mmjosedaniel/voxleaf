@@ -38,7 +38,8 @@ flowchart TB
     end
 
     subgraph NATIVE["Tauri host"]
-        DETECT["Device checks and runtime verification"]:::native
+        DETECT["Device checks"]:::native
+        CHECK["Profile checks<br/>One ticket per desktop check"]:::native
         RUST["Rust supervisor<br/>One active service"]:::native
     end
 
@@ -57,13 +58,14 @@ flowchart TB
     STORE -->|"restore"| READER
     COMPAT -->|"selected preferences"| STORE
     HOST --> DETECT
-    DETECT -->|"bounded report and availability"| COMPAT
-    DETECT -->|"verify before start"| RUST
+    DETECT -->|"bounded device report"| COMPAT
     COMPAT -->|"eligible language and voice"| COORD
     READER -->|"play or explicit navigation"| COORD
     PREP -->|"bounded segments"| COORD
-    COORD -->|"one request"| CLIENT
-    CLIENT -->|"typed Tauri commands"| RUST
+    COORD -->|"check profile or request service work"| CLIENT
+    CLIENT -->|"reserve, check or cancel"| CHECK
+    CHECK -->|"status and cleanup confirmation"| CLIENT
+    CLIENT -->|"service commands"| RUST
     RUST -->|"framed stdin"| PROTOCOL
     PROTOCOL --> PIPER
     PROTOCOL --> CHAT
@@ -195,7 +197,8 @@ available. Installation never starts speech.
 | Device | EPUB bytes, narration text and inference stay local. The WebView2 prerequisite and consented Chatterbox acquisition are the only end-user network flows. Neither carries book data or generated audio. |
 | Storage | Keep validated logical positions and bounded preferences. Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
 | Process | The supervisor owns startup, cancellation, deadlines and child cleanup. The child retains ordinary user privileges. Process supervision provides no OS sandbox. |
-| Work identity | Stop, explicit seeks and replacements retire stale work before cancellation. Cancel can retire a pending Start. Reject late bytes and wait for verified cleanup before replacement. |
+| Profile checks | Before startup, cancel the obsolete [profile check](decisions/ADR-0083-cancellable-profile-checks.md) by its ticket. A stopped service alone cannot confirm release of the installation lock. |
+| Work identity | Invalidate obsolete work before cancellation. After dispatch, use the start request or service identity. Reject late audio. Once playback and the service are contained, a new book can open while a cancelled check finishes. |
 | Playback | Pause can continue bounded work for the same identity. Resume respects the [queue and timing limits](performance-budget.md#adaptive-buffering-policy). |
 | Downloads | Verify the current request before transfer. Cancellation and promotion share a [commit point](decisions/ADR-0057-reader-acquisition-correctness.md#acquisition-cancellation). Keep recoverable backups and isolate old versions from execution. |
 

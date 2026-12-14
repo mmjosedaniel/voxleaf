@@ -11,6 +11,7 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | Installation or build failed | [Build messages](setup.md#if-the-build-stops) or [installer verification](../user/windows-release.md#verify-a-release-artifact) |
 | The desktop window closes or the book never opens | [Development startup](#native-development-loop) |
 | Play is disabled or the wrong voice is selected | [Check the launch mode, profile and device](#narration-controls-are-unavailable) |
+| A voice check times out or a warning persists after Stop | [Distinguish a pending check from a failed stop](#a-narration-check-is-still-pending-after-stop) |
 | Chatterbox is unavailable | [Download fails with HTTP 404](#chatterbox-download-fails-with-http-404) or [download button is disabled](#chatterbox-download-is-disabled) |
 | Audio takes too long or stops | [Check preparation and playback](#playback-and-reader-position) |
 | A desktop test fails after the browser passes | [Check the native drivers](#the-browser-passes-but-webview2-cannot-start) |
@@ -101,6 +102,22 @@ Check whether the profile becomes selectable. The desktop rechecks the host
 and runtime before starting the child. Never edit stored preferences or
 bypass those checks. Changing the narration language can select a matching
 Piper voice. Check the active profile before pressing **Play**.
+
+### A narration check is still pending after Stop
+
+VoxLeaf shows a warning if it cannot confirm cleanup within five seconds.
+A file read can still hold the installation lock. A new book can open
+once the player and service have stopped, but a check of the same
+installation may have to wait.
+
+If the app says **Narration could not be stopped**, restart VoxLeaf before
+playing another book. For a failed or cancelled check, follow the
+[Windows troubleshooting steps](../user/windows-release.md#troubleshooting).
+
+When investigating, track the [profile check](../architecture/decisions/ADR-0083-cancellable-profile-checks.md)
+separately from the service. A stopped service cannot confirm that a check
+released the lock. See the [Windows comparison](../plans/completed/EXP-0008-cancellable-profile-preflight.md#3-windows-integration-and-the-next-play)
+for the held read, the next Play and the late cancellation.
 
 ### Chatterbox download fails with HTTP 404
 

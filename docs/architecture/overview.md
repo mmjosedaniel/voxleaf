@@ -172,12 +172,17 @@ assigns audio timing.
 
 ### Profile and process ownership
 
-A fresh start requires both compatible hardware and an
-[available runtime](tts-profile-runtime-configuration-availability-v1.md).
-Use the [current admission rules](tts-support-matrix-v2.md#chatterbox-admission)
-for Chatterbox. Continuing a healthy loaded service for the same language
-and profile never authorizes a replacement. A failed start cannot silently
-switch voices.
+A fresh start requires both [compatible hardware](tts-support-matrix-v2.md#current-matrix)
+and a configured local voice. The coordinator checks the selected profile
+when refreshing availability and again before starting the service. A
+healthy loaded voice can continue during an inconclusive recheck. A new
+start requires a successful check. VoxLeaf never silently switches voices.
+
+The [desktop client](../../apps/desktop/src/tts/process-client.ts) reserves
+a separate [one-use ticket](decisions/ADR-0083-cancellable-profile-checks.md)
+for each check. The [Tauri commands](tts-service-protocol-v1.md#timeout-and-cleanup-limits)
+use that ticket to cancel only the obsolete check. The release host keeps
+the [original boolean probe](tts-profile-runtime-configuration-availability-v1.md).
 
 The Rust supervisor selects one verified service, entry point and protocol.
 It owns framed standard input and output, deadlines, process-tree cleanup
@@ -216,14 +221,22 @@ continue bounded production for that identity. Completion during Pause
 releases the finished unit without starting its successor. Preserve paused
 intent through an explicit seek.
 
-Cancel a pending Start by its request ID even before child publication.
-Join cancellation and completion under the same cleanup deadline. A matching
-terminal receipt can confirm containment after the child exits. Unknown
-identities, timeouts and unverified shutdown leave cleanup unresolved.
+Before dispatch, Stop cancels the profile check. If a file read outlasts
+the five-second cleanup budget, the reader [shows a warning](../development/troubleshooting.md#a-narration-check-is-still-pending-after-stop).
+Another book can open once the player and service are stopped. A check
+of the same installation may still wait for the read to finish.
+
+After dispatch, cancel a pending Start by its request ID even before
+the child is available. Join cancellation and completion under the same
+cleanup deadline. A matching terminal receipt can confirm containment
+after the child exits. Unknown identities, timeouts and unverified
+shutdown leave cleanup unresolved.
 [Recovery](hardware-profile-recovery-authority-v1.md) retains the failed
 owner until cleanup is verified. A recoverable failure allows at most one
-[explicit restart](../product/mvp.md#reliability) from the heard checkpoint.
-Application exit closes startup admission before terminating the service.
+[explicit restart](../product/mvp.md#reliability) from the last heard
+checkpoint or, if no audio played, from the original starting position.
+On exit, Rust refuses new starts and checks, drops unused tickets and
+signals outstanding checks before shutting down the service.
 
 ## Distribution and privacy
 
