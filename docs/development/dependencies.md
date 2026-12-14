@@ -156,9 +156,8 @@ Benchmark environments remain separate from both distributions.
 ## Local Chatterbox v9 preparation
 
 For routine verification use the [source and acquisition checks](setup.md#check-the-optional-chatterbox-package).
-The following steps are for maintainers rebuilding or intentionally updating
-the optional package. [ADR-0079](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md)
-defines the approved runtime, bundled assets, distribution and rollback.
+Build locally only if you need the runtime files. To evaluate newer
+dependencies, [prepare a separate proposal](#review-dependency-updates).
 
 ### Lock and build
 
@@ -184,15 +183,6 @@ access.
 
 3. Look under `$root\v9` for the runtime, archive, parts and local build
    record. That record covers only this build.
-
-**Only for an intentional dependency refresh**, use
-`pnpm.cmd package:chatterbox-optional:v9:lock` to rewrite the lockfile and
-`pnpm.cmd package:chatterbox-optional:v9:write-source` to regenerate the
-recipe before building. The [root scripts](../../package.json) set the
-platform and cutoff. The Windows graph lists inference dependencies
-explicitly and uses `--no-deps` to exclude unrelated training and UI packages.
-Check the four direct URLs manually, match the PerTh revision to its
-archive URL and preserve historical publications.
 
 ### Runtime probes
 
@@ -238,6 +228,30 @@ pnpm.cmd package:chatterbox-optional:v9:check-local --output-root $root
 
 Close the disposable shell to discard its environment changes. Live
 acquisition and installer validation remain separate.
+
+### Review dependency updates
+
+Use the `chatterbox-proposal` artifact from the [weekly workflow](../../.github/workflows/chatterbox-updates.yml)
+or run its [resolver](../../scripts/chatterbox-update-candidate.py) from the
+repository root with network access. This PowerShell example lets the
+resolver create a new directory under the system temporary folder.
+
+```powershell
+$proposal = Join-Path $env:TEMP "chatterbox-$([guid]::NewGuid())"
+python scripts/chatterbox-update-candidate.py "$proposal"
+$proposal
+```
+
+Review the proposed `requirements.in`, `requirements.lock` and `lock.diff`.
+The resolver uses `--no-deps` because the Windows package lists its inference
+dependencies explicitly. It keeps direct URLs fixed. Check Chatterbox,
+PerTh, torch and torchaudio separately, including the PerTh archive revision.
+
+Keep the published v9 inputs unchanged. The scripts
+`package:chatterbox-optional:v9:lock` and `package:chatterbox-optional:v9:write-source`
+overwrite tracked files. A change to the runtime requires a
+[separately reviewed successor](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md#admission-and-rollback).
+The publication procedure below applies only to the original v9 bytes.
 
 ### Authorized publication refresh
 

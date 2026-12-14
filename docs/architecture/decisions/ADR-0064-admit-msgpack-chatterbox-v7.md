@@ -6,6 +6,11 @@ Accepted design on 2026-10-27. The user authorized exact-asset prerelease
 publication and V7 integration. Implementation acceptance and its limits are
 recorded in the refresh plan.
 
+[ADR-0079](ADR-0079-chatterbox-v9-distribution.md) replaced v7 with v9 for
+ordinary installations. [ADR-0086](ADR-0086-retire-chatterbox-maintenance-interfaces.md)
+retired the v7 generator. The [local v8 candidate](ADR-0078-version-chatterbox-provider-loss.md)
+still uses the v7 lockfile.
+
 ## Context
 
 The production audit rejects immutable V6's msgpack 1.2.1 for

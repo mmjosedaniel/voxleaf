@@ -11,10 +11,10 @@ Publication identities and historical evidence remain immutable.
 ## Context
 
 The ordinary release uses [v9](ADR-0079-chatterbox-v9-distribution.md).
-Unversioned package commands still select v2 and the smoke probe selects v5.
-Both defaults can exercise a different dependency graph from the intended one.
-The maintainer wheel exposes the historical builders, even though packaged
-services exclude them. The earlier [export review](../../plans/completed/EXP-0011-tts-maintainer-simplification.md)
+Before this change, unversioned package commands selected v2 and the smoke
+probe defaulted to v5. Both defaults could exercise the wrong dependency
+graph. The maintainer wheel exposed the historical builders, even though
+packaged services excluded them. The earlier [export review](../../plans/completed/EXP-0011-tts-maintainer-simplification.md)
 kept those interfaces pending an explicit decision.
 
 ## Decision
@@ -34,7 +34,9 @@ Exercise shared rollback and probe failures through supported callers.
 
 ## Consequences
 
-Maintainer automation must select the intended version explicitly. Historical
+Maintainer automation must select a [supported package version](../../development/tts-service-organization.md#chatterbox-package-commands)
+explicitly. The [command inventory](../../plans/completed/EXP-0015-retire-obsolete-chatterbox-tooling.md#command-and-consumer-decisions)
+lists the retired commands and the checks that remain. Historical
 recipes and measurements remain inspectable. Recreating old publications or
 regenerating their receipts requires the original tooling at `7780331`.
 No compatibility alias may silently redirect old automation to v9. Native

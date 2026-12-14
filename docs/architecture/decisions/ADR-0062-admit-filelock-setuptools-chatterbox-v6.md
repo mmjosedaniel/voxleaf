@@ -13,6 +13,10 @@ records exact local artifact admission, current installed/runtime evidence and
 independently approved reuse. Full live acquisition failed twice; its cause
 remains unknown. Acceptance does not claim complete live delivery or a transport fix.
 
+[ADR-0064](ADR-0064-admit-msgpack-chatterbox-v7.md) replaced v6 with v7.
+[ADR-0086](ADR-0086-retire-chatterbox-maintenance-interfaces.md) retired the
+v5 and v6 generators. Their publication records remain unchanged.
+
 ## Context
 
 Fresh advisory data rejects filelock 3.32.0 and setuptools 83.0.0 in the

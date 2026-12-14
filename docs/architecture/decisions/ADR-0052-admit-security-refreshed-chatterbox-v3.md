@@ -8,6 +8,11 @@ The installed application passed a separate check on a representative
 compatible computer. See the [release assessment](../../development/release-security-and-distribution.md#current-assessment)
 for the current package and download status.
 
+[ADR-0058](ADR-0058-admit-certifi-pillow-chatterbox-v5.md) replaced v3 with v5.
+The preparation record preserves the commands used at the time.
+[ADR-0086](ADR-0086-retire-chatterbox-maintenance-interfaces.md) retired those
+v3 and unversioned package commands.
+
 ## Context
 
 The production release audit exposed five advisories in the published v2

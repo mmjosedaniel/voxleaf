@@ -341,12 +341,18 @@ document which conflicts the builder detects.
 
 ### Check the optional Chatterbox package
 
+From the repository root, check the v9 build recipe first, then the
+acquisition manifest and publication records.
+
 ```powershell
 pnpm.cmd package:chatterbox-optional:v9:check-source
 pnpm.cmd package:chatterbox-optional:v9:check-acquisition
 ```
 
-The [frozen sources](tts-service-organization.md#distribution-inclusion-policies) ship with the checkout.
-The optional runtime parts are external. The local checks do not acquire
-those parts. Consult [distribution requirements](release-security-and-distribution.md)
-before changing the lock, source, publication records or asset host.
+Expect `chatterbox-optional-source:current` followed by
+`chatterbox-v9-acquisition:current`. These results cover the
+[frozen sources](tts-service-organization.md#distribution-inclusion-policies)
+and records in the checkout. The checks skip the runtime download.
+See the [release assessment](release-security-and-distribution.md#current-assessment)
+for verified downloads and playback. If an older command fails, check the
+[supported package versions](tts-service-organization.md#chatterbox-package-commands).
