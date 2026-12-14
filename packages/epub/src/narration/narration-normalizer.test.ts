@@ -29,10 +29,12 @@ import {
   type NarrationNormalizationBoundaryProtection,
   type NarrationNormalizationLanguage,
 } from "./narration-normalizer.js";
-import { projectNarrationSource } from "./narration-source-projector.js";
+import {
+  mapNarrationSourceTokens,
+  projectNarrationSource,
+} from "../../test-support/narration-source-reference.js";
 import {
   createNarrationSourceTokenRange,
-  mapNarrationSourceTokens,
   type NarrationSourceToken,
   type NarrationSourceTokenLeafEvent,
 } from "./narration-source.js";

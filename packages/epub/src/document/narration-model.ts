@@ -22,6 +22,19 @@ export interface NarrationPreparationRequest {
   readonly signal?: AbortSignal;
 }
 
+export type NarrationSegmentPolicy = Readonly<{
+  sourceCodePointsTarget: number;
+  sourceCodePointsHardMaximum: number;
+  narrationCodePointsTarget: number;
+  narrationCodePointsHardMaximum: number;
+  narrationUtf8BytesTarget: number;
+  narrationUtf8BytesHardMaximum: number;
+  sentencesTarget: number;
+  sentencesHardMaximum: number;
+  piperSpeechExpansionUnitsTarget?: number;
+  piperSpeechExpansionUnitsHardMaximum?: number;
+}>;
+
 export type NarrationBoundaryReason =
   | "clause"
   | "dialogue-turn"

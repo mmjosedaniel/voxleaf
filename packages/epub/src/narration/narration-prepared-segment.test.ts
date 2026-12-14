@@ -27,11 +27,11 @@ import {
   type PreparedNarrationBlock,
   type PreparedNarrationSegment,
 } from "./narration-prepared-segment.js";
-import { projectNarrationSource } from "./narration-source-projector.js";
 import {
   mapNarrationSourceTokens,
-  type NarrationSourceTokenLeafEvent,
-} from "./narration-source.js";
+  projectNarrationSource,
+} from "../../test-support/narration-source-reference.js";
+import type { NarrationSourceTokenLeafEvent } from "./narration-source.js";
 
 const DOCUMENT_ID = "document:prepared-segment" as ContentDocumentId;
 

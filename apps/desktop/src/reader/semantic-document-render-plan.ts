@@ -6,30 +6,27 @@ import type {
 
 import { LARGE_CHAPTER_BATCH_SIZE_BLOCKS } from "./large-chapter-rendering";
 
-export interface SemanticBlockPlan {
-  readonly block: SemanticBlock;
+interface BlockRange {
   readonly startIndex: number;
   readonly endIndex: number;
+}
+
+export interface SemanticBlockPlan extends BlockRange {
+  readonly block: SemanticBlock;
   readonly children: SemanticBlockSequencePlan | undefined;
   readonly listItemGroups: readonly SemanticListItemGroupPlan[] | undefined;
 }
 
-interface SemanticListItemPlan {
+interface SemanticListItemPlan extends BlockRange {
   readonly item: SemanticListItem;
-  readonly startIndex: number;
-  readonly endIndex: number;
   readonly children: SemanticBlockSequencePlan;
 }
 
-export interface SemanticBlockGroupPlan {
-  readonly startIndex: number;
-  readonly endIndex: number;
+export interface SemanticBlockGroupPlan extends BlockRange {
   readonly blocks: readonly SemanticBlockPlan[];
 }
 
-export interface SemanticListItemGroupPlan {
-  readonly startIndex: number;
-  readonly endIndex: number;
+export interface SemanticListItemGroupPlan extends BlockRange {
   readonly items: readonly SemanticListItemPlan[];
 }
 
@@ -72,7 +69,7 @@ function buildBlockPlan(
     case "paragraph":
       break;
     case "list":
-      listItemGroups = groupListItemPlans(
+      listItemGroups = groupPlans(
         block.items.map((item) => {
           const itemStartIndex = index.value;
           const itemChildren = buildBlockSequencePlan(
@@ -88,6 +85,7 @@ function buildBlockPlan(
             children: itemChildren,
           });
         }),
+        (range, items) => ({ ...range, items }),
       );
       break;
     default:
@@ -103,11 +101,12 @@ function buildBlockPlan(
   });
 }
 
-function groupBlockPlans(
-  blocks: readonly SemanticBlockPlan[],
-): readonly SemanticBlockGroupPlan[] {
-  const groups: SemanticBlockGroupPlan[] = [];
-  let current: SemanticBlockPlan[] = [];
+function groupPlans<Plan extends BlockRange, Group extends BlockRange>(
+  plans: readonly Plan[],
+  createGroup: (range: BlockRange, members: readonly Plan[]) => Group,
+): readonly Group[] {
+  const groups: Group[] = [];
+  let current: Plan[] = [];
   let currentBlockCount = 0;
 
   const flush = (): void => {
@@ -116,26 +115,21 @@ function groupBlockPlans(
     if (first === undefined || last === undefined) {
       return;
     }
-    groups.push(
-      Object.freeze({
-        startIndex: first.startIndex,
-        endIndex: last.endIndex,
-        blocks: Object.freeze(current),
-      }),
-    );
+    const range = { startIndex: first.startIndex, endIndex: last.endIndex };
+    groups.push(Object.freeze(createGroup(range, Object.freeze(current))));
     current = [];
     currentBlockCount = 0;
   };
 
-  for (const block of blocks) {
-    const blockCount = block.endIndex - block.startIndex;
+  for (const plan of plans) {
+    const blockCount = plan.endIndex - plan.startIndex;
     if (
       current.length > 0 &&
       currentBlockCount + blockCount > LARGE_CHAPTER_BATCH_SIZE_BLOCKS
     ) {
       flush();
     }
-    current.push(block);
+    current.push(plan);
     currentBlockCount += blockCount;
     if (currentBlockCount >= LARGE_CHAPTER_BATCH_SIZE_BLOCKS) {
       flush();
@@ -153,7 +147,8 @@ function buildBlockSequencePlan(
   const plans = blocks.map((block) =>
     buildBlockPlan(block, index, blockIndexes),
   );
-  return Object.freeze({ groups: groupBlockPlans(plans) });
+  const groups = groupPlans(plans, (range, blocks) => ({ ...range, blocks }));
+  return Object.freeze({ groups });
 }
 
 export function buildDocumentRenderPlan(
@@ -167,46 +162,4 @@ export function buildDocumentRenderPlan(
     blockIndexes,
     semanticBlockCount: index.value,
   });
-}
-
-function groupListItemPlans(
-  items: readonly SemanticListItemPlan[],
-): readonly SemanticListItemGroupPlan[] {
-  const groups: SemanticListItemGroupPlan[] = [];
-  let current: SemanticListItemPlan[] = [];
-  let currentBlockCount = 0;
-
-  const flush = (): void => {
-    const first = current[0];
-    const last = current.at(-1);
-    if (first === undefined || last === undefined) {
-      return;
-    }
-    groups.push(
-      Object.freeze({
-        startIndex: first.startIndex,
-        endIndex: last.endIndex,
-        items: Object.freeze(current),
-      }),
-    );
-    current = [];
-    currentBlockCount = 0;
-  };
-
-  for (const item of items) {
-    const blockCount = item.endIndex - item.startIndex;
-    if (
-      current.length > 0 &&
-      currentBlockCount + blockCount > LARGE_CHAPTER_BATCH_SIZE_BLOCKS
-    ) {
-      flush();
-    }
-    current.push(item);
-    currentBlockCount += blockCount;
-    if (currentBlockCount >= LARGE_CHAPTER_BATCH_SIZE_BLOCKS) {
-      flush();
-    }
-  }
-  flush();
-  return Object.freeze(groups);
 }

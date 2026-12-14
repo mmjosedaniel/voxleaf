@@ -14,14 +14,14 @@ import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
 import { createPublicationLocatorIndex } from "../locator/locator-index.js";
 import { createEpubProcessingBudget } from "../security/processing-budget.js";
 import {
+  mapNarrationSourceTokens,
   projectNarrationSource,
   type NarrationSourceEvent,
-} from "./narration-source-projector.js";
+  type NarrationSourceTokenEvent,
+} from "../../test-support/narration-source-reference.js";
 import {
   createNarrationSourceTokenRange,
-  mapNarrationSourceTokens,
   type NarrationSourceToken,
-  type NarrationSourceTokenEvent,
   type NarrationSourceTokenLeafEvent,
 } from "./narration-source.js";
 

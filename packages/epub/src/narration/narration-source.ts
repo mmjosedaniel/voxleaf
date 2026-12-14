@@ -1,4 +1,4 @@
-import { createIndex, decodeLocatorRangeV1 } from "@voxleaf/shared";
+import { decodeLocatorRangeV1 } from "@voxleaf/shared";
 import type { Index, LocatorRangeV1 } from "@voxleaf/shared";
 
 import { EpubArchiveError } from "../archive/archive-error.js";
@@ -8,16 +8,11 @@ import type {
 } from "../document/document-model.js";
 import { createBlockLocatorAtOffset } from "../locator/locator-index.js";
 import type {
-  NarrationSourceBoundaryEvent,
-  NarrationSourceEvent,
-  NarrationSourceLeafEvent,
   NarrationSourceStructuralContext,
   NarrationSourceTextContext,
-  NarrationSourceUnit,
 } from "./narration-source-projector.js";
 
 const LOCATOR_RANGE_SCHEMA_VERSION = 1;
-const ZERO_INDEX = createIndex(0);
 
 export interface NarrationSourceSpan {
   readonly startOffsetCodePoints: Index;
@@ -84,9 +79,6 @@ export interface NarrationSourceTokenParagraphEvent extends NarrationSourceToken
 
 export type NarrationSourceTokenLeafEvent =
   NarrationSourceTokenHeadingEvent | NarrationSourceTokenParagraphEvent;
-
-export type NarrationSourceTokenEvent =
-  NarrationSourceBoundaryEvent | NarrationSourceTokenLeafEvent;
 
 function fail(): never {
   throw new EpubArchiveError("internal-failure");
@@ -159,36 +151,6 @@ function sourceSpan(
   });
 }
 
-function tokenFromPosition(
-  locatedBlock: PublicationLocatedBlock,
-  unit: NarrationSourceTokenPosition | NarrationSourceUnit,
-  startOffsetCodePoints: number,
-  text?: SensitivePublicationText,
-): NarrationSourceToken {
-  const endOffsetCodePoints = nextOffset(startOffsetCodePoints);
-  const common = {
-    sourceSpan: sourceSpan(
-      locatedBlock,
-      startOffsetCodePoints,
-      endOffsetCodePoints,
-    ),
-    textContext: unit.textContext,
-  };
-
-  switch (unit.kind) {
-    case "line-break":
-      return Object.freeze({ ...common, kind: "line-break" });
-    case "raster-placeholder":
-      return Object.freeze({ ...common, kind: "raster-placeholder" });
-    case "text":
-      return text === undefined
-        ? fail()
-        : Object.freeze({ ...common, kind: "text", text });
-    default:
-      return unreachable(unit);
-  }
-}
-
 /**
  * Creates one validated token for a lazily visited source position.
  *
@@ -200,103 +162,27 @@ export function createNarrationSourceTokenAtOffset(
   position: NarrationSourceTokenPosition,
   startOffsetCodePoints: number,
 ): NarrationSourceToken {
-  return tokenFromPosition(
-    locatedBlock,
-    position,
-    startOffsetCodePoints,
-    position.kind === "text" ? position.text : undefined,
-  );
-}
-
-function tokenizeLeaf(
-  event: NarrationSourceLeafEvent,
-): NarrationSourceTokenLeafEvent {
-  const sourceTokens: NarrationSourceToken[] = [];
-  let offsetCodePoints = 0;
-
-  for (const unit of event.sourceUnits) {
-    const unitStart = offsetCodePoints;
-    switch (unit.kind) {
-      case "line-break":
-      case "raster-placeholder":
-        if (unit.sourceCodePoints !== 1) {
-          return fail();
-        }
-        sourceTokens.push(
-          tokenFromPosition(event.locatedBlock, unit, offsetCodePoints),
-        );
-        offsetCodePoints = nextOffset(offsetCodePoints);
-        break;
-      case "text":
-        for (const codePoint of String(unit.text)) {
-          sourceTokens.push(
-            tokenFromPosition(
-              event.locatedBlock,
-              unit,
-              offsetCodePoints,
-              codePoint as SensitivePublicationText,
-            ),
-          );
-          offsetCodePoints = nextOffset(offsetCodePoints);
-        }
-        if (offsetCodePoints - unitStart !== unit.sourceCodePoints) {
-          return fail();
-        }
-        break;
-      default:
-        return unreachable(unit);
-    }
-  }
-
-  if (
-    offsetCodePoints !== event.sourceCodePoints ||
-    offsetCodePoints !== event.locatedBlock.textLengthCodePoints ||
-    sourceTokens.length !== offsetCodePoints
-  ) {
-    return fail();
-  }
-
+  const text = position.kind === "text" ? position.text : undefined;
+  const endOffsetCodePoints = nextOffset(startOffsetCodePoints);
   const common = {
-    kind: "leaf" as const,
-    locatedBlock: event.locatedBlock,
-    sourceStartOffsetCodePoints: ZERO_INDEX,
-    sourceEndOffsetCodePoints: event.sourceCodePoints,
-    sourceCodePoints: event.sourceCodePoints,
-    sourceTokens: Object.freeze(sourceTokens),
-    structuralContext: event.structuralContext,
-    textContext: event.textContext,
+    sourceSpan: sourceSpan(
+      locatedBlock,
+      startOffsetCodePoints,
+      endOffsetCodePoints,
+    ),
+    textContext: position.textContext,
   };
-  return event.blockKind === "heading"
-    ? Object.freeze({
-        ...common,
-        blockKind: "heading",
-        headingLevel: event.headingLevel,
-      })
-    : Object.freeze({
-        ...common,
-        blockKind: "paragraph",
-      });
-}
 
-/**
- * Maps immutable source-projection events into code-point-addressed tokens.
- * Text remains sensitive; diagnostics and failures stay content-free.
- */
-export function mapNarrationSourceTokens(
-  events: readonly NarrationSourceEvent[],
-): readonly NarrationSourceTokenEvent[] {
-  const mapped: NarrationSourceTokenEvent[] = [];
-  for (const event of events) {
-    switch (event.kind) {
-      case "boundary":
-        mapped.push(event);
-        break;
-      case "leaf":
-        mapped.push(tokenizeLeaf(event));
-        break;
-      default:
-        return unreachable(event);
-    }
+  switch (position.kind) {
+    case "line-break":
+      return Object.freeze({ ...common, kind: "line-break" });
+    case "raster-placeholder":
+      return Object.freeze({ ...common, kind: "raster-placeholder" });
+    case "text":
+      return text === undefined
+        ? fail()
+        : Object.freeze({ ...common, kind: "text", text });
+    default:
+      return unreachable(position);
   }
-  return Object.freeze(mapped);
 }
