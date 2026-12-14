@@ -11,14 +11,14 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::OnceLock,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::UNIX_EPOCH,
 };
 
 use crate::sha256_hex::encode_sha256;
-use crate::tts_service_protocol::TtsChildProtocol;
+use crate::tts_service_protocol::{TtsChildProtocol, TtsNativeFailure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
@@ -26,80 +26,21 @@ use zip::ZipArchive;
 
 mod download_diagnostic;
 mod download_transfer;
+mod manifest;
 use download_diagnostic::{
     DownloadAttempt, DownloadDiagnostic, DownloadFailureKind, DownloadStage,
 };
 use download_transfer::{TransferAbort, TransferResponse};
+use manifest::{
+    DownloadArtifact, OptionalPackageManifest, OptionalRequirements, RuntimeArtifact,
+    exact_manifest, validate_sha256,
+};
 
 pub(crate) const PROFILE_ID: &str = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
 const PACKAGE_ID: &str = "voxleaf-chatterbox-v9";
 const PACKAGE_VERSION: &str = "9";
 const RUNTIME_MANIFEST_NAME: &str = "runtime-manifest-v9.json";
-// Derive the repository from a complete published asset URL.
-const FIRST_RUNTIME_PART_URL: &str = "https://github.com/mmjosedaniel/voxleaf/releases/download/chatterbox-runtime-v9/voxleaf-chatterbox-runtime-v9.zip.part-001";
-const RELEASE_ASSET_PATH: &str = "/releases/download/";
-// Published v2 correction identities are historical authority. Current shared
-// schema generation must not change which retained v2 package can be removed.
-const GENERATED_RUNTIME_FILES: [(&str, u64, &str); 2] = [
-    (
-        "runtime/Lib/site-packages/voxleaf_tts/generated/__init__.py",
-        62,
-        "17a64d50b529456f687df12500bd11c344b421ca33d87e3aedc21c1cdad14033",
-    ),
-    (
-        "runtime/Lib/site-packages/voxleaf_tts/generated/protocol_schemas.py",
-        37_039,
-        "6a00feebccaf7584f8304bd796661790c90efaa30b641b96d20fcd858a5f8650",
-    ),
-];
-const MODEL_REVISION: &str = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18";
-const MODEL_DOWNLOAD_BASE: &str = "https://huggingface.co/ResembleAI/chatterbox/resolve/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18/";
-const CHATTERBOX_SOURCE: &str =
-    "https://github.com/resemble-ai/chatterbox/tree/5de7a54aa4e5e2baadb0182dde554908b48b85c2";
-const MODEL_CARD_SOURCE: &str =
-    "https://huggingface.co/ResembleAI/chatterbox/tree/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18";
-const PERTH_SOURCE: &str =
-    "https://github.com/resemble-ai/Perth/tree/ce86c49d029f42272c1902eccb675556b9ed2330";
-const LEGACY_PERTH_SOURCE: &str =
-    "https://github.com/resemble-ai/perth/tree/ce86c2b567491eef3108ed3c137bd7bf1ddda52e";
-const MANIFEST_BYTES: &[u8] = include_bytes!(
-    "../../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json"
-);
 const COPY_BUFFER_BYTES: usize = 1024 * 1024;
-const MODEL_DOWNLOAD_BYTES: u64 = 3_208_951_924;
-const MODEL_FILES: [(&str, u64, &str); 6] = [
-    (
-        "t3_mtl23ls_v3.safetensors",
-        2_143_989_928,
-        "5abca8321ede76f8e61f1cc0d19aea6c946b28871017ce8726f8a69203f05953",
-    ),
-    (
-        "s3gen.pt",
-        1_057_165_844,
-        "9b9ff07e60b20c136e2b1b3d7563a24604e8d2c4c267888d1ee929dd0151d2a3",
-    ),
-    (
-        "ve.pt",
-        5_698_626,
-        "4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1",
-    ),
-    (
-        "conds.pt",
-        107_374,
-        "6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e",
-    ),
-    (
-        "grapheme_mtl_merged_expanded_v1.json",
-        69_989,
-        "69632f47220a788a52ce2661d096453c5655e9bf25289d89a8d832c46ee07dbf",
-    ),
-    (
-        "Cangjie5_TC.json",
-        1_920_163,
-        "7073fd9de919443ae88e0bd2449917a65fe54898a4413ed1edcc4b67f28bce8c",
-    ),
-];
-static APPLICATION_DATA_ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -138,151 +79,6 @@ pub(crate) struct OptionalProfileSnapshot {
     pub removal_supported: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub confirmation_id: Option<String>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalPackageManifest {
-    schema_version: u8,
-    availability: String,
-    identity: OptionalIdentity,
-    languages: Vec<String>,
-    layout: OptionalLayout,
-    licences: OptionalLicences,
-    limits: AcquisitionLimits,
-    measurements: Option<AcquisitionMeasurements>,
-    model_artifacts: Vec<DownloadArtifact>,
-    requirements: OptionalRequirements,
-    provenance: OptionalProvenance,
-    runtime: OptionalRuntime,
-    withholding_reason: Option<String>,
-    runtime_artifact: Option<RuntimeArtifact>,
-    runtime_correction: Option<RuntimeCorrection>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalIdentity {
-    profile_id: String,
-    package_version: String,
-    engine_version: String,
-    model_id: String,
-    model_revision: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalLayout {
-    root: String,
-    staging: String,
-    installed: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalLicences {
-    chatterbox: String,
-    model: String,
-    default_conditioning: String,
-    perth: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalRequirements {
-    platform: String,
-    provider: String,
-    precision: String,
-    minimum_logical_processors: u64,
-    minimum_total_ram_mi_b: u64,
-    minimum_available_ram_mi_b: u64,
-    measured_peak_dedicated_vram_mi_b: u64,
-    minimum_total_dedicated_vram_mi_b: u64,
-    minimum_available_dedicated_vram_mi_b: u64,
-    recommended_total_dedicated_vram_mi_b: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalProvenance {
-    chatterbox_source: String,
-    model_card: String,
-    perth_source: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct OptionalRuntime {
-    adapter_sha256: String,
-    service_sha256: String,
-    torch_version: String,
-    dependency_lock: LockedDependency,
-    release_tag: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct LockedDependency {
-    path: String,
-    sha256: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AcquisitionLimits {
-    maximum_concurrency: u64,
-    maximum_installed_bytes: u64,
-    maximum_redirects: usize,
-    maximum_runtime_archive_bytes: u64,
-    maximum_runtime_installed_bytes: u64,
-    maximum_runtime_part_bytes: u64,
-    maximum_runtime_parts: usize,
-    maximum_staging_bytes: u64,
-    maximum_transfer_bytes: u64,
-    maximum_user_disclosed_free_bytes: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AcquisitionMeasurements {
-    cold_start_seconds: u64,
-    download_bytes: u64,
-    installed_bytes: u64,
-    minimum_free_bytes: u64,
-    temporary_bytes: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct DownloadArtifact {
-    filename: String,
-    url: String,
-    sha256: String,
-    download_bytes: u64,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RuntimeArtifact {
-    archive_sha256: String,
-    installed_bytes: u64,
-    parts: Vec<DownloadArtifact>,
-    runtime_manifest_sha256: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RuntimeCorrection {
-    accepted_runtime_manifest_sha256: String,
-    files: Vec<RuntimeCorrectionFile>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RuntimeCorrectionFile {
-    path: String,
-    sha256: String,
-    size_bytes: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -350,7 +146,7 @@ impl OptionalProfileError {
         }
     }
 
-    fn code(self) -> &'static str {
+    pub(super) fn code(self) -> &'static str {
         match self {
             Self::Invalid | Self::VerificationFailed | Self::VerificationIo => {
                 "tts-optional-profile-invalid"
@@ -411,221 +207,6 @@ pub(crate) struct OptionalChatterboxManager {
     confirmation_counter: AtomicU64,
     last_download_error: Mutex<Option<DownloadDiagnostic>>,
     transfer_abort: TransferAbort,
-}
-
-fn exact_manifest() -> Result<OptionalPackageManifest, OptionalProfileError> {
-    let manifest = serde_json::from_slice::<OptionalPackageManifest>(MANIFEST_BYTES)
-        .map_err(|_| OptionalProfileError::Invalid)?;
-    validate_manifest(&manifest)?;
-    Ok(manifest)
-}
-
-fn validate_sha256(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-}
-
-fn validate_manifest(manifest: &OptionalPackageManifest) -> Result<(), OptionalProfileError> {
-    validate_manifest_version(manifest, PACKAGE_VERSION)
-}
-
-fn validate_manifest_version(
-    manifest: &OptionalPackageManifest,
-    version: &str,
-) -> Result<(), OptionalProfileError> {
-    let identity = &manifest.identity;
-    let requirements = &manifest.requirements;
-    let runtime = &manifest.runtime;
-    let limits = &manifest.limits;
-    let (perth, lock_path, lock_hash) = match version {
-        "2" => (
-            LEGACY_PERTH_SOURCE,
-            "services/tts/release/profiles/chatterbox/requirements.lock",
-            "a0dedaff6d4a0548d59dc5b1a7d0c1940f9f9bb4afeb556deba90eee481a393a",
-        ),
-        // This authority is only a source for the isolated v8 candidate.
-        "7" => (
-            LEGACY_PERTH_SOURCE,
-            "services/tts/release/profiles/chatterbox-v7/requirements.lock",
-            "f9f3f707ae6ccb5d4a93919fad4265be70ed69dc2d93064f2384ba4f78565aed",
-        ),
-        PACKAGE_VERSION => (
-            PERTH_SOURCE,
-            "services/tts/release/profiles/chatterbox-v9/requirements.lock",
-            "9e8384b06fe11075d463e5bd8058478648634cb66fff38111caebe40452843b1",
-        ),
-        _ => return Err(OptionalProfileError::Invalid),
-    };
-    if manifest.schema_version != 2
-        || !matches!(manifest.availability.as_str(), "withheld" | "downloadable")
-        || identity.profile_id != PROFILE_ID
-        || identity.package_version != version
-        || identity.engine_version != "0.1.7"
-        || identity.model_id != "ResembleAI/chatterbox"
-        || identity.model_revision != MODEL_REVISION
-        || manifest.languages.as_slice() != ["en".to_owned(), "es".to_owned()]
-        || manifest.layout.root != "app-local-data/tts"
-        || manifest.layout.staging != format!("staging/{PROFILE_ID}/operation")
-        || manifest.layout.installed != format!("cb/{version}")
-        || ![
-            &manifest.licences.chatterbox,
-            &manifest.licences.model,
-            &manifest.licences.default_conditioning,
-            &manifest.licences.perth,
-        ]
-        .iter()
-        .all(|licence| licence.as_str() == "MIT")
-        || requirements.platform != "windows-x86_64"
-        || requirements.provider != "cuda"
-        || requirements.precision != "bfloat16"
-        || requirements.minimum_logical_processors != 8
-        || requirements.minimum_total_ram_mi_b != 24_576
-        || requirements.minimum_available_ram_mi_b != 4_096
-        || requirements.measured_peak_dedicated_vram_mi_b != 3_644
-        || requirements.minimum_total_dedicated_vram_mi_b != 5_632
-        || requirements.minimum_available_dedicated_vram_mi_b != 4_668
-        || requirements.recommended_total_dedicated_vram_mi_b != 7_680
-        || manifest.provenance.chatterbox_source != CHATTERBOX_SOURCE
-        || manifest.provenance.model_card != MODEL_CARD_SOURCE
-        || manifest.provenance.perth_source != perth
-        || !validate_sha256(&runtime.adapter_sha256)
-        || !validate_sha256(&runtime.service_sha256)
-        || runtime.torch_version != "2.9.1+cu128"
-        || runtime.release_tag != format!("chatterbox-runtime-v{version}")
-        || runtime.dependency_lock.path != lock_path
-        || runtime.dependency_lock.sha256 != lock_hash
-        || limits.maximum_concurrency != 1
-        || limits.maximum_redirects != 2
-        || limits.maximum_runtime_part_bytes != 1_900_000_000
-        || limits.maximum_runtime_parts != 4
-        || limits.maximum_runtime_archive_bytes != 5_500_000_000
-        || limits.maximum_runtime_installed_bytes != 5_500_000_000
-        || limits.maximum_transfer_bytes != 9_000_000_000
-        || limits.maximum_installed_bytes != 9_000_000_000
-        || limits.maximum_staging_bytes != 15_000_000_000
-        || limits.maximum_user_disclosed_free_bytes != 20_000_000_000
-        || !match (version, &manifest.runtime_correction) {
-            ("7" | PACKAGE_VERSION, None) => true,
-            ("2", Some(correction)) => validate_runtime_correction(correction),
-            _ => false,
-        }
-    {
-        return Err(OptionalProfileError::Invalid);
-    }
-    if manifest.model_artifacts.len() != MODEL_FILES.len() {
-        return Err(OptionalProfileError::Invalid);
-    }
-    for (artifact, (filename, bytes, sha256)) in manifest.model_artifacts.iter().zip(MODEL_FILES) {
-        if artifact.filename != filename
-            || artifact.download_bytes != bytes
-            || artifact.sha256 != sha256
-            || artifact.url != format!("{MODEL_DOWNLOAD_BASE}{filename}")
-        {
-            return Err(OptionalProfileError::Invalid);
-        }
-    }
-    match (
-        &manifest.availability[..],
-        &manifest.runtime_artifact,
-        &manifest.measurements,
-        &manifest.withholding_reason,
-    ) {
-        ("withheld", None, None, Some(reason)) if reason == "runtime-artifacts-not-published" => {
-            Ok(())
-        }
-        ("withheld", Some(runtime_artifact), None, Some(reason))
-            if reason == "clean-host-validation-pending"
-                && validate_runtime_artifact(runtime_artifact, limits, version) =>
-        {
-            Ok(())
-        }
-        ("downloadable", Some(runtime_artifact), Some(measurements), None)
-            if validate_runtime_artifact(runtime_artifact, limits, version)
-                && validate_measurements(manifest, runtime_artifact, measurements) =>
-        {
-            Ok(())
-        }
-        _ => Err(OptionalProfileError::Invalid),
-    }
-}
-
-fn validate_runtime_correction(correction: &RuntimeCorrection) -> bool {
-    correction.accepted_runtime_manifest_sha256
-        == "cb5055580a28a0c97e50535a8317ea506081230b70e0099d8fe0194591e1c635"
-        && correction.files.len() == GENERATED_RUNTIME_FILES.len()
-        && correction.files.iter().zip(GENERATED_RUNTIME_FILES).all(
-            |(record, (path, size, sha256))| {
-                record.path == path && record.size_bytes == size && record.sha256 == sha256
-            },
-        )
-}
-
-fn validate_runtime_artifact(
-    artifact: &RuntimeArtifact,
-    limits: &AcquisitionLimits,
-    version: &str,
-) -> bool {
-    if artifact.parts.is_empty()
-        || artifact.parts.len() > limits.maximum_runtime_parts
-        || artifact.installed_bytes == 0
-        || artifact.installed_bytes > limits.maximum_runtime_installed_bytes
-        || !validate_sha256(&artifact.archive_sha256)
-        || !validate_sha256(&artifact.runtime_manifest_sha256)
-    {
-        return false;
-    }
-    let Some((expected_repository, _)) = FIRST_RUNTIME_PART_URL.split_once(RELEASE_ASSET_PATH)
-    else {
-        return false;
-    };
-    let expected_release = format!("chatterbox-runtime-v{version}");
-    let mut total = 0_u64;
-    for (index, part) in artifact.parts.iter().enumerate() {
-        let expected_filename = format!(
-            "voxleaf-chatterbox-runtime-v{version}.zip.part-{:03}",
-            index + 1
-        );
-        let (repository, asset_path) = part.url.split_once(RELEASE_ASSET_PATH).unwrap_or_default();
-        let (release, filename) = asset_path.split_once('/').unwrap_or_default();
-        if part.filename != expected_filename
-            || repository != expected_repository
-            || release != expected_release
-            || filename != expected_filename
-            || part.download_bytes == 0
-            || part.download_bytes > limits.maximum_runtime_part_bytes
-            || !validate_sha256(&part.sha256)
-        {
-            return false;
-        }
-        total = match total.checked_add(part.download_bytes) {
-            Some(value) => value,
-            None => return false,
-        };
-    }
-    total <= limits.maximum_runtime_archive_bytes
-}
-
-fn validate_measurements(
-    manifest: &OptionalPackageManifest,
-    runtime: &RuntimeArtifact,
-    measurements: &AcquisitionMeasurements,
-) -> bool {
-    let runtime_download = runtime
-        .parts
-        .iter()
-        .map(|part| part.download_bytes)
-        .sum::<u64>();
-    measurements.download_bytes == runtime_download + MODEL_DOWNLOAD_BYTES
-        && measurements.download_bytes <= manifest.limits.maximum_transfer_bytes
-        && measurements.installed_bytes == runtime.installed_bytes + MODEL_DOWNLOAD_BYTES
-        && measurements.installed_bytes <= manifest.limits.maximum_installed_bytes
-        && measurements.temporary_bytes >= measurements.download_bytes
-        && measurements.temporary_bytes <= manifest.limits.maximum_staging_bytes
-        && measurements.minimum_free_bytes >= measurements.temporary_bytes
-        && measurements.minimum_free_bytes <= manifest.limits.maximum_user_disclosed_free_bytes
-        && measurements.cold_start_seconds > 0
 }
 
 fn snapshot_from(
@@ -1967,8 +1548,8 @@ fn discard_verified_runtime_parts(parts_root: &Path) -> Result<(), OptionalProfi
 }
 
 impl OptionalChatterboxManager {
-    pub(crate) fn profile_root_for() -> Result<&'static PathBuf, OptionalProfileError> {
-        APPLICATION_DATA_ROOT
+    pub(super) fn profile_root_for() -> Result<&'static PathBuf, OptionalProfileError> {
+        crate::APPLICATION_DATA_ROOT
             .get()
             .ok_or(OptionalProfileError::Unavailable)
     }
@@ -2567,14 +2148,14 @@ impl OptionalChatterboxManager {
         self.remove_with_manifest(root, &manifest)
     }
 
-    fn remove_after_service_stop(
+    pub(super) fn remove_after_service_stop<'a>(
         &self,
         root: &Path,
-        supervisor: &crate::tts_service_supervisor::TtsServiceSupervisor,
+        stop: impl FnOnce() -> Result<MutexGuard<'a, ()>, TtsNativeFailure>,
     ) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
         let manifest = exact_manifest()?;
         let previous = self.reserve_removal()?;
-        let _admission = match supervisor.stop_for_optional_removal() {
+        let _admission = match stop() {
             Ok(admission) => admission,
             Err(_) => {
                 *self
@@ -2700,7 +2281,9 @@ pub(crate) fn discover_installed_chatterbox_runtime(
     }
 }
 
-pub(crate) fn configure_application_data_root(app: &AppHandle) -> Result<(), OptionalProfileError> {
+pub(crate) fn prepare_application_data_root(
+    app: &AppHandle,
+) -> Result<PathBuf, OptionalProfileError> {
     if cfg!(feature = "local-chatterbox-v8-candidate")
         && app.config().identifier != "com.voxleaf.chatterboxcandidate"
     {
@@ -2715,9 +2298,7 @@ pub(crate) fn configure_application_data_root(app: &AppHandle) -> Result<(), Opt
         let manager = app.state::<Arc<OptionalChatterboxManager>>();
         manager.reconcile_staging_at(&root)?;
     }
-    APPLICATION_DATA_ROOT
-        .set(root)
-        .map_err(|_| OptionalProfileError::Unavailable)
+    Ok(root)
 }
 
 fn select_profile_at(
@@ -2850,32 +2431,6 @@ pub async fn cancel_optional_chatterbox(
     tauri::async_runtime::spawn_blocking(move || {
         let root = OptionalChatterboxManager::profile_root_for()?;
         manager.cancel_at(root)
-    })
-    .await
-    .map_err(|_| OptionalProfileError::Unavailable.code())?
-    .map_err(OptionalProfileError::code)
-}
-
-#[tauri::command]
-pub async fn remove_optional_chatterbox(
-    manager: State<'_, Arc<OptionalChatterboxManager>>,
-    supervisor: State<'_, Arc<crate::tts_service_supervisor::TtsServiceSupervisor>>,
-    profile_id: String,
-) -> Result<OptionalProfileSnapshot, &'static str> {
-    if cfg!(feature = "local-chatterbox-v8-candidate") {
-        return Err(OptionalProfileError::Unavailable.code());
-    }
-    if profile_id != PROFILE_ID {
-        return Err(OptionalProfileError::Invalid.code());
-    }
-    // The renderer performs identity-first player/scheduler cleanup before
-    // invoking removal. Native still terminates an owned child as the final
-    // containment guard before the exact package tree can be deleted.
-    let manager = Arc::clone(manager.inner());
-    let supervisor = Arc::clone(supervisor.inner());
-    tauri::async_runtime::spawn_blocking(move || {
-        let root = OptionalChatterboxManager::profile_root_for()?;
-        manager.remove_after_service_stop(root, &supervisor)
     })
     .await
     .map_err(|_| OptionalProfileError::Unavailable.code())?

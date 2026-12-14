@@ -1,10 +1,8 @@
 # Compact system diagram
 
-This is the simplified view of VoxLeaf for product introductions and
-high-level explanations. It shows the current user-facing reading and narration
-path without milestone history, benchmark evidence, exact resource limits, or
-development-only TTS branches. See the [canonical system diagram](system-diagram.md)
-for those details and status authority.
+Follow a local EPUB from the reader to the speakers. The dashed arrow
+shows where an optional voice download would enter the app. See the
+[full diagram](system-diagram.md) for process boundaries and verification.
 
 ```mermaid
 flowchart LR
@@ -14,7 +12,7 @@ flowchart LR
 
     BOOK["User-selected local EPUB"]:::external
     AUDIO["Speakers or headphones"]:::external
-    MODEL_SOURCE["Verified Chatterbox artifacts<br/>optional external download"]:::external
+    MODEL_SOURCE["Chatterbox v9 files<br/>public downloads blocked"]:::external
 
     subgraph DEVICE["User's Windows PC"]
         subgraph APP["VoxLeaf desktop application"]
@@ -37,7 +35,7 @@ flowchart LR
     PLAYER -->|"playback"| AUDIO
     READER -->|"save"| STATE
     STATE -->|"restore"| READER
-    MODEL_SOURCE -->|"explicit consent + compatible host"| OPTIONAL
+    MODEL_SOURCE -.->|"requires consent and compatibility"| OPTIONAL
     OPTIONAL -->|"verified installed profile"| TTS
 ```
 
@@ -45,12 +43,8 @@ flowchart LR
 
 - EPUB content, prepared narration text, and TTS inference stay on the user's
   device.
-- Generated audio is kept in bounded memory and is not persisted by default.
-- The reader, audible highlight, and saved progress share stable EPUB
-  locations rather than rendered page numbers.
-- Piper is included with the Windows package. Chatterbox is a separate,
-  explicitly requested download available only after the compatibility gate
-  passes.
-- Installation prerequisites, release signing, development-only Qwen profiles,
-  exact limits, and validation history are intentionally left to the canonical
-  diagram.
+- VoxLeaf keeps generated audio in bounded memory and discards it after use.
+- The reader, audible highlight and saved progress share stable EPUB
+  locations that survive changes in layout.
+- The Windows package includes Piper. A verified Chatterbox installation
+  can run offline on a compatible computer. [New v9 downloads are blocked](../user/windows-release.md#optional-chatterbox-download).

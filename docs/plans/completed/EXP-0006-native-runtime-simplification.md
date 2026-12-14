@@ -26,7 +26,7 @@ known defect by making it the expected result.
 
 [EXP-0005](EXP-0005-desktop-src-architecture.md) covers frontend structure
 and is independent of this plan.
-[EXP-0007](../EXP-0007-native-runtime-boundaries.md) will reassess native
+[EXP-0007](EXP-0007-native-runtime-boundaries.md) reassessed native
 dependencies and file extractions against the result here. Keep package
 removal coordination, lock ownership and new module extractions out of this
 plan. Retain all 18 registered Tauri commands and their typed results,
@@ -382,14 +382,14 @@ including main, CLI, qualified calls and Windows or feature-gated paths,
 gives 24 before and 25 after. Nested modules belong to their parent.
 The only new edge is `tts_protocol_probe` → `tts_service_protocol`.
 Test-only supervisor references to host detection and hex encoding
-are outside these counts. The two cycles remain unchanged.
+are outside these counts. Both cycles remained after EXP-0006.
 
-- Chatterbox asks for host admission and the Windows probe asks
-  Chatterbox for the destination. Supply the configured destination
-  at the boundary in EXP-0007.
-- The supervisor discovers Chatterbox and the manager calls back for
-  removal. Consider command-level orchestration in EXP-0007 while holding
-  admission through verified removal and preserving rollback.
+- Chatterbox asked for host admission and the Windows probe asked
+  Chatterbox for the destination. EXP-0007 supplied the configured
+  destination at the boundary.
+- The supervisor discovered Chatterbox and the manager called back for
+  removal. EXP-0007 moved orchestration to the command while preserving
+  admission through verified removal and rollback.
 
 Maintainability improved because each transfer, hash and frame boundary
 has one implementation. The added protocol dependency and larger acquisition

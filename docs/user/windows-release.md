@@ -169,6 +169,9 @@ You can reinstall Chatterbox only after public downloads resume.
 | --- | --- |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
 | **Play** is unavailable | Check that you are in the Windows app. Select **Show narration details** and review **Settings → Device compatibility**. Check the language and voice. Free resources if needed, then select **Check compatibility again**. |
+| A narration check failed, timed out or was cancelled | If another check is running, wait for it to finish. Open **Settings → Device compatibility**, select **Check compatibility again**, then press **Play** when available. |
+| A previous narration check did not confirm cleanup in time | You can keep reading or open another book. The warning clears when the old check finishes. Starting the same voice again may take longer while VoxLeaf finishes reading its files. |
+| “Narration could not be stopped” | Restart VoxLeaf before playing another book. |
 | The highlight moves but I hear nothing | Check **Volume** in the narration bar. At 0% the voice is silent. |
 | Narration failed | **Restart local narration**, when offered, retries once from your last listening position. If audio never started, it uses your original starting point, even if you scrolled away. If prompted, choose a compatible profile in Settings. |
 | The voice reads the wrong language | Stop playback and [choose the language and voice](#listen-with-piper) for the current passage. |

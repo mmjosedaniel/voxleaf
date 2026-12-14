@@ -1,8 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 
-use tauri::Manager;
+use tauri::{Manager, State};
+use tts_optional_chatterbox::{
+    OptionalChatterboxManager, OptionalProfileError, OptionalProfileSnapshot,
+};
+use tts_service_supervisor::TtsServiceSupervisor;
 
 mod diagnostics;
 #[cfg(test)]
@@ -18,19 +23,52 @@ mod tts_service_handoff;
 mod tts_service_protocol;
 mod tts_service_supervisor;
 
+static APPLICATION_DATA_ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+fn remove_optional_chatterbox_at(
+    root: &Path,
+    manager: &OptionalChatterboxManager,
+    supervisor: &TtsServiceSupervisor,
+) -> Result<OptionalProfileSnapshot, OptionalProfileError> {
+    // Renderer cleanup comes first. Native removal still requires verified
+    // child termination and must exclude starts until the package is gone.
+    manager.remove_after_service_stop(root, || supervisor.stop_for_optional_removal())
+}
+
+#[tauri::command]
+async fn remove_optional_chatterbox(
+    manager: State<'_, Arc<OptionalChatterboxManager>>,
+    supervisor: State<'_, Arc<TtsServiceSupervisor>>,
+    profile_id: String,
+) -> Result<OptionalProfileSnapshot, &'static str> {
+    if cfg!(feature = "local-chatterbox-v8-candidate") {
+        return Err(OptionalProfileError::Unavailable.code());
+    }
+    if profile_id != tts_optional_chatterbox::PROFILE_ID {
+        return Err(OptionalProfileError::Invalid.code());
+    }
+    let manager = Arc::clone(manager.inner());
+    let supervisor = Arc::clone(supervisor.inner());
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = OptionalChatterboxManager::profile_root_for()?;
+        remove_optional_chatterbox_at(root, &manager, &supervisor)
+    })
+    .await
+    .map_err(|_| OptionalProfileError::Unavailable.code())?
+    .map_err(OptionalProfileError::code)
+}
+
 fn main() {
     diagnostics::cli::dispatch_if_requested();
 
     let application = tauri::Builder::default()
-        .manage(Arc::new(
-            tts_service_supervisor::TtsServiceSupervisor::default(),
-        ))
-        .manage(Arc::new(
-            tts_optional_chatterbox::OptionalChatterboxManager::default(),
-        ))
+        .manage(Arc::new(TtsServiceSupervisor::default()))
+        .manage(Arc::new(OptionalChatterboxManager::default()))
         .setup(|app| {
-            tts_optional_chatterbox::configure_application_data_root(app.handle())
-                .map_err(|_| "failed to configure optional-profile data root")?;
+            const ROOT_ERROR: &str = "failed to configure optional-profile data root";
+            let root = tts_optional_chatterbox::prepare_application_data_root(app.handle())
+                .map_err(|_| ROOT_ERROR)?;
+            APPLICATION_DATA_ROOT.set(root).map_err(|_| ROOT_ERROR)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -46,7 +84,7 @@ fn main() {
             tts_optional_chatterbox::select_optional_chatterbox,
             tts_optional_chatterbox::download_optional_chatterbox,
             tts_optional_chatterbox::cancel_optional_chatterbox,
-            tts_optional_chatterbox::remove_optional_chatterbox,
+            remove_optional_chatterbox,
             tts_service_supervisor::start_tts_service,
             tts_service_supervisor::tts_service_lifecycle_observation,
             tts_service_supervisor::prepare_tts_service,
@@ -60,7 +98,7 @@ fn main() {
     application.run(|handle, event| {
         if matches!(event, tauri::RunEvent::Exit)
             && let Err(error) = handle
-                .state::<Arc<tts_service_supervisor::TtsServiceSupervisor>>()
+                .state::<Arc<TtsServiceSupervisor>>()
                 .stop_for_application_exit()
         {
             eprintln!("Native speech cleanup incomplete ({})", error.code());

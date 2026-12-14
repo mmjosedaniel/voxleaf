@@ -81,7 +81,10 @@ fn ncc_storage_measures_destination_not_executable_volume() {
     let executable = std::env::current_exe().unwrap();
     assert_ne!(Some(destination.as_path()), executable.parent());
     for available in [gibibytes(30), gibibytes(1)] {
-        let measured = windows_probe::application_volume_at(Some(&destination), |path| {
+        let measured = windows_probe::WindowsHostProbe {
+            destination: Some(&destination),
+        }
+        .application_volume(|path| {
             if path == destination {
                 ProbeValue::Known(available)
             } else {
@@ -109,7 +112,10 @@ fn ncc_storage_uses_existing_destination_ancestor_without_creating_leaf() {
         .join(format!("voxleaf-ncc-absent-{}", std::process::id()))
         .join("tts");
     assert!(!destination.parent().unwrap().exists());
-    let measured = windows_probe::application_volume_at(Some(&destination), |path| {
+    let measured = windows_probe::WindowsHostProbe {
+        destination: Some(&destination),
+    }
+    .application_volume(|path| {
         assert_eq!(path, ancestor);
         ProbeValue::Known(gibibytes(30))
     });
@@ -122,18 +128,25 @@ fn ncc_storage_uses_existing_destination_ancestor_without_creating_leaf() {
 fn ncc_storage_unknown_and_denied_never_fall_back_to_executable() {
     for destination in [None, Some(std::path::Path::new("relative/tts"))] {
         assert_eq!(
-            windows_probe::application_volume_at(destination, |_| panic!("unexpected fallback")),
+            windows_probe::WindowsHostProbe { destination }
+                .application_volume(|_| panic!("unexpected fallback")),
             ProbeValue::Unknown
         );
     }
     let file = std::env::current_exe().unwrap();
     assert_eq!(
-        windows_probe::application_volume_at(Some(&file), |_| panic!("not a directory")),
+        windows_probe::WindowsHostProbe {
+            destination: Some(&file)
+        }
+        .application_volume(|_| panic!("not a directory")),
         ProbeValue::Unknown
     );
     for result in [ProbeValue::Unknown, ProbeValue::PermissionDenied] {
         let destination = std::env::temp_dir();
-        let measured = windows_probe::application_volume_at(Some(&destination), |path| {
+        let measured = windows_probe::WindowsHostProbe {
+            destination: Some(&destination),
+        }
+        .application_volume(|path| {
             assert_eq!(path, destination);
             result.clone()
         });
@@ -856,19 +869,8 @@ fn implementation_has_no_process_network_model_or_persistence_surface() {
     .replace("#[cfg(test)]\nmod tests;", "")
     .replace("#[cfg(test)]\nmod tests {\n    use super::*;", "");
 
-    // NCC-04 permits one read of directory metadata and one lookup outside
-    // these modules. Follow that lookup into the optional package manager.
-    let manager = include_str!("../tts_optional_chatterbox.rs");
-    let (_, lookup) = manager
-        .split_once("fn profile_root_for()")
-        .expect("profile root");
-    let (_, body) = lookup.split_once('{').unwrap();
-    let (body, _) = body.split_once('}').unwrap();
-    assert_eq!(
-        body.split_whitespace().collect::<String>(),
-        "APPLICATION_DATA_ROOT.get().ok_or(OptionalProfileError::Unavailable)"
-    );
-    assert!(manager.contains("static APPLICATION_DATA_ROOT: OnceLock<PathBuf>"));
+    // NCC-04 permits only the native write-once destination and directory metadata.
+    assert!(include_str!("../main.rs").contains("static APPLICATION_DATA_ROOT: OnceLock<PathBuf>"));
 
     // Ignore wrapping and trailing import commas, preserving boundaries
     // between adjacent identifiers (for example, "use windows").
@@ -895,7 +897,7 @@ fn implementation_has_no_process_network_model_or_persistence_surface() {
         "use super::{Architecture,Availability,DeviceClass,HostProbePort,MAXIMUM_NATIVE_ADAPTERS,\
             NativeAdapter,NativeHostSnapshot,NativeMemory,NativeProviderDevice,OperatingSystem,\
             PlatformReport,PrecisionReport,ProbeValue};",
-        "crate::tts_optional_chatterbox::OptionalChatterboxManager::profile_root_for()",
+        "destination:crate::APPLICATION_DATA_ROOT.get().map(|root|root.as_path())",
         "std::fs::metadata(directory)",
         "Ok(metadata)if metadata.is_dir()",
         "use std::os::windows::ffi::OsStrExt;",

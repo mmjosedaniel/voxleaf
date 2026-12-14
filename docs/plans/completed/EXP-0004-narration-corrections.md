@@ -763,6 +763,6 @@ saved and repaired locators. Use the merged version for later comparisons.
   in `tts_optional_chatterbox.rs` and `exact_local_successor.rs` have
   verified behavior. Preserve fresh host admission, consent, the
   cancellation signal and release of the installation lock.
-- For [EXP-0007](../EXP-0007-native-runtime-boundaries.md), preserve the
+- For [EXP-0007](EXP-0007-native-runtime-boundaries.md), preserve the
   [preflight ownership decision](../../architecture/decisions/ADR-0083-cancellable-profile-checks.md)
   and recheck N01 against the actual starting revision.

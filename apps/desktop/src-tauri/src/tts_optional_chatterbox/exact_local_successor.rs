@@ -1,5 +1,6 @@
 //! Offline admission for a measured local Chatterbox candidate.
 
+use super::manifest::validate_manifest_version;
 use super::*;
 
 #[derive(Deserialize)]
