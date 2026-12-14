@@ -244,8 +244,17 @@ for (const mode of [
           }),
           runBilingualSmoke: async () => {},
           createOrdinarySession: async () => {
+            let probeComplete = false;
+            const invoke = async (command, payload) => {
+              if (command === "select_optional_chatterbox" && !probeComplete)
+                throw "tts-optional-profile-busy";
+              const result = await nativeInvoke(command, payload);
+              if (command === "detect_host_profile_compatibility")
+                probeComplete = true;
+              return result;
+            };
             const context = createContext({
-              __TAURI_INTERNALS__: { invoke: nativeInvoke },
+              __TAURI_INTERNALS__: { invoke },
             });
             return {
               client: {

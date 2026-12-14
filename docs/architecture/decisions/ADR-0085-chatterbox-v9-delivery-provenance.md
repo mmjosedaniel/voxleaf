@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted for preparation. [Distribution approval and installed verification](../../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
-remain separate.
+Accepted. The [release assessment](../../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
+records the new delivery and the checks on the installed client.
 
 ## Context
 

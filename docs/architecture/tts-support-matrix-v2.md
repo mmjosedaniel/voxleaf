@@ -2,9 +2,8 @@
 
 For offline narration on Windows, start with the included [Piper voices](#piper-on-cpu).
 [Chatterbox v9](#chatterbox-admission) requires a verified local installation.
-**New downloads are blocked** at the three public runtime URLs.
 The [Windows guide](../user/windows-release.md#optional-chatterbox-download)
-explains how to keep an installed voice.
+explains how to download, activate and keep the voice.
 
 ## Status
 
@@ -57,7 +56,7 @@ model downloads stay fixed.
 | --- | --- | --- | --- |
 | Piper 1.8.0 / davefx | Spanish | Supported | Windows x64 CPU, ONNX Runtime 1.31.0 |
 | Piper 1.8.0 / joe | English | Supported | Windows x64 CPU, ONNX Runtime 1.31.0 |
-| Chatterbox Multilingual V3 / default conditioning | Spanish and English | Supported on compatible hosts | Verified v9 installations only. Public downloads are unavailable. |
+| Chatterbox Multilingual V3 / default conditioning | Spanish and English | Supported on compatible hosts | Download v9 in Settings or reuse a verified v9 installation. |
 | Qwen3-TTS 1.7B CustomVoice / Serena / CUDA bfloat16 v8 | Spanish | Development-only | Explicit native gate, measured CUDA host and constrained buffering |
 | Qwen3-TTS 1.7B CustomVoice / Aiden / CUDA bfloat16 v8 | English | Development-only | Explicit native gate, measured CUDA host and constrained buffering |
 | MOSS-TTS-Nano 100M ONNX / Ava | Spanish and English | Deferred | [Bilingual screen](decisions/ADR-0029-advance-chatterbox-retain-qwen-defer-moss.md) retained the candidate for possible dialogue, punctuation and voice evaluation |

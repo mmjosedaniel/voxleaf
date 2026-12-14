@@ -51,4 +51,5 @@ generation before the next passage can play.
 
 The browser demonstrates reading and navigation. Speech needs the native
 Windows app, whose unsigned installer is for controlled evaluation. Use
-Piper for the walkthrough. [Public Chatterbox v9 downloads are blocked](../development/release-security-and-distribution.md#current-assessment).
+Piper for the walkthrough. [Chatterbox v9](../user/windows-release.md#optional-chatterbox-download)
+is a separate download for compatible NVIDIA devices.

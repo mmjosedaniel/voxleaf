@@ -121,14 +121,14 @@ for the held read, the next Play and the late cancellation.
 
 ### Chatterbox download fails with HTTP 404
 
-The [v9 public download is unavailable](release-security-and-distribution.md#current-assessment).
-All three runtime URLs returned HTTP 404 to anonymous requests. VoxLeaf
-does not use a browser's GitHub session. Retrying cannot restore access.
-Keep a verified installation or select a bundled Piper voice.
+A 404 means a required file could not be found. Check the failed artifact
+and the [release assessment](release-security-and-distribution.md#current-assessment).
+VoxLeaf requests the three runtime parts and six model files without a
+browser session. Keep a verified installation or select a bundled Piper voice.
 
 If a transfer or verification failed, [export the last error](../user/windows-release.md#exporting-a-download-error)
-before closing the app. Once public access returns, select **Review
-Chatterbox download again** when offered and confirm the download.
+before closing the app. After resolving the reported issue, select
+**Review Chatterbox download again** when offered and confirm the download.
 
 ### Chatterbox Download is disabled
 
@@ -138,8 +138,8 @@ then recheck compatibility and available disk space. For an absent package,
 look for **Review Chatterbox download**. Native code repeats the host check
 before acquisition. A failed check must leave the network idle.
 
-Passing these checks can enable the button even while the
-[download is blocked](#chatterbox-download-fails-with-http-404).
+Passing these checks can enable the button even when a
+[remote file is missing](#chatterbox-download-fails-with-http-404).
 
 ### Chatterbox starts slowly or the computer becomes less responsive
 

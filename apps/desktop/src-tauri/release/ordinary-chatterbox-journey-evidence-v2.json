@@ -8,13 +8,13 @@
   "artifact": {
     "installer": {
       "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
-      "sizeBytes": 181602965,
-      "sha256": "8bc8d5a54e82a113b9ed2bb727c64742a2d7bd5ba9558d7aab1fd417bc77711d"
+      "sizeBytes": 203932775,
+      "sha256": "ca73fc349ee7836592cee104e30328907dac268c8dcd3dd8d6fa95e4b159e797"
     },
     "applicationBinary": {
       "fileName": "voxleaf-desktop.exe",
-      "sizeBytes": 11837440,
-      "sha256": "b2c7b1e1729b2b7bf05ed6b4b9014a931c42aa5d2c3aad36cf5d1ad91b6e9b67"
+      "sizeBytes": 12172288,
+      "sha256": "5eb53f1c69f36c41d6c7213157285e4df35953a051ed68bad3bff94142d30c68"
     }
   },
   "result": "passed",

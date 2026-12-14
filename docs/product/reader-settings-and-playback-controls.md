@@ -324,8 +324,8 @@ segment, even if it is already in the queue.
 
 ## Optional Chatterbox
 
-**New v9 downloads are [currently unavailable](../development/release-security-and-distribution.md#current-assessment).**
-Use a bundled Piper voice or keep an existing verified installation.
+Download v9 once on a compatible computer. Keep an existing verified
+installation to continue using it offline.
 To use an installed voice, open **Settings → Narration → Chatterbox quality
 voice** and select **Activate Chatterbox** when offered. Press **Play**
 separately.

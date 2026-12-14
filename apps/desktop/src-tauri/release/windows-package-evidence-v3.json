@@ -9,7 +9,7 @@
     "releaseConfigSha256": "94b551a85e2ac77ef9b8cabb8e29e85a65169d6565ac7fabeba1f22ee3a9546d",
     "piperRuntimeManifestSha256": "f9df108315aa70b56b546a4c165397d0cddb236d8634871263c6aae77a5836c6",
     "optionalChatterboxManifestSha256": "57852d7877f84ad098209260e528c120a94b04a43e90745458856ed444b83ced",
-    "optionalChatterboxRuntimeEvidenceSha256": "96562a6c10b7fd47ad7bfac066b7a8d298038b4a27f5acbca65f7f812b9518bc"
+    "optionalChatterboxRuntimeEvidenceSha256": "ecc74d21ff28e949f121e29c450caade936d79975cc24ee59b3a25336e8958ff"
   },
   "package": {
     "target": "nsis",
@@ -18,13 +18,18 @@
     "updaterIncluded": false,
     "installer": {
       "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
-      "sizeBytes": 203964439,
-      "sha256": "4cbbcf25a9ca7bccf8179c844077861293c8b6bea3a0a7244fec94bc50b35492"
+      "sizeBytes": 203932775,
+      "sha256": "ca73fc349ee7836592cee104e30328907dac268c8dcd3dd8d6fa95e4b159e797"
     },
     "applicationBinary": {
       "fileName": "voxleaf-desktop.exe",
       "sizeBytes": 12172288,
-      "sha256": "b237dbd76d6a8b518bbd61794d1bed0dcb6f7f37a068b806ec212a552ec36c27"
+      "sha256": "e9fcd7da1eeb531c57d54b30b50577f8dbbcfce54366fceaec07af0625c8fa7d"
+    },
+    "installedApplicationBinary": {
+      "fileName": "voxleaf-desktop.exe",
+      "sizeBytes": 12172288,
+      "sha256": "5eb53f1c69f36c41d6c7213157285e4df35953a051ed68bad3bff94142d30c68"
     }
   },
   "payload": {
@@ -47,7 +52,7 @@
     "installedBytes": 8237316655,
     "temporaryBytes": 13272822954,
     "minimumFreeBytes": 20000000000,
-    "representativeCompatibleHostJourney": "not-run"
+    "representativeCompatibleHostJourney": "representative-compatible-host-passed"
   },
   "signature": {
     "status": "unsigned-local",
@@ -57,9 +62,9 @@
     "credentialStoredInRepository": false
   },
   "lifecycle": {
-    "status": "not-run",
+    "status": "local-install-first-start-repair-uninstall-passed",
     "representativeNormalUserHostRequired": true,
-    "localReleaseGatesPassed": false,
+    "localReleaseGatesPassed": true,
     "explicitApplicationDataRemovalStructurallyVerified": true,
     "silentUninstallPreservesApplicationData": true
   },

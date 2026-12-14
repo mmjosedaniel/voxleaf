@@ -1557,6 +1557,7 @@ export async function runJourney(
       environment: hostileEnv,
     });
     await releaseBoundary(session.client);
+    await hostGate(session.client);
     await completeAcquisition(session.client);
     journeyReceipt = await createJourneyReceipt({
       installer: ownedInstaller,

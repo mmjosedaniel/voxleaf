@@ -35,8 +35,12 @@ ORIGINAL_DELIVERY: Final = DeliveryPins(
     published_at="2026-12-12T04:17:25Z",
     asset_ids=(868_484_503, 868_506_292, 868_531_523),
 )
-# Replace only this selection after reviewing the anonymous publication readback.
-DELIVERY: Final = ORIGINAL_DELIVERY
+DELIVERY: Final = DeliveryPins(
+    commit="0193d32fc0643fe3045db4fe9d3ac5fb6f1efd30",
+    release_id=482_046_135,
+    published_at="2026-12-14T17:59:22Z",
+    asset_ids=(880_909_518, 880_938_504, 880_970_641),
+)
 RELEASE_URL: Final = "https://github.com/mmjosedaniel/voxleaf/releases"
 PREPARATION_REVIEW: Final = "P353-DIST-R1"
 ARCHIVE_SHA256: Final = "84aeab013c82746531032f710a26c6993295f8bb16eb7118e97088815a8e7a62"
