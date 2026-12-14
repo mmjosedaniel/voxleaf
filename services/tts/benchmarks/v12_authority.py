@@ -275,11 +275,10 @@ def load_frozen_v12_authority(repository_root: Path) -> FrozenV12Authority:
 
     from jsonschema import Draft202012Validator
 
-    v8 = v8_authority.load_frozen_v8_authority(repository_root)
     v11 = v11_authority.load_frozen_v11_authority(repository_root)
     _verify_hashes(repository_root)
     authority = FrozenV12Authority(
-        v8=v8,
+        v8=v11.base.base.base,
         v11=v11,
         profile=_load_object(repository_root / PROFILE_RELATIVE_PATH),
         candidates=_load_object(repository_root / CANDIDATES_RELATIVE_PATH),

@@ -271,11 +271,7 @@ def _verify_evaluation_corpus(corpus: Mapping[str, object]) -> None:
         raise _fail("evaluation-order")
 
 
-def load_frozen_v7_authority(
-    repository_root: Path,
-    *,
-    validate_schemas: bool = True,
-) -> FrozenV7Authority:
+def load_frozen_v7_authority(repository_root: Path) -> FrozenV7Authority:
     """Load and fail-closed validate the complete frozen v7 authority."""
 
     _verify_file_hashes(repository_root)
@@ -297,12 +293,11 @@ def load_frozen_v7_authority(
     _verify_candidate_manifest(authority.candidates)
     _verify_normalization_corpus(authority.normalization_corpus)
     _verify_evaluation_corpus(authority.corpus)
-    if validate_schemas:
-        try:
-            from jsonschema import Draft202012Validator
+    try:
+        from jsonschema import Draft202012Validator
 
-            Draft202012Validator.check_schema(cast(JsonSchema, authority.raw_schema))
-            Draft202012Validator.check_schema(cast(JsonSchema, authority.summary_schema))
-        except Exception as error:
-            raise _fail("schema") from error
+        Draft202012Validator.check_schema(cast(JsonSchema, authority.raw_schema))
+        Draft202012Validator.check_schema(cast(JsonSchema, authority.summary_schema))
+    except Exception as error:
+        raise _fail("schema") from error
     return authority

@@ -353,18 +353,11 @@ def _verify_candidate_manifest(candidates: Mapping[str, object]) -> None:
         raise _fail("excluded")
 
 
-def load_frozen_v8_authority(
-    repository_root: Path,
-    *,
-    validate_schemas: bool = True,
-) -> FrozenV8Authority:
+def load_frozen_v8_authority(repository_root: Path) -> FrozenV8Authority:
     """Load and fail-closed validate the v7 base plus v8 amendment."""
 
     try:
-        base = v7_authority.load_frozen_v7_authority(
-            repository_root,
-            validate_schemas=validate_schemas,
-        )
+        base = v7_authority.load_frozen_v7_authority(repository_root)
     except v7_authority.V7AuthorityError as error:
         raise _fail("v7-base") from error
     _verify_file_hashes(repository_root)
@@ -377,14 +370,13 @@ def load_frozen_v8_authority(
     )
     _verify_profile(authority.profile)
     _verify_candidate_manifest(authority.candidates)
-    if validate_schemas:
-        try:
-            from jsonschema import Draft202012Validator
+    try:
+        from jsonschema import Draft202012Validator
 
-            Draft202012Validator.check_schema(cast(JsonSchema, authority.raw_schema))
-            Draft202012Validator.check_schema(cast(JsonSchema, authority.summary_schema))
-        except Exception as error:
-            raise _fail("schema") from error
+        Draft202012Validator.check_schema(cast(JsonSchema, authority.raw_schema))
+        Draft202012Validator.check_schema(cast(JsonSchema, authority.summary_schema))
+    except Exception as error:
+        raise _fail("schema") from error
     return authority
 
 

@@ -69,12 +69,6 @@ def _mapping(value: object, code: str) -> Mapping[str, object]:
     return cast(Mapping[str, object], value)
 
 
-def _sequence(value: object, code: str) -> Sequence[object]:
-    if not isinstance(value, list):
-        _fail(code)
-    return cast(Sequence[object], value)
-
-
 def _sha256(path: Path) -> str:
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()
