@@ -30,6 +30,15 @@ The EPUB engine depends on shared contracts and stays independent of React,
 Tauri and model runtimes. Shared contracts have no dependency on their
 consumers. Keep adapter details within the [speech service](../development/tts-service-organization.md).
 
+[Native setup and commands](../../apps/desktop/src-tauri/src/main.rs) share
+one installation root between package management and the Windows volume
+probe. The [Chatterbox manifest](../../apps/desktop/src-tauri/src/tts_optional_chatterbox/manifest.rs)
+defines accepted package metadata. The manager verifies installed files.
+For removal, the command connects the manager to the supervisor. The
+manager reserves the operation before Stop and holds the supervisor's
+start guard through deletion. If Stop cannot be confirmed, the manager
+restores the previous operation and leaves the files in place.
+
 ## Core data flow
 
 1. **Open.** Read the selected file, validate it, compute its exact-byte

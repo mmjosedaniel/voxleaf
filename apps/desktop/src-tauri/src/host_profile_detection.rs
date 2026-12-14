@@ -680,9 +680,12 @@ fn detect_host_profile() -> Result<HostProfileCompatibilityReportV1, ProbeBusy> 
     }
     #[cfg(windows)]
     {
-        Ok(normalize_snapshot(
-            windows_probe::WindowsHostProbe.snapshot(),
-        ))
+        let probe = windows_probe::WindowsHostProbe {
+            destination: crate::APPLICATION_DATA_ROOT
+                .get()
+                .map(|root| root.as_path()),
+        };
+        Ok(normalize_snapshot(probe.snapshot()))
     }
     #[cfg(not(windows))]
     {

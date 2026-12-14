@@ -45,7 +45,9 @@ type CuMemGetInfo = unsafe extern "system" fn(*mut usize, *mut usize) -> i32;
 type CuCtxPopCurrent = unsafe extern "system" fn(*mut *mut c_void) -> i32;
 type CuPrimaryCtxRelease = unsafe extern "system" fn(i32) -> i32;
 
-pub(super) struct WindowsHostProbe;
+pub(super) struct WindowsHostProbe<'a> {
+    pub(super) destination: Option<&'a Path>,
+}
 
 struct CudaLibrary(HMODULE);
 
@@ -115,36 +117,29 @@ fn memory() -> ProbeValue<NativeMemory> {
     }
 }
 
-fn application_volume() -> ProbeValue<u64> {
-    application_volume_at(
-        crate::tts_optional_chatterbox::OptionalChatterboxManager::profile_root_for()
-            .ok()
-            .map(|root| root.as_path()),
-        disk_free_bytes,
-    )
-}
-
-pub(super) fn application_volume_at(
-    destination: Option<&Path>,
-    free_bytes: impl Fn(&Path) -> ProbeValue<u64>,
-) -> ProbeValue<u64> {
-    let Some(mut directory) = destination.filter(|path| path.is_absolute()) else {
-        return ProbeValue::Unknown;
-    };
-    loop {
-        match std::fs::metadata(directory) {
-            Ok(metadata) if metadata.is_dir() => return free_bytes(directory),
-            Ok(_) => return ProbeValue::Unknown,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                let Some(parent) = directory.parent() else {
-                    return ProbeValue::Unknown;
-                };
-                directory = parent;
+impl WindowsHostProbe<'_> {
+    pub(super) fn application_volume(
+        &self,
+        free_bytes: impl Fn(&Path) -> ProbeValue<u64>,
+    ) -> ProbeValue<u64> {
+        let Some(mut directory) = self.destination.filter(|path| path.is_absolute()) else {
+            return ProbeValue::Unknown;
+        };
+        loop {
+            match std::fs::metadata(directory) {
+                Ok(metadata) if metadata.is_dir() => return free_bytes(directory),
+                Ok(_) => return ProbeValue::Unknown,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    let Some(parent) = directory.parent() else {
+                        return ProbeValue::Unknown;
+                    };
+                    directory = parent;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                    return ProbeValue::PermissionDenied;
+                }
+                Err(_) => return ProbeValue::Unknown,
             }
-            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
-                return ProbeValue::PermissionDenied;
-            }
-            Err(_) => return ProbeValue::Unknown,
         }
     }
 }
@@ -456,7 +451,7 @@ fn cuda_free_memory(library: &CudaLibrary, device: i32) -> Option<u64> {
     (measured && restored && released && total > 0 && free <= total).then_some(free as u64)
 }
 
-impl HostProbePort for WindowsHostProbe {
+impl HostProbePort for WindowsHostProbe<'_> {
     fn snapshot(&self) -> NativeHostSnapshot {
         let (adapters, directml_devices) = adapters_and_directml();
         NativeHostSnapshot {
@@ -464,7 +459,7 @@ impl HostProbePort for WindowsHostProbe {
             platform: platform(),
             logical_processor_count: processor_count(),
             memory: memory(),
-            application_volume_available_bytes: application_volume(),
+            application_volume_available_bytes: self.application_volume(disk_free_bytes),
             adapters,
             cuda_devices: cuda(),
             directml_devices,

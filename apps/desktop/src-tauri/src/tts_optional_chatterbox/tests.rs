@@ -1,3 +1,6 @@
+use super::manifest::{
+    AcquisitionMeasurements, MODEL_DOWNLOAD_BYTES, validate_manifest, validate_manifest_version,
+};
 use super::*;
 #[cfg(windows)]
 mod exact_local;
@@ -1694,7 +1697,11 @@ fn maf_04_removal_excludes_verified_configuration_and_real_spawn() {
                 released.recv_timeout(Duration::from_secs(15)).unwrap();
             }))
         });
-        removing_manager.remove_after_service_stop(&removing_root, &removing_supervisor)
+        crate::remove_optional_chatterbox_at(
+            &removing_root,
+            &removing_manager,
+            &removing_supervisor,
+        )
     });
     observed_stop.recv_timeout(Duration::from_secs(15)).unwrap();
     // The package still exists: this ordering can genuinely launch a child.
@@ -1702,7 +1709,7 @@ fn maf_04_removal_excludes_verified_configuration_and_real_spawn() {
     let snapshot = manager.snapshot_at(&root.0);
     let selected = manager.select_at(&root.0);
     let download = manager.download_at(&root.0);
-    let competing = manager.remove_after_service_stop(&root.0, &supervisor);
+    let competing = crate::remove_optional_chatterbox_at(&root.0, &manager, &supervisor);
     let direct = manager.remove_at(&root.0);
     let configured = supervisor.maf_configure_installed();
     let (started, published) = supervisor.maf_start_and_contain_installed();
@@ -1736,12 +1743,22 @@ fn maf_04_removal_revokes_previously_verified_configuration() {
     let supervisor = crate::tts_service_supervisor::TtsServiceSupervisor::default();
     supervisor.maf_configure_installed().unwrap();
     assert!(supervisor.maf_has_installed_configuration());
-    OptionalChatterboxManager::default()
-        .remove_after_service_stop(&root.0, &supervisor)
-        .unwrap();
+    crate::remove_optional_chatterbox_at(
+        &root.0,
+        &OptionalChatterboxManager::default(),
+        &supervisor,
+    )
+    .unwrap();
     assert!(!package.exists());
-    // This tests revocation, not a fabricated spawn from a deleted executable.
     assert!(!supervisor.maf_has_installed_configuration());
+    assert_eq!(
+        supervisor.start(),
+        Err(crate::tts_service_protocol::TtsNativeFailure::ChildUnavailable)
+    );
+
+    write_runtime(&package);
+    supervisor.maf_configure_installed().unwrap();
+    assert!(supervisor.maf_has_installed_configuration());
 }
 
 #[cfg(windows)]
@@ -1880,8 +1897,11 @@ fn five_pass_2_2_post_commit_busy_removal_precedes_supervisor_stop() {
         *slot.borrow_mut() = Some(Box::new(move || {
             let snapshot = callback_manager.snapshot_at(&callback_root).unwrap();
             let worker_active = callback_manager.operation.lock().unwrap().worker_active;
-            let result =
-                callback_manager.remove_after_service_stop(&callback_root, &callback_supervisor);
+            let result = crate::remove_optional_chatterbox_at(
+                &callback_root,
+                &callback_manager,
+                &callback_supervisor,
+            );
             observed.send((snapshot, worker_active, result)).unwrap();
         }));
     });
@@ -2250,7 +2270,7 @@ fn maf_04_removal_stops_before_deletion_when_termination_is_unverified() {
         let supervisor =
             crate::tts_service_supervisor::TtsServiceSupervisor::lcf_unverified_termination_fixture(
             );
-        let result = manager.remove_after_service_stop(&root.0, &supervisor);
+        let result = crate::remove_optional_chatterbox_at(&root.0, &manager, &supervisor);
         assert_eq!(result, Err(OptionalProfileError::CleanupFailed));
         assert_eq!(fs::read(&sentinel).unwrap(), b"owned package");
         {
@@ -2264,8 +2284,7 @@ fn maf_04_removal_stops_before_deletion_when_termination_is_unverified() {
         }
         supervisor.lcf_repair_termination_fixture();
         assert_eq!(
-            manager
-                .remove_after_service_stop(&root.0, &supervisor)
+            crate::remove_optional_chatterbox_at(&root.0, &manager, &supervisor)
                 .unwrap()
                 .state,
             OptionalProfileState::Absent
@@ -2617,7 +2636,7 @@ fn maf_04_removal_can_retry_after_a_windows_sharing_violation() {
     let manager = OptionalChatterboxManager::default();
     let supervisor = crate::tts_service_supervisor::TtsServiceSupervisor::default();
     assert_eq!(
-        manager.remove_after_service_stop(&root.0, &supervisor),
+        crate::remove_optional_chatterbox_at(&root.0, &manager, &supervisor),
         Err(OptionalProfileError::CleanupFailed)
     );
     assert_eq!(
@@ -2626,8 +2645,7 @@ fn maf_04_removal_can_retry_after_a_windows_sharing_violation() {
     );
     drop(lock);
     assert_eq!(
-        manager
-            .remove_after_service_stop(&root.0, &supervisor)
+        crate::remove_optional_chatterbox_at(&root.0, &manager, &supervisor)
             .unwrap()
             .state,
         OptionalProfileState::Absent

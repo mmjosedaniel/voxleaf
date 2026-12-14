@@ -25,7 +25,7 @@ TypeScript–Rust interface. Preserve [session ownership](../../architecture/dec
 hardware admission, download consent, package integrity, storage formats,
 child protocol and [frozen inputs](../../architecture/decisions/ADR-0080-standalone-source-provenance.md).
 Keep the refactors in [EXP-0006](EXP-0006-native-runtime-simplification.md)
-and [EXP-0007](../EXP-0007-native-runtime-boundaries.md) separate. Only work
+and [EXP-0007](EXP-0007-native-runtime-boundaries.md) separate. Only work
 that changes this ownership or lock boundary depends on the repair.
 
 ## Execution and review
@@ -375,10 +375,10 @@ itself wait for the installation lock. It is separate from changing the
 voice or cancelling a profile check. No change to selection or download
 ownership was made here.
 
-[EXP-0007](../EXP-0007-native-runtime-boundaries.md) can reassess the Windows
+[EXP-0007](EXP-0007-native-runtime-boundaries.md) reassessed the Windows
 destination dependency, removal coordination and immutable manifest
 parsing against the accepted changes. Keep admission through deletion.
 Reconsider runtime resolution and installed verification only if the
 cancellation signal, lock and receipt remain under coherent ownership.
 Keep process extraction conditional on its own benefit and evidence.
-No EXP-0007 stage was executed.
+These later changes were separate from EXP-0008.
