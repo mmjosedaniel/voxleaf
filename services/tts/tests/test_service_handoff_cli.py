@@ -166,15 +166,15 @@ def _native_result() -> dict[str, object]:
 
 
 def test_parse_event_accepts_only_closed_content_safe_shapes() -> None:
-    phase = _parse_event(
-        '{"kind":"phase","phase":"ready","requiresZeroChildren":false,"observeNetwork":true}'
-    )
-    assert phase["phase"] == "ready"
+    phase = {
+        "kind": "phase",
+        "phase": "ready",
+        "requiresZeroChildren": False,
+        "observeNetwork": True,
+    }
+    assert _parse_event(phase)["phase"] == "ready"
     with pytest.raises(ServiceHandoffRunError, match="native-phase"):
-        _parse_event(
-            '{"kind":"phase","phase":"ready","requiresZeroChildren":false,'
-            '"observeNetwork":true,"text":"private"}'
-        )
+        _parse_event({**phase, "text": "private"})
 
 
 def test_final_result_derives_closed_percentiles_and_validates() -> None:
@@ -471,6 +471,8 @@ def test_dcr_21_retained_reader_does_not_hold_watchdog_cleanup(
     ("mode", "expected"),
     [
         ("clean", None),
+        ("trailing", "trailing-native-output"),
+        ("malformed", "native-output"),
         ("wrong", "cleanup-order"),
         ("replay", "cleanup-order"),
         ("unknown-vram", "intermediate-cleanup"),
@@ -517,6 +519,8 @@ for index, phase in enumerate({CLEANUP_ORDER!r}, 1):
  send(record)
  assert receive() == {{**record,'kind':'cleanupAck'}}
 send(json.loads({json.dumps(_native_result())!r}))
+if mode == 'trailing': send(hello)
+if mode == 'malformed': print('not-json', flush=True)
 """
     )
     children = _synthetic_v2_native(monkeypatch, script, residue=mode)
@@ -546,7 +550,7 @@ send(json.loads({json.dumps(_native_result())!r}))
     else:
         with pytest.raises(ServiceHandoffRunError, match=f":{expected}$"):
             handoff.run()
-        if mode == "ipv6-network-present":
+        if mode in {"ipv6-network-present", "trailing", "malformed"}:
             assert acknowledgements == [1, 2, 3, 4]
         else:
             assert acknowledgements == ([1] if mode == "replay" else [])

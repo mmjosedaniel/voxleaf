@@ -168,11 +168,7 @@ def _verify_zero_cleanup(
     return cleanup, cleanup_shared
 
 
-def _parse_event(line: str) -> Mapping[str, object]:
-    try:
-        value = json.loads(line)
-    except json.JSONDecodeError as error:
-        raise _fail("native-output") from error
+def _parse_event(value: object) -> Mapping[str, object]:
     if not isinstance(value, dict):
         raise _fail("native-output")
     event = cast(Mapping[str, object], value)
@@ -481,8 +477,7 @@ def run() -> Mapping[str, object]:
             if record_count > NATIVE_RECORD_COUNT:
                 raise _fail("native-output-bound")
             try:
-                decoded = line.decode("utf-8")
-                value = cast(object, json.loads(decoded))
+                value = cast(object, json.loads(line.decode("utf-8")))
             except (UnicodeError, json.JSONDecodeError):
                 raise _fail("native-output") from None
             if not greeted:
@@ -522,7 +517,7 @@ def run() -> Mapping[str, object]:
                 cleanup_acknowledgements.append(receipt)
                 network_phase_index = 0
                 continue
-            event = _parse_event(decoded)
+            event = _parse_event(value)
             if event["kind"] == "nativeResult":
                 if len(cleanup_acknowledgements) != len(CLEANUP_ORDER):
                     raise _fail("cleanup-observations")

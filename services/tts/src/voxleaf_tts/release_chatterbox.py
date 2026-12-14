@@ -16,7 +16,6 @@ import json
 import lzma
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import zipfile
@@ -45,7 +44,6 @@ from .packaging.chatterbox_authority import SUCCESSOR_ARCHIVE_SHA256 as SUCCESSO
 from .packaging.chatterbox_authority import SUCCESSOR_BUILD_COMMIT as SUCCESSOR_BUILD_COMMIT
 from .packaging.chatterbox_authority import SUCCESSOR_PARTS as SUCCESSOR_PARTS
 from .packaging.chatterbox_authority import SUCCESSOR_RUNTIME_SHA256 as SUCCESSOR_RUNTIME_SHA256
-from .packaging.chatterbox_authority import _current_runtime_evidence as _current_runtime_evidence
 from .packaging.chatterbox_authority import check_successor_authority as check_successor_authority
 from .packaging.chatterbox_authority import load_acquisition_manifest as load_acquisition_manifest
 from .packaging.chatterbox_authority import (
@@ -83,10 +81,12 @@ from .packaging.chatterbox_integrity import PackageVersion as PackageVersion
 from .packaging.chatterbox_integrity import ReleaseChatterboxError as ReleaseChatterboxError
 from .packaging.chatterbox_integrity import _array as _array
 from .packaging.chatterbox_integrity import _artifact as _artifact
-from .packaging.chatterbox_integrity import _commit_sha as _commit_sha
-from .packaging.chatterbox_integrity import _file_record as _file_record
+from .packaging.chatterbox_integrity import (
+    _check_output_type,
+    _verify_local_archive_members,
+    _verify_local_archive_parts,
+)
 from .packaging.chatterbox_integrity import _load_json as _load_json
-from .packaging.chatterbox_integrity import _nonnegative as _nonnegative
 from .packaging.chatterbox_integrity import _object as _object
 from .packaging.chatterbox_integrity import _positive as _positive
 from .packaging.chatterbox_integrity import _sha256 as _sha256
@@ -402,14 +402,6 @@ def _part_targets(archive: Path) -> list[Path]:
     return [archive.with_name(archive.name + suffix) for suffix in _PART_SUFFIXES]
 
 
-def _check_output_type(info: os.stat_result, *, directory: bool) -> None:
-    expected = stat.S_ISDIR if directory else stat.S_ISREG
-    if not expected(info.st_mode) or (
-        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-    ):
-        raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-
-
 def _coherent_recovery_parts(archive: Path, parts: list[Path | None]) -> bool:
     ordered = [part for part in parts if part is not None]
     if not ordered or parts[: len(ordered)] != ordered:
@@ -715,65 +707,6 @@ def build_package(
         return measurement
     finally:
         shutil.rmtree(staging_parent, ignore_errors=True)
-
-
-def _verify_local_archive_parts(
-    dist: Path,
-    archive: Path,
-    layout: PackageLayout,
-    archive_hash: str,
-) -> tuple[list[dict[str, object]], int]:
-    parts = sorted(dist.glob(f"{layout.archive}.part-*"))
-    combined = hashlib.sha256()
-    part_records: list[dict[str, object]] = []
-    total_bytes = 0
-    if not 1 <= len(parts) <= 4:
-        raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-    for index, part in enumerate(parts, start=1):
-        size = part.stat().st_size
-        if part.name != f"{layout.archive}.part-{index:03}" or not 0 < size <= MAXIMUM_PART_BYTES:
-            raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-        with part.open("rb") as opened:
-            for block in iter(lambda: opened.read(HASH_BLOCK_BYTES), b""):
-                combined.update(block)
-        total_bytes += size
-        part_records.append({"filename": part.name, "sha256": sha256_file(part), "sizeBytes": size})
-    if combined.hexdigest() != archive_hash or total_bytes != archive.stat().st_size:
-        raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-    return part_records, total_bytes
-
-
-def _verify_local_archive_members(
-    target: Path,
-    archive: Path,
-    layout: PackageLayout,
-) -> dict[str, Path]:
-    # Do not follow linked members or skip an unreadable subtree during recovery.
-    files: dict[str, Path] = {}
-    pending = [target]
-    while pending:
-        for path in pending.pop().iterdir():
-            info = path.lstat()
-            directory = stat.S_ISDIR(info.st_mode)
-            _check_output_type(info, directory=directory)
-            if directory:
-                pending.append(path)
-            else:
-                files[path.relative_to(target).as_posix()] = path
-    with zipfile.ZipFile(archive) as opened:
-        expected_names = {f"{layout.directory}/{relative}" for relative in files}
-        if set(opened.namelist()) != expected_names or len(opened.namelist()) != len(files):
-            raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-        for relative, path in files.items():
-            digest = hashlib.sha256()
-            size = 0
-            with opened.open(f"{layout.directory}/{relative}") as member:
-                for block in iter(lambda: member.read(HASH_BLOCK_BYTES), b""):
-                    digest.update(block)
-                    size += len(block)
-            if size != path.stat().st_size or digest.hexdigest() != sha256_file(path):
-                raise ReleaseChatterboxError("chatterbox-package-archive-failed")
-    return files
 
 
 def _local_package_receipt(

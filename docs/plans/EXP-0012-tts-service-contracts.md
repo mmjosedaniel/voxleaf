@@ -3,7 +3,7 @@
 **Conditional proposal on 2026-12-13 against `037dee6`. Execution pending.**
 Start from the accepted packaging work in
 [EXP-0010](completed/EXP-0010-piper-core-reproducibility.md) and review the outcome of
-[EXP-0011](EXP-0011-tts-maintainer-simplification.md). Reassess each proposed
+[EXP-0011](completed/EXP-0011-tts-maintainer-simplification.md). Reassess each proposed
 change against the current shipped inputs before editing.
 
 ## Outcome and limits
