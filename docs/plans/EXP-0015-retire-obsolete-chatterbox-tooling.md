@@ -4,7 +4,7 @@
 
 ## Outcome and dependency
 
-Start only after [EXP-0014](EXP-0014-republish-chatterbox-v9.md) is accepted
+Start only after [EXP-0014](completed/EXP-0014-republish-chatterbox-v9.md) is accepted
 and integrated. Recheck its actual commit, public delivery evidence and
 installed-client results. If acceptance is incomplete, keep this plan open.
 
