@@ -13,11 +13,14 @@ import argparse
 import ast
 import hashlib
 import json
+import lzma
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import zipfile
+import zlib
 from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
@@ -392,80 +395,111 @@ def _remove_output(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def _coherent_recovery_parts(archive: Path, parts: list[tuple[Path, Path]]) -> bool:
-    if not archive.is_file() or not 1 <= len(parts) <= 4:
+_PART_SUFFIXES: Final = tuple(f".part-{index:03d}" for index in range(1, 5))
+
+
+def _part_targets(archive: Path) -> list[Path]:
+    return [archive.with_name(archive.name + suffix) for suffix in _PART_SUFFIXES]
+
+
+def _check_output_type(info: os.stat_result, *, directory: bool) -> None:
+    expected = stat.S_ISDIR if directory else stat.S_ISREG
+    if not expected(info.st_mode) or (
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise ReleaseChatterboxError("chatterbox-package-archive-failed")
+
+
+def _coherent_recovery_parts(archive: Path, parts: list[Path | None]) -> bool:
+    ordered = [part for part in parts if part is not None]
+    if not ordered or parts[: len(ordered)] != ordered:
+        return False
+    sizes = [part.stat().st_size for part in ordered]
+    if any(not 0 < size <= MAXIMUM_PART_BYTES for size in sizes):
+        return False
+    if sum(sizes) != archive.stat().st_size:
         return False
     digest = hashlib.sha256()
-    total = 0
-    for index, (logical, actual) in enumerate(sorted(parts), 1):
-        if (
-            logical.name
-            != f"{archive.name.removeprefix('.').removesuffix('.previous')}.part-{index:03d}"
-        ):
-            return False
-        size = actual.stat().st_size
-        if not 0 < size <= MAXIMUM_PART_BYTES:
-            return False
-        with actual.open("rb") as source:
+    for part in ordered:
+        with part.open("rb") as source:
             for block in iter(lambda: source.read(HASH_BLOCK_BYTES), b""):
                 digest.update(block)
-        total += size
-    return total == archive.stat().st_size and digest.hexdigest() == sha256_file(archive)
+    return digest.hexdigest() == sha256_file(archive)
 
 
-def _recover_outputs(targets: list[Path]) -> None:
-    # A later committed target makes every backup ambiguous, including retired parts.
-    # Inspect the closed output set before restoring any member.
-    for target in targets:
-        backup = target.with_name(f".{target.name}.previous")
-        if backup.exists() and target.exists():
-            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
-    part_backups = [
-        target
-        for target in targets
-        if ".part-" in target.name and target.with_name(f".{target.name}.previous").exists()
-    ]
-    for archive_name in {target.name.rsplit(".part-", 1)[0] for target in part_backups}:
-        directory = part_backups[0].parent
-        archive = directory / archive_name
-        archive_backup = archive.with_name(f".{archive.name}.previous")
-        virtual_archive = archive if archive.exists() else archive_backup
-        visible = [(part, part) for part in directory.glob(f"{archive_name}.part-*")]
-        if any(
-            part.name not in {f"{archive_name}.part-{index:03d}" for index in range(1, 5)}
-            for part, _ in visible
-        ):
-            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
-        virtual = []
-        for index in range(1, 5):
-            part = directory / f"{archive_name}.part-{index:03d}"
-            backup = part.with_name(f".{part.name}.previous")
-            if part.exists() or backup.exists():
-                virtual.append((part, part if part.exists() else backup))
-        # A coherent visible set is already committed. A missing backup-only
-        # member can be restored only if the entire virtual sequence matches.
-        if _coherent_recovery_parts(archive, visible) or not _coherent_recovery_parts(
-            virtual_archive, virtual
-        ):
-            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
-        for version in ("2", "3", "4", "5", "6", "7"):
-            layout = PackageLayout(version)
-            tree = directory / layout.directory
-            if layout.archive == archive_name and tree in targets:
-                virtual_tree = tree if tree.exists() else tree.with_name(f".{tree.name}.previous")
-                try:
-                    if not virtual_tree.is_dir():
-                        raise ReleaseChatterboxError("chatterbox-package-recovery-required")
-                    _verify_local_archive_members(virtual_tree, virtual_archive, layout)
-                except (OSError, zipfile.BadZipFile, ReleaseChatterboxError):
+def _preflight_recovery(targets: list[Path], layout: PackageLayout | None) -> dict[Path, Path]:
+    dist = targets[0].parent
+    archive = dist / (layout.archive if layout else targets[0].name.rsplit(".part-", 1)[0])
+    tree = dist / layout.directory if layout else None
+    parts = _part_targets(archive)
+    names = {path.name for path in dist.iterdir()}
+    candidates: dict[Path, Path] = {}
+    backups: dict[Path, Path] = {}
+    # A standalone split owns only the parts. Its archive is a read-only input.
+    for target in (targets if layout else [archive, *parts]):
+        paths = [target]
+        if target in targets:
+            paths.append(target.with_name(f".{target.name}.previous"))
+        for path in paths:
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                if path.name in names or (layout is None and path == archive):
                     raise ReleaseChatterboxError("chatterbox-package-recovery-required") from None
+                continue
+            if path.name not in names or target in candidates:
+                raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+            _check_output_type(info, directory=target == tree)
+            candidates[target] = path
+            if path != target:
+                backups[target] = path
+
+    if layout or backups:
+        prefix = os.path.normcase(f"{archive.name}.part-")
+        extras = names.difference(part.name for part in parts)
+        if any(os.path.normcase(name).startswith(prefix) for name in extras):
+            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+    if not backups:
+        return backups
+
+    virtual = [candidates.get(part) for part in parts]
+    if archive not in candidates:
+        # An interrupted first replacement may have only a previous tree.
+        if tree is None or candidates.keys() != {tree}:
+            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+        return backups
+    if archive not in backups and any(part in backups for part in parts):
+        # A complete visible sequence is committed. Never rejoin retired parts.
+        visible = [part if candidates.get(part) == part else None for part in parts]
+        if _coherent_recovery_parts(archive, visible):
+            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+    if not _coherent_recovery_parts(candidates[archive], virtual):
+        raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+    if layout and tree is not None:
+        if tree not in candidates:
+            raise ReleaseChatterboxError("chatterbox-package-recovery-required")
+        _verify_local_archive_members(candidates[tree], candidates[archive], layout)
+    return backups
+
+
+def _recover_outputs(targets: list[Path], *, layout: PackageLayout | None = None) -> None:
+    try:
+        backups = _preflight_recovery(targets, layout)
+    except (
+        OSError,
+        EOFError,
+        ValueError,
+        RuntimeError,
+        zipfile.BadZipFile,
+        zlib.error,
+        lzma.LZMAError,
+    ):
+        raise ReleaseChatterboxError("chatterbox-package-recovery-required") from None
     restored: list[tuple[Path, Path]] = []
     try:
-        for target in targets:
-            backup = target.with_name(f".{target.name}.previous")
-            if backup.exists():
-                backup.replace(target)
-                restored.append((target, backup))
+        for target, backup in backups.items():
+            backup.replace(target)
+            restored.append((target, backup))
     except OSError as error:
         for target, backup in reversed(restored):
             try:
@@ -521,10 +555,12 @@ def split_archive(
         size = archive.stat().st_size
         if size == 0 or size > 4 * maximum_part_bytes:
             raise ReleaseChatterboxError("chatterbox-package-runtime-too-large")
-        _recover_outputs(
-            [archive.parent / f"{archive.name}.part-{index:03d}" for index in range(1, 5)]
-        )
         staging.mkdir()
+    except OSError:
+        raise ReleaseChatterboxError("chatterbox-package-archive-failed") from None
+    try:
+        targets = _part_targets(archive)
+        _recover_outputs(targets)
         with archive.open("rb") as source:
             index = 1
             while first := source.read(1):
@@ -545,16 +581,11 @@ def split_archive(
                 index += 1
         if not parts:
             raise ReleaseChatterboxError("chatterbox-package-runtime-too-large")
-        names = {part.filename for part in parts}
         outputs: list[tuple[Path | None, Path]] = [
-            (staging / part.filename, archive.parent / part.filename) for part in parts
+            (staging / target.name if index < len(parts) else None, target)
+            for index, target in enumerate(targets)
         ]
-        outputs.extend(
-            (None, stale)
-            for stale in sorted(archive.parent.glob(f"{archive.name}.part-*"))
-            if stale.name not in names
-        )
-        _recover_outputs([target for _, target in outputs])
+        _recover_outputs(targets)
         _promote_outputs(outputs)
         return tuple(parts)
     except OSError:
@@ -613,28 +644,31 @@ def build_package(
     dist.mkdir(parents=True, exist_ok=True)
     # Recover the closed prior output set, including a sole missing part backup.
     previous_outputs = [dist / layout.directory, dist / layout.archive]
-    previous_outputs.extend(dist / f"{layout.archive}.part-{index:03d}" for index in range(1, 5))
+    part_targets = _part_targets(dist / layout.archive)
+    previous_outputs.extend(part_targets)
     if package_version in LOCAL_RECEIPT_VERSIONS:
         previous_outputs.append(dist / f"local-build-evidence-v{package_version}.json")
-    _recover_outputs(previous_outputs)
-    environment = dist / "environment"
-    if synchronise:
-        _synchronise_environment(root, environment, package_version=package_version)
-    site_packages = environment / "Lib/site-packages"
-    verify_safe_model_load_sites(site_packages)
-    cache = dist / "downloads"
-    artifact = _artifact(
-        _object(source["python"], "chatterbox-package-source-manifest-invalid")["artifact"]
-    )
-    python_archive = _download_artifact(artifact, cache)
     # Keep the maintainer-only Windows staging prefix short enough for locked
     # dependencies that still contain long import paths.
     staging_parent = dist / ".s"
-    if staging_parent.exists():
-        shutil.rmtree(staging_parent)
     try:
+        staging_parent.mkdir()
+    except OSError:
+        raise ReleaseChatterboxError("chatterbox-package-staging-failed") from None
+    try:
+        _recover_outputs(previous_outputs, layout=layout)
+        environment = dist / "environment"
+        if synchronise:
+            _synchronise_environment(root, environment, package_version=package_version)
+        site_packages = environment / "Lib/site-packages"
+        verify_safe_model_load_sites(site_packages)
+        cache = dist / "downloads"
+        artifact = _artifact(
+            _object(source["python"], "chatterbox-package-source-manifest-invalid")["artifact"]
+        )
+        python_archive = _download_artifact(artifact, cache)
         staging = staging_parent / layout.directory
-        staging.mkdir(parents=True)
+        staging.mkdir()
         _extract_embedded_python(python_archive, staging / "runtime")
         _configure_embedded_python(staging / "runtime")
         _copy_tree(site_packages, staging / "runtime/Lib/site-packages", runtime_only=True)
@@ -659,12 +693,9 @@ def build_package(
             (staging, dist / layout.directory),
             (archive, dist / layout.archive),
         ]
-        outputs.extend((staging_parent / part.filename, dist / part.filename) for part in parts)
-        names = {part.filename for part in parts}
         outputs.extend(
-            (None, stale)
-            for stale in sorted(dist.glob(f"{layout.archive}.part-*"))
-            if stale.name not in names
+            (staging_parent / target.name if index < len(parts) else None, target)
+            for index, target in enumerate(part_targets)
         )
         if package_version in LOCAL_RECEIPT_VERSIONS:
             receipt = staging_parent / f"local-build-evidence-v{package_version}.json"
@@ -679,7 +710,7 @@ def build_package(
                 )
             )
             outputs.append((receipt, dist / receipt.name))
-        _recover_outputs([target for _, target in outputs])
+        _recover_outputs(previous_outputs, layout=layout)
         _promote_outputs(outputs)
         return measurement
     finally:
@@ -717,9 +748,18 @@ def _verify_local_archive_members(
     archive: Path,
     layout: PackageLayout,
 ) -> dict[str, Path]:
-    files = {
-        path.relative_to(target).as_posix(): path for path in target.rglob("*") if path.is_file()
-    }
+    # Do not follow linked members or skip an unreadable subtree during recovery.
+    files: dict[str, Path] = {}
+    pending = [target]
+    while pending:
+        for path in pending.pop().iterdir():
+            info = path.lstat()
+            directory = stat.S_ISDIR(info.st_mode)
+            _check_output_type(info, directory=directory)
+            if directory:
+                pending.append(path)
+            else:
+                files[path.relative_to(target).as_posix()] = path
     with zipfile.ZipFile(archive) as opened:
         expected_names = {f"{layout.directory}/{relative}" for relative in files}
         if set(opened.namelist()) != expected_names or len(opened.namelist()) != len(files):

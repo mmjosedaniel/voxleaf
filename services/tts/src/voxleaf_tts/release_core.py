@@ -10,7 +10,8 @@ import sys
 import tarfile
 import urllib.request
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -417,14 +418,17 @@ def _write_notices(
     )
 
 
-def _clean_staging(parent: Path) -> None:
-    prefix = f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}"
+@contextmanager
+def _staging_directory(parent: Path) -> Iterator[Path]:
+    staging = parent / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
     try:
-        for path in parent.iterdir() if parent.is_dir() else ():
-            if path.name.startswith(prefix) and path.is_dir():
-                shutil.rmtree(path)
+        staging.mkdir()
     except OSError:
-        raise ReleaseCoreError("piper-core-cleanup-failed") from None
+        raise ReleaseCoreError("piper-core-staging-failed") from None
+    try:
+        yield staging
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def _remove_output(path: Path) -> None:
@@ -483,17 +487,16 @@ def _promote_outputs(outputs: list[tuple[Path, Path]]) -> None:
 def atomic_stage(target: Path, populate: Callable[[Path], None]) -> None:
     parent = target.parent
     parent.mkdir(parents=True, exist_ok=True)
-    _recover_outputs([target])
-    _clean_staging(parent)
-    staging = parent / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
-    staging.mkdir(parents=True)
-    try:
-        populate(staging)
-        _promote_outputs([(staging, target)])
-    except OSError:
-        raise ReleaseCoreError("piper-core-promotion-failed") from None
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
+    with _staging_directory(parent) as staging:
+        _recover_outputs([target])
+        # Keep the exclusive parent until cleanup, even after the candidate moves.
+        candidate = staging / "p"
+        candidate.mkdir()
+        try:
+            populate(candidate)
+            _promote_outputs([(candidate, target)])
+        except OSError:
+            raise ReleaseCoreError("piper-core-promotion-failed") from None
 
 
 def _zip_package(package_root: Path, archive_path: Path) -> None:
@@ -677,13 +680,11 @@ def build_package(*, write_manifest: bool = False, sync: bool = True) -> Package
     authority = root / "services/tts/release/core/runtime-manifest-v1.json"
     evidence = authority.parent / PACKAGE_EVIDENCE_NAME
     targets = [target, archive] + ([authority, evidence] if write_manifest else [])
-    _recover_outputs(targets)
     dist.mkdir(parents=True, exist_ok=True)
-    _clean_staging(dist)
-    staging = dist / f".{PACKAGE_DIRECTORY_NAME}{STAGING_MARKER}{os.getpid()}"
-    candidate = staging / PACKAGE_DIRECTORY_NAME
-    candidate.mkdir(parents=True)
-    try:
+    with _staging_directory(dist) as staging:
+        _recover_outputs(targets)
+        candidate = staging / PACKAGE_DIRECTORY_NAME
+        candidate.mkdir()
         _assemble_staging(candidate, root, source_manifest, cache, write_manifest)
         manifest = _load_json(
             candidate / RUNTIME_MANIFEST_NAME, "piper-core-runtime-manifest-invalid"
@@ -723,8 +724,6 @@ def build_package(*, write_manifest: bool = False, sync: bool = True) -> Package
             outputs.extend([(staged_authority, authority), (staged_evidence, evidence)])
         _promote_outputs(outputs)
         return measurement
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
 
 
 def package_evidence(

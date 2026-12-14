@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import socket
 import sys
 import threading
@@ -444,6 +445,68 @@ def spm_core_outputs(root: Path) -> list[Path]:
         core / "runtime-manifest-v1.json",
         core / release_core.PACKAGE_EVIDENCE_NAME,
     ]
+
+
+@pytest.mark.parametrize("operation", ["atomic", "builder"])
+def test_core_staging_preserves_other_owners(spm_core_builder: Path, operation: str) -> None:
+    target = spm_core_outputs(spm_core_builder)[0]
+    dist = target.parent
+    staging = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-{os.getpid()}"
+    other = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-other"
+    _write_tree(target, {"marker": b"old"})
+    _write_tree(staging, {"keep": b"collision"})
+    _write_tree(other, {"keep": b"another build"})
+
+    def run() -> None:
+        if operation == "atomic":
+            atomic_stage(target, lambda path: _write_tree(path, {"marker": b"new"}))
+        else:
+            release_core.build_package(write_manifest=True, sync=False)
+
+    def snapshot() -> dict[Path, str]:
+        return {
+            path.relative_to(dist.parent): _sha256(path.read_bytes()) if path.is_file() else "dir"
+            for path in dist.parent.rglob("*")
+        }
+
+    before = snapshot()
+    try:
+        with pytest.raises(ReleaseCoreError, match="piper-core-staging-failed"):
+            run()
+    finally:
+        assert snapshot() == before
+
+    staging.rename(spm_core_builder / "saved")
+    run()
+    assert not staging.exists()
+    assert (other / "keep").read_bytes() == b"another build"
+    if operation == "atomic":
+        assert (target / "marker").read_bytes() == b"new"
+    else:
+        release_core.check_tracked_manifest()
+
+
+def test_core_nested_creation_failure_cleans_owned_staging(
+    spm_core_builder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = spm_core_outputs(spm_core_builder)[0].parent
+    staging = dist / f".{PACKAGE_DIRECTORY_NAME}.staging-{os.getpid()}"
+    mkdir = Path.mkdir
+
+    def fail_nested(
+        path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
+    ) -> None:
+        if path == staging / PACKAGE_DIRECTORY_NAME and staging.exists():
+            raise OSError("injected nested creation failure")
+        mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", fail_nested)
+        with pytest.raises(OSError, match="injected nested creation failure"):
+            release_core.build_package(write_manifest=True, sync=False)
+    assert not staging.exists()
+    release_core.build_package(write_manifest=True, sync=False)
+    release_core.check_tracked_manifest()
 
 
 @pytest.mark.parametrize(

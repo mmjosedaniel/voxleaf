@@ -1,7 +1,7 @@
 # ExecPlan EXP-0010 — Reproduce the Piper core from the checked-in inputs
 
 **Proposed on 2026-12-13 against `037dee6`. Execution pending.** Start with
-the accepted [EXP-0009](EXP-0009-tts-package-recovery.md) changes. Confirm
+the accepted [EXP-0009](completed/EXP-0009-tts-package-recovery.md) changes. Confirm
 the actual starting revision and any intervening changes to the builders.
 
 ## Outcome and evidence so far

@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import shutil
 import zipfile
 import zlib
@@ -379,7 +380,11 @@ def historical_blob_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
         assert isinstance(module, str) and isinstance(payload, str)
         payloads[module] = payload.encode("utf-8")
 
-    def read(_root: Path, commit: str, module: str) -> bytes:
+    read_frozen = chatterbox_sources._read_frozen_blob
+
+    def read(root: Path, commit: str, module: str) -> bytes:
+        if commit == chatterbox_sources._C05_COMMIT and module == chatterbox_sources._C05_SCHEMA:
+            return read_frozen(root, commit, module)
         assert commit in chatterbox_sources.HISTORICAL_COMMITS.values()
         return payloads[module]
 
@@ -1200,18 +1205,221 @@ def test_spm_split_io_failure_preserves_previous_parts(
     assert (tmp_path / "runtime.zip.part-002").read_bytes() == b"old two"
 
 
+def _snapshot(root: Path) -> dict[str, str]:
+    return {
+        path.relative_to(root).as_posix(): (
+            hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "directory"
+        )
+        for path in root.rglob("*")
+    }
+
+
 def test_spm_split_success_removes_stale_parts_only_after_preparation(tmp_path: Path) -> None:
     archive = tmp_path / "runtime.zip"
     archive.write_bytes(b"new")
     _write_tree(
         tmp_path,
-        {"runtime.zip.part-001": b"old", "runtime.zip.part-004": b"stale", "sentinel": b"keep"},
+        {
+            "runtime.zip.part-001": b"old",
+            "runtime.zip.part-004": b"stale",
+            "runtime.zip.part-001.bak": b"backup",
+            "runtime.zip.part-notes/keep": b"notes",
+            "sentinel": b"keep",
+        },
     )
+    expected = _snapshot(tmp_path)
+    del expected["runtime.zip.part-004"]
+    expected["runtime.zip.part-001"] = expected["runtime.zip"]
     parts = split_archive(archive, maximum_part_bytes=4)
     assert len(parts) == 1
-    assert (tmp_path / parts[0].filename).read_bytes() == b"new"
-    assert not (tmp_path / "runtime.zip.part-004").exists()
-    assert (tmp_path / "sentinel").read_bytes() == b"keep"
+    assert parts[0].filename == "runtime.zip.part-001"
+    assert _snapshot(tmp_path) == expected
+
+
+@pytest.mark.parametrize("conflict", ["part", "stale", "backup", "workspace"])
+def test_split_refuses_unowned_directory_before_replacement(tmp_path: Path, conflict: str) -> None:
+    archive = tmp_path / "runtime.zip"
+    archive.write_bytes(b"new")
+    obstacle = tmp_path / {
+        "part": "runtime.zip.part-001",
+        "stale": "runtime.zip.part-004",
+        "backup": ".runtime.zip.part-002.previous",
+        "workspace": f".runtime.zip.parts-{os.getpid()}",
+    }[conflict]
+    _write_tree(obstacle, {"keep": b"unrelated"})
+    if conflict != "part":
+        (tmp_path / "runtime.zip.part-001").write_bytes(b"old")
+    before = _snapshot(tmp_path)
+    reason = "archive-failed" if conflict == "workspace" else "recovery-required"
+    try:
+        with pytest.raises(ReleaseChatterboxError, match=reason):
+            split_archive(archive)
+    finally:
+        assert _snapshot(tmp_path) == before
+
+    obstacle.rename(tmp_path / "saved")
+    expected = _snapshot(tmp_path)
+    expected["runtime.zip.part-001"] = expected["runtime.zip"]
+    split_archive(archive)
+    assert _snapshot(tmp_path) == expected
+
+
+@pytest.mark.parametrize("conflict", ["lookalikes", "part", "workspace"])
+def test_builder_refuses_ambiguous_outputs_before_replacement(
+    ncc_package_builder: Path, conflict: str
+) -> None:
+    layout = PackageLayout("6")
+    dist = layout.dist(repository_root(), ncc_package_builder)
+
+    def build() -> None:
+        release_chatterbox.build_package(package_version="6", output_root=ncc_package_builder)
+
+    build()
+    original = _snapshot(dist)
+    if conflict == "lookalikes":
+        obstacles = [dist / f"{layout.archive}.part-001.bak", dist / f"{layout.archive}.part-notes"]
+        obstacles[0].write_bytes(b"backup")
+        _write_tree(obstacles[1], {"keep": b"notes"})
+        with pytest.raises(ReleaseChatterboxError, match="archive-failed"):
+            release_chatterbox.check_local_package(
+                package_version="6", output_root=ncc_package_builder
+            )
+    else:
+        obstacles = [dist / (".s" if conflict == "workspace" else f"{layout.archive}.part-004")]
+        _write_tree(obstacles[0], {"keep": b"another owner"})
+    before = _snapshot(dist)
+    try:
+        with pytest.raises(ReleaseChatterboxError, match="staging-failed|recovery-required"):
+            build()
+    finally:
+        assert _snapshot(dist) == before
+
+    for obstacle in obstacles:
+        obstacle.rename(ncc_package_builder / obstacle.name)
+    (dist / f"{layout.archive}.part-004").write_bytes(b"stale")
+    build()
+    assert _snapshot(dist) == original
+    release_chatterbox.check_local_package(package_version="6", output_root=ncc_package_builder)
+
+
+@pytest.mark.parametrize(
+    "version,fault",
+    [
+        ("6", "mismatch"),
+        ("8", "mismatch"),
+        ("9", "backed-mismatch"),
+        ("8", "missing-tree"),
+        ("9", "invalid-zip"),
+        ("9", "tree-only-mismatch"),
+        ("8", "zip-directory"),
+    ],
+)
+def test_builder_preflights_recovery_before_any_move(
+    ncc_package_builder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    version: PackageVersion,
+    fault: str,
+) -> None:
+    layout = PackageLayout(version)
+    dist = layout.dist(repository_root(), ncc_package_builder)
+    tree = dist / layout.directory
+    archive = dist / layout.archive
+    _write_tree(tree, {"marker": b"good"})
+    release_chatterbox._zip_package(tree, archive, package_version=version)
+    payload = archive.read_bytes()
+    limit = (len(payload) + 1) // 2
+    if fault == "invalid-zip":
+        archive.write_bytes(b"?" * len(payload))
+    first, second = split_archive(archive, maximum_part_bytes=limit)
+    restores: list[tuple[Path, Path]] = []
+
+    def back_up(target: Path) -> Path:
+        backup = target.with_name(f".{target.name}.previous")
+        target.rename(backup)
+        restores.append((backup, target))
+        return backup
+
+    if fault in {"backed-mismatch", "tree-only-mismatch"}:
+        tree = back_up(tree)
+    if fault == "backed-mismatch":
+        archive = back_up(archive)
+    last = dist / second.filename
+    if fault not in {"tree-only-mismatch", "zip-directory"}:
+        last = back_up(last)
+    assert (dist / first.filename).read_bytes() + last.read_bytes() == archive.read_bytes()
+    saved = ncc_package_builder / "saved"
+    if fault.endswith("mismatch"):
+        (tree / "marker").write_bytes(b"evil")
+    elif fault == "missing-tree":
+        tree.rename(saved)
+    elif fault == "zip-directory":
+        archive.rename(saved)
+        _write_tree(archive, {"keep": b"unrelated"})
+
+    moves: list[tuple[Path, Path]] = []
+    replace = Path.replace
+
+    def observe(path: Path, destination: Path) -> Path:
+        moves.append((path, destination))
+        return replace(path, destination)
+
+    monkeypatch.setattr(Path, "replace", observe)
+    before = _snapshot(dist)
+    try:
+        with pytest.raises(ReleaseChatterboxError, match="^chatterbox-package-recovery-required$"):
+            release_chatterbox.build_package(
+                package_version=version, output_root=ncc_package_builder
+            )
+    finally:
+        assert (moves, _snapshot(dist)) == ([], before)
+
+    if fault.endswith("mismatch"):
+        (tree / "marker").write_bytes(b"good")
+    elif fault == "missing-tree":
+        saved.rename(tree)
+    elif fault == "zip-directory":
+        archive.rename(ncc_package_builder / "unrelated")
+        saved.rename(archive)
+    else:
+        archive.write_bytes(payload)
+        (dist / first.filename).write_bytes(payload[:limit])
+        last.write_bytes(payload[limit:])
+    release_chatterbox.build_package(package_version=version, output_root=ncc_package_builder)
+    assert set(restores) <= set(moves)
+    assert not list(dist.glob(".*.previous"))
+    release_chatterbox.check_local_package(package_version=version, output_root=ncc_package_builder)
+
+
+def test_builder_preserves_orphan_receipt_backup(
+    ncc_package_builder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = PackageLayout("9").dist(repository_root(), ncc_package_builder)
+    receipt = dist / ".local-build-evidence-v9.json.previous"
+    _write_tree(dist, {receipt.name: b"sole receipt"})
+    before = _snapshot(dist)
+    moves: list[Path] = []
+    replace = Path.replace
+
+    def observe(path: Path, destination: Path) -> Path:
+        moves.append(path)
+        return replace(path, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", observe)
+        try:
+            with pytest.raises(
+                ReleaseChatterboxError, match="^chatterbox-package-recovery-required$"
+            ):
+                release_chatterbox.build_package(
+                    package_version="9", output_root=ncc_package_builder
+                )
+        finally:
+            assert (moves, _snapshot(dist)) == ([], before)
+
+    saved = receipt.rename(ncc_package_builder / "saved")
+    release_chatterbox.build_package(package_version="9", output_root=ncc_package_builder)
+    release_chatterbox.check_local_package(package_version="9", output_root=ncc_package_builder)
+    assert saved.read_bytes() == b"sole receipt"
 
 
 def test_spm_chatterbox_receipt_matches_promoted_outputs(ncc_package_builder: Path) -> None:
