@@ -11281,7 +11281,7 @@
       "artifactState": "production lock closed; final bundled asset hash belongs to packaging",
       "auditRef": "production-node",
       "ecosystem": "node",
-      "id": "npm:@tauri-apps/api@2.12.4",
+      "id": "npm:@tauri-apps/api@2.13.0",
       "inclusion": {
         "processBoundary": "Tauri WebView renderer",
         "purpose": "Production reader/desktop renderer dependency.",
@@ -11290,7 +11290,7 @@
       "integrity": {
         "algorithm": "SHA-512",
         "lock": "pnpm-lock.yaml",
-        "value": "pVmfis+4zT8H0Qhp3xPZx9Ju7kpzvA6rr/PSJPyuwfvucTQ8sVt61NYU9KMkK703UFlYadFmjKA4HhybOtN0gg=="
+        "value": "O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA=="
       },
       "license": {
         "evidence": "pnpm production licence metadata",
@@ -11310,13 +11310,13 @@
       },
       "scope": "core",
       "source": "https://github.com/tauri-apps/tauri#readme",
-      "versionOrRevision": "2.12.4"
+      "versionOrRevision": "2.13.0"
     },
     {
       "artifactState": "production lock closed; final bundled asset hash belongs to packaging",
       "auditRef": "production-node",
       "ecosystem": "node",
-      "id": "npm:@zip.js/zip.js@2.23.0",
+      "id": "npm:@zip.js/zip.js@2.25.1",
       "inclusion": {
         "processBoundary": "Tauri WebView renderer",
         "purpose": "Production reader/desktop renderer dependency.",
@@ -11325,7 +11325,7 @@
       "integrity": {
         "algorithm": "SHA-512",
         "lock": "pnpm-lock.yaml",
-        "value": "K5obAqfrO7zhycnCupM9aaoZ9kx0SA0kv7+Z2oOUsdpWquv4s/Z4zyD7AdTqxrK3pgPM+ozaUi8kdRQbCWaIrQ=="
+        "value": "/ZRBU5LNmnmj/4SGnvSmYe5UMavqeOg4MvfoMhAr0CRQGpRITwOJ8QD+9ppCIEkuzXJVDz0pIc8ZHCXoKCio1Q=="
       },
       "license": {
         "evidence": "pnpm production licence metadata",
@@ -11345,7 +11345,7 @@
       },
       "scope": "core",
       "source": "https://gildas-lormeau.github.io/zip.js",
-      "versionOrRevision": "2.23.0"
+      "versionOrRevision": "2.25.1"
     },
     {
       "artifactState": "production lock closed; final bundled asset hash belongs to packaging",
@@ -15072,7 +15072,7 @@
     },
     "pnpm": {
       "path": "pnpm-lock.yaml",
-      "sha256": "2d11106feaccd266d3a756febc46a2201b6a886fdb6f4722a70c2396aaa1b3da"
+      "sha256": "98596d45bb9092c7890e7ae6ec7b5c9062f0d29c76e2a3ac396cbca8653dae44"
     }
   },
   "schemaVersion": 1,
