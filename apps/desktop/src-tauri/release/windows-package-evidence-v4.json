@@ -23,6 +23,11 @@
       "fileName": "voxleaf-desktop.exe",
       "sizeBytes": 9973248,
       "sha256": "acc47dcb32072cc2446c028035f8971ffb53d06a6cd36852a2361ad9a2e5c53c"
+    },
+    "installedApplicationBinary": {
+      "fileName": "voxleaf-desktop.exe",
+      "sizeBytes": 9973248,
+      "sha256": "08dca4e8ae90fac99e32e4e81be45039b9f773bb69eefc71cb48df6f600a62b0"
     }
   },
   "payload": {
@@ -41,7 +46,7 @@
     "credentialStoredInRepository": false
   },
   "lifecycle": {
-    "status": "not-run",
+    "status": "local-install-first-start-repair-uninstall-passed",
     "representativeNormalUserHostRequired": true,
     "installedPlaybackVerified": false,
     "explicitPreferencesRemovalStructurallyVerified": true,

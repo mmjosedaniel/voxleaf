@@ -290,3 +290,28 @@ are missing, continue independent work and leave that acceptance item open.
   and verified the corrected case with Vitest and Prettier. The assertion
   checks both the Windows uninstall path and the choice to remove preferences
   and reading positions. Only the test and this record changed in this step.
+
+### Local installation follow-up
+
+- All five PR checks passed on 0c5412b. Reused the unsigned v4 installer
+  above on Windows 11 x64 under an explicitly authorized temporary standard
+  account. This isolated the user profile on an existing host. It did not
+  provide a clean VM or a disconnected network.
+- `scripts/test-windows-package-lifecycle.ps1` passed installation, first
+  launch, same-build repair, default uninstall and all six silent scenarios.
+  Only explicit preference removal cleared the synthetic preference store.
+  Legacy markers, unrelated files and the synthetic sentinel survived as
+  expected. Attached the receipt with the Windows evidence builder.
+- A separate playback harness initially compared the installed executable
+  with the pre-bundle digest. Verified the exact installed SHA-256 by
+  accounting for Tauri's NSIS bundle marker. The installed application
+  played both voices and restored the exact saved locator after Stop,
+  close and reopen of a synthetic bilingual EPUB. During listening checks
+  the harness initially checked the radio button before language selection
+  completed. Waiting for the committed language resolved that check.
+  A listener confirmed English and Spanish in separate samples.
+- Uninstalled the application, removed the disposable profile and verified
+  the original data against its backup. A default network route remained
+  available during listening. The lifecycle receipt alone cannot establish
+  offline playback. Keep clean-host offline listening, previous-build
+  replacement and higher-version upgrade acceptance open.
