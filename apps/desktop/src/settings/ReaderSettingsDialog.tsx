@@ -14,10 +14,7 @@ import {
   ReaderAppearanceSettingsControls,
   ReaderReadingSettingsControls,
 } from "../reader/ReaderPreferences";
-import type {
-  ReaderPreferenceName,
-  ReaderPreferencesV1,
-} from "../reader/reader-preferences";
+import type { ReaderPreferenceName } from "../reader/reader-preferences";
 import type { AdaptiveBufferStartMode } from "../tts/adaptive-buffer-scheduler";
 import { HardwareCompatibilityControls } from "../tts/HardwareCompatibilityControls";
 import { isSavedHealthyPiperSelection } from "./narration-settings-actions";
@@ -33,6 +30,10 @@ import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registr
 import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
 import { useCoordinatorSnapshot } from "../tts/use-coordinator-snapshot";
+import type {
+  NarrationStartPreferencePresentation,
+  ReaderPreferencePresentation,
+} from "./app-preference-effects";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -44,19 +45,7 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
-type PreferenceStatus =
-  | "loading"
-  | "malformed"
-  | "missing"
-  | "over-limit"
-  | "ready"
-  | "unavailable"
-  | "unsupported-version";
-
-interface FallbackNarrationStartState {
-  readonly selection: AdaptiveBufferStartMode;
-  readonly status: PreferenceStatus;
-  readonly canPersist: boolean;
+interface FallbackNarrationStartState extends NarrationStartPreferencePresentation {
   readonly onSelectionChange: (
     selection: AdaptiveBufferStartMode,
   ) => Promise<boolean>;
@@ -65,9 +54,7 @@ interface FallbackNarrationStartState {
 export interface ReaderSettingsDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly readerPreferences: ReaderPreferencesV1;
-  readonly readerPreferencesStatus: PreferenceStatus;
-  readonly canPersistReaderPreferences: boolean;
+  readonly appearance: ReaderPreferencePresentation;
   readonly onReaderPreferenceChange: (
     preference: ReaderPreferenceName,
     value: string,
@@ -83,7 +70,6 @@ export interface ReaderSettingsDialogProps {
   readonly narrationSettingsPending?: boolean;
   readonly onRecoveryEpisodeReset: () => void;
   readonly optionalChatterbox: OptionalChatterboxClient;
-  readonly onActivateChatterbox: () => Promise<boolean>;
   readonly onRemoveChatterbox: () => Promise<void>;
   readonly loadApplicationVersion?: () => Promise<string>;
 }
@@ -96,7 +82,7 @@ function NarrationStartSettingsControls({
   onSelectionChange,
 }: Readonly<{
   selection: AdaptiveBufferStartMode;
-  status: PreferenceStatus;
+  status: NarrationStartPreferencePresentation["status"];
   active?: boolean;
   disabled?: boolean;
   onSelectionChange: (selection: AdaptiveBufferStartMode) => Promise<boolean>;
@@ -265,9 +251,7 @@ function OptionalChatterboxSettings({
 export function ReaderSettingsDialog({
   open,
   onClose,
-  readerPreferences,
-  readerPreferencesStatus,
-  canPersistReaderPreferences,
+  appearance,
   onReaderPreferenceChange,
   hardwareCompatibility,
   narrationCoordinator,
@@ -278,7 +262,6 @@ export function ReaderSettingsDialog({
   narrationSettingsPending = false,
   onRecoveryEpisodeReset,
   optionalChatterbox,
-  onActivateChatterbox,
   onRemoveChatterbox,
   loadApplicationVersion = getVersion,
 }: ReaderSettingsDialogProps): ReactElement | null {
@@ -360,7 +343,7 @@ export function ReaderSettingsDialog({
   }
 
   const readerControlsDisabled =
-    readerPreferencesStatus === "loading" || !canPersistReaderPreferences;
+    appearance.status === "loading" || !appearance.canPersist;
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>): void => {
     if (event.key !== "Tab" || dialogRef.current === null) {
@@ -384,7 +367,7 @@ export function ReaderSettingsDialog({
   };
 
   const handleChatterboxActivation = async (): Promise<boolean> => {
-    const activated = await onActivateChatterbox();
+    const activated = await onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
     if (activated) {
       onRecoveryEpisodeReset();
     }
@@ -433,21 +416,21 @@ export function ReaderSettingsDialog({
             <h3 id={`${titleId}-reading`}>Reading</h3>
             <ReaderReadingSettingsControls
               disabled={readerControlsDisabled}
-              preferences={readerPreferences}
+              preferences={appearance.preferences}
               onChange={onReaderPreferenceChange}
             />
           </section>
 
           <section aria-labelledby={`${titleId}-appearance`}>
             <h3 id={`${titleId}-appearance`}>Appearance</h3>
-            {readerPreferencesStatus === "unavailable" ||
-            readerPreferencesStatus === "malformed" ||
-            readerPreferencesStatus === "over-limit" ? (
+            {appearance.status === "unavailable" ||
+            appearance.status === "malformed" ||
+            appearance.status === "over-limit" ? (
               <p role="status">
                 Appearance settings could not be saved or read. Your current
                 appearance applies to this session.
               </p>
-            ) : readerPreferencesStatus === "unsupported-version" ? (
+            ) : appearance.status === "unsupported-version" ? (
               <p role="status">
                 Appearance settings were saved by a newer version and cannot be
                 overwritten.
@@ -455,7 +438,7 @@ export function ReaderSettingsDialog({
             ) : null}
             <ReaderAppearanceSettingsControls
               disabled={readerControlsDisabled}
-              preferences={readerPreferences}
+              preferences={appearance.preferences}
               onChange={onReaderPreferenceChange}
             />
           </section>

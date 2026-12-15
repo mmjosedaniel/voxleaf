@@ -37,6 +37,30 @@ export function isReaderRestorationForPublication(
   );
 }
 
+export function applyReaderRestorationResult(
+  current: ReaderRestoration | undefined,
+  publication: OpenedPublication,
+  publicationSequence: number,
+  result: ReadyReaderOpenRestoration,
+): ReaderRestoration | undefined {
+  if (
+    current?.status !== "loading" ||
+    !isReaderRestorationForPublication(
+      current,
+      publication,
+      publicationSequence,
+    )
+  ) {
+    return current;
+  }
+  return Object.freeze({
+    ...current,
+    status: "ready",
+    result,
+    settlement: result.position.mode === "book-start" ? "settled" : "pending",
+  });
+}
+
 export function applyInitialRestorationSettlement(
   current: ReaderRestoration | undefined,
   publication: OpenedPublication | undefined,
@@ -56,8 +80,7 @@ export function applyInitialRestorationSettlement(
 
 export function toRestorationPresentation(
   restoration: ReaderRestoration | undefined,
-  appearanceStatus?: ReaderPreferencePresentation["status"],
-  customAppearanceActive = false,
+  appearance?: ReaderPreferencePresentation,
 ): RestorationPresentation | undefined {
   if (restoration === undefined) {
     return undefined;
@@ -73,9 +96,9 @@ export function toRestorationPresentation(
         ? { mode: "book-start", reason: restoration.result.position.reason }
         : { mode: restoration.result.position.mode },
     preferenceStatus:
-      appearanceStatus === undefined || appearanceStatus === "loading"
+      appearance === undefined || appearance.status === "loading"
         ? restoration.result.preferenceStatus
-        : appearanceStatus,
-    ...(customAppearanceActive ? { customAppearanceActive: true } : {}),
+        : appearance.status,
+    ...(appearance?.saveFailed ? { appearanceSaveFailed: true } : {}),
   };
 }
