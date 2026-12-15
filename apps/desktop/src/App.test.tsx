@@ -25,7 +25,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { StrictMode, useEffect, useState, type ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { readLocalEpubFile } from "./file-ingress/local-epub-file";
@@ -79,9 +79,13 @@ import {
   HardwareProfileCompatibilityCoordinator,
 } from "./tts/hardware-profile-compatibility";
 
+beforeEach(() => {
+  // The previous reader can flush its position in a microtask after unmount.
+  window.localStorage.clear();
+});
+
 afterEach(() => {
   cleanup();
-  window.localStorage.clear();
   vi.restoreAllMocks();
   clearMocks();
 });
@@ -4363,7 +4367,10 @@ describe("desktop reader lifecycle surface", () => {
     );
     render(<App openFlow={flow} />);
     selectEpub();
-    await screen.findByRole("heading", { name: "Synthetic Reader Book" });
+    await screen.findByText("The EPUB opened successfully.");
+    const heading = screen.getByRole("heading", {
+      name: "Synthetic Reader Book",
+    });
 
     fireEvent(
       screen.getByLabelText("Open a book"),
@@ -4373,7 +4380,9 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "The EPUB opened successfully.",
     );
+    expect(heading).toBeVisible();
     expect(flow.open).toHaveBeenCalledTimes(1);
+    expect(flow.close).not.toHaveBeenCalled();
   });
 
   it("drops prior metadata immediately and rejects obsolete completions", async () => {
