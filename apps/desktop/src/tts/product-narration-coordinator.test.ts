@@ -4504,6 +4504,7 @@ describe("product narration coordinator", () => {
           coordinator.settleExternalNavigation(requests[0]!.locator);
           await settleUntil(() => !coordinator.observe().navigation.settling);
           expect(coordinator.observe().navigation.playIntent).toBe("paused");
+          expect(coordinator.observe().navigation.canGoPrevious).toBe(true);
           coordinator.goToPreviousBoundary();
           await vi.waitFor(() => expect(requests).toHaveLength(2));
           expect(requests[1]!.locator).toEqual(ranges[advance]!.start);
@@ -6525,10 +6526,12 @@ describe("product narration coordinator", () => {
             playbackPreference: { reset: async () => ({ status: "saved" }) },
             onStartPreferenceReset: () => undefined,
           });
-          if (scenario === "cleanup-failed")
+          if (scenario === "cleanup-failed") {
             await expect(resetting).rejects.toThrow(
               "Narration cleanup did not complete.",
             );
+            expect(await coordinator.resetStartPreference()).toBe(false);
+          }
           const reset = scenario === "cleanup-failed" ? false : await resetting;
           expect(reset).toBe(scenario === "contained");
           expect(repository.reset).toHaveBeenCalledTimes(

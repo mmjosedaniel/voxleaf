@@ -348,6 +348,15 @@ function isActivePhase(state: AdaptivePreparationUiState | undefined): boolean {
   );
 }
 
+function isServiceStopped(service: TtsProcessClientObservation): boolean {
+  return (
+    service.state === "stopped" &&
+    service.serviceInstanceId === undefined &&
+    !service.hasActiveGeneration &&
+    service.retainedAudioUnits === 0
+  );
+}
+
 function classifyOperationalFailure(
   productCode: ProductNarrationFailureCode,
   action: "playback" | "prepare-service" | "start-service" | "synthesize",
@@ -866,19 +875,14 @@ export class ProductNarrationCoordinator {
       )
         return false;
       if (this.#recovery.observe().phase !== "operational") {
-        const service = this.#client.observe();
+        const stopped = this.#verifiedStoppedOwnership();
         // Explicit reset may finish a contained episode, but never discard
         // retained cleanup owners or treat a failed shutdown as containment.
         if (
           !reset ||
-          this.#player !== undefined ||
-          this.#scheduler !== undefined ||
+          !stopped ||
           this.#stopOperation !== undefined ||
-          this.#recoveryOperation !== undefined ||
-          service.state !== "stopped" ||
-          service.serviceInstanceId !== undefined ||
-          service.hasActiveGeneration ||
-          service.retainedAudioUnits !== 0
+          this.#recoveryOperation !== undefined
         )
           return false;
       }
@@ -1683,10 +1687,7 @@ export class ProductNarrationCoordinator {
     return (
       this.#scheduler === undefined &&
       this.#player === undefined &&
-      service.state === "stopped" &&
-      service.serviceInstanceId === undefined &&
-      !service.hasActiveGeneration &&
-      service.retainedAudioUnits === 0
+      isServiceStopped(service)
     );
   }
 
@@ -1800,12 +1801,7 @@ export class ProductNarrationCoordinator {
         cleanupDeadline,
       );
       const service = this.#client.observe();
-      if (
-        service.state !== "stopped" ||
-        service.serviceInstanceId !== undefined ||
-        service.hasActiveGeneration ||
-        service.retainedAudioUnits !== 0
-      ) {
+      if (!isServiceStopped(service)) {
         cleanupFailed = true;
       }
     } catch {
@@ -2092,22 +2088,22 @@ export class ProductNarrationCoordinator {
     const current = this.#knownBoundaries[index]!;
     const neighbor = this.#knownBoundaries[index + direction];
     if (neighbor === undefined) return undefined;
+    const confirmed =
+      direction === -1
+        ? this.#hasPredecessor(neighbor, current)
+        : this.#hasPredecessor(current, neighbor);
+    return confirmed ? neighbor : undefined;
+  }
+
+  #hasPredecessor(previous: LocatorRangeV1, next: LocatorRangeV1): boolean {
     return this.#knownPredecessors.some(
       (edge) =>
-        sameRange(edge.previous, direction === -1 ? neighbor : current) &&
-        sameRange(edge.next, direction === -1 ? current : neighbor),
-    )
-      ? neighbor
-      : undefined;
+        sameRange(edge.previous, previous) && sameRange(edge.next, next),
+    );
   }
 
   #rememberPredecessor(previous: LocatorRangeV1, next: LocatorRangeV1): void {
-    if (
-      !this.#knownPredecessors.some(
-        (edge) =>
-          sameRange(edge.previous, previous) && sameRange(edge.next, next),
-      )
-    ) {
+    if (!this.#hasPredecessor(previous, next)) {
       this.#knownPredecessors.push({ previous, next });
     }
     const retained = this.#knownPredecessors.filter((edge) =>
@@ -2705,10 +2701,7 @@ export class ProductNarrationCoordinator {
       const playback = player?.synchronize();
       const verified =
         cleanupFailure === undefined &&
-        service.state === "stopped" &&
-        service.serviceInstanceId === undefined &&
-        !service.hasActiveGeneration &&
-        service.retainedAudioUnits === 0 &&
+        isServiceStopped(service) &&
         (scheduled === undefined ||
           (scheduled.retainedAudioUnitCount === 0 &&
             scheduled.discardedAudioUnitCount === 0 &&
@@ -2891,12 +2884,10 @@ export class ProductNarrationCoordinator {
         volumePercent: playerObservation.volumePercent,
       });
     }
-    const currentBoundaryIndex = this.#currentBoundaryIndex();
     const paused = state?.phase === "paused";
     const retiring =
       schedulerOwner !== undefined && this.#identity === undefined;
-    const navigationActive =
-      this.#canNavigateBoundary() && currentBoundaryIndex !== undefined;
+    const navigationActive = this.#canNavigateBoundary();
     return Object.freeze({
       availability: this.#currentAvailability(),
       ...(this.#overdueProfileChecks > 0 && { profileCleanupPending: true }),
