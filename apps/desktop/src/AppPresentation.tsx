@@ -13,6 +13,8 @@ export type LifecyclePresentation =
   | Readonly<{ status: Exclude<ReaderLifecycleState["status"], "failure"> }>
   | Readonly<{ status: "failure"; reason: ReaderFailureReason }>;
 
+export type NarrationHandoff = "ready" | "pending" | "failed";
+
 export type RestorationPresentation =
   | Readonly<{ status: "loading" }>
   | Readonly<{
@@ -23,7 +25,7 @@ export type RestorationPresentation =
         | Readonly<{ mode: "recovered" }>
         | Readonly<{ mode: "book-start"; reason: ReaderBookStartReason }>;
       preferenceStatus: ReaderPreferencesReadResult["status"];
-      customAppearanceActive?: true;
+      appearanceSaveFailed?: true;
     }>;
 
 const FAILURE_MESSAGE: Readonly<Record<ReaderFailureReason, string>> =
@@ -113,7 +115,7 @@ function restorationNotice(
     restoration.preferenceStatus !== "ready" &&
     restoration.preferenceStatus !== "missing"
   ) {
-    if (restoration.customAppearanceActive)
+    if (restoration.appearanceSaveFailed)
       return "Reader appearance settings could not be saved. Your current settings are still active.";
     return "Saved reader appearance settings could not be used. Default settings are active.";
   }
@@ -121,7 +123,6 @@ function restorationNotice(
 }
 
 interface ApplicationBarProps {
-  readonly ready: boolean;
   readonly lifecycle: LifecyclePresentation;
   readonly restoration: RestorationPresentation | undefined;
   readonly openDisabled: boolean;
@@ -132,7 +133,6 @@ interface ApplicationBarProps {
 }
 
 export function ApplicationBar({
-  ready,
   lifecycle,
   restoration,
   openDisabled,
@@ -141,6 +141,7 @@ export function ApplicationBar({
   settingsButtonRef,
   onOpenSettings,
 }: ApplicationBarProps) {
+  const ready = lifecycle.status === "ready";
   return (
     <header
       className={`shell-header application-bar ${
@@ -182,6 +183,33 @@ export function ShellWelcome() {
         VoxLeaf does not retain a filesystem path or upload the book.
       </p>
     </div>
+  );
+}
+
+export function NarrationHandoffNotice({
+  status,
+  hasPendingProfileCleanup,
+}: {
+  readonly status: NarrationHandoff;
+  readonly hasPendingProfileCleanup: boolean;
+}) {
+  if (status === "pending") {
+    return <p role="status">Stopping previous narration.</p>;
+  }
+  if (status === "failed") {
+    return (
+      <p role="alert">
+        Narration could not be stopped. Restart VoxLeaf before playing another
+        book.
+      </p>
+    );
+  }
+  if (!hasPendingProfileCleanup) return null;
+  return (
+    <p role="status">
+      A previous narration check did not confirm cleanup in time. You can try
+      again.
+    </p>
   );
 }
 

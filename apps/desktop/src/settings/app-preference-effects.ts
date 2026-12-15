@@ -9,6 +9,7 @@ import type {
 import type {
   ReaderPositionRepository,
   ReaderPreferencesReadResult,
+  ReaderRepositoryWriteResult,
 } from "../persistence/reader-position-repository";
 import type { ReaderPositionRestoreCoordinator } from "../persistence/reader-position-restore-coordinator";
 import type { ReaderPreferencesV1 } from "../reader/reader-preferences";
@@ -23,6 +24,7 @@ export interface ReaderPreferencePresentation {
   readonly preferences: ReaderPreferencesV1;
   readonly status: ReaderPreferenceStatus;
   readonly canPersist: boolean;
+  readonly saveFailed?: true;
 }
 
 export function presentReaderPreferences(
@@ -30,6 +32,19 @@ export function presentReaderPreferences(
   status: ReaderPreferenceStatus,
 ): ReaderPreferencePresentation {
   return { preferences, status, canPersist: status !== "unsupported-version" };
+}
+
+export function applyReaderPreferenceWrite(
+  restorer: Pick<ReaderPositionRestoreCoordinator, "setPreferences">,
+  preferences: ReaderPreferencesV1,
+  result: ReaderRepositoryWriteResult,
+): ReaderPreferencePresentation {
+  const status = result.status === "saved" ? "ready" : result.status;
+  restorer.setPreferences(preferences, status);
+  const presentation = presentReaderPreferences(preferences, status);
+  return result.status === "saved"
+    ? presentation
+    : { ...presentation, saveFailed: true };
 }
 
 export interface NarrationStartPreferencePresentation {

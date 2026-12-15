@@ -25,7 +25,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { StrictMode, useEffect, useState, type ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { readLocalEpubFile } from "./file-ingress/local-epub-file";
@@ -79,9 +79,13 @@ import {
   HardwareProfileCompatibilityCoordinator,
 } from "./tts/hardware-profile-compatibility";
 
+beforeEach(() => {
+  // The previous reader can flush its position in a microtask after unmount.
+  window.localStorage.clear();
+});
+
 afterEach(() => {
   cleanup();
-  window.localStorage.clear();
   vi.restoreAllMocks();
   clearMocks();
 });
@@ -1348,15 +1352,15 @@ describe("App preference connection characterization", () => {
       />,
     );
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe("missing"),
+      expect(settings.current().appearance.status).toBe("missing"),
     );
     act(() =>
       settings.current().onReaderPreferenceChange("textScale", "large"),
     );
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe("unavailable"),
+      expect(settings.current().appearance.status).toBe("unavailable"),
     );
-    expect(settings.current().readerPreferences.textScale).toBe("large");
+    expect(settings.current().appearance.preferences.textScale).toBe("large");
     expect(repository.writePreferences).toHaveBeenCalledOnce();
     selectEpub();
     await screen.findByText(TEST_TEXT);
@@ -1369,7 +1373,7 @@ describe("App preference connection characterization", () => {
       target: { value: "extra-large" },
     });
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe("ready"),
+      expect(settings.current().appearance.status).toBe("ready"),
     );
     expect(repository.writePreferences).toHaveBeenLastCalledWith(
       expect.objectContaining({ textScale: "extra-large" }),
@@ -1379,8 +1383,10 @@ describe("App preference connection characterization", () => {
     ).toBeNull();
     selectEpub();
     await screen.findByText(TEST_TEXT);
-    expect(settings.current().readerPreferencesStatus).toBe("ready");
-    expect(settings.current().readerPreferences.textScale).toBe("extra-large");
+    expect(settings.current().appearance.status).toBe("ready");
+    expect(settings.current().appearance.preferences.textScale).toBe(
+      "extra-large",
+    );
   });
 
   it("CAF-R6.2 persists accepted appearance edits without reporting after StrictMode unmount", async () => {
@@ -1406,7 +1412,7 @@ describe("App preference connection characterization", () => {
       </StrictMode>,
     );
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe("missing"),
+      expect(settings.current().appearance.status).toBe("missing"),
     );
     report.mockClear();
     act(() => {
@@ -1463,7 +1469,7 @@ describe("App preference connection characterization", () => {
         />,
       );
       await waitFor(() =>
-        expect(settings.current().readerPreferencesStatus).toBe("missing"),
+        expect(settings.current().appearance.status).toBe("missing"),
       );
       if (origin === "after-open") {
         selectEpub();
@@ -1475,7 +1481,7 @@ describe("App preference connection characterization", () => {
       await waitFor(() =>
         expect(repository.writePreferences).toHaveBeenCalledOnce(),
       );
-      expect(settings.current().readerPreferences.textScale).toBe("large");
+      expect(settings.current().appearance.preferences.textScale).toBe("large");
       selectEpub();
       await screen.findByRole("heading", {
         name:
@@ -1485,10 +1491,10 @@ describe("App preference connection characterization", () => {
       });
       await screen.findByText(TEST_TEXT);
       openSettings();
-      const currentStatus = settings.current().readerPreferencesStatus;
+      const currentStatus = settings.current().appearance.status;
       expect(currentStatus).toBe("missing");
       await act(async () => pending.resolve({ status: "unavailable" }));
-      expect(settings.current().readerPreferencesStatus).toBe("unavailable");
+      expect(settings.current().appearance.status).toBe("unavailable");
       expect(screen.getByLabelText("Text size")).toHaveValue("large");
       expect(
         screen.getByText(/Appearance settings could not be saved/),
@@ -1497,15 +1503,15 @@ describe("App preference connection characterization", () => {
         target: { value: "extra-large" },
       });
       await waitFor(() =>
-        expect(settings.current().readerPreferencesStatus).toBe("ready"),
+        expect(settings.current().appearance.status).toBe("ready"),
       );
       expect(repository.writePreferences).toHaveBeenLastCalledWith(
         expect.objectContaining({ textScale: "extra-large" }),
       );
       selectEpub();
       await screen.findByText(TEST_TEXT);
-      expect(settings.current().readerPreferencesStatus).toBe("ready");
-      expect(settings.current().readerPreferences.textScale).toBe(
+      expect(settings.current().appearance.status).toBe("ready");
+      expect(settings.current().appearance.preferences.textScale).toBe(
         "extra-large",
       );
     },
@@ -1556,7 +1562,7 @@ describe("App preference connection characterization", () => {
     report.mockClear();
     await act(async () => pending.resolve({ status: "unavailable" }));
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe("ready"),
+      expect(settings.current().appearance.status).toBe("ready"),
     );
     expect(write).toHaveBeenCalledTimes(2);
     expect(write).toHaveBeenLastCalledWith(
@@ -1750,7 +1756,9 @@ describe("App preference connection characterization", () => {
       expect(factory).not.toHaveBeenCalled();
       let pending!: Promise<boolean>;
       act(() => {
-        pending = settings.mock.calls.at(-1)![0].onActivateChatterbox();
+        pending = settings.mock.calls
+          .at(-1)![0]
+          .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
       });
       await waitFor(() => expect(select).toHaveBeenCalledOnce());
       await act(async () => position.resolve({ status: "missing" }));
@@ -1766,7 +1774,9 @@ describe("App preference connection characterization", () => {
       expect(owner.observe().navigation.playIntent).toBe("playing");
       await act(async () =>
         expect(
-          await settings.mock.calls.at(-1)![0].onActivateChatterbox(),
+          await settings.mock.calls
+            .at(-1)![0]
+            .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
         ).toBe(true),
       );
       expect(hardware.selectProfile).toHaveBeenCalledOnce();
@@ -1914,9 +1924,11 @@ describe("App preference connection characterization", () => {
         />,
       );
       expect(settings.current()).toMatchObject({
-        readerPreferences: DEFAULT_READER_PREFERENCES,
-        readerPreferencesStatus: "loading",
-        canPersistReaderPreferences: true,
+        appearance: {
+          preferences: DEFAULT_READER_PREFERENCES,
+          status: "loading",
+          canPersist: true,
+        },
         fallbackNarrationStart: {
           selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
           status: "loading",
@@ -1943,9 +1955,11 @@ describe("App preference connection characterization", () => {
           ? savedReaderPreferences
           : DEFAULT_READER_PREFERENCES;
       expect(settings.current()).toMatchObject({
-        readerPreferences: preferences,
-        readerPreferencesStatus: status,
-        canPersistReaderPreferences: status !== "unsupported-version",
+        appearance: {
+          preferences,
+          status,
+          canPersist: status !== "unsupported-version",
+        },
         fallbackNarrationStart: {
           selection: savedSelection,
           status,
@@ -1977,17 +1991,17 @@ describe("App preference connection characterization", () => {
       />,
     );
     await waitFor(() =>
-      expect(settings.current().readerPreferencesStatus).toBe(
-        "unsupported-version",
-      ),
+      expect(settings.current().appearance.status).toBe("unsupported-version"),
     );
-    expect(settings.current().canPersistReaderPreferences).toBe(false);
+    expect(settings.current().appearance.canPersist).toBe(false);
     selectEpub();
     await screen.findByRole("article");
     expect(settings.current()).toMatchObject({
-      readerPreferences: DEFAULT_READER_PREFERENCES,
-      readerPreferencesStatus: "unsupported-version",
-      canPersistReaderPreferences: false,
+      appearance: {
+        preferences: DEFAULT_READER_PREFERENCES,
+        status: "unsupported-version",
+        canPersist: false,
+      },
     });
     openSettings();
     expect(screen.getByRole("combobox", { name: "Theme" })).toBeDisabled();
@@ -2029,7 +2043,7 @@ describe("App preference connection characterization", () => {
           });
         }
       });
-      expect(settings.current().readerPreferencesStatus).toBe(
+      expect(settings.current().appearance.status).toBe(
         source === "reader"
           ? outcome === "resolve"
             ? "ready"
@@ -2043,7 +2057,7 @@ describe("App preference connection characterization", () => {
             : "unavailable"
           : "loading",
       );
-      expect(settings.current().readerPreferences).toEqual(
+      expect(settings.current().appearance.preferences).toEqual(
         source === "reader" && outcome === "resolve"
           ? savedReaderPreferences
           : DEFAULT_READER_PREFERENCES,
@@ -2053,7 +2067,7 @@ describe("App preference connection characterization", () => {
           ? savedSelection
           : DEFAULT_NARRATION_START_PREFERENCE_V1,
       );
-      expect(settings.current().canPersistReaderPreferences).toBe(true);
+      expect(settings.current().appearance.canPersist).toBe(true);
       expect(settings.current().fallbackNarrationStart.canPersist).toBe(true);
       expect(f.reader.writePreferences).not.toHaveBeenCalled();
       expect(f.narration.write).not.toHaveBeenCalled();
@@ -2093,20 +2107,53 @@ describe("App preference connection characterization", () => {
           f.readerRead.reject(new Error("Synthetic read failure"));
         }
       });
-      expect(settings.current().readerPreferencesStatus).toBe("unavailable");
+      expect(settings.current().appearance.status).toBe("unavailable");
       expect(sink).toHaveBeenCalledTimes(outcome === "resolve" ? 1 : 0);
       selectEpub();
       await screen.findByRole("article");
       expect(f.reader.readPreferences).toHaveBeenCalledTimes(
         outcome === "resolve" ? 1 : 2,
       );
-      expect(settings.current().readerPreferencesStatus).toBe("unavailable");
+      expect(settings.current().appearance.status).toBe("unavailable");
       expect(reader.mock.calls.at(-1)?.[0].initialPreferences).toEqual(
         DEFAULT_READER_PREFERENCES,
       );
       expect(f.reader.writePreferences).not.toHaveBeenCalled();
     },
   );
+
+  it("EXP-0022 F02 ignores a rejected position read after reopening the same book", async () => {
+    const first = createTestPublication();
+    const reopened = createTestPublication();
+    expect(reopened).not.toBe(first);
+    expect(reopened.book.identity).toEqual(first.book.identity);
+    const flow = createTestFlow(
+      vi
+        .fn<LocalPublicationOpenFlow["open"]>()
+        .mockResolvedValueOnce({ status: "ready", publication: first })
+        .mockResolvedValueOnce({ status: "ready", publication: reopened }),
+    );
+    const previous = deferred<ReaderPositionReadResult>();
+    const repository = createTestReaderPositionRepository();
+    vi.mocked(repository.readPosition).mockReturnValueOnce(previous.promise);
+    render(<App openFlow={flow} readerPositionRepository={repository} />);
+    selectEpub();
+    await waitFor(() => expect(repository.readPosition).toHaveBeenCalledOnce());
+    selectEpub();
+    const reader = await screen.findByText(TEST_TEXT);
+    expect(repository.readPosition).toHaveBeenCalledTimes(2);
+
+    await act(async () => previous.reject(new Error("late storage failure")));
+    expect(flow.close).not.toHaveBeenCalled();
+    expect(screen.getByText(TEST_TEXT)).toBe(reader);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The EPUB opened successfully.",
+    );
+    openSettings();
+    expect(
+      screen.getByRole("button", { name: "Close Settings" }),
+    ).toHaveFocus();
+  });
 
   it.each(["before", "during", "after"] as const)(
     "applies startup reader hydration %s restoration",
@@ -2150,7 +2197,7 @@ describe("App preference connection characterization", () => {
         expect(screen.queryByRole("article")).toBeNull();
         if (order === "during") {
           await hydrate();
-          expect(settings.current().readerPreferences).toEqual(
+          expect(settings.current().appearance.preferences).toEqual(
             savedReaderPreferences,
           );
         }
@@ -2161,10 +2208,10 @@ describe("App preference connection characterization", () => {
       await screen.findByRole("article");
       const initial = order === "after" ? restored : savedReaderPreferences;
       expect(reader.mock.calls.at(-1)?.[0].initialPreferences).toEqual(initial);
-      expect(settings.current().readerPreferences).toEqual(initial);
+      expect(settings.current().appearance.preferences).toEqual(initial);
       if (order === "after") {
         await hydrate();
-        expect(settings.current().readerPreferences).toEqual(
+        expect(settings.current().appearance.preferences).toEqual(
           savedReaderPreferences,
         );
         expect(reader.mock.calls.at(-1)?.[0].preferences).toEqual(
@@ -2217,7 +2264,7 @@ describe("App preference connection characterization", () => {
         order === "read-first"
           ? savedReaderPreferences
           : DEFAULT_READER_PREFERENCES;
-      expect(settings.current().readerPreferences).toEqual(beforeEdit);
+      expect(settings.current().appearance.preferences).toEqual(beforeEdit);
       const edited = {
         ...beforeEdit,
         textScale: "extra-large" as const,
@@ -2225,14 +2272,14 @@ describe("App preference connection characterization", () => {
       act(() =>
         settings.current().onReaderPreferenceChange("textScale", "extra-large"),
       );
-      expect(settings.current().readerPreferences).toEqual(edited);
+      expect(settings.current().appearance.preferences).toEqual(edited);
       await waitFor(() =>
         expect(f.reader.writePreferences).toHaveBeenCalledExactlyOnceWith(
           edited,
         ),
       );
       if (order === "edit-first") await hydrate();
-      expect(settings.current().readerPreferences).toEqual(edited);
+      expect(settings.current().appearance.preferences).toEqual(edited);
       expect(reader.mock.calls.at(-1)?.[0].preferences).toEqual(edited);
       expect(reader.mock.calls.at(-1)?.[0].initialPreferences).toEqual(
         DEFAULT_READER_PREFERENCES,
@@ -2243,7 +2290,7 @@ describe("App preference connection characterization", () => {
       act(() =>
         settings.current().onReaderPreferenceChange("lineSpacing", "spacious"),
       );
-      expect(settings.current().readerPreferences).toEqual(nextEdit);
+      expect(settings.current().appearance.preferences).toEqual(nextEdit);
       expect(reader.mock.calls.at(-1)?.[0].preferences).toEqual(nextEdit);
       await waitFor(() =>
         expect(f.reader.writePreferences).toHaveBeenNthCalledWith(2, nextEdit),
@@ -2481,7 +2528,7 @@ describe("App preference connection characterization", () => {
       oldNarration.reject(new Error("Synthetic obsolete narration failure"));
     });
     expect(sink).not.toHaveBeenCalled();
-    expect(settings.current().readerPreferencesStatus).toBe("loading");
+    expect(settings.current().appearance.status).toBe("loading");
     expect(settings.current().fallbackNarrationStart.status).toBe("loading");
     await act(async () => {
       f.readerRead.resolve({
@@ -2494,7 +2541,7 @@ describe("App preference connection characterization", () => {
       savedReaderPreferences,
       "ready",
     );
-    expect(settings.current().readerPreferences).toEqual(
+    expect(settings.current().appearance.preferences).toEqual(
       savedReaderPreferences,
     );
     expect(settings.current().fallbackNarrationStart).toMatchObject({
@@ -3861,58 +3908,90 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
-  it("VF-0150 / CAF-R6.2 reports active custom appearance after write failure and book replacement", async () => {
-    const first = createTestPublication("Appearance first");
-    const second = createTestPublication("Appearance second");
-    const open = vi
-      .fn<LocalPublicationOpenFlow["open"]>()
-      .mockResolvedValueOnce({ status: "ready", publication: first })
-      .mockResolvedValueOnce({ status: "ready", publication: second });
-    const repository = createTestReaderPositionRepository();
-    vi.mocked(repository.writePreferences).mockResolvedValueOnce({
-      status: "unavailable",
-    });
-    render(
-      <App
-        openFlow={createTestFlow(open)}
-        readerPositionRepository={repository}
-      />,
-    );
-    selectEpub();
-    await screen.findByRole("heading", { name: "Appearance first" });
-    openSettings();
-    fireEvent.change(screen.getByLabelText("Text size"), {
-      target: { value: "large" },
-    });
-    await waitFor(() =>
+  it.each([
+    ["VF-0150 / CAF-R6.2", "Text size", "standard", "large", "extra-large"],
+    ["EXP-0022 F01", "Theme", "dark", "system", "light"],
+  ] as const)(
+    "%s reports failed appearance saves across replacement and clears feedback on retry",
+    async (_, label, initial, edited, retry) => {
+      const first = createTestPublication("Appearance first");
+      const second = createTestPublication("Appearance second");
+      const open = vi
+        .fn<LocalPublicationOpenFlow["open"]>()
+        .mockResolvedValueOnce({ status: "ready", publication: first })
+        .mockResolvedValueOnce({ status: "ready", publication: second });
+      const repository = createWebStorageReaderPositionRepository();
+      // Both fixtures share a book identity. Keep position warnings out of
+      // this appearance check when the first reader flushes on replacement.
+      vi.spyOn(repository, "readPosition").mockResolvedValue({
+        status: "missing",
+      });
+      if (label === "Theme") {
+        await repository.writePreferences({
+          ...DEFAULT_READER_PREFERENCES,
+          theme: "dark",
+        });
+      }
+      vi.spyOn(repository, "writePreferences").mockResolvedValueOnce({
+        status: "unavailable",
+      });
+      render(
+        <App
+          openFlow={createTestFlow(open)}
+          readerPositionRepository={repository}
+        />,
+      );
+      selectEpub();
+      await screen.findByText(TEST_TEXT);
+      expect(
+        screen.getByRole("heading", { name: "Appearance first" }),
+      ).toBeVisible();
+      openSettings();
+      expect(screen.getByLabelText(label)).toHaveValue(initial);
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: edited },
+      });
+      await waitFor(() =>
+        expect(
+          screen.getByText(/Appearance settings could not be saved/),
+        ).toBeInTheDocument(),
+      );
+      expect(screen.getByLabelText(label)).toHaveValue(edited);
+      expect(document.querySelector(".semantic-reader")).toHaveAttribute(
+        label === "Theme" ? "data-reader-theme" : "data-reader-text-scale",
+        edited,
+      );
+      const notice =
+        "Reader appearance settings could not be saved. Your current settings are still active.";
+      expect(
+        screen.getByLabelText("Reading position recovery"),
+      ).toHaveTextContent(notice);
+      selectEpub();
+      await screen.findByRole("heading", { name: "Appearance second" });
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      openSettings();
+      expect(screen.getByLabelText(label)).toHaveValue(edited);
       expect(
         screen.getByText(/Appearance settings could not be saved/),
-      ).toBeInTheDocument(),
-    );
-    expect(screen.getByLabelText("Text size")).toHaveValue("large");
-    selectEpub();
-    await screen.findByRole("heading", { name: "Appearance second" });
-    expect(
-      await screen.findByText(
-        "Reader appearance settings could not be saved. Your current settings are still active.",
-      ),
-    ).toBeInTheDocument();
-    openSettings();
-    expect(
-      screen.getByText(/Appearance settings could not be saved/),
-    ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Text size"), {
-      target: { value: "extra-large" },
-    });
-    await waitFor(() => {
-      expect(
-        screen.queryByText(/Reader appearance settings could not be saved/),
-      ).toBeNull();
-      expect(
-        screen.queryByText(/Appearance settings could not be saved/),
-      ).toBeNull();
-    });
-  });
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: retry },
+      });
+      await waitFor(() => {
+        expect(
+          screen.queryByText(/Reader appearance settings could not be saved/),
+        ).toBeNull();
+        expect(
+          screen.queryByText(/Appearance settings could not be saved/),
+        ).toBeNull();
+      });
+      expect(screen.getByLabelText(label)).toHaveValue(retry);
+      expect(await repository.readPreferences()).toMatchObject({
+        status: "ready",
+        preferences: { [label === "Theme" ? "theme" : "textScale"]: retry },
+      });
+    },
+  );
 
   it("flushes validated position state before replacement", async () => {
     const first = createTestPublication("First position book");
@@ -4250,11 +4329,19 @@ describe("desktop reader lifecycle surface", () => {
   it("contains renderer failures, clears publication data, and starts cleanup", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const publication = createTestPublication("Private renderer title");
-    const flow = createTestFlow(() =>
-      Promise.resolve({ status: "ready", publication }),
+    const flow = createTestFlow(
+      vi
+        .fn<LocalPublicationOpenFlow["open"]>()
+        .mockResolvedValueOnce({ status: "ready", publication })
+        .mockResolvedValueOnce({
+          status: "ready",
+          publication: createTestPublication(),
+        }),
     );
-    function ThrowingReader(): never {
-      throw new Error("private renderer prose and path");
+    function ThrowingReader(props: ReadyPublicationContentProps) {
+      if (props.publication === publication)
+        throw new Error("private renderer prose and path");
+      return <ReaderPublicationContent {...props} />;
     }
     render(<App openFlow={flow} ReadyPublicationContent={ThrowingReader} />);
 
@@ -4268,6 +4355,9 @@ describe("desktop reader lifecycle surface", () => {
     expect(flow.close).toHaveBeenCalled();
     expect(document.body).not.toHaveTextContent("Private renderer title");
     expect(document.body).not.toHaveTextContent("private renderer prose");
+    selectEpub();
+    expect(await screen.findByText(TEST_TEXT)).toBeVisible();
+    expect(flow.close).toHaveBeenCalledOnce();
   });
 
   it("keeps the current ready state when the picker is cancelled", async () => {
@@ -4277,7 +4367,10 @@ describe("desktop reader lifecycle surface", () => {
     );
     render(<App openFlow={flow} />);
     selectEpub();
-    await screen.findByRole("heading", { name: "Synthetic Reader Book" });
+    await screen.findByText("The EPUB opened successfully.");
+    const heading = screen.getByRole("heading", {
+      name: "Synthetic Reader Book",
+    });
 
     fireEvent(
       screen.getByLabelText("Open a book"),
@@ -4287,7 +4380,9 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "The EPUB opened successfully.",
     );
+    expect(heading).toBeVisible();
     expect(flow.open).toHaveBeenCalledTimes(1);
+    expect(flow.close).not.toHaveBeenCalled();
   });
 
   it("drops prior metadata immediately and rejects obsolete completions", async () => {

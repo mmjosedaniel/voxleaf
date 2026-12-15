@@ -15,17 +15,27 @@ import {
 import {
   ApplicationBar,
   EmptyPublicationNotice,
+  NarrationHandoffNotice,
   ShellWelcome,
   type LifecyclePresentation,
+  type NarrationHandoff,
 } from "./AppPresentation";
 import { ReadyPublicationSection } from "./ReadyPublicationSection";
 import {
   applyInitialRestorationSettlement,
+  applyReaderRestorationResult,
   isReaderRestorationForPublication,
   toRestorationPresentation,
   type ReaderRestoration,
 } from "./app-reader-restoration";
+import { useStrictModeSafeResourceCleanup } from "./strict-mode-resource-cleanup";
+
 import type { LocalPublicationOpenFlow } from "./publication/local-publication-open";
+import {
+  createReaderLifecycle,
+  type ReaderLifecycleState,
+} from "./publication/reader-lifecycle";
+
 import { ReaderAppearanceWriter } from "./persistence/reader-appearance-writer";
 import {
   createWebStorageReaderPositionRepository,
@@ -37,6 +47,7 @@ import {
   createWebStorageNarrationStartPreferenceRepository,
   DEFAULT_NARRATION_START_PREFERENCE_V1,
   type NarrationStartPreferenceRepository,
+  type NarrationStartPreferenceWriteResult,
 } from "./persistence/narration-start-preference";
 import {
   createWebStorageNarrationPlaybackPreferenceRepository,
@@ -47,6 +58,7 @@ import {
   ReaderPositionSaveCoordinator,
   type ReaderPositionSaveEnvironment,
 } from "./persistence/reader-position-save-coordinator";
+
 import { ReaderErrorBoundary } from "./reader/ReaderErrorBoundary";
 import type { ReaderNavigationSettlement } from "./reader/reader-navigation";
 import {
@@ -57,18 +69,15 @@ import {
   type ReaderUserNavigationEvent,
 } from "./reader/ReaderPublication";
 import {
-  createReaderLifecycle,
-  type ReaderLifecycleState,
-} from "./publication/reader-lifecycle";
-import {
   DEFAULT_READER_PREFERENCES,
   updateReaderPreference,
   type ReaderPreferenceName,
   type ReaderPreferencesV1,
 } from "./reader/reader-preferences";
-import { useStrictModeSafeResourceCleanup } from "./strict-mode-resource-cleanup";
+
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
 import {
+  applyReaderPreferenceWrite,
   bindNarrationStartPreferencePresentation,
   presentReaderPreferences,
   usePreferenceHydration,
@@ -79,6 +88,7 @@ import {
   createNarrationSettingsActions,
   runPendingSettingsAction,
 } from "./settings/narration-settings-actions";
+
 import { HardwareProfileCompatibilityCoordinator } from "./tts/hardware-profile-compatibility";
 import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-check-binding";
 import { ProductNarrationControls } from "./tts/ProductNarrationControls";
@@ -91,10 +101,6 @@ import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
 import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
 
-const narrationSettingsActions = createNarrationSettingsActions(
-  import.meta.env.DEV,
-);
-
 export interface AppProps {
   readonly openFlow?: LocalPublicationOpenFlow;
   readonly readerPositionRepository?: ReaderPositionRepository;
@@ -102,15 +108,13 @@ export interface AppProps {
   readonly hardwareCompatibilityCoordinator?: HardwareProfileCompatibilityCoordinator;
   readonly narrationStartPreferenceRepository?: NarrationStartPreferenceRepository;
   readonly narrationPlaybackPreferenceRepository?: NarrationPlaybackPreferenceRepository;
-  readonly createNarrationCoordinator?: (
-    publication: OpenedPublication,
-    initialLocator: ReadingLocatorV1,
-    hardwareCompatibility: HardwareProfileCompatibilityCoordinator,
-    narrationStartPreference: NarrationStartPreferenceRepository,
-    narrationPlaybackPreference: NarrationPlaybackPreferenceRepository,
-  ) => ProductNarrationCoordinator;
+  readonly createNarrationCoordinator?: typeof createDefaultNarrationCoordinator;
   readonly ReadyPublicationContent?: ComponentType<ReadyPublicationContentProps>;
 }
+
+const narrationSettingsActions = createNarrationSettingsActions(
+  import.meta.env.DEV,
+);
 
 function hasBlockingCloseFailure(state: ReaderLifecycleState): boolean {
   return state.status === "failure" && state.reason === "close-failed";
@@ -142,6 +146,7 @@ export function App({
   createNarrationCoordinator = createDefaultNarrationCoordinator,
   ReadyPublicationContent = ReaderPublicationContent,
 }: AppProps) {
+  // Application resources survive book replacement.
   const [readerLifecycle] = useState(() =>
     createReaderLifecycle({
       ...(suppliedOpenFlow === undefined ? {} : { openFlow: suppliedOpenFlow }),
@@ -168,22 +173,14 @@ export function App({
       createWebStorageNarrationPlaybackPreferenceRepository(),
   );
   const [optionalChatterbox] = useState(() => new OptionalChatterboxClient());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [readerPreferencePresentation, setReaderPreferencePresentation] =
-    useState(() =>
-      presentReaderPreferences(DEFAULT_READER_PREFERENCES, "loading"),
-    );
-  const currentReaderPreferences = useRef<ReaderPreferencesV1>(
-    DEFAULT_READER_PREFERENCES,
+  const [readerPositionRestoreCoordinator] = useState(
+    () => new ReaderPositionRestoreCoordinator(readerPositionRepository),
   );
-  const [fallbackNarrationStart, setFallbackNarrationStart] =
-    useState<NarrationStartPreferencePresentation>(() => ({
-      selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-      status: "loading",
-      canPersist: true,
-    }));
+  const [readerAppearanceWriter] = useState(
+    () => new ReaderAppearanceWriter(readerPositionRepository),
+  );
   useStrictModeSafeResourceCleanup(hardwareCompatibilityCoordinator);
+
   const subscribe = useCallback(
     (listener: () => void) => readerLifecycle.subscribe(listener),
     [readerLifecycle],
@@ -193,24 +190,32 @@ export function App({
     [readerLifecycle],
   );
   const viewState = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const [readerPositionRestoreCoordinator] = useState(
-    () => new ReaderPositionRestoreCoordinator(readerPositionRepository),
+  const ready = viewState.status === "ready";
+  const readyPublication = ready ? viewState.publication : undefined;
+  const readyPublicationSequence = ready
+    ? viewState.publicationSequence
+    : undefined;
+
+  // Appearance edits take effect immediately, before persistence settles.
+  const [appearance, setAppearance] = useState(() =>
+    presentReaderPreferences(DEFAULT_READER_PREFERENCES, "loading"),
   );
-  const [readerAppearanceWriter] = useState(
-    () => new ReaderAppearanceWriter(readerPositionRepository),
+  const currentReaderPreferences = useRef<ReaderPreferencesV1>(
+    DEFAULT_READER_PREFERENCES,
   );
+  const [fallbackNarrationStart, setFallbackNarrationStart] =
+    useState<NarrationStartPreferencePresentation>(() => ({
+      selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
+      status: "loading",
+      canPersist: true,
+    }));
   const publishReaderPreferences = useCallback(
     (presentation: ReaderPreferencePresentation): void => {
       currentReaderPreferences.current = presentation.preferences;
-      setReaderPreferencePresentation(presentation);
+      setAppearance(presentation);
     },
     [],
   );
-  const [readerRestoration, setReaderRestoration] = useState<
-    ReaderRestoration | undefined
-  >(undefined);
-  const [dismissedRestorationSequence, setDismissedRestorationSequence] =
-    useState<number | undefined>(undefined);
 
   usePreferenceHydration({
     narrationStartPreferenceRepository,
@@ -222,10 +227,44 @@ export function App({
     setReaderPreferencePresentation: publishReaderPreferences,
     setFallbackNarrationStart,
   });
-  const readyPublication =
-    viewState.status === "ready" ? viewState.publication : undefined;
-  const readyPublicationSequence =
-    viewState.status === "ready" ? viewState.publicationSequence : undefined;
+
+  const handleReaderPreferenceChange = useCallback(
+    (preference: ReaderPreferenceName, value: string): void => {
+      const previous = currentReaderPreferences.current;
+      const preferences = updateReaderPreference(previous, preference, value);
+      if (preferences === undefined || preferences === previous) {
+        return;
+      }
+      currentReaderPreferences.current = preferences;
+      readerPositionRestoreCoordinator.setPreferences(
+        preferences,
+        appearance.status === "loading" ? "unavailable" : appearance.status,
+      );
+      // The writer reports only the latest accepted edit while App is alive.
+      readerAppearanceWriter.enqueue(preferences, (submitted, result) => {
+        const presentation = applyReaderPreferenceWrite(
+          readerPositionRestoreCoordinator,
+          submitted,
+          result,
+        );
+        publishReaderPreferences(presentation);
+      });
+      setAppearance((current) => ({
+        ...current,
+        preferences,
+      }));
+    },
+    [
+      readerAppearanceWriter,
+      readerPositionRestoreCoordinator,
+      appearance.status,
+      publishReaderPreferences,
+    ],
+  );
+
+  const [readerRestoration, setReaderRestoration] = useState<
+    ReaderRestoration | undefined
+  >(undefined);
   const activeRestoration = isReaderRestorationForPublication(
     readerRestoration,
     readyPublication,
@@ -236,15 +275,16 @@ export function App({
   const readyRestoration =
     activeRestoration?.status === "ready" ? activeRestoration : undefined;
   const readyRestorationResult = readyRestoration?.result;
+
+  // A new book can render while the previous narrator is still closing.
   const narrationCloseBarrier = useRef(Promise.resolve(true));
   const [pendingProfileCleanups, setPendingProfileCleanups] = useState(0);
   const pendingChatterboxRemoval = useRef<Promise<void> | undefined>(undefined);
   const narrationSelectionOperation = useRef(0);
   const pendingNarrationReset = useRef<Promise<boolean> | undefined>(undefined);
   const [narrationResetPending, setNarrationResetPending] = useState(false);
-  const [narrationHandoff, setNarrationHandoff] = useState<
-    "ready" | "pending" | "failed"
-  >("ready");
+  const [narrationHandoff, setNarrationHandoff] =
+    useState<NarrationHandoff>("ready");
   const narrationCoordinator = useMemo(
     () =>
       readyPublication === undefined ||
@@ -339,6 +379,7 @@ export function App({
     [hardwareCompatibilityCoordinator, narrationCoordinator],
   );
 
+  // Restore only the publication that owns this opening sequence.
   useEffect(() => {
     if (
       readyPublication === undefined ||
@@ -351,7 +392,6 @@ export function App({
         setReaderRestoration((current) => {
           const state = readerLifecycle.state;
           return state.status === "ready" &&
-            current !== undefined &&
             isReaderRestorationForPublication(
               current,
               state.publication,
@@ -395,23 +435,12 @@ export function App({
             );
           }
           setReaderRestoration((current) =>
-            current?.status === "loading" &&
-            isReaderRestorationForPublication(
+            applyReaderRestorationResult(
               current,
               publication,
               publicationSequence,
-            )
-              ? Object.freeze({
-                  status: "ready",
-                  publication,
-                  publicationSequence,
-                  result,
-                  settlement:
-                    result.position.mode === "book-start"
-                      ? "settled"
-                      : "pending",
-                })
-              : current,
+              result,
+            ),
           );
         })
         .catch(() => {
@@ -479,6 +508,7 @@ export function App({
     readyPublication,
   ]);
 
+  // Start the saver for this restoration before binding audible progress.
   const positionSaveCoordinator = useMemo(() => {
     if (readyPublication === undefined || readyRestorationResult === undefined)
       return undefined;
@@ -558,6 +588,13 @@ export function App({
     readerPositionRestoreCoordinator,
   ]);
 
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closeSettings = useCallback((): void => {
+    setSettingsOpen(false);
+    settingsButtonRef.current?.focus({ preventScroll: true });
+  }, []);
+
   const handleSelection = (event: ChangeEvent<HTMLInputElement>): void => {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -566,7 +603,6 @@ export function App({
     // Browser picker cancellation is not an error and does not replace the
     // current publication or its visible state.
     if (
-      file === null ||
       file === undefined ||
       hasBlockingCloseFailure(readerLifecycle.state) ||
       pendingNarrationReset.current !== undefined
@@ -581,67 +617,21 @@ export function App({
     containNarrationForReplacement();
     void readerLifecycle.open(file);
   };
-  const handleReaderPreferenceSettingChange = useCallback(
-    (preference: ReaderPreferenceName, value: string): void => {
-      const previous = currentReaderPreferences.current;
-      const preferences = updateReaderPreference(previous, preference, value);
-      if (preferences === undefined || preferences === previous) {
-        return;
-      }
-      currentReaderPreferences.current = preferences;
-      readerPositionRestoreCoordinator.setPreferences(
-        preferences,
-        readerPreferencePresentation.status === "loading"
-          ? "unavailable"
-          : readerPreferencePresentation.status,
-      );
-      // The writer reports only the latest accepted edit while App is alive.
-      readerAppearanceWriter.enqueue(preferences, (saved, result) => {
-        const status = result.status === "saved" ? "ready" : result.status;
-        readerPositionRestoreCoordinator.setPreferences(saved, status);
-        publishReaderPreferences(presentReaderPreferences(saved, status));
-      });
-      setReaderPreferencePresentation((current) => ({
-        ...current,
-        preferences,
-      }));
-    },
-    [
-      readerAppearanceWriter,
-      readerPositionRestoreCoordinator,
-      readerPreferencePresentation.status,
-      publishReaderPreferences,
-    ],
-  );
-  const recordFallbackStartProtection = useCallback((status: string) => {
-    if (isProtectedPreferenceStatus(status)) {
-      setFallbackNarrationStart((current) => ({
-        ...current,
-        status,
-        canPersist: false,
-      }));
-    }
-  }, []);
-  const handleFallbackNarrationStartChange = useCallback(
-    async (selection: AdaptiveBufferStartMode): Promise<boolean> => {
-      const result = await narrationStartPreferenceRepository.write(selection);
-      if (result.status !== "saved") {
-        recordFallbackStartProtection(result.status);
-        return false;
-      }
-      setFallbackNarrationStart({
-        selection,
-        status: "ready",
-        canPersist: true,
-      });
-      return true;
-    },
-    [narrationStartPreferenceRepository, recordFallbackStartProtection],
-  );
-  const closeSettings = useCallback((): void => {
-    setSettingsOpen(false);
-    settingsButtonRef.current?.focus({ preventScroll: true });
-  }, []);
+
+  const handleRenderingFailure = useCallback((): void => {
+    narrationSelectionOperation.current += 1;
+    readerPositionRestoreCoordinator.cancel();
+    closeActivePositionSaveCoordinator();
+    containNarrationForReplacement();
+    readerLifecycle.failRendering();
+  }, [
+    closeActivePositionSaveCoordinator,
+    containNarrationForReplacement,
+    readerLifecycle,
+    readerPositionRestoreCoordinator,
+  ]);
+
+  // Reader placement and navigation.
   const handleActiveLocatorChange = useCallback(
     (locator: ReadingLocatorV1, measuredManual = false): void => {
       narrationCoordinator?.updateVisibleLocator(locator);
@@ -649,6 +639,7 @@ export function App({
     },
     [narrationCoordinator, positionSaveCoordinator],
   );
+
   const handleNavigationIntent = useCallback(
     (event: ReaderUserNavigationEvent): void | Promise<void> =>
       event === "chapter-navigation"
@@ -656,6 +647,7 @@ export function App({
         : undefined,
     [narrationCoordinator],
   );
+
   const handleSettledLocatorChange = useCallback(
     (
       locator: ReadingLocatorV1,
@@ -670,11 +662,13 @@ export function App({
     },
     [narrationCoordinator, positionSaveCoordinator],
   );
+
   const handleNavigationSettlement = useCallback(
     (settlement: ReaderNavigationSettlement): boolean | void =>
       narrationCoordinator?.settleReaderPlacement(settlement),
     [narrationCoordinator],
   );
+
   const handleInitialRestorationSettled = useCallback(
     (settlement: ReaderInitialRestorationSettlement): void => {
       setReaderRestoration((current) =>
@@ -688,6 +682,7 @@ export function App({
     },
     [readyPublication, readyPublicationSequence],
   );
+
   const handleDefaultPlacement = useCallback(
     (locator: ReadingLocatorV1): void => {
       const current = readerLifecycle.state;
@@ -709,22 +704,41 @@ export function App({
       readyRestorationResult,
     ],
   );
-  const handleRenderingFailure = useCallback((): void => {
-    narrationSelectionOperation.current += 1;
-    readerPositionRestoreCoordinator.cancel();
-    closeActivePositionSaveCoordinator();
-    containNarrationForReplacement();
-    readerLifecycle.failRendering();
-  }, [
-    closeActivePositionSaveCoordinator,
-    containNarrationForReplacement,
-    readerLifecycle,
-    readerPositionRestoreCoordinator,
-  ]);
+
+  // Narration settings can remain pending after the dialog closes.
+  const recordFallbackStartProtection = useCallback(
+    (status: NarrationStartPreferenceWriteResult["status"]) => {
+      if (isProtectedPreferenceStatus(status)) {
+        setFallbackNarrationStart((current) => ({
+          ...current,
+          status,
+          canPersist: false,
+        }));
+      }
+    },
+    [],
+  );
+
+  const handleFallbackNarrationStartChange = useCallback(
+    async (selection: AdaptiveBufferStartMode): Promise<boolean> => {
+      const result = await narrationStartPreferenceRepository.write(selection);
+      if (result.status !== "saved") {
+        recordFallbackStartProtection(result.status);
+        return false;
+      }
+      setFallbackNarrationStart({
+        selection,
+        status: "ready",
+        canPersist: true,
+      });
+      return true;
+    },
+    [narrationStartPreferenceRepository, recordFallbackStartProtection],
+  );
+
   const handleHardwareProfileSelection = useCallback(
     (profileId: string): Promise<boolean> => {
       const operation = ++narrationSelectionOperation.current;
-      const publication = readyPublication;
       return narrationSettingsActions.selectProfile(
         profileId,
         hardwareCompatibilityCoordinator,
@@ -733,7 +747,7 @@ export function App({
         () =>
           narrationSelectionOperation.current === operation &&
           readerLifecycle.state.status === "ready" &&
-          readerLifecycle.state.publication === publication,
+          readerLifecycle.state.publication === readyPublication,
       );
     },
     [
@@ -744,6 +758,7 @@ export function App({
       readerLifecycle,
     ],
   );
+
   const handleChatterboxRemoval = useCallback(
     () =>
       runPendingSettingsAction(pendingChatterboxRemoval, () =>
@@ -757,10 +772,7 @@ export function App({
       ),
     [containNarrationForReplacement, narrationCoordinator, optionalChatterbox],
   );
-  const handleChatterboxActivation = useCallback(
-    () => handleHardwareProfileSelection(CHATTERBOX_BILINGUAL_PROFILE_ID),
-    [handleHardwareProfileSelection],
-  );
+
   const handleNarrationLanguageSelection = useCallback(
     (language: NarrationLanguageV1): Promise<boolean> => {
       const operation = ++narrationSelectionOperation.current;
@@ -780,6 +792,7 @@ export function App({
       viewState,
     ],
   );
+
   const handleNarrationSettingsReset = useCallback(
     () =>
       runPendingSettingsAction(
@@ -819,7 +832,7 @@ export function App({
   );
 
   const isRestoringReader =
-    viewState.status === "ready" &&
+    ready &&
     (readyRestoration === undefined ||
       readyRestoration.settlement === "pending");
   const isBusy = viewState.status === "opening" || isRestoringReader;
@@ -831,37 +844,31 @@ export function App({
       : { status: viewState.status };
   const restorationPresentation = toRestorationPresentation(
     activeRestoration,
-    readerPreferencePresentation.status,
-    Object.keys(DEFAULT_READER_PREFERENCES).some(
-      (key) =>
-        readerPreferencePresentation.preferences[
-          key as keyof ReaderPreferencesV1
-        ] !== DEFAULT_READER_PREFERENCES[key as keyof ReaderPreferencesV1],
-    ),
+    appearance,
   );
-  const ready = viewState.status === "ready";
-  const readyReaderProps: ReadyPublicationContentProps | undefined =
-    viewState.status === "ready" && readyRestoration !== undefined
-      ? {
-          publication: viewState.publication,
-          initialPreferences: readyRestoration.result.preferences,
-          preferences: readerPreferencePresentation.preferences,
-          ...(readyRestoration.result.position.mode === "book-start"
-            ? {}
-            : { initialLocator: readyRestoration.result.position.locator }),
-          restoreInitialLocator:
-            readyRestoration.result.position.mode !== "book-start",
-          onActiveLocatorChange: handleActiveLocatorChange,
-          onNavigationIntent: handleNavigationIntent,
-          onSettledLocatorChange: handleSettledLocatorChange,
-          onNavigationSettlement: handleNavigationSettlement,
-          onInitialRestorationSettled: handleInitialRestorationSettled,
-          onDefaultPlacement: handleDefaultPlacement,
-          ...(narrationCoordinator === undefined
-            ? {}
-            : { narrationSource: narrationCoordinator }),
-        }
-      : undefined;
+  const reader =
+    ready && readyRestorationResult !== undefined ? (
+      <ReadyPublicationContent
+        publication={viewState.publication}
+        initialPreferences={readyRestorationResult.preferences}
+        preferences={appearance.preferences}
+        {...(readyRestorationResult.position.mode === "book-start"
+          ? { restoreInitialLocator: false }
+          : {
+              restoreInitialLocator: true,
+              initialLocator: readyRestorationResult.position.locator,
+            })}
+        onActiveLocatorChange={handleActiveLocatorChange}
+        onNavigationIntent={handleNavigationIntent}
+        onSettledLocatorChange={handleSettledLocatorChange}
+        onNavigationSettlement={handleNavigationSettlement}
+        onInitialRestorationSettled={handleInitialRestorationSettled}
+        onDefaultPlacement={handleDefaultPlacement}
+        {...(narrationCoordinator === undefined
+          ? {}
+          : { narrationSource: narrationCoordinator })}
+      />
+    ) : null;
   const narrationControls =
     narrationCoordinator === undefined ? null : (
       <ProductNarrationControls
@@ -878,7 +885,6 @@ export function App({
         aria-busy={isBusy}
       >
         <ApplicationBar
-          ready={ready}
           lifecycle={lifecyclePresentation}
           restoration={restorationPresentation}
           openDisabled={openDisabled}
@@ -888,20 +894,11 @@ export function App({
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {ready ? null : <ShellWelcome />}
-        {narrationHandoff === "pending" ? (
-          <p role="status">Stopping previous narration.</p>
-        ) : narrationHandoff === "failed" ? (
-          <p role="alert">
-            Narration could not be stopped. Restart VoxLeaf before playing
-            another book.
-          </p>
-        ) : pendingProfileCleanups > 0 ? (
-          <p role="status">
-            A previous narration check did not confirm cleanup in time. You can
-            try again.
-          </p>
-        ) : null}
-        {viewState.status === "ready" ? (
+        <NarrationHandoffNotice
+          status={narrationHandoff}
+          hasPendingProfileCleanup={pendingProfileCleanups > 0}
+        />
+        {ready ? (
           <ReaderErrorBoundary
             key={viewState.publicationSequence}
             onFailure={handleRenderingFailure}
@@ -909,14 +906,7 @@ export function App({
             <ReadyPublicationSection
               summary={viewState.summary}
               restoration={restorationPresentation}
-              dismissed={
-                dismissedRestorationSequence === readyPublicationSequence
-              }
-              onDismiss={() =>
-                setDismissedRestorationSequence(viewState.publicationSequence)
-              }
-              ReadyPublicationContent={ReadyPublicationContent}
-              readerProps={readyReaderProps}
+              reader={reader}
               narrationControls={narrationControls}
             />
           </ReaderErrorBoundary>
@@ -925,10 +915,8 @@ export function App({
         <ReaderSettingsDialog
           open={ready && settingsOpen}
           onClose={closeSettings}
-          readerPreferences={readerPreferencePresentation.preferences}
-          readerPreferencesStatus={readerPreferencePresentation.status}
-          canPersistReaderPreferences={readerPreferencePresentation.canPersist}
-          onReaderPreferenceChange={handleReaderPreferenceSettingChange}
+          appearance={appearance}
+          onReaderPreferenceChange={handleReaderPreferenceChange}
           hardwareCompatibility={hardwareCompatibilityCoordinator}
           {...(narrationCoordinator === undefined
             ? {}
@@ -945,7 +933,6 @@ export function App({
             narrationCoordinator?.resetRecoveryEpisode()
           }
           optionalChatterbox={optionalChatterbox}
-          onActivateChatterbox={handleChatterboxActivation}
           onRemoveChatterbox={handleChatterboxRemoval}
         />
       </section>

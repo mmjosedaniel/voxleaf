@@ -35,7 +35,6 @@ function renderSettings(
     readonly loadApplicationVersion?: () => Promise<string>;
     readonly chatterboxState?: "absent" | "failed" | "withheld" | "installed";
     readonly chatterboxActive?: boolean;
-    readonly onActivateChatterbox?: () => Promise<boolean>;
     readonly open?: boolean;
     readonly narrationCoordinator?: ProductNarrationCoordinator;
     readonly hardwareCompatibility?: HardwareProfileCompatibilityCoordinator;
@@ -55,12 +54,12 @@ function renderSettings(
   const checkCompatibility = vi.spyOn(hardwareCompatibility, "check");
   const onClose = overrides.onClose ?? vi.fn();
   const onReaderPreferenceChange = vi.fn();
-  const onSelectProfile = vi.fn(async () => true);
+  const onSelectProfile = vi
+    .fn<ReaderSettingsDialogProps["onSelectProfile"]>()
+    .mockResolvedValue(true);
   const onSelectLanguage = vi.fn(async () => true);
   const onResetNarrationSettings = vi.fn(async () => true);
   const onRecoveryEpisodeReset = vi.fn();
-  const onActivateChatterbox =
-    overrides.onActivateChatterbox ?? vi.fn(async () => true);
   const optionalChatterbox = new OptionalChatterboxClient(async () => ({
     profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
     state: overrides.chatterboxState ?? "withheld",
@@ -96,9 +95,11 @@ function renderSettings(
         ? {}
         : { narrationCoordinator: overrides.narrationCoordinator })}
       onClose={onClose}
-      readerPreferences={DEFAULT_READER_PREFERENCES}
-      readerPreferencesStatus="ready"
-      canPersistReaderPreferences
+      appearance={{
+        preferences: DEFAULT_READER_PREFERENCES,
+        status: "ready",
+        canPersist: true,
+      }}
       onReaderPreferenceChange={onReaderPreferenceChange}
       hardwareCompatibility={hardwareCompatibility}
       fallbackNarrationStart={{
@@ -112,7 +113,6 @@ function renderSettings(
       onResetNarrationSettings={onResetNarrationSettings}
       onRecoveryEpisodeReset={onRecoveryEpisodeReset}
       optionalChatterbox={optionalChatterbox}
-      onActivateChatterbox={onActivateChatterbox}
       onRemoveChatterbox={vi.fn(async () => undefined)}
       loadApplicationVersion={
         overrides.loadApplicationVersion ?? (async () => "0.1.0")
@@ -141,7 +141,6 @@ function renderSettings(
     onSelectLanguage,
     onResetNarrationSettings,
     onRecoveryEpisodeReset,
-    onActivateChatterbox,
   };
 }
 
@@ -258,19 +257,17 @@ describe("reader Settings dialog", () => {
         preferenceStatus,
         canPersistSelection: false,
       });
-      const activate = vi.fn(async () => true);
-      renderSettings({
+      const subject = renderSettings({
         hardwareCompatibility:
           hardware as unknown as HardwareProfileCompatibilityCoordinator,
         chatterboxState: "installed",
-        onActivateChatterbox: activate,
       });
       const button = await screen.findByRole("button", {
         name: "Activate Chatterbox",
       });
       expect(button).toBeDisabled();
       fireEvent.click(button);
-      expect(activate).not.toHaveBeenCalled();
+      expect(subject.onSelectProfile).not.toHaveBeenCalled();
       expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
       expect(screen.getByText(message)).toBeVisible();
       act(() => hardware.publish(available));
@@ -435,7 +432,7 @@ describe("reader Settings dialog", () => {
       expect(native.mock.calls.map(([command]) => command)).toEqual([
         "optional_chatterbox_snapshot",
       ]);
-      expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+      expect(subject.onSelectProfile).not.toHaveBeenCalled();
     },
   );
   it.each(["complete", "stopped", "playing", "failed"] as const)(
@@ -577,7 +574,7 @@ describe("reader Settings dialog", () => {
     expect(hardware.check).not.toHaveBeenCalled();
     expect(hardware.ensureChecked).not.toHaveBeenCalled();
     expect(hardware.close).not.toHaveBeenCalled();
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
     expect(subject.download).not.toHaveBeenCalled();
     expect(subject.cancel).not.toHaveBeenCalled();
   });
@@ -625,7 +622,7 @@ describe("reader Settings dialog", () => {
     expect(review).toBeEnabled();
     expect(subject.checkCompatibility).not.toHaveBeenCalled();
     expect(second.check).not.toHaveBeenCalled();
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
     expect(subject.download).not.toHaveBeenCalled();
     subject.unmount();
     expect(second.listeners.size).toBe(0);
@@ -662,7 +659,7 @@ describe("reader Settings dialog", () => {
       expect(hardware.observe).toHaveBeenCalledOnce();
       expect(hardware.observe.mock.results[0]?.value).toBe(fresh);
     });
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
     expect(subject.download).not.toHaveBeenCalled();
     expect(subject.onRecoveryEpisodeReset).toHaveBeenCalledOnce();
   });
@@ -811,7 +808,7 @@ describe("reader Settings dialog", () => {
     });
     expect(activate).toBeDisabled();
     fireEvent.click(activate);
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
     expect(subject.onRecoveryEpisodeReset).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Remove Chatterbox" }),
@@ -828,7 +825,7 @@ describe("reader Settings dialog", () => {
     );
     await waitFor(() => expect(activate).toBeEnabled());
     expect(message).not.toBeInTheDocument();
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
     expect(subject.download).not.toHaveBeenCalled();
 
     let rejectProbe!: (failure: Error) => void;
@@ -869,9 +866,11 @@ describe("reader Settings dialog", () => {
     );
 
     await waitFor(() =>
-      expect(subject.onActivateChatterbox).toHaveBeenCalledTimes(1),
+      expect(subject.onRecoveryEpisodeReset).toHaveBeenCalledTimes(1),
     );
-    expect(subject.onRecoveryEpisodeReset).toHaveBeenCalledTimes(1);
+    expect(subject.onSelectProfile).toHaveBeenCalledExactlyOnceWith(
+      CHATTERBOX_BILINGUAL_PROFILE_ID,
+    );
   });
 
   it("derives the installed Chatterbox active state from compatibility selection", async () => {
@@ -893,15 +892,18 @@ describe("reader Settings dialog", () => {
     const subject = renderSettings({
       chatterboxState: "installed",
       hardwareCompatibility: hardware,
-      onActivateChatterbox: vi.fn(async () => false),
     });
+    subject.onSelectProfile.mockResolvedValueOnce(false);
 
     fireEvent.click(
       await screen.findByRole("button", { name: "Activate Chatterbox" }),
     );
 
-    await waitFor(() =>
-      expect(subject.onActivateChatterbox).toHaveBeenCalledTimes(1),
+    expect(
+      await screen.findByText(/Chatterbox could not be activated/),
+    ).toBeVisible();
+    expect(subject.onSelectProfile).toHaveBeenCalledExactlyOnceWith(
+      CHATTERBOX_BILINGUAL_PROFILE_ID,
     );
     expect(subject.onRecoveryEpisodeReset).not.toHaveBeenCalled();
   });
@@ -920,7 +922,7 @@ describe("reader Settings dialog", () => {
         "explicit-recheck",
       ),
     );
-    expect(subject.onActivateChatterbox).not.toHaveBeenCalled();
+    expect(subject.onSelectProfile).not.toHaveBeenCalled();
   });
 });
 
