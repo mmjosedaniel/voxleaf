@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import "./styles.css";
-import { runTtsServiceLifecycleProbe } from "./tts/service-lifecycle-probe";
-import { runTtsProtocolProbe } from "./tts/transport-probe";
+import { runTtsServiceLifecycleProbe } from "./tts/transport/service-lifecycle-probe";
+import { runTtsProtocolProbe } from "./tts/transport/transport-probe";
 
 declare global {
   interface Window {

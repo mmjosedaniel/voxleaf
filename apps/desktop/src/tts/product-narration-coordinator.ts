@@ -45,7 +45,7 @@ import {
   type TtsGenerationScope,
   type TtsProcessClientObservation,
   type TtsProfileCheck,
-} from "./process-client";
+} from "./transport/process-client";
 import {
   CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,

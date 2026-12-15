@@ -89,17 +89,7 @@ interface ProductionResourceInstrumentation {
 }
 
 async function buildProductionLimitFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderLongChapterEpubFixture(options: {
-      readonly semanticBlockCount: number;
-      readonly deepTargetBlockIndex: number;
-      readonly reflowTarget: boolean;
-    }): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderLongChapterEpubFixture({
     semanticBlockCount: 10_000,
     deepTargetBlockIndex: 8_999,
@@ -113,16 +103,7 @@ async function buildProductionResourceFixtures(): Promise<
     overLimit: Uint8Array;
   }>
 > {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderNavigationEpubFixture(): Promise<Uint8Array>;
-    buildReaderLongChapterEpubFixture(options: {
-      readonly semanticBlockCount: number;
-    }): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   const [representative, overLimit] = await Promise.all([
     fixtureModule.buildReaderNavigationEpubFixture(),
     fixtureModule.buildReaderLongChapterEpubFixture({

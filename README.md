@@ -7,6 +7,7 @@ audio stays in memory.
 [**Watch the demo (1:32)**][demo] ·
 [**Try VoxLeaf**](#try-voxleaf) ·
 [**Build the Windows installer**](#build-the-windows-installer) ·
+[**System diagram**](docs/architecture/system-diagram-compact.md) ·
 [**Documentation**](docs/README.md)
 
 [![Watch the VoxLeaf demo on YouTube. Read and listen on your device.](docs/portfolio/assets/voxleaf-cover.png)][demo]
@@ -42,16 +43,16 @@ then open PowerShell in the folder containing `pnpm-workspace.yaml`.
 
 ```powershell
 pnpm.cmd install --frozen-lockfile
-pnpm.cmd build:packages
-pnpm.cmd demo:sample
-pnpm.cmd --filter @voxleaf/desktop dev
+pnpm.cmd demo
 ```
 
-Leave PowerShell open. Visit `http://127.0.0.1:5173`, choose **Open a book** and select
-`tmp/portfolio/voxleaf-sample.epub`. In **A Quiet Morning**, choose **Show table
-of contents** and select **Una mañana tranquila** for Spanish. Both passages
-share a chapter, so the chapter buttons stay disabled. Press Ctrl+C in
-PowerShell to stop the server.
+Visit [the local reader](http://127.0.0.1:5173), choose **Open a book** and
+select `tmp/portfolio/voxleaf-sample.epub`. Use **Next chapter** to read
+**Una mañana tranquila** in Spanish and **Previous chapter** to return to
+English. Change the text size, reload and open the same file to check your
+saved place. Press Ctrl+C in PowerShell to stop the server.
+[See the walkthrough](docs/portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample)
+if the port is busy.
 
 ### Listen on Windows
 
@@ -89,6 +90,20 @@ before running it.
   GPU, use Settings to download the runtime and voice files (about 8.24 GB).
   Verified v9 installations work offline without a new download. Both
   Piper voices work independently of Chatterbox.
+
+## Repository map
+
+The [system diagram](docs/architecture/system-diagram-compact.md) follows a
+book from the reader to the speakers.
+
+| Directory | Responsibility |
+| --- | --- |
+| [apps/desktop](apps/desktop/) | React reader and native Windows host (Tauri and Rust) |
+| [packages/epub](packages/epub/) | EPUB processing, navigation and narration preparation |
+| [packages/shared](packages/shared/) | Versioned schemas and shared types |
+| [services/tts](services/tts/) | Local Python speech service and voice adapters |
+| [scripts](scripts/) | Workspace checks, demo generation and release tools |
+| [benchmarks/tts](benchmarks/tts/) | Speech experiment records and verification |
 
 ## Documentation
 

@@ -50,7 +50,7 @@ require separate authorization.
 
 Trace both `checkAvailability` and the `start-service` action in the
 [coordinator](../../../apps/desktop/src/tts/product-narration-coordinator.ts).
-Follow [TtsProcessClient](../../../apps/desktop/src/tts/process-client.ts)
+Follow [TtsProcessClient](../../../apps/desktop/src/tts/transport/process-client.ts)
 through the [native command](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
 to [installed verification](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs).
 A service start ID is created only after the check. Include
@@ -107,7 +107,7 @@ and final inputs. Reuse valid results. Extend existing cases where possible.
 Keep temporary timing probes outside the permanent suite.
 
 - Exercise [CCF-C07](../../../apps/desktop/src/tts/product-narration-coordinator.test.ts)
-  and the [process client](../../../apps/desktop/src/tts/process-client.test.ts).
+  and the [process client](../../../apps/desktop/src/tts/transport/process-client.test.ts).
   Preserve immediate invalidation and distinguish a late reply from ongoing
   native work. Check both callers, replacement, repeat cancellation and retry.
 - Reuse the [native N01 fixtures](../../../apps/desktop/src-tauri/src/tts_service_supervisor/tests.rs).

@@ -2,21 +2,22 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildMinimalEpubFixture } from "../packages/epub/test-support/epub-fixture.ts";
+import { buildMinimalEpubFixture } from "@voxleaf/epub/testing";
 
 const source = new URL("../docs/portfolio/sample/", import.meta.url);
 
 export async function buildPortfolioSample() {
-  const [packageDocument, navigationDocument, chapterDocument] =
+  const [packageDocument, navigationDocument, chapterDocument, spanish] =
     await Promise.all(
-      ["package.opf", "nav.xhtml", "chapter.xhtml"].map((name) =>
-        readFile(new URL(name, source), "utf8"),
+      ["package.opf", "nav.xhtml", "chapter.xhtml", "spanish.xhtml"].map(
+        (name) => readFile(new URL(name, source), "utf8"),
       ),
     );
   return buildMinimalEpubFixture({
     packageDocument,
     navigationDocument,
     chapterDocument,
+    additionalEntries: [{ name: "EPUB/text/spanish.xhtml", content: spanish }],
   });
 }
 

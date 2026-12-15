@@ -34,8 +34,7 @@ function documentWith(blocks: readonly SemanticBlock[]): SemanticDocument {
 
 describe("large-chapter capacity policy", () => {
   it("VF-0097 admits 79,999 retained nodes with hidden Auto markup", async () => {
-    const { buildMinimalEpubFixture } =
-      await import("../../../../packages/epub/test-support/epub-fixture");
+    const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
     const bytes = await buildMinimalEpubFixture({
       chapterDocument:
         '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Readable</p><p dir="auto" hidden="">Hidden</p></body></html>',

@@ -7,7 +7,7 @@ import {
 } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { profileSupportsNarrationLanguageV1 } from "../tts/narration-profile-language-registry";
-import type { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
+import type { OptionalChatterboxClient } from "../tts/transport/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
 import {
   CHATTERBOX_BILINGUAL_PROFILE_ID,

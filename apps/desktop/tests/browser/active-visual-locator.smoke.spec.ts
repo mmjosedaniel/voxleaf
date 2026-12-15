@@ -7,13 +7,7 @@ const LOCAL_ORIGIN = "http://127.0.0.1:4173";
 const READER_POSITION_STORAGE_KEY = "voxleaf.reader.positions";
 
 async function buildVisualLocatorFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderNavigationEpubFixture(): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderNavigationEpubFixture();
 }
 

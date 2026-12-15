@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
 import { OptionalChatterboxClient } from "./optional-chatterbox-client";
 
 function deferred() {

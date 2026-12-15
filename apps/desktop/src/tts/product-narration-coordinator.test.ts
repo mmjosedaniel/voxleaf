@@ -23,7 +23,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { ProductNarrationControls } from "./ProductNarrationControls";
+import { ProductNarrationControls } from "./controls/ProductNarrationControls";
 
 import {
   createWebStorageNarrationStartPreferenceRepository,
@@ -42,8 +42,10 @@ import type { ReaderReflowEnvironment } from "../reader/reader-reflow-restoratio
 import type { NarrationPlacementRequest } from "../reader/reader-navigation";
 import type { ActiveVisualLocatorEnvironment } from "../reader/active-visual-locator";
 import { SemanticDomRangeMapper } from "../reader/semantic-dom-range-mapper";
-import { buildMinimalEpubFixture } from "../../../../packages/epub/test-support/epub-fixture";
-import { minimalPackageDocument } from "../../../../packages/epub/test-support/epub-fixture";
+import {
+  buildMinimalEpubFixture,
+  minimalPackageDocument,
+} from "@voxleaf/epub/testing";
 import { HardwareProfileCompatibilityCoordinator } from "./hardware-profile-compatibility";
 import { bindNarrationPositionPersistence } from "../persistence/narration-position-save-bridge";
 import { ReaderPositionSaveCoordinator } from "../persistence/reader-position-save-coordinator";
@@ -51,10 +53,10 @@ import { ReaderPositionRestoreCoordinator } from "../persistence/reader-position
 import { createWebStorageReaderPositionRepository } from "../persistence/reader-position-repository";
 import { createNarrationSettingsActions } from "../settings/narration-settings-actions";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
-import { OptionalChatterboxClient } from "./optional-chatterbox-client";
+import { OptionalChatterboxClient } from "./transport/optional-chatterbox-client";
 
 import type { AdaptiveBufferScheduler } from "./adaptive-buffer-scheduler";
-import { loadedAudioStatusText } from "./adaptive-preparation-presentation";
+import { loadedAudioStatusText } from "./controls/adaptive-preparation-presentation";
 import { bindHardwareCompatibilityChecks } from "./hardware-compatibility-check-binding";
 import type { HardwareCompatibilitySnapshotV1 } from "./hardware-profile-compatibility";
 import {
@@ -81,8 +83,11 @@ import type {
   TtsGenerationScope,
   TtsProcessClientObservation,
   TtsProfileCheck,
-} from "./process-client";
-import { TtsProcessClient, TtsProcessClientError } from "./process-client";
+} from "./transport/process-client";
+import {
+  TtsProcessClient,
+  TtsProcessClientError,
+} from "./transport/process-client";
 
 class ManualClock implements ProductNarrationClock {
   public nowMs = 0;
@@ -4518,11 +4523,6 @@ describe("product narration coordinator", () => {
   it.each(["A.", "Wait..."])(
     "SFA-01 delivers real prepared scene metadata to the player after %s",
     async (firstText) => {
-      const { buildMinimalEpubFixture } = await vi.importActual<{
-        buildMinimalEpubFixture(options: {
-          chapterDocument: string;
-        }): Promise<Uint8Array>;
-      }>("../../../../packages/epub/test-support/epub-fixture.ts");
       const opened = await openEpubPublication(
         await buildMinimalEpubFixture({
           chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body><p>***</p><p>${firstText}</p><p>***</p><p>B.</p><p>⁂</p></body></html>`,
@@ -4579,11 +4579,6 @@ describe("product narration coordinator", () => {
   it.each([false, true])(
     "CCF-C19 uses the quoted ellipsis wait only with a buffered successor (%s)",
     async (hasSuccessor) => {
-      const { buildMinimalEpubFixture } = await vi.importActual<{
-        buildMinimalEpubFixture(options: {
-          chapterDocument: string;
-        }): Promise<Uint8Array>;
-      }>("../../../../packages/epub/test-support/epub-fixture.ts");
       const opened = await openEpubPublication(
         await buildMinimalEpubFixture({
           chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="es"><head><title>Synthetic</title></head><body><p>‹Espera…›</p>${hasSuccessor ? "<p>Segunda frase.</p>" : ""}</body></html>`,
@@ -5521,11 +5516,6 @@ describe("product narration coordinator", () => {
 
   it("B03 discards incompatible overlapping boundaries after profile replacement", async () => {
     let profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
-    const { buildMinimalEpubFixture } = await vi.importActual<{
-      buildMinimalEpubFixture(options: {
-        chapterDocument: string;
-      }): Promise<Uint8Array>;
-    }>("../../../../packages/epub/test-support/epub-fixture.ts");
     const opened = await openEpubPublication(
       await buildMinimalEpubFixture({
         chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>${"The quiet reader follows the path through the garden and remembers each ordinary detail. ".repeat(12)}</p></body></html>`,

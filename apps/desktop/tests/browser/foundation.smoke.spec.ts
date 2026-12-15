@@ -157,12 +157,7 @@ test("SAC-09/SAC-13/R8-01 decodes oriented JPEGs and PNGs and resolves opaque lo
 test("CLB-04 opens primary content and follows an auxiliary link without changing its locator", async ({
   page,
 }) => {
-  const fixtureModule = (await import(
-    new URL(
-      "../../../../packages/epub/test-support/epub-fixture.ts",
-      import.meta.url,
-    ).href
-  )) as { buildPrimaryStartEpubFixture(): Promise<Uint8Array> };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   const buffer = Buffer.from(
     await fixtureModule.buildPrimaryStartEpubFixture(),
   );
@@ -199,26 +194,12 @@ test("CLB-04 opens primary content and follows an auxiliary link without changin
 });
 
 async function buildNavigationFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderNavigationEpubFixture(): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderNavigationEpubFixture();
 }
 
 async function buildEpub2EquivalenceFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildEpubVersionEquivalenceFixture(
-      version: "2.0" | "3.0",
-    ): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildEpubVersionEquivalenceFixture("2.0");
 }
 

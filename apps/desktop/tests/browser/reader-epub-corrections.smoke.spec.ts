@@ -1,8 +1,7 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 async function openFixture(page: Page, chapterDocument: string) {
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const bytes = await buildMinimalEpubFixture({ chapterDocument });
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
@@ -47,7 +46,7 @@ test("VF-0145 uses hidden Contents titles and keeps both chapter destinations", 
     minimalChapterDocument,
     minimalNavigationDocument,
     minimalPackageDocument,
-  } = await import("../../../../packages/epub/test-support/epub-fixture");
+  } = await import("@voxleaf/epub/testing");
   const bytes = await buildMinimalEpubFixture({
     packageDocument: minimalPackageDocument()
       .replace(

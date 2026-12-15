@@ -9,8 +9,8 @@ import {
 import {
   OptionalChatterboxClient,
   type OptionalChatterboxSnapshot,
-} from "./optional-chatterbox-client";
-import { exportDownloadDiagnostic } from "./optional-download-diagnostic";
+} from "../transport/optional-chatterbox-client";
+import { exportDownloadDiagnostic } from "../transport/optional-download-diagnostic";
 
 export interface OptionalChatterboxControlsProps {
   readonly client: OptionalChatterboxClient;

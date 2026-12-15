@@ -1434,7 +1434,6 @@ export async function runJourney(
         client: session.client,
         dataRoot: dataBackup.root,
         profileId: PROFILE_ID,
-        repositoryRoot,
         invoke,
       });
       await assertAbsent(

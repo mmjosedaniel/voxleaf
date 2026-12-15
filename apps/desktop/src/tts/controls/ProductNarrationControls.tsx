@@ -1,10 +1,10 @@
 import { useEffect, useId, useState, type ReactElement } from "react";
 
 import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
 import { loadedAudioStatusText } from "./adaptive-preparation-presentation";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
-import type { ProductNarrationCoordinator } from "./product-narration-coordinator";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
+import type { ProductNarrationCoordinator } from "../product-narration-coordinator";
 import {
   productNarrationAvailabilityMessage,
   productNarrationFailureMessage,
@@ -13,7 +13,7 @@ import {
 import {
   isNarrationPlaybackRatePercentV3,
   NARRATION_PLAYBACK_RATES_V3,
-} from "./narration-playback-rate";
+} from "../narration-playback-rate";
 import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface ProductNarrationControlsProps {

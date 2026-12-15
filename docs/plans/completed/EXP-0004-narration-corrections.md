@@ -81,7 +81,7 @@ checks configuration before there is a service start ID. Later the
 [supervisor](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
 calls `ExactRuntime::for_profile_cancellable`. The existing pre-spawn check
 protects launch. Trace work remaining inside [installed discovery](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
-and shutdown through the [process client](../../../apps/desktop/src/tts/process-client.ts).
+and shutdown through the [process client](../../../apps/desktop/src/tts/transport/process-client.ts).
 Check whether invalidating the preflight in the renderer leaves native
 work occupying the installation lock after Stop.
 
@@ -109,8 +109,8 @@ compare the UI command's `ActiveProbeGuard` with the direct detection call
 in `optional_cuda_bf16_profile_admitted`. Hold a synthetic probe open.
 Overlap the UI compatibility command with optional selection and download
 admission in both orders. Count actual detections across entry points,
-including failure and retry. Trace [host errors](../../../apps/desktop/src/tts/host-profile-client.ts)
-and [download confirmation](../../../apps/desktop/src/tts/optional-chatterbox-client.ts)
+including failure and retry. Trace [host errors](../../../apps/desktop/src/tts/transport/host-profile-client.ts)
+and [download confirmation](../../../apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
 through the rendered state. Exercise contention during healthy playback.
 If overlap is confirmed, assess moving the existing guard to the shared
 detection boundary. A boolean admission result cannot distinguish a busy
@@ -137,7 +137,7 @@ transfer double and keep device facts private.
   from transient storage failures and the separate appearance policy.
 - **F02.** Force profile write and restoration failure. Compare saved state,
   `canPersistSelection` and `preferenceStatus` with the message in
-  [hardware controls](../../../apps/desktop/src/tts/HardwareCompatibilityControls.tsx).
+  [hardware controls](../../../apps/desktop/src/tts/controls/HardwareCompatibilityControls.tsx).
   Distinguish unavailable storage, oversized data and a newer version.
   Verify recovery on a successful reread and independent language selection.
 
@@ -146,8 +146,8 @@ after each failure, retry, reset and reopen. Verify no implicit restart.
 
 ## Stage 5 — F04 and integration
 
-Inspect [the narration bar](../../../apps/desktop/src/tts/ProductNarrationControls.tsx)
-and [expanded details](../../../apps/desktop/src/tts/AdaptivePreparationControls.tsx).
+Inspect [the narration bar](../../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
+and [expanded details](../../../apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx).
 EXP-0003 observed two regions named “Local narration”. Inspect the browser
 accessibility tree with details closed and open. Assess landmark navigation
 with assistive technology where available. An ambiguous test selector alone

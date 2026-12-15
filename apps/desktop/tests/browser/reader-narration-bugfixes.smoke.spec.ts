@@ -368,26 +368,8 @@ test("CAF-3 over-limit Reset and appearance write rejection preserve bytes and f
   await closeSettings(page, settings);
 });
 
-async function fixtures() {
-  return import(
-    new URL(
-      "../../../../packages/epub/test-support/epub-fixture.ts",
-      import.meta.url,
-    ).href
-  ) as Promise<{
-    minimalPackageDocument(): string;
-    minimalNavigationDocument(): string;
-    buildReaderRasterEpubFixture(options: {
-      delayedViewport: boolean;
-    }): Promise<Uint8Array>;
-    syntheticStaticPngBytes(): Uint8Array;
-    buildMinimalEpubFixture(options: {
-      chapterDocument: string;
-      packageDocument?: string;
-      navigationDocument?: string;
-      additionalEntries?: { name: string; content: string | Uint8Array }[];
-    }): Promise<Uint8Array>;
-  }>;
+function fixtures() {
+  return import("@voxleaf/epub/testing");
 }
 
 test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurrent Reset", async ({

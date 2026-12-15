@@ -2,7 +2,7 @@ import { pngExifChunk, syntheticPngBytes } from "./png-fixture.ts";
 import {
   buildMinimalEpubFixture,
   minimalPackageDocument,
-} from "../../../../packages/epub/test-support/epub-fixture.ts";
+} from "@voxleaf/epub/testing";
 import {
   jpegDensityExifSegment,
   jpegExifSegment,

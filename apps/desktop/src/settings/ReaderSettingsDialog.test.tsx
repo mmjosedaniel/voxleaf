@@ -16,8 +16,8 @@ import { DEFAULT_READER_PREFERENCES } from "../reader/reader-preferences";
 import { DEFAULT_NARRATION_START_PREFERENCE_V1 } from "../persistence/narration-start-preference";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
-import { HostProfileDetectionClientError } from "../tts/host-profile-client";
-import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
+import { HostProfileDetectionClientError } from "../tts/transport/host-profile-client";
+import { OptionalChatterboxClient } from "../tts/transport/optional-chatterbox-client";
 import type {
   ProductNarrationCoordinator,
   ProductNarrationSnapshot,

@@ -4,16 +4,16 @@ import {
   admittedForLanguage,
   type HardwareCompatibilitySnapshotV1,
   type HardwareProfileCompatibilityCoordinator,
-} from "./hardware-profile-compatibility";
+} from "../hardware-profile-compatibility";
 import type {
   HardwareProfileMatchV1,
   HardwareProfileRejectionReasonV1,
-} from "./hardware-profile-matcher";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
+} from "../hardware-profile-matcher";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
 import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
-} from "./narration-language";
+} from "../narration-language";
 import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface HardwareCompatibilityControlsProps {

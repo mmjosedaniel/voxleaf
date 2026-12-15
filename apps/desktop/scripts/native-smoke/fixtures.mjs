@@ -1,6 +1,13 @@
 import { mkdir, open, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import {
+  buildEpubVersionEquivalenceFixture,
+  buildMinimalEpubFixture,
+  buildReaderLongChapterEpubFixture,
+  buildReaderNavigationEpubFixture,
+  buildReaderReflowEpubFixture,
+  minimalPackageDocument,
+} from "@voxleaf/epub/testing";
 import {
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
@@ -28,7 +35,6 @@ async function createSizedDisposableFile(filePath, byteLength) {
 
 export async function prepareNativeFixtures({
   temporaryDirectory,
-  desktopRoot,
   mode,
   tts: { ADAPTIVE_TTS_LANGUAGE, ADAPTIVE_TTS_PROFILE_ID },
   MAX_LOCAL_EPUB_FILE_BYTES,
@@ -69,25 +75,6 @@ export async function prepareNativeFixtures({
     overLimit: path.join(temporaryDirectory, "over-limit.epub"),
     representative: path.join(temporaryDirectory, "representative.epub"),
   });
-  const fixtureModuleUrl = pathToFileURL(
-    path.resolve(
-      desktopRoot,
-      "..",
-      "..",
-      "packages",
-      "epub",
-      "test-support",
-      "epub-fixture.ts",
-    ),
-  );
-  const {
-    buildEpubVersionEquivalenceFixture,
-    buildMinimalEpubFixture,
-    buildReaderLongChapterEpubFixture,
-    buildReaderNavigationEpubFixture,
-    buildReaderReflowEpubFixture,
-    minimalPackageDocument,
-  } = await import(fixtureModuleUrl.href);
   await mkdir(profileDirectory);
   if (mode === "--exercise-nov23-reader") {
     const [interactionBytes, restorationBytes] = await Promise.all([

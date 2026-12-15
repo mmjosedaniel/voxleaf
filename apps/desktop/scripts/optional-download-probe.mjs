@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 // Runs in the installed WebView; it calls the ordinary native commands. No
@@ -83,7 +82,6 @@ export async function exerciseOptionalDownloadProbe({
   client,
   dataRoot,
   profileId,
-  repositoryRoot,
   invoke,
 }) {
   const stage = (name) =>
@@ -140,10 +138,7 @@ export async function exerciseOptionalDownloadProbe({
   }
   try {
     stage("open-synthetic-book");
-    const fixtureModule = pathToFileURL(
-      path.join(repositoryRoot, "packages/epub/test-support/epub-fixture.ts"),
-    );
-    const { buildMinimalEpubFixture } = await import(fixtureModule.href);
+    const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
     const fixture = path.join(exportRoot, "diagnostic-synthetic.epub");
     await writeFile(fixture, await buildMinimalEpubFixture());
     await client.sendKeys(

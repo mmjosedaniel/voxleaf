@@ -71,9 +71,9 @@ import type {
   ProductNarrationSnapshot,
 } from "./tts/product-narration-coordinator";
 import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "./tts/operational-recovery";
-import { TtsProcessClient } from "./tts/process-client";
+import { TtsProcessClient } from "./tts/transport/process-client";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
+import { OptionalChatterboxClient } from "./tts/transport/optional-chatterbox-client";
 import {
   type HardwareCompatibilitySnapshotV1,
   HardwareProfileCompatibilityCoordinator,
@@ -1708,7 +1708,8 @@ describe("App preference connection characterization", () => {
     vi.stubEnv("DEV", false);
     vi.resetModules();
     const { App: PackagedApp } = await import("./App");
-    const optionalModule = await import("./tts/optional-chatterbox-client");
+    const optionalModule =
+      await import("./tts/transport/optional-chatterbox-client");
     const dialogModule = await import("./settings/ReaderSettingsDialog");
     const OriginalDialog = dialogModule.ReaderSettingsDialog;
     const settings = vi
@@ -4031,8 +4032,7 @@ describe("desktop reader lifecycle surface", () => {
 
   it("VF-0163 preserves a full position store until the book displays readable content", async () => {
     const { openEpubPublication } = await import("@voxleaf/epub");
-    const { buildMinimalEpubFixture } =
-      await import("../../../packages/epub/test-support/epub-fixture");
+    const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
     const bytes = await buildMinimalEpubFixture({
       packageDocument:
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0" unique-identifier="id"><metadata><dc:identifier id="id">urn:synthetic:default-placement</dc:identifier><dc:title>Default placement</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/><item id="second" href="text/second.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/><itemref idref="second"/></spine></package>',

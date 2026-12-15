@@ -42,11 +42,17 @@ test("a push selects the union, including deletions and both sides of a move", (
     ["full", "apps/desktop/src/settings/unknown.test.ts"],
     ["full", "apps/desktop/src/integration/unknown.test.tsx"],
     ["short", "docs/portfolio/sample/chapter.xhtml"],
+    ["short", "docs/portfolio/sample/spanish.xhtml"],
+    ["full", "docs/portfolio/sample/unknown.xhtml"],
     ["short", "apps/desktop/src/file-ingress/local-epub-file.test.ts"],
     ["short", "packages/epub/src/resource/opened-publication.test.ts"],
     ["short", "packages/epub/src/narration/narration-normalizer.test.ts"],
     ["short", "apps/desktop/src/tts/adaptive-buffer-scheduler.test.ts"],
-    ["short", "apps/desktop/src/tts/AdaptivePreparationControls.test.tsx"],
+    [
+      "short",
+      "apps/desktop/src/tts/controls/AdaptivePreparationControls.test.tsx",
+    ],
+    ["short", "apps/desktop/src/tts/transport/process-client.test.ts"],
     ["short", "apps/desktop/src/reader/SemanticDocument.test.tsx"],
     ["short", "apps/desktop/src/reader/images/SemanticRasterImage.test.tsx"],
     [
@@ -66,7 +72,16 @@ test("a push selects the union, including deletions and both sides of a move", (
       "docs/portfolio/sample/nav.xhtml",
     ],
     ["foundation", "packages/epub/src/narration/narration-normalizer.ts"],
-    ["foundation", "apps/desktop/src/tts/AdaptivePreparationControls.tsx"],
+    [
+      "foundation",
+      "apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx",
+    ],
+    ["foundation", "apps/desktop/src/tts/transport/process-client.ts"],
+    [
+      "foundation",
+      "apps/desktop/src/tts/AdaptivePreparationControls.tsx",
+      "apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx",
+    ],
     [
       "foundation",
       "packages/epub/src/narration/narration-normalizer.test.ts",
@@ -74,7 +89,7 @@ test("a push selects the union, including deletions and both sides of a move", (
     ],
     [
       "full",
-      "apps/desktop/src/tts/AdaptivePreparationControls.test.tsx",
+      "apps/desktop/src/tts/controls/AdaptivePreparationControls.test.tsx",
       "pnpm-lock.yaml",
     ],
     ["foundation", "apps/desktop/src-tauri/src/main.rs", "README.md"],

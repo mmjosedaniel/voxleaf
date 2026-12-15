@@ -19,9 +19,10 @@ for the reasons behind these choices.
 | Reader | [Reader](../../apps/desktop/src/reader/) and [image loader](../../apps/desktop/src/reader/images/) | DOM rendering, viewport, reflow, image lifetime, highlighting and focus |
 | Reading state | [Persistence](../../apps/desktop/src/persistence/) | Validated preferences, restoration and checkpoint writes |
 | Speech preparation | [Narration](../../packages/epub/src/narration/) | Source ranges, normalization, segmentation and bounded continuation |
+| Narration controls | [Controls and status](../../apps/desktop/src/tts/controls/) and [Settings](../../apps/desktop/src/settings/) | Present coordinator snapshots, announce changes and dispatch user actions |
 | Playback | [Coordinator](../../apps/desktop/src/tts/product-narration-coordinator.ts), [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts) and [player](../../apps/desktop/src/tts/pcm-playback.ts) | Active identity, work admission, audio ownership, timing and audible progress |
 | Profile selection | [Registry](../../apps/desktop/src/tts/hardware-profile-registry.ts), [matcher](../../apps/desktop/src/tts/hardware-profile-matcher.ts) and [native detection](../../apps/desktop/src-tauri/src/host_profile_detection.rs) | Language, device compatibility and resource checks |
-| Local inference | [Client](../../apps/desktop/src/tts/process-client.ts), [Rust supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs) and [Python service](../../services/tts/src/voxleaf_tts/) | Typed commands, verified startup, process lifetime, synthesis and one complete audio unit per request |
+| Local inference | [Native clients and probes](../../apps/desktop/src/tts/transport/), [Rust supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs) and [Python service](../../services/tts/src/voxleaf_tts/) | Typed commands, verified startup, process lifetime, synthesis and one complete audio unit per request |
 | Package management | [Piper core](../../apps/desktop/src-tauri/src/tts_release_core.rs) and [optional Chatterbox](../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs) | Local verification, optional download, activation, cleanup and removal |
 | Shared contracts | [Schemas](../../packages/shared/schemas/) and [decoders](../../packages/shared/src/contracts/) | Versioned data shared across packages, storage and processes |
 
@@ -187,7 +188,7 @@ when refreshing availability and again before starting the service. A
 healthy loaded voice can continue during an inconclusive recheck. A new
 start requires a successful check. VoxLeaf never silently switches voices.
 
-The [desktop client](../../apps/desktop/src/tts/process-client.ts) reserves
+The [desktop client](../../apps/desktop/src/tts/transport/process-client.ts) reserves
 a separate [one-use ticket](decisions/ADR-0083-cancellable-profile-checks.md)
 for each check. The [Tauri commands](tts-service-protocol-v1.md#timeout-and-cleanup-limits)
 use that ticket to cancel only the obsolete check. The release host keeps

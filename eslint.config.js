@@ -4,6 +4,11 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+const packageInternals = {
+  regex: "(?:^|/)(?:epub|shared)/(?:src|dist|test-support)(?:/|$)",
+  message: "Use the package entry point or its /testing export in tests.",
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -24,6 +29,29 @@ export default tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: [
+      "apps/desktop/**/*.{ts,tsx,mjs}",
+      "scripts/**/*.mjs",
+      "packages/*/src/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [packageInternals] }],
+    },
+  },
+  {
+    files: ["apps/desktop/src/**/*.{ts,tsx}", "packages/*/src/**/*.ts"],
+    ignores: ["**/*.test.{ts,tsx}", "apps/desktop/src/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [packageInternals],
+          paths: ["@voxleaf/epub/testing", "@voxleaf/shared/testing"],
+        },
+      ],
+    },
+  },
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: {

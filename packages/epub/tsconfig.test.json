@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "composite": false,
+    "allowImportingTsExtensions": true,
     "declaration": false,
     "declarationMap": false,
     "noEmit": true,
@@ -12,6 +13,10 @@
     },
     "tsBuildInfoFile": null
   },
-  "include": ["src/**/*.test.ts", "test-support/contracts.ts"],
+  "include": [
+    "src/**/*.test.ts",
+    "test-support/contracts.ts",
+    "test-support/index.ts"
+  ],
   "exclude": []
 }

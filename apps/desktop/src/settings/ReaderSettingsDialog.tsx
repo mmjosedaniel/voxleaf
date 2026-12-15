@@ -16,20 +16,20 @@ import {
 } from "../reader/ReaderPreferences";
 import type { ReaderPreferenceName } from "../reader/reader-preferences";
 import type { AdaptiveBufferStartMode } from "../tts/adaptive-buffer-scheduler";
-import { HardwareCompatibilityControls } from "../tts/HardwareCompatibilityControls";
+import { HardwareCompatibilityControls } from "../tts/controls/HardwareCompatibilityControls";
 import { isSavedHealthyPiperSelection } from "./narration-settings-actions";
-import { OptionalChatterboxControls } from "../tts/OptionalChatterboxControls";
+import { OptionalChatterboxControls } from "../tts/controls/OptionalChatterboxControls";
 import {
   canSelectNarrationProfile,
   chatterboxAcquisitionPresentation,
   type HardwareProfileCompatibilityCoordinator,
 } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
-import { NarrationStartPreferenceControls } from "../tts/NarrationStartPreferenceControls";
+import { NarrationStartPreferenceControls } from "../tts/controls/NarrationStartPreferenceControls";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "../tts/optional-chatterbox-client";
+import { OptionalChatterboxClient } from "../tts/transport/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
-import { useCoordinatorSnapshot } from "../tts/use-coordinator-snapshot";
+import { useCoordinatorSnapshot } from "../tts/controls/use-coordinator-snapshot";
 import type {
   NarrationStartPreferencePresentation,
   ReaderPreferencePresentation,

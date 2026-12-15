@@ -36,7 +36,7 @@ Continue independent cases and keep unresolved required work open.
 
 Trace [compatibility](../../../apps/desktop/src/tts/hardware-profile-compatibility.ts),
 [Settings actions](../../../apps/desktop/src/settings/narration-settings-actions.ts),
-[language controls](../../../apps/desktop/src/tts/HardwareCompatibilityControls.tsx)
+[language controls](../../../apps/desktop/src/tts/controls/HardwareCompatibilityControls.tsx)
 and the [write guard](../../../apps/desktop/src/persistence/preference-envelope.ts).
 
 1. With a healthy narrator, make reading the language preference return
@@ -83,8 +83,8 @@ Recheck ownership and eligibility after asynchronous work.
 
 ## F04 — First Settings read
 
-Delay the first native response to the [optional client](../../../apps/desktop/src/tts/optional-chatterbox-client.ts)
-and inspect the [rendered status](../../../apps/desktop/src/tts/OptionalChatterboxControls.tsx).
+Delay the first native response to the [optional client](../../../apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
+and inspect the [rendered status](../../../apps/desktop/src/tts/controls/OptionalChatterboxControls.tsx).
 If an unanswered request displays a release decision, show a neutral
 pending state until the first result. Respect a real `withheld` response,
 an available or installed package, and a failed check with retry. Preserve
@@ -103,7 +103,7 @@ intended cases actually ran. Reuse matching evidence across findings.
 | F01 | `src/settings/narration-settings-actions.test.ts` or `src/tts/hardware-profile-compatibility.test.ts`. Include the rendered storage message if changed. |
 | F02 | `src/publication/local-publication-open.test.ts` with a real session and synthetic publication. Check the resulting Open control in `src/App.test.tsx` if needed. |
 | F03 | `src/settings/ReaderSettingsDialog.test.tsx` with real eligibility data. Cover the action separately only if the dialog case stubs it. |
-| F04 | `src/tts/OptionalChatterboxControls.test.tsx` with a deferred client response. Include client ordering only if changed. |
+| F04 | `src/tts/controls/OptionalChatterboxControls.test.tsx` with a deferred client response. Include client ordering only if changed. |
 
 Add a regression assertion only for a gap. Compare the actual failing
 case before and after, then check the nearest working alternative. Run

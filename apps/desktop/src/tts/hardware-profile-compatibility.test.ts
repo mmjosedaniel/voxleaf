@@ -6,7 +6,7 @@ import {
   type HardwareProfilePreferenceRepository,
 } from "../persistence/hardware-profile-preference";
 import type { NarrationLanguagePreferenceRepository } from "../persistence/narration-language-preference";
-import { HostProfileDetectionClient } from "./host-profile-client";
+import { HostProfileDetectionClient } from "./transport/host-profile-client";
 import {
   HardwareProfileCompatibilityCoordinator,
   chatterboxAcquisitionPresentation,

@@ -38,12 +38,18 @@ PowerShell window so it can find them.
    `C:\src\voxleaf`. Open PowerShell in the folder containing `pnpm-workspace.yaml`.
    Run the commands there one at a time. Stop if a command fails.
 
-   For the current Windows package, keep the checkout path to **47 characters
-   or fewer**. Check it with `(Get-Location).Path.Length`. The installer
-   commands check the resource paths before building or checking Piper.
-   NSIS accepts up to 259 characters. The longest ONNX Runtime input
-   currently adds 212, including the `../../../` segments Tauri keeps.
-   The permitted checkout length changes with the resources and Piper manifest.
+   **Installer only.** As soon as Node.js is available, check the checkout
+   path before installing dependencies or downloading the Piper voices.
+
+   ```powershell
+   node apps/desktop/scripts/windows-release.mjs check --for-installer
+   ```
+
+   If the path is too long, use a shorter checkout within the limit shown
+   and retry. The [validator](../../apps/desktop/scripts/windows-release.mjs)
+   calculates the limit from the current resources and Piper manifest.
+   The same check runs before packaging. The NSIS path limit does not
+   apply to the [browser demo](../portfolio/try-voxleaf.md).
 
 2. Check the tool versions against the table above.
 
@@ -174,6 +180,10 @@ WebView2 matching and signature verification.
 
 **Browser only?** Use the [browser preview](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample).
 You only need Node.js and pnpm for visual reading and navigation.
+After `pnpm.cmd install --frozen-lockfile`, run `pnpm.cmd dev` to open your
+own EPUB in the browser or `pnpm.cmd demo` to generate the sample as well.
+Both commands build the workspace packages and start one Vite server.
+Open the printed URL and choose **Open a book**. Press Ctrl+C to stop.
 
 For the **Windows desktop app**, use PowerShell at the repository root.
 Keep Windows and WSL checkouts, build outputs and Python environments separate.
@@ -189,7 +199,7 @@ Keep Windows and WSL checkouts, build outputs and Python environments separate.
    server on port 5173. Run the following command and wait for the window.
 
    ```powershell
-   pnpm.cmd --filter @voxleaf/desktop tauri dev
+   pnpm.cmd dev:desktop
    ```
 
 5. Choose **Open a book** and select `tmp/portfolio/voxleaf-sample.epub` or

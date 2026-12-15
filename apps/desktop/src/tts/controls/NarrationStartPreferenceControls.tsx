@@ -1,7 +1,7 @@
 import type { ChangeEvent, ReactElement } from "react";
 
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
-import type { AdaptiveBufferStartMode } from "./adaptive-buffer-scheduler";
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
+import type { AdaptiveBufferStartMode } from "../adaptive-buffer-scheduler";
 import { formatPreparationDuration } from "./adaptive-preparation-presentation";
 
 const PREPARED_TARGETS =

@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "test-support/index.ts",
+    "test-support/epub-fixture.ts"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./testing": "./test-support/index.ts"
   },
   "scripts": {
     "build": "tsc --build tsconfig.json",

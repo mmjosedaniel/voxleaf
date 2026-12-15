@@ -6,7 +6,7 @@ import {
   EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
-} from "./hardware-profile-registry";
+} from "../hardware-profile-registry";
 import {
   productNarrationAvailabilityMessage,
   productNarrationFailureMessage,

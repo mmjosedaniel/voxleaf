@@ -7,7 +7,7 @@ import {
   OptionalChatterboxClient,
   type OptionalChatterboxSnapshot,
   type OptionalChatterboxState,
-} from "../tts/optional-chatterbox-client";
+} from "../tts/transport/optional-chatterbox-client";
 import { createNarrationSettingsActions } from "./narration-settings-actions";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import {

@@ -26,26 +26,28 @@ following commands in order.
 
 ```powershell
 pnpm.cmd install --frozen-lockfile
-pnpm.cmd build:packages
-pnpm.cmd demo:sample
-pnpm.cmd --filter @voxleaf/desktop dev
+pnpm.cmd demo
 ```
 
-The third command creates or replaces `tmp/portfolio/voxleaf-sample.epub`.
+The demo builds the reader packages, creates or replaces
+`tmp/portfolio/voxleaf-sample.epub` and starts the local server.
 The [original English and Spanish text](sample/) is covered by the MIT
-license. Regenerating from unchanged inputs produces the same file.
+license. Regenerating from unchanged inputs produces the same file. The
+two-chapter edition has a new book identity, so a place saved in the
+earlier single-chapter edition stays with that edition.
 
-The last command starts the reader. Leave PowerShell open. If port 5173
-is busy, stop your previous preview with Ctrl+C before retrying. The
-reader uses a fixed port.
+Leave PowerShell open. If port 5173 is busy, try `pnpm.cmd demo --port 5183`
+and open the address printed by Vite. Use the same address when checking
+your saved place.
 
 ## A short reader walkthrough
 
-1. Visit `http://127.0.0.1:5173`. Choose **Open a book**, then select
+1. Visit the address Vite prints (`http://127.0.0.1:5173` by default).
+   Choose **Open a book**, then select
    `tmp/portfolio/voxleaf-sample.epub`. The title should be **A Quiet Morning**.
-2. Choose **Show table of contents**. Select **Una mañana tranquila**
-   for Spanish or **A Quiet Morning** for English. Both sections share one
-   chapter, so **Previous chapter** and **Next chapter** stay disabled.
+2. Use **Next chapter** for Spanish and **Previous chapter** for English.
+   Choose **Show table of contents** and select **Una mañana tranquila**
+   to return to the Spanish chapter.
 3. In **Settings**, change the text size or theme. Close Settings and
    scroll to a passage you can recognize. Stop scrolling briefly.
 4. Reload the page, choose **Open a book** and select the same file.
@@ -64,9 +66,9 @@ With the [Windows app installed](../user/windows-release.md#install), use
 a reflowable EPUB without DRM. If you have your own book, skip all the
 browser setup. You can listen with Piper without downloading Chatterbox.
 
-To use the demo book, run the [sample commands](#run-the-reader-locally-and-generate-the-sample)
-through `pnpm.cmd demo:sample` once. Skip the command that starts the server.
-Open the resulting file in VoxLeaf.
+To generate just the book, [install the dependencies](#run-the-reader-locally-and-generate-the-sample)
+and run `pnpm.cmd demo:sample` from the repository root. Open
+`tmp/portfolio/voxleaf-sample.epub` in VoxLeaf.
 
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
@@ -82,7 +84,7 @@ Open the resulting file in VoxLeaf.
 
 If a profile is unavailable or Play stays disabled, check **Device
 compatibility** in Settings and **Show narration details** in the reader.
-Switching sections does not change the narration language automatically.
+When switching chapters, select the narration language and voice yourself.
 
 Quick start targets about 15 seconds of *playable audio*. The time you wait
 depends on the device and whether the model is already loaded. Piper is enough
