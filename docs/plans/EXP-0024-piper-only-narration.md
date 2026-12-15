@@ -284,3 +284,9 @@ are missing, continue independent work and leave that acceptance item open.
   v3 with v4 tests a same-version transition. Neither proves an upgrade
   to a higher version. Propose testing that at the next version increase.
   Upgrade acceptance stays open pending a decision and evidence.
+- The [next run on 30adee9](https://github.com/mmjosedaniel/voxleaf/actions/runs/49605527774)
+  passed formatting and the native Rust and Python check. Both frontend
+  hosts then reached an obsolete Settings assertion. Reproduced it locally
+  and verified the corrected case with Vitest and Prettier. The assertion
+  checks both the Windows uninstall path and the choice to remove preferences
+  and reading positions. Only the test and this record changed in this step.

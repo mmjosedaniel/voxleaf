@@ -457,8 +457,10 @@ describe("reader Settings dialog", () => {
       within(dialog).queryByLabelText("Playback speed"),
     ).not.toBeInTheDocument();
     expect(
-      within(dialog).getByText(/open VoxLeaf in Windows Installed apps/),
-    ).toBeInTheDocument();
+      within(dialog).getByText(/open Installed apps in Windows Settings/),
+    ).toHaveTextContent(
+      /choose whether to remove preferences and reading positions/,
+    );
   });
 
   it("shows the installed application version instead of a stale placeholder", async () => {
