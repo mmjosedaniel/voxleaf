@@ -4,7 +4,7 @@
 
 Accepted on 2026-08-04.
 [ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
-plans to end ordinary acquisition while preserving the published v9 files.
+ends ordinary acquisition while preserving the published v9 files.
 
 ## Context
 

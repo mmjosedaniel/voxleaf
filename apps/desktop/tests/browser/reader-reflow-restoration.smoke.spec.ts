@@ -456,8 +456,6 @@ async function exerciseAudibleReflow(
               return null;
             case "tts_profile_configuration_available":
               return true;
-            case "exact_tts_demo_available":
-              return false;
             case "start_tts_service":
               return [
                 state("handshaking"),

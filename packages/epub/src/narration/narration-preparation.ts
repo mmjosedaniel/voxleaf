@@ -41,7 +41,6 @@ import {
   NARRATION_V1_SEGMENT_POLICY,
   NARRATION_V1_SOURCE_WINDOW_POLICY,
 } from "./narration-policy.js";
-import { NARRATION_CHATTERBOX_V1_SEGMENT_POLICY } from "./narration-chatterbox-policy.js";
 import {
   NARRATION_PIPER_V1_SEGMENT_POLICY,
   NARRATION_PIPER_V2_SEGMENT_POLICY,
@@ -73,8 +72,6 @@ function narrationSegmentPolicy(
   profile: NarrationPreparationProfileId,
 ): NarrationSegmentPolicy {
   switch (profile) {
-    case "narration-chatterbox-v1":
-      return NARRATION_CHATTERBOX_V1_SEGMENT_POLICY;
     case "narration-piper-v1":
       return NARRATION_PIPER_V1_SEGMENT_POLICY;
     case "narration-piper-v2":
@@ -317,11 +314,9 @@ export function validateNarrationPreparationRequest(
       !Object.hasOwn(request, "startLocator") ||
       (request.profile !== "narration-v1" &&
         request.profile !== "narration-bilingual-v2" &&
-        request.profile !== "narration-chatterbox-v1" &&
         request.profile !== "narration-piper-v1" &&
         request.profile !== "narration-piper-v2") ||
-      (request.profile === "narration-bilingual-v2" ||
-      request.profile === "narration-chatterbox-v1"
+      (request.profile === "narration-bilingual-v2"
         ? request.defaultLanguage !== "es" && request.defaultLanguage !== "en"
         : request.profile === "narration-piper-v2"
           ? request.defaultLanguage !== "und" &&
@@ -772,7 +767,6 @@ export async function prepareNarrationBatch(
     const segmentPolicy = narrationSegmentPolicy(request.profile);
     const mutableNormalization =
       request.profile === "narration-bilingual-v2" ||
-      request.profile === "narration-chatterbox-v1" ||
       request.profile === "narration-piper-v2";
     const languageWork = mutableNormalization
       ? new NarrationWorkController(signal, scheduler, operation.work)

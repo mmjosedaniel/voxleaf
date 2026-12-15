@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-  EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID,
-  EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
@@ -36,19 +33,11 @@ function expectPhaseMessage(
 
 const availablePiper =
   "The selected local Piper CPU narration profile is available.";
-const availableQwen =
-  "The selected local Qwen development profile is available.";
 
 describe("product narration presentation", () => {
   it.each([
     [PIPER_CPU_FALLBACK_PROFILE_ID, availablePiper],
     [PIPER_ENGLISH_CPU_PROFILE_ID, availablePiper],
-    [
-      CHATTERBOX_BILINGUAL_PROFILE_ID,
-      "The local Chatterbox bilingual narration profile is available.",
-    ],
-    [EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID, availableQwen],
-    [EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID, availableQwen],
     [
       "other-local-profile",
       "The selected local narration profile is available.",
@@ -58,9 +47,7 @@ describe("product narration presentation", () => {
       expected,
     );
     expect(productNarrationAvailabilityMessage("checking", profileId)).toBe(
-      profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
-        ? "Verifying the installed Chatterbox package."
-        : "Checking the selected local narration profile.",
+      "Checking the selected local narration profile.",
     );
     expect(productNarrationAvailabilityMessage("unavailable", profileId)).toBe(
       "The selected local narration profile is not configured on this device.",
@@ -94,7 +81,7 @@ describe("product narration presentation", () => {
           action: "select-compatible-profile",
         },
       },
-      "Choose a compatible local narration profile.",
+      "Recheck device compatibility in Settings.",
     );
   });
 
@@ -119,16 +106,6 @@ describe("product narration presentation", () => {
     ["failed", "Preparing local narration."],
   ])("preparing service %s precedes availability", (serviceState, expected) => {
     expectPhaseMessage({ serviceState }, expected);
-  });
-
-  it("reports installed Chatterbox verification during stopped-service preparation", () => {
-    expectPhaseMessage(
-      {
-        profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
-        serviceState: "stopped",
-      },
-      "Verifying the installed Chatterbox package.",
-    );
   });
 
   it.each<[NonNullable<PhaseSnapshot["state"]>["phase"], string]>([
@@ -176,7 +153,7 @@ describe("product narration presentation", () => {
       "Check compatibility or restart the application before trying again.",
     );
     expect(failureMessage("recovery-available")).toBe(
-      "Check compatibility and choose an available profile.",
+      "Check compatibility in Settings before trying again.",
     );
     expect(
       failureMessage(

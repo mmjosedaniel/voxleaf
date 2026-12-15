@@ -1,7 +1,4 @@
 import {
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-  EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID,
-  EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
@@ -19,20 +16,8 @@ export function productNarrationAvailabilityMessage(
       ) {
         return "The selected local Piper CPU narration profile is available.";
       }
-      if (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID) {
-        return "The local Chatterbox bilingual narration profile is available.";
-      }
-      if (
-        profileId === EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID ||
-        profileId === EXACT_QWEN_AIDEN_DEVELOPMENT_PROFILE_ID
-      ) {
-        return "The selected local Qwen development profile is available.";
-      }
       return "The selected local narration profile is available.";
     case "checking":
-      if (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID) {
-        return "Verifying the installed Chatterbox package.";
-      }
       return "Checking the selected local narration profile.";
     case "busy":
       return "Another compatibility check is in progress. Check again in Settings when it finishes.";
@@ -72,7 +57,7 @@ export function productNarrationPhaseMessage(
       return "Containing the local narration failure.";
     case "recovery-available":
       return snapshot.recovery.action === "select-compatible-profile"
-        ? "Choose a compatible local narration profile."
+        ? "Recheck device compatibility in Settings."
         : "Local narration can be restarted once.";
     case "recovering":
       return "Restarting local narration.";
@@ -95,9 +80,7 @@ export function productNarrationPhaseMessage(
   if (snapshot.state?.phase === "preparing") {
     switch (snapshot.serviceState) {
       case "stopped":
-        return snapshot.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
-          ? "Verifying the installed Chatterbox package."
-          : "Checking local narration configuration.";
+        return "Checking local narration configuration.";
       case "starting":
       case "handshaking":
       case "unloaded":
@@ -158,7 +141,7 @@ export function productNarrationFailureMessage(
   }
   if (snapshot.recovery.canRecover) {
     if (snapshot.recovery.action === "select-compatible-profile") {
-      return "Check compatibility and choose an available profile.";
+      return "Check compatibility in Settings before trying again.";
     }
     return "Restart resumes from the latest heard passage and does not reuse old audio.";
   }

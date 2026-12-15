@@ -3,9 +3,8 @@ use std::{sync::Arc, thread, time::Instant};
 use serde_json::Value;
 
 use super::{
-    CHATTERBOX_PROFILE_ID, CancelScope, ExactRuntime, HANDSHAKE_TIMEOUT, NORMAL_SCENARIO,
-    PIPER_ENGLISH_PROFILE_ID, PIPER_SPANISH_PROFILE_ID, POLL_INTERVAL, QWEN_AIDEN_PROFILE_ID,
-    QWEN_SERENA_PROFILE_ID, ServiceChild, TtsNativeFailure, TtsServiceSupervisor,
+    CancelScope, ExactRuntime, HANDSHAKE_TIMEOUT, NORMAL_SCENARIO, PIPER_SPANISH_PROFILE_ID,
+    POLL_INTERVAL, ServiceChild, TtsNativeFailure, TtsServiceSupervisor,
 };
 use crate::tts_protocol_contract::MAX_AUDIO_BYTES;
 #[cfg(windows)]
@@ -232,41 +231,19 @@ fn wait_for_generation(supervisor: &TtsServiceSupervisor) -> Result<CancelScope,
     }
 }
 
-pub fn run_exact_host() -> Result<(), &'static str> {
-    #[cfg(feature = "release-locked-runtime")]
-    {
-        Err(TtsNativeFailure::ChildUnavailable.code())
-    }
-    #[cfg(not(feature = "release-locked-runtime"))]
-    {
-        let runtime = ExactRuntime::from_environment().map_err(TtsNativeFailure::code)?;
-        run_profile_host(runtime, verify_exact_capabilities)
-    }
-}
-
 pub fn run_piper_host() -> Result<(), &'static str> {
     let runtime = ExactRuntime::for_profile(PIPER_SPANISH_PROFILE_ID, None)
         .map_err(TtsNativeFailure::code)?;
-    run_profile_host(runtime, verify_piper_capabilities)
+    run_profile_host(runtime)
 }
 
 pub fn run_bilingual_profile_host(profile_id: &str, language: &str) -> Result<(), &'static str> {
     let runtime =
         ExactRuntime::for_profile(profile_id, Some(language)).map_err(TtsNativeFailure::code)?;
-    let verify = match profile_id {
-        PIPER_SPANISH_PROFILE_ID | PIPER_ENGLISH_PROFILE_ID => verify_piper_capabilities,
-        QWEN_SERENA_PROFILE_ID | QWEN_AIDEN_PROFILE_ID | CHATTERBOX_PROFILE_ID => {
-            verify_exact_capabilities
-        }
-        _ => return Err(TtsNativeFailure::InvalidInput.code()),
-    };
-    run_profile_host(runtime, verify)
+    run_profile_host(runtime)
 }
 
-fn run_profile_host(
-    runtime: ExactRuntime,
-    verify_capabilities: fn(&[Value]) -> Result<(), &'static str>,
-) -> Result<(), &'static str> {
+fn run_profile_host(runtime: ExactRuntime) -> Result<(), &'static str> {
     let segment = diagnostic_segment()?;
     let supervisor = Arc::new(TtsServiceSupervisor::with_child(ServiceChild::Exact(
         runtime,
@@ -274,7 +251,7 @@ fn run_profile_host(
 
     supervisor.start().map_err(TtsNativeFailure::code)?;
     let prepared = supervisor.prepare().map_err(TtsNativeFailure::code)?;
-    verify_capabilities(&prepared)?;
+    verify_piper_capabilities(&prepared)?;
     let first = supervisor
         .synthesize(segment.clone())
         .map_err(TtsNativeFailure::code)?;
@@ -300,7 +277,7 @@ fn run_profile_host(
 
     supervisor.start().map_err(TtsNativeFailure::code)?;
     let reloaded = supervisor.prepare().map_err(TtsNativeFailure::code)?;
-    verify_capabilities(&reloaded)?;
+    verify_piper_capabilities(&reloaded)?;
     let after_reload = supervisor
         .synthesize(segment)
         .map_err(TtsNativeFailure::code)?;
@@ -333,37 +310,6 @@ fn verify_piper_capabilities(records: &[Value]) -> Result<(), &'static str> {
                 .pointer("/report/capabilities/cpuFallback")
                 .and_then(Value::as_str)
                 == Some("supported")
-    });
-    if supported {
-        Ok(())
-    } else {
-        Err(TtsNativeFailure::ProtocolRejected.code())
-    }
-}
-
-pub(crate) fn verify_exact_capabilities(records: &[Value]) -> Result<(), &'static str> {
-    let supported = records.iter().any(|record| {
-        record.get("kind").and_then(Value::as_str) == Some("capabilities")
-            && record
-                .pointer("/report/capabilities/localSpeechGeneration")
-                .and_then(Value::as_str)
-                == Some("supported")
-            && record
-                .pointer("/report/capabilities/hardwareAcceleration")
-                .and_then(Value::as_str)
-                == Some("supported")
-            && record
-                .pointer("/report/capabilities/streamingGeneration")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/generationCancellation")
-                .and_then(Value::as_str)
-                == Some("unsupported")
-            && record
-                .pointer("/report/capabilities/cpuFallback")
-                .and_then(Value::as_str)
-                == Some("unsupported")
     });
     if supported {
         Ok(())

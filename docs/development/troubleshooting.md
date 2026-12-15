@@ -13,7 +13,6 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | The desktop window closes or the book never opens | [Development startup](#native-development-loop) |
 | Play is disabled or the wrong voice is selected | [Check the launch mode, profile and device](#narration-controls-are-unavailable) |
 | A voice check times out or a warning persists after Stop | [Distinguish a pending check from a failed stop](#a-narration-check-is-still-pending-after-stop) |
-| Chatterbox is unavailable | [Download fails with HTTP 404](#chatterbox-download-fails-with-http-404) or [download button is disabled](#chatterbox-download-is-disabled) |
 | Audio takes too long or stops | [Check preparation and playback](#playback-and-reader-position) |
 | Playback restarts after Stop or jumps when I scroll | [Check navigation and playback](#unexpected-playback-after-stop-or-scrolling) |
 | A desktop test fails after the browser passes | [Check the native drivers](#the-browser-passes-but-webview2-cannot-start) |
@@ -113,7 +112,7 @@ lack the selected runtime.
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
 | Development desktop | Verify the [three variables for the selected profile](setup.md#optional-local-speech-profiles) in the launching PowerShell session. Check the interpreter, model root, lock and outbound firewall rule. | Relaunch from that session, select the matching language and check whether Play becomes available. |
-| Installed package | The release uses private interpreters. Confirm the packaged Piper core or the verified Chatterbox installation. | Check Piper with the sample first. For Chatterbox, inspect its package status in Settings. |
+| Installed package | Verify the packaged Piper core. | Check both languages with the sample. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
@@ -131,7 +130,7 @@ pnpm.cmd --filter @voxleaf/desktop test:tts:bilingual-profiles-exact-host --prof
 
 This builds the native host and exercises the selected service. Check
 audible playback separately if that is where the symptom occurs.
-Omitting the filter requests all profiles, including development-only Qwen.
+Omitting the filter requests both Piper profiles.
 
 ### Compatibility is unknown, failed or unavailable
 
@@ -143,11 +142,7 @@ Open a book, then open **Settings → Device compatibility**.
 
 Close other applications using substantial memory, then choose **Check
 compatibility again**. Compare the result with the requirements for
-[Piper](../architecture/tts-support-matrix-v2.md#piper-on-cpu) or
-[Chatterbox](../architecture/tts-support-matrix-v2.md#chatterbox-admission).
-Windows can report a smaller allocatable GPU budget than a vendor utility.
-
-Check whether the profile becomes selectable. The desktop rechecks the host
+[Piper](../architecture/tts-support-matrix-v2.md#piper-on-cpu). The desktop rechecks the host
 and runtime before starting the child. Never edit stored preferences or
 bypass those checks. Changing the narration language can select a matching
 Piper voice. Check the active profile before pressing **Play**.
@@ -168,45 +163,12 @@ separately from the service. A stopped service cannot confirm that a check
 released the lock. See the [Windows comparison](../plans/completed/EXP-0008-cancellable-profile-preflight.md#3-windows-integration-and-the-next-play)
 for the held read, the next Play and the late cancellation.
 
-### Chatterbox download fails with HTTP 404
-
-A 404 means a required file could not be found. Check the failed artifact
-and the [release assessment](release-security-and-distribution.md#current-assessment).
-VoxLeaf requests the three runtime parts and six model files without a
-browser session. Keep a verified installation or select a bundled Piper voice.
-
-If a transfer or verification failed, [export the last error](../user/windows-release.md#exporting-a-download-error)
-before closing the app. After resolving the reported issue, select
-**Review Chatterbox download again** when offered and confirm the download.
-
-### Chatterbox Download is disabled
-
-A pending operation or an unmet compatibility requirement can disable the
-download. Wait for any current operation to finish, check the package state,
-then recheck compatibility and available disk space. For an absent package,
-look for **Review Chatterbox download**. Native code repeats the host check
-before acquisition. A failed check must leave the network idle.
-
-Passing these checks can enable the button even when a
-[remote file is missing](#chatterbox-download-fails-with-http-404).
-
-### Chatterbox starts slowly or the computer becomes less responsive
-
-A cold load can exceed a minute. Model loading and inference use GPU memory,
-RAM and CPU. Installed files consume disk space even when the model is idle.
-
-Confirm the visual reader stays usable while loading. Use **Cancel start**
-when available before audio begins or **Stop** during playback. Verify the
-supervised process tree exits and releases its GPU allocation. If resource
-pressure persists, select Piper explicitly. Avoid launching a second model.
-
 ### An installed build appears to use development Python
 
 Check that the package came from the
 [Windows release procedure](setup.md#build-the-windows-package).
-The [isolation harness](../../apps/desktop/scripts/ordinary-chatterbox-release-host.mjs)
-changes the child environment and checks the private runtime paths.
-It can exercise the release without uninstalling developer tools.
+The [layout harness](../../apps/desktop/scripts/tts-adapter-layout-host.mjs)
+checks private interpreter paths for a verified local build.
 
 Missing or invalid package data must prevent that runtime from starting.
 Treat a fallback to system Python or a development environment as a
@@ -225,8 +187,7 @@ audio** when offered. Use **Cancel start** to end startup without waiting.
 
 ### Audio runs out during playback
 
-Generation can fall behind playback, particularly with the
-[development-only Qwen profiles](../architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md).
+Generation can fall behind playback.
 Check the low-water warning, the buffering state at zero and resumption
 after refill. Measure underruns against the [MVP](../product/mvp.md)
 allowance of five seconds per minute.
@@ -256,8 +217,7 @@ out of the playable-audio count.
 If **Restart local narration** appears, wait for the passage and
 compatibility check to settle, then select it to retry once. VoxLeaf uses
 the last heard checkpoint. If audio never started, it retries from the
-original starting point even if you scrolled away. If the app asks for
-another profile, select a compatible one in **Settings → Narration**.
+original starting point even if you scrolled away.
 
 For a development diagnosis, inspect the fixed
 `data-narration-preparation-failure` value and service
@@ -268,10 +228,8 @@ and byte counts remain positive.
 
 | Symptom | Likely boundary | Check |
 | --- | --- | --- |
-| Service ready, no first unit | Preparation rejected the request or exceeded a resource limit. | Inspect the fixed error and batch size before diagnosing the GPU. |
+| Service ready, no first unit | Preparation rejected the request or exceeded a resource limit. | Inspect the fixed error and batch size. |
 | Piper fails on expanded text | Numbers and abbreviations can increase spoken duration. | Confirm `narration-piper-v2` for either language. |
-| Chatterbox fails on a long unit | A complete waveform can exceed the protocol limit. | Confirm [`narration-chatterbox-v1`](../architecture/decisions/ADR-0032-bound-chatterbox-complete-waveform-units.md). |
-| Qwen reaches its generation limit | The development adapter bounds codec output. | Compare the [adapter limit](../architecture/decisions/ADR-0016-rust-owned-stdio-tts-protocol.md) with the live request. |
 
 Protocol v1 admits at most 480,000 samples per unit at 24 kHz, or 20 seconds.
 Preserve source ranges and complete waveforms. Never truncate audio, raise
@@ -334,4 +292,4 @@ command lines, private screenshots or raw driver logs. Record only fixed
 failure codes, phases, counts and timings under the
 [retention policy](evidence-retention.md). A local pass applies only to
 the tested configuration. See the [release assessment](release-security-and-distribution.md#current-assessment)
-for the scope of installer and live acquisition evidence.
+for the scope of installer evidence.

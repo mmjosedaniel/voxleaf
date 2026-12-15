@@ -71,10 +71,10 @@ pnpm.cmd dev:desktop
 1. Use an evaluation package or [build the installer](#build-the-windows-installer).
    [Verify and install VoxLeaf](docs/user/windows-release.md#install).
 2. Choose **Open a book** and select your own EPUB or the sample above.
-3. In **Settings → Narration**, choose the passage language and its Piper
-   voice (**joe** for English or **davefx** for Spanish).
+3. In **Settings → Narration**, choose the passage language. Piper uses
+   **joe** for English and **davefx** for Spanish.
 4. Close Settings and press **Play**. The highlight follows the voice.
-   When switching languages, change both the language and voice in Settings.
+   Change the language manually when the passage language changes.
 
 ## Build the Windows installer
 
@@ -97,11 +97,7 @@ before running it.
 
 - Use a reflowable EPUB without DRM. Fixed layouts, scripts and remote
   content are unsupported. See [supported EPUB formats](docs/product/mvp.md#implementation-status).
-- [Chatterbox v9](docs/user/windows-release.md#optional-chatterbox-download)
-  is the only optional runtime offered for download. On a compatible NVIDIA
-  GPU, use Settings to download the runtime and voice files (about 8.24 GB).
-  Verified v9 installations work offline without a new download. Both
-  Piper voices work independently of Chatterbox.
+- Piper is the only speech engine. See [earlier integrations](docs/archive/multi-engine-narration.md) for archived work.
 
 ## Repository map
 
@@ -133,5 +129,5 @@ development process and design decisions.
 ## License
 
 VoxLeaf and the original sample text are available under the [MIT License](LICENSE).
-Bundled and optional speech components have their own licenses, notices and
+Bundled speech components have their own licenses, notices and
 source distribution requirements.

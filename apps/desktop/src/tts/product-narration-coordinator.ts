@@ -1,6 +1,5 @@
 import type {
   NarrationPreparationFailureDetail,
-  NarrationPreparationProfileId,
   NarrationPreparationResult,
   OpenedPublication,
   PreparedNarrationSegment,
@@ -41,17 +40,12 @@ import {
 import {
   TtsProcessClient,
   TtsProcessClientError,
-  type TtsExactDemoAvailability,
+  type TtsProfileAvailability,
   type TtsGenerationScope,
   type TtsProcessClientObservation,
   type TtsProfileCheck,
 } from "./transport/process-client";
-import {
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-  EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
-  PIPER_CPU_FALLBACK_PROFILE_ID,
-  PIPER_ENGLISH_CPU_PROFILE_ID,
-} from "./hardware-profile-registry";
+import { PIPER_ENGLISH_CPU_PROFILE_ID } from "./hardware-profile-registry";
 import type { HardwareCompatibilityStatusV1 } from "./hardware-profile-compatibility";
 import {
   DEFAULT_NARRATION_LANGUAGE_V2,
@@ -89,23 +83,6 @@ const PIPER_SPEAKABLE_CONTENT = /[\p{L}\p{N}\p{Sc}%‰ºª°]/u;
 
 function isPiperSpeakableSegment(segment: PreparedNarrationSegment): boolean {
   return PIPER_SPEAKABLE_CONTENT.test(segment.text);
-}
-
-function isPiperProfile(profileId: string): boolean {
-  return (
-    profileId === PIPER_CPU_FALLBACK_PROFILE_ID ||
-    profileId === PIPER_ENGLISH_CPU_PROFILE_ID
-  );
-}
-
-function isChatterboxProfile(profileId: string): boolean {
-  return profileId === CHATTERBOX_BILINGUAL_PROFILE_ID;
-}
-
-function preparationProfile(profileId: string): NarrationPreparationProfileId {
-  if (isPiperProfile(profileId)) return "narration-piper-v2";
-  if (isChatterboxProfile(profileId)) return "narration-chatterbox-v1";
-  return "narration-bilingual-v2";
 }
 
 export type ProductNarrationFailureCode =
@@ -151,7 +128,7 @@ export interface ProductNarrationSnapshot {
     | "check-cancelled"
     | "check-failed"
     | "check-timeout"
-    | TtsExactDemoAvailability;
+    | TtsProfileAvailability;
   readonly profileCleanupPending?: boolean;
   readonly profileId: string;
   readonly language: NarrationLanguageV1;
@@ -197,7 +174,6 @@ export type ProductNarrationNavigationEvent =
   | "previous-segment";
 
 export interface ProductNarrationServiceClient extends AdaptiveBufferAudioUnitSource {
-  exactDemoAvailability(): Promise<TtsExactDemoAvailability>;
   beginProfileCheck(profileId: string): TtsProfileCheck;
   observe(): TtsProcessClientObservation;
   start(
@@ -225,10 +201,6 @@ export interface ProductNarrationProfileCompatibility {
   activeProfileId?(): string | undefined;
   activeLanguage?(): NarrationLanguageV1;
   isProfileCurrentlyAllowed(profileId: string): boolean | undefined;
-  confirmProviderUnavailable?(
-    profileId: string,
-    language: NarrationLanguageV1,
-  ): Promise<boolean>;
   isProfileContinuationAllowed?(profileId: string): boolean;
   isProfileStartAllowed(
     profileId: string,
@@ -431,7 +403,7 @@ export class ProductNarrationCoordinator {
   #playbackRateFallback = false;
   #handledPlaybackRateFallback = 0;
   #playbackPreferenceRevision = 0;
-  #segmentationContext: string | undefined;
+  #segmentationContext: NarrationLanguageV1 | undefined;
   #availability: ProductNarrationSnapshot["availability"] = "checking";
   #unsubscribeCompatibility: (() => void) | undefined;
   #availabilityRevision = 0;
@@ -444,7 +416,7 @@ export class ProductNarrationCoordinator {
   #overdueProfileChecks = 0;
   #resolveClosedChecks: (() => void) | undefined;
   #configurationChanges = 0;
-  #profileId = EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID;
+  #profileId = PIPER_ENGLISH_CPU_PROFILE_ID;
   #language = DEFAULT_NARRATION_LANGUAGE_V2;
   #selection: AdaptiveBufferStartMode = DEFAULT_NARRATION_START_PREFERENCE_V1;
   #startPreferenceStatus: ProductNarrationSnapshot["startPreferenceStatus"] =
@@ -561,21 +533,6 @@ export class ProductNarrationCoordinator {
       this.#configurationChanges -= 1;
       this.#publish();
     };
-  }
-
-  public isHealthyLoadedProfile(profileId: string): boolean {
-    return (
-      !this.#closed &&
-      this.#configurationChanges === 0 &&
-      profileId === this.#profileId &&
-      this.#scheduler !== undefined &&
-      this.#recovery.observe().phase === "operational" &&
-      ["ready", "generating"].includes(this.#client.observe().state) &&
-      (this.#profileCompatibility?.activeLanguage?.() ??
-        DEFAULT_NARRATION_LANGUAGE_V2) === this.#language &&
-      this.#profileCompatibility?.isProfileContinuationAllowed?.(profileId) ===
-        true
-    );
   }
 
   public subscribeAudibleProgress(
@@ -741,7 +698,7 @@ export class ProductNarrationCoordinator {
     let profileId = this.#profileId;
     let language = this.#language;
     if (this.#profileCompatibility === undefined) {
-      availability = await this.#client.exactDemoAvailability();
+      availability = await this.#checkProfile(profileId, "availability");
     } else {
       language =
         this.#profileCompatibility.activeLanguage?.() ??
@@ -816,7 +773,7 @@ export class ProductNarrationCoordinator {
     }
     this.#profileId = profileId;
     this.#language = language;
-    this.#selectSegmentationContext(profileId, language);
+    this.#selectSegmentationContext(language);
     this.#availability = availability;
     this.#publish();
   }
@@ -2064,8 +2021,7 @@ export class ProductNarrationCoordinator {
     });
   }
 
-  #selectSegmentationContext(profileId: string, language: string): void {
-    const context = `${preparationProfile(profileId)}:${language}`;
+  #selectSegmentationContext(context: NarrationLanguageV1): void {
     if (this.#segmentationContext === context) return;
     this.#segmentationContext = context;
     this.#knownBoundaries.length = 0;
@@ -2290,7 +2246,7 @@ export class ProductNarrationCoordinator {
           if (!isCurrent()) return;
           this.#profileId = profileId;
           this.#language = language;
-          this.#selectSegmentationContext(profileId, language);
+          this.#selectSegmentationContext(language);
           operation.startPreflight = false;
           await this.#client.start(profileId, language);
           if (runToken === this.#runToken) {
@@ -2359,7 +2315,7 @@ export class ProductNarrationCoordinator {
     try {
       result = await this.#publication.prepareNarration({
         startLocator,
-        profile: preparationProfile(this.#profileId),
+        profile: "narration-piper-v2",
         defaultLanguage: this.#language,
         maximumSegments: PREPARED_BATCH_SEGMENT_LIMIT,
         signal: controller.signal,
@@ -2378,10 +2334,7 @@ export class ProductNarrationCoordinator {
     }
     this.#preparationFailure = undefined;
     const preparedSegments = result.segments.flatMap((prepared) => {
-      if (
-        isPiperProfile(this.#profileId) &&
-        !isPiperSpeakableSegment(prepared)
-      ) {
+      if (!isPiperSpeakableSegment(prepared)) {
         if (prepared.boundaryReason === "scene-break")
           this.#pendingSceneBoundary = true;
         return [];
@@ -2565,16 +2518,7 @@ export class ProductNarrationCoordinator {
     if (phase === "operational") {
       this.#recovery.detectFailure(recoveryCode, this.#profileId);
     } else if (phase !== "recovering") return;
-    const providerFailure =
-      action === "prepare-service" &&
-      isChatterboxProfile(this.#profileId) &&
-      error instanceof TtsProcessClientError
-        ? error.code
-        : undefined;
-    const operation = this.#containOperationalFailure(
-      phase === "recovering",
-      providerFailure,
-    );
+    const operation = this.#containOperationalFailure(phase === "recovering");
     this.#recoveryOperation = operation;
     void operation.finally(() => {
       if (this.#recoveryOperation === operation) {
@@ -2583,12 +2527,7 @@ export class ProductNarrationCoordinator {
     });
   }
 
-  async #containOperationalFailure(
-    wasRecovering: boolean,
-    providerFailure: TtsProcessClientError["code"] | undefined,
-  ): Promise<void> {
-    const failedProfileId = this.#profileId;
-    const failedLanguage = this.#language;
+  async #containOperationalFailure(wasRecovering: boolean): Promise<void> {
     const cleanupDeadline =
       this.#clock.nowMs +
       HARDWARE_PROFILE_AUTHORITY_V1.cleanup.finalCleanupMaximumMs;
@@ -2737,31 +2676,8 @@ export class ProductNarrationCoordinator {
     } else if (cleanupFailure !== undefined) {
       this.#recovery.markCleanupFailed(cleanupFailure);
     } else {
-      const sameConfiguration =
-        this.#profileId === failedProfileId &&
-        this.#language === failedLanguage;
-      const probe =
-        sameConfiguration && providerFailure === "tts-service-internal-failure"
-          ? this.#profileCompatibility?.confirmProviderUnavailable?.(
-              failedProfileId,
-              failedLanguage,
-            )
-          : undefined;
-      const unavailable =
-        probe === undefined
-          ? providerFailure === "tts-service-torch-cuda-unavailable"
-          : await this.#within(
-              probe,
-              terminationMaximumMs,
-              "cleanup-failed",
-            ).catch(() => false);
       if (containmentToken !== this.#runToken || this.#closed) return;
-      this.#recovery.markCleanupVerified(
-        true,
-        unavailable &&
-          this.#profileId === failedProfileId &&
-          this.#language === failedLanguage,
-      );
+      this.#recovery.markCleanupVerified();
     }
     this.#publish();
   }

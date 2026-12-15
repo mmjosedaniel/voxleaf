@@ -6,10 +6,8 @@ Protocol v1 is accepted and frozen. [ADR-0016](decisions/ADR-0016-rust-owned-std
 records the original transport decision and its validation with the
 Qwen/Serena development service.
 
-Piper and the [ordinary Chatterbox v9 package](decisions/ADR-0079-chatterbox-v9-distribution.md)
-use protocol v1. The development Qwen service also uses v1. Only the
-[local Chatterbox v8 candidate](decisions/ADR-0078-version-chatterbox-provider-loss.md)
-uses protocol v2. Package versions and protocol versions are independent.
+Piper uses protocol v1. Older workers and the v2 experiment remain
+in the [archived source](../archive/multi-engine-narration.md).
 
 Use the [support matrix](tts-support-matrix-v2.md) for voice availability
 and the [service guide](../development/tts-service-organization.md) to find
@@ -280,8 +278,7 @@ extended by partial records, state chatter, retries, or blocked consumers.
 ## Backpressure and Tauri delivery
 
 Tauri's optimized binary `Response` is selected for one completed service
-unit. A `Channel` is not selected for v1 because the exact Qwen API produces a
-complete waveform and the complete unit is bounded to 1,920,000 bytes. Using a
+unit. The service delivers one complete waveform bounded to 1,920,000 bytes. Using a
 streaming channel would add an independently queued publication surface
 without creating native model streaming.
 
@@ -305,14 +302,13 @@ external requests.
 
 The [adapters](../../services/tts/src/voxleaf_tts/adapters/) report
 `localSpeechGeneration` as `unknown` before warm-up and `supported` when
-ready. The ready profiles differ in two fields.
+ready. The ready service reports the following capabilities.
 
 | Ready adapter | `hardwareAcceleration` | `cpuFallback` |
 | --- | --- | --- |
 | Piper | `unsupported` | `supported` |
-| Chatterbox and development Qwen | `supported` | `unsupported` |
 
-These values describe the loaded engine. All three adapters report
+These values describe the loaded engine. Piper reports
 `streamingGeneration` and cooperative `generationCancellation` as
 `unsupported`.
 
@@ -329,8 +325,6 @@ For an `error` record, the reason determines the entire operational error.
 The [current Python codec](../../services/tts/src/voxleaf_tts/protocol.py)
 checks the same classification on input and output. For example, a `busy`
 error with `fatal` severity fails validation even if the code is correct.
-The [Chatterbox v9 package](../development/tts-service-organization.md#distribution-inclusion-policies)
-ships its own frozen copy of the codec.
 
 | v1 reason | Code | Category | Severity |
 | --- | --- | --- | --- |
@@ -343,15 +337,14 @@ ships its own frozen copy of the codec.
 Unknown reasons fail schema validation. A `protocolRejected` record reports
 the reason without an operational error object and ends the session.
 The desktop checks [runtime availability](overview.md#profile-and-process-ownership)
-separately. Only the local v8 worker can report `torch-cuda-unavailable` during `load`
-under [protocol v2](decisions/ADR-0078-version-chatterbox-provider-loss.md).
+separately. The host rejects other protocol versions.
 
 ## Native-only exact-profile configuration
 
 For [development profiles](../development/setup.md#optional-local-speech-profiles),
 Rust checks the selected profile's enable flag, interpreter and model root.
 English and Spanish Piper use separate settings. The installed app uses
-the [bundled Piper core and verified optional runtime](overview.md#distribution-and-privacy).
+the [bundled Piper core](overview.md#distribution-and-privacy).
 The native supervisor accepts a profile ID and verifies the selected
 profile before starting one process tree. Missing or mismatched settings
 make the profile unavailable. Runtime paths and configuration values stay

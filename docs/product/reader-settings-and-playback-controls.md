@@ -12,7 +12,6 @@ To hear a book, use the [Windows app](../user/windows-release.md#listen-with-pip
 | Pause, move or resume | [Playback actions](#playback-actions) |
 | Change how much audio is ready before Play | [Startup and buffering](#startup-and-buffering) |
 | Slow down the voice | [Playback speed](#playback-speed) in the narration bar |
-| Check an installed Chatterbox voice | [Optional Chatterbox](#optional-chatterbox) |
 
 The [MVP](mvp.md#target-acceptance-criteria) defines the requirements.
 The sections below also describe how to check progress, recovery and
@@ -114,60 +113,26 @@ change playback, preferences or reading position.
 | --- | --- |
 | Reading | Text size, line spacing and content width |
 | Appearance | System, light or dark theme |
-| Narration | Language, local voice profile, Chatterbox management, startup mode, Prepared target and reset |
+| Narration | Language, matching Piper voice, startup mode, Prepared target and reset |
 | Device compatibility | Selected profile status, reasons and **Check compatibility again** |
 | About | Application name, installed version, local processing, privacy and uninstall information |
 
-Keep the structure, current values and relevant package controls visible
-while a choice is being applied. Disable only conflicting actions. Announce
-the actual phase, such as stopping narration, checking installed files or
-applying a profile. Show a percentage only for measurable byte transfers.
+Keep current values visible during a change. Disable conflicting actions
+and announce progress during Stop and compatibility checks.
 
 ### Language and profile selection
 
-Select **Narration language**, wait for the compatibility check, then choose
-a **Local narration profile**. Match the language to the passage. Switching
-to another chapter or opening another book keeps your choice. Changing
-language or voice can stop narration. Press **Play** when you are ready.
+Select **English** (joe) or **Spanish** (davefx) for the passage.
+English is the first-use default. The language stays selected across chapters.
+The reader never detects or translates the passage language.
 
-VoxLeaf defaults to English on first use, after reset or if the saved
-language cannot be used. Valid language preferences survive upgrades.
-
-| Language | Bundled Piper voice | Optional voice | Development only |
-| --- | --- | --- | --- |
-| English | joe | Chatterbox | Qwen Aiden |
-| Spanish | davefx | Chatterbox | Qwen Serena |
-
-Apply the [current support and device requirements](../architecture/tts-support-matrix-v2.md#current-matrix)
-before making a profile selectable. Development profiles need explicit
-developer configuration and a visible development label. Keep internal IDs,
-paths, arguments, raw device reports, model errors and book text out of status
-messages. Raw diagnostics and synthetic image probes are outside product UI.
-
-- Wait for the initial compatibility result before declaring narration
-  unavailable. If language or profile changes during a check, apply the
-  newest accepted preference to the fresh device facts.
-- Reject known invalid or unwritable selections before stopping healthy
-  playback. A change of language or profile invalidates old work and verifies
-  cleanup before applying the replacement. Keep the change tied to the
-  requesting book even if its narrator appears during the change.
-- After a language change or reset, finish checking the language and eligible
-  saved profile before enabling Play. Show a fixed retry message on rejection.
-  A pending profile change has no Cancel action because prior playback and
-  preferences cannot be restored atomically.
-- Reselecting a healthy loaded Chatterbox voice in the same language may
-  continue under the [loaded-session rules](../architecture/decisions/ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission).
-  Distinguish this active voice from eligibility for a new start. After Stop,
-  a new Play requires fresh checks.
-- Explicit compatibility checks and checks after returning to the app
-  reconcile the current session. Preserve unchanged eligibility. Stop obsolete
-  narration if the choice changes or becomes unavailable. A recheck never
-  downloads, activates or starts anything. An automatic check cannot renew
-  a recovery attempt.
-- If another device check is in progress, keep healthy playback running.
-  Use **Check compatibility again** after it finishes. A new start or
-  download requires a fresh check. Retry **Download Chatterbox** only
-  with the same valid confirmation or review a new one.
+A language change invalidates previous work and waits for safe cleanup.
+A late check cannot overwrite the new choice. Earlier voice IDs are ignored.
+Check CPU, memory, storage and the runtime for the chosen language.
+If the voice is unavailable, continue reading and use **Check compatibility
+again** after correcting the cause. A healthy loaded voice may continue
+during an inconclusive recheck. Starting a new session needs a successful
+check and an explicit playback action.
 
 ### Preferences and reset
 
@@ -175,7 +140,7 @@ messages. Raw diagnostics and synthetic image probes are outside product UI.
 the updated choices before trying to play again. If only some settings
 can be restored, check the displayed values and the error message.
 
-Save appearance, language, profile ID, startup mode with its Prepared target,
+Save appearance, language, startup mode with its Prepared target,
 and playback speed in their bounded, versioned stores. Load each preference
 before enabling edits. Keep paths, book identity, prose, audio, device reports
 and failure details out of preferences.
@@ -185,18 +150,14 @@ and failure details out of preferences.
   finishes after replacement.
 - Preserve newer and oversized narration preferences. Check size before
   parsing or allocating an unbounded copy, including during reset. Disable
-  affected choices independently. A rejected profile edit leaves a valid
-  language choice available and vice versa.
-- If language or profile storage is unavailable, use **Check compatibility
-  again** under **Device compatibility** to reread the affected preference.
-  An unavailable language preference leaves profile selection and partial
-  reset available. A temporary speed save failure still allows a session
+  affected choices independently. Retry reading the language preference with
+  **Check compatibility again**. A temporary speed save failure still allows a session
   speed change. A protected speed preference preserves the current and
   pending playback speeds.
 - **Reset narration settings** blocks book replacement, Play and conflicting
   startup or speed edits until cleanup, preference writes, compatibility
   checks and narrator refresh settle. Closing Settings leaves this in effect.
-- Reset uses the same safe stop as a profile change. After verified cleanup
+- Reset uses the same safe stop as a language change. After verified cleanup
   it can restore Quick start even if recovery still needs explicit attention.
   Keep successfully reset fields, explain partial failures and show the
   actual values. A successful speed reset clears obsolete fallback feedback.
@@ -328,80 +289,6 @@ segment, even if it is already in the queue.
   changing the retired player. After paused navigation, update the selector
   and zero-audio label together. Keep an applied rate if saving fails, report
   the failure and clear it on a later successful save.
-
-## Optional Chatterbox
-
-Download v9 once on a compatible computer. Keep an existing verified
-installation to continue using it offline.
-To use an installed voice, open **Settings → Narration → Chatterbox quality
-voice** and select **Activate Chatterbox** when offered. Press **Play**
-separately.
-
-On first opening Settings, wait for the package check to finish. Later
-checks keep the last result visible until a new one arrives. If the
-installed voice is incompatible, review **Measured profile reasons** under
-**Device compatibility** and select **Check compatibility again** after
-conditions change. A recheck never activates the voice. You can still
-remove the package when removal is supported.
-
-Keep status, installed size, activation and removal accessible independently
-of profile selection. The [Windows guide](../user/windows-release.md#optional-chatterbox-download)
-covers setup. The [v9 manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
-supplies exact package sizes. Use the current snapshot for the display.
-
-### Consent and installation
-
-1. Explain the potential voice quality benefit, hardware and licence
-   requirements, offline use, cancellation and removal. Show transfer,
-   installed, peak temporary and minimum free space in bytes with readable
-   equivalents. Explain that loading may exceed one minute and temporarily
-   consume CPU, GPU and memory. Keep visual reading usable.
-2. Check storage on the volume for managed application data, using its
-   nearest existing ancestor if necessary. Treat unknown capacity or
-   unavailable hardware as ineligible. Explain why and offer a recheck.
-   Piper remains available independently.
-3. **Review Chatterbox download** opens confirmation on an eligible device.
-   Declining leaves the profile and network untouched. Only **Download
-   Chatterbox** authorizes this transfer, after a fresh native check. A
-   failed check remains visible even when a status poll finishes concurrently.
-4. Keep progress visible on reopening Settings. Reselecting the profile
-   must preserve the same operation, result and cancellation request.
-   Allow cancellation during preflight, transfer and verification without
-   duplicate actions. Remove only incomplete files from this attempt.
-   Partial downloads cannot resume. Never delete a verified installation.
-5. After verification, update the current book's profile status once.
-   **Activate Chatterbox** is separate from download and from Play.
-   Installation never starts narration or resets terminal recovery.
-
-### Failure and removal
-
-- Offer **Review Chatterbox download again** after a transfer, space or
-  acquisition verification failure. Require fresh confirmation. Keep
-  [download error export](../user/windows-release.md#exporting-a-download-error)
-  independent of retry and cleanup.
-- If cancellation races with a committed installation, wait for both results
-  and refresh status once. Preserve committed files. Block duplicate Cancel,
-  Download, Activate and Remove actions until cleanup settles. A newer action
-  takes precedence over a late observation.
-- Reject removal during acquisition or its cleanup before stopping narration.
-  Once removal starts, block competing configuration and service starts until
-  it settles. Keep that protection when Settings closes or another book opens.
-  The replacement remains readable and requires explicit Play afterward.
-- Stop the owned service and revoke its verified runtime before deleting
-  files. A failed stop prevents deletion. **Remove Chatterbox** affects only
-  managed package versions, model files, removable caches, staging and
-  [promotion backups](../architecture/decisions/ADR-0061-owned-promotion-backup.md).
-  Preserve Piper, books, preferences, progress and unrelated files.
-- Expose removable leftovers even after restarting. Show an actionable
-  failure and allow retry without restarting the app. Keep
-  [cleanup of abandoned staging](../architecture/decisions/ADR-0075-optional-staging-reconciliation.md)
-  separate from verification of an installed package. Ordinary status polling
-  makes no changes.
-- During [uninstall](../user/windows-release.md#uninstall), offer optional
-  package removal and preference removal independently. Interactive defaults
-  remove Chatterbox and keep reader state. Silent uninstall keeps both unless
-  explicitly requested. Retained packages require the same product to be
-  reinstalled for management.
 
 ## Outside the current controls
 

@@ -16,7 +16,6 @@ RELEASE_ROOT = REPOSITORY_ROOT / "services" / "tts" / "release"
 INVENTORY_PATH = RELEASE_ROOT / "component-inventory-v1.json"
 PYTHON_LICENSE_PATH = RELEASE_ROOT / "python-license-evidence.json"
 CORE_LOCK = RELEASE_ROOT / "core" / "uv.lock"
-CHATTERBOX_LOCK = RELEASE_ROOT / "profiles" / "chatterbox-v9" / "requirements.lock"
 CARGO_LOCK = REPOSITORY_ROOT / "apps" / "desktop" / "src-tauri" / "Cargo.lock"
 PNPM_LOCK = REPOSITORY_ROOT / "pnpm-lock.yaml"
 AUDIT_POLICY = RELEASE_ROOT / "audit-policy.json"
@@ -32,25 +31,8 @@ _CORE_WHEEL_TAGS = (
     *((tag, "none", "any") for tag in _PYTHON_312_TAGS),
 )
 
-CHATTERBOX_URL_VERSIONS = {
-    "chatterbox-tts": "0.1.7",
-    "resemble-perth": "1.0.1",
-    "torch": "2.9.1+cu128",
-    "torchaudio": "2.9.1+cu128",
-}
-
 LICENSE_OVERRIDES = {
-    "chatterbox-tts": "MIT",
-    "colorama": "BSD-3-Clause",
-    "jinja2": "BSD-3-Clause",
-    "markdown-it-py": "MIT",
-    "mdurl": "MIT",
     "numpy": "BSD-3-Clause AND bundled-third-party-notices",
-    "resemble-perth": "MIT",
-    "scipy": "BSD-3-Clause AND bundled-third-party-notices",
-    "tokenizers": "Apache-2.0",
-    "torch": "BSD-3-Clause",
-    "torchaudio": "BSD-3-Clause",
     "voxleaf-tts": "MIT",
 }
 
@@ -151,18 +133,6 @@ def capture_python_licenses(interpreters: list[Path]) -> None:
         name = _normalize_name(cast(str, package["name"]))
         if name != "voxleaf-release-core-runtime":
             required.add(f"{name}=={package['version']}")
-    for block in _requirement_blocks(CHATTERBOX_LOCK):
-        first_line = block.splitlines()[0]
-        pinned = re.match(r"^([a-zA-Z0-9._-]+)==([^ \\]+)", first_line)
-        direct = re.match(r"^([a-zA-Z0-9._-]+) @ ([^ \\]+)", first_line)
-        if pinned is not None:
-            required.add(f"{_normalize_name(pinned.group(1))}=={pinned.group(2)}")
-        elif direct is not None:
-            name = _normalize_name(direct.group(1))
-            required.add(f"{name}=={CHATTERBOX_URL_VERSIONS[name]}")
-        else:
-            raise ValueError(f"Unsupported requirement: {first_line}")
-
     records: dict[str, dict[str, str]] = {}
     for interpreter in interpreters:
         completed = subprocess.run(
@@ -354,64 +324,6 @@ def _uv_components(licenses: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
                 audit_ref="piper-core",
                 artifact_state="packaged in the deterministic Piper core payload",
                 redistribution_status="fulfilled in the Piper core notices and exact source bundle",
-            )
-        )
-    return components
-
-
-def _requirement_blocks(path: Path) -> tuple[str, ...]:
-    blocks: list[list[str]] = []
-    current: list[str] | None = None
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line and not line[0].isspace() and not line.startswith("#"):
-            if current is not None:
-                blocks.append(current)
-            current = [line]
-        elif current is not None:
-            current.append(line)
-    if current is not None:
-        blocks.append(current)
-    return tuple("\n".join(block) for block in blocks)
-
-
-def _chatterbox_components(licenses: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
-    components: list[dict[str, Any]] = []
-    for block in _requirement_blocks(CHATTERBOX_LOCK):
-        first_line = block.splitlines()[0]
-        pinned = re.match(r"^([a-zA-Z0-9._-]+)==([^ \\]+)", first_line)
-        direct = re.match(r"^([a-zA-Z0-9._-]+) @ ([^ \\]+)", first_line)
-        if pinned is not None:
-            name = _normalize_name(pinned.group(1))
-            version = pinned.group(2)
-            source = f"https://pypi.org/project/{name}/{version}/"
-        elif direct is not None:
-            name = _normalize_name(direct.group(1))
-            version = CHATTERBOX_URL_VERSIONS[name]
-            source = direct.group(2)
-        else:
-            raise ValueError(f"Unsupported requirement: {first_line}")
-        license_record = licenses[f"{name}=={version}"]
-        hashes = re.findall(r"--hash=sha256:([0-9a-f]{64})", block)
-        components.append(
-            _component(
-                component_id=f"python:{name}@{version}:chatterbox",
-                scope="optional",
-                ecosystem="python",
-                name=name,
-                version=version,
-                source=source,
-                license_expression=license_record["license"],
-                license_evidence=license_record["evidence"],
-                integrity={
-                    "algorithm": "SHA-256",
-                    "value": hashes[0],
-                    "lockedAlternativeHashCount": len(hashes),
-                    "lock": CHATTERBOX_LOCK.relative_to(REPOSITORY_ROOT).as_posix(),
-                },
-                purpose="Minimal bilingual Chatterbox inference dependency.",
-                process_boundary="optional private local TTS child",
-                audit_ref="chatterbox-optional",
-                artifact_state="dependency lock closed; downloadable artifact selection belongs to M011 Milestone 4",
             )
         )
     return components
@@ -630,60 +542,6 @@ def _model_artifacts() -> list[dict[str, Any]]:
             "d2caa63aca0fccb155105e959e393e5c0c0f03a1f388ef5ba217b83ef860c760",
             "MIT repository licence; CC0-1.0 training-data provenance",
         ),
-        (
-            "optional",
-            "chatterbox-t3",
-            "t3_mtl23ls_v3.safetensors",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            2143989928,
-            "5abca8321ede76f8e61f1cc0d19aea6c946b28871017ce8726f8a69203f05953",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
-        (
-            "optional",
-            "chatterbox-s3gen",
-            "s3gen.pt",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            1057165844,
-            "9b9ff07e60b20c136e2b1b3d7563a24604e8d2c4c267888d1ee929dd0151d2a3",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
-        (
-            "optional",
-            "chatterbox-ve",
-            "ve.pt",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            5698626,
-            "4b16d836bc598509860f6fa068165a8bb5e9ac84f05582dfcf278a5a372879f1",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
-        (
-            "optional",
-            "chatterbox-conds",
-            "conds.pt",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            107374,
-            "6552d70568833628ba019c6b03459e77fe71ca197d5c560cef9411bee9d87f4e",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
-        (
-            "optional",
-            "chatterbox-graphemes",
-            "grapheme_mtl_merged_expanded_v1.json",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            69989,
-            "69632f47220a788a52ce2661d096453c5655e9bf25289d89a8d832c46ee07dbf",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
-        (
-            "optional",
-            "chatterbox-cangjie",
-            "Cangjie5_TC.json",
-            "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18",
-            1920163,
-            "7073fd9de919443ae88e0bd2449917a65fe54898a4413ed1edcc4b67f28bce8c",
-            "MIT model-card evidence; fulfillment pending M011 Milestone 4",
-        ),
     ]
     result: list[dict[str, Any]] = []
     for (
@@ -702,46 +560,17 @@ def _model_artifacts() -> list[dict[str, Any]]:
                 ecosystem="model-artifact",
                 name=filename,
                 version=revision,
-                source=(
-                    "https://huggingface.co/rhasspy/piper-voices/tree/0d907f158acc877ddeebcbf827659ee13bea8bcd"
-                    if component_id.startswith("piper-")
-                    else "https://huggingface.co/ResembleAI/chatterbox/tree/5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
-                ),
+                source="https://huggingface.co/rhasspy/piper-voices/tree/0d907f158acc877ddeebcbf827659ee13bea8bcd",
                 license_expression=license_expression,
                 license_evidence="exact adapter allowlist and upstream model card",
                 integrity={"algorithm": "SHA-256", "value": digest, "sizeBytes": size},
                 purpose="Frozen local narration voice/model artifact.",
                 process_boundary="private local TTS child",
-                audit_ref="piper-core" if scope == "core" else "chatterbox-optional",
-                artifact_state=(
-                    "packaged in the deterministic Piper core payload"
-                    if scope == "core"
-                    else "identity frozen; redistribution mechanics close in M011 Milestone 4"
-                ),
-                redistribution_status=(
-                    "fulfilled by exact repository licence declaration and bundled model cards"
-                    if scope == "core"
-                    else "pending M011 Milestone 4 licence/provenance fulfillment"
-                ),
+                audit_ref="piper-core",
+                artifact_state="packaged in the deterministic Piper core payload",
+                redistribution_status="fulfilled by exact repository licence declaration and bundled model cards",
             )
         )
-    result.append(
-        _component(
-            component_id="profile:qwen-development-only",
-            scope="not-shipped",
-            ecosystem="model-artifact",
-            name="Qwen development profiles",
-            version="excluded from M011 MVP",
-            source="https://huggingface.co/Qwen",
-            license_expression="not redistributed",
-            license_evidence="M011 frozen release authority",
-            integrity=None,
-            purpose="Retained only as repository development support; excluded from release payload.",
-            process_boundary="development-only local TTS child",
-            audit_ref="not-shipped",
-            artifact_state="not shipped and not downloadable by the MVP",
-        )
-    )
     return result
 
 
@@ -836,14 +665,13 @@ def build_inventory() -> dict[str, Any]:
         *_node_components(),
         *_rust_components(),
         *_uv_components(licenses),
-        *_chatterbox_components(licenses),
         *_model_artifacts(),
         *_core_distribution_artifacts(),
     ]
     components.sort(key=lambda component: cast(str, component["id"]))
     return {
         "schemaVersion": 1,
-        "inventoryDate": "2026-08-01",
+        "inventoryDate": "2026-12-15",
         "formatDecision": "Repository-owned JSON is used because release scope, reachability, ownership, profile state, and pending package-artifact fields are not represented proportionately by one ecosystem SBOM tool. Exact ecosystem locks remain the machine authority.",
         "target": "Windows x64 / Python 3.12",
         "lockIdentities": {
@@ -856,21 +684,15 @@ def build_inventory() -> dict[str, Any]:
                 "path": "services/tts/release/core/uv.lock",
                 "sha256": _sha256(CORE_LOCK),
             },
-            "chatterboxOptional": {
-                "path": CHATTERBOX_LOCK.relative_to(REPOSITORY_ROOT).as_posix(),
-                "sha256": _sha256(CHATTERBOX_LOCK),
-            },
         },
         "audits": {
             "date": audit_policy["auditDate"],
             "tools": audit_policy["tools"],
-            "result": "Production Node threshold: high and critical. RustSec and Python checks require zero reported vulnerabilities, with reviewed Rust informational notices and four optional Python advisory blind spots.",
+            "result": "Production Node threshold: high and critical. RustSec and Python checks require zero reported vulnerabilities, with reviewed Rust informational notices.",
             "policy": "services/tts/release/audit-policy.json",
         },
         "limitations": [
             "Package-source hashes close dependency identity; the Piper runtime/archive identity is closed by M011 Milestone 3 and the final installer identity belongs to Milestone 5.",
-            "Python URL requirements are explicit advisory blind spots even though their source/wheel identity and SHA-256 are frozen.",
-            "Piper core notice/source/model fulfillment closed in M011 Milestone 3; optional Chatterbox fulfillment remains owned by Milestone 4.",
         ],
         "components": components,
     }

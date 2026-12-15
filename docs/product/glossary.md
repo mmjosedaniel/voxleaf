@@ -44,7 +44,7 @@ Keep them out of storage, logs, diagnostics, metrics, snapshots and URLs.
 | --- | --- |
 | Narration source text | Text selected from the structured publication independently of the visual DOM. |
 | Normalized narration text | The words prepared for speech after deterministic changes to spacing, punctuation and supported expressions. |
-| Narration profile | The EPUB package rules for normalization, segmentation and size limits. The user's voice profile separately selects a speech engine and voice. |
+| Narration profile | The EPUB package rules for normalization, segmentation and size limits. The selected language determines the Piper voice. |
 | Language rules | Neutral rules handle common forms. The [bilingual rules](../architecture/narration-normalization-v2.md) use explicitly selected English or Spanish, without language detection or translation. |
 | Source position and span | A position is a locator at a legal offset in one leaf. A span covers source offsets `[start, end)` and preserves the mapping when normalization changes length. |
 | Locator range | A pair of locators including the first consumed position and excluding the first position after it. Adjacent segments can share an endpoint without repeating text. |

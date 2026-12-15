@@ -11,13 +11,13 @@ audit found two risks by inspection. Reproduce each on disposable inputs
 before changing behavior. The affected code runs in the Python builders.
 The installed reader's removal and recovery logic is outside this plan.
 
-- **F1.** [Chatterbox](../../../services/tts/src/voxleaf_tts/release_chatterbox.py)
+- **F1.** [Chatterbox](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/release_chatterbox.py)
   passed prefix matches to promotion for deletion. Its splitter cleaned up
   even if staging creation failed. The builder also reused `.s`.
   [Piper](../../../services/tts/src/voxleaf_tts/release_core.py) swept staging
   directories by prefix. Check ownership in each path independently.
 - **F2.** Chatterbox recovery compared the ZIP to the package directory
-  for v2 through v7. [PackageLayout](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_integrity.py)
+  for v2 through v7. [PackageLayout](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_integrity.py)
   also admits v8 and v9. Apply [ADR-0070](../../architecture/decisions/ADR-0070-explicit-placement-and-recovery-boundaries.md#package-recovery)
   before the first restore.
 
@@ -80,7 +80,7 @@ fresh independent patch reviews and a fresh `final_reviewer` for the combined
 failure and retry paths. The coordinator decides acceptance.
 
 Use `uv run --project services/tts --locked pytest` from the repository root
-with focused node IDs from [Chatterbox tests](../../../services/tts/tests/test_release_chatterbox.py)
+with focused node IDs from [Chatterbox tests](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_release_chatterbox.py)
 and [Piper tests](../../../services/tts/tests/test_release_core.py). Start with
 `ncc_package_builder`, `spm_core_builder`, the split and recovery cases and
 only the affected promotion failure parameters. Extend a case when an

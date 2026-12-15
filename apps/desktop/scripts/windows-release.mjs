@@ -1,13 +1,6 @@
 import { Buffer } from "node:buffer";
 import { createHash, randomUUID } from "node:crypto";
-import {
-  access,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -21,7 +14,7 @@ export const ANTIVIRUS_STATUSES = new Set([
 ]);
 const LIFECYCLE_PASSED = "local-install-first-start-repair-uninstall-passed";
 const LIFECYCLE_RECEIPT_PATH =
-  "tmp/evidence/windows-release/windows-lifecycle-receipt-v1.json";
+  "tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json";
 const LIFECYCLE_CHECKS = Object.freeze({
   install: true,
   firstStart: true,
@@ -30,46 +23,13 @@ const LIFECYCLE_CHECKS = Object.freeze({
   cleanupVerified: true,
 });
 const LIFECYCLE_MATRIX = Object.freeze([
-  ["default-preserve", false, false],
-  ["chatterbox-only", true, false],
-  ["preferences-only", false, true],
-  ["both-explicit", true, true],
-  ["legacy-both", true, true],
-  ["invalid-values-preserve", false, false],
+  ["default-preserve", false],
+  ["legacy-optional", false],
+  ["preferences-only", true],
+  ["preferences-with-legacy", true],
+  ["legacy-app-data", false],
+  ["invalid-values-preserve", false],
 ]);
-const ORDINARY_CHATTERBOX_JOURNEY_STEPS = Object.freeze([
-  "preflight",
-  "install",
-  "gate",
-  "consent",
-  "cancel-download",
-  "verify-staging-cleanup",
-  "retry-download",
-  "activate",
-  "offline-chatterbox-es",
-  "offline-chatterbox-en",
-  "restart",
-  "remove",
-  "offline-piper-after-removal-es",
-  "offline-piper-after-removal-en",
-  "reinstall-optional-package",
-  "verify-reinstalled-package",
-  "uninstall",
-]);
-const ORDINARY_CHATTERBOX_JOURNEY_OUTCOMES = Object.freeze({
-  releaseLockedRuntime: true,
-  cleanDevelopmentEnvironmentPassed: true,
-  hostileDevelopmentEnvironmentPassed: true,
-  nativeCompatibilityGatePassed: true,
-  downloadCancellationCleanupPassed: true,
-  bilingualOfflineNarrationPassed: true,
-  restartDiscoveryPassed: true,
-  removalPassed: true,
-  piperAfterRemovalPassed: true,
-  optionalPackageReinstallPassed: true,
-  privateBookTextLogged: false,
-});
-
 const PIPER_CORE_RESOURCE =
   "../../../services/tts/release/core/dist/voxleaf-piper-core-v1/";
 
@@ -79,14 +39,6 @@ const EXPECTED_RESOURCES = Object.freeze({
   "../../../services/tts/release/component-inventory-v1.json":
     "resources/release/component-inventory-v1.json",
   [PIPER_CORE_RESOURCE]: "resources/tts/voxleaf-piper-core-v1/",
-  "../../../services/tts/release/optional/chatterbox/THIRD-PARTY-NOTICES.md":
-    "resources/release/optional/chatterbox/THIRD-PARTY-NOTICES.md",
-  "../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json":
-    "resources/release/optional/chatterbox/optional-package-manifest-v9.json",
-  "../../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json":
-    "resources/release/optional/chatterbox/runtime-package-evidence-v9.json",
-  "../../../services/tts/release/optional/chatterbox/source-manifest-v9.json":
-    "resources/release/optional/chatterbox/source-manifest-v9.json",
 });
 
 function fail(code) {
@@ -125,12 +77,6 @@ export async function loadReleaseDocuments(root) {
     releaseConfig: await readJson(
       path.join(srcTauri, "tauri.release.conf.json"),
     ),
-    optionalManifest: await readJson(
-      path.join(
-        root,
-        "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
-      ),
-    ),
     buildScript: await readFile(
       path.join(root, "scripts/build-windows-release.ps1"),
       "utf8",
@@ -151,23 +97,6 @@ const UNINSTALL_FLAGS = Object.freeze([
   "/REMOVE_PREFERENCES_AND_RECOVERY=1",
   "/REMOVE_APP_DATA=1",
 ]);
-const UNINSTALL_FLAG_OPTIONS = Object.freeze(
-  UNINSTALL_FLAGS.map((flag) => flag.slice(0, -1)),
-);
-
-const OPTIONAL_UNINSTALL_ROOTS = Object.freeze([
-  "tts\\cb\\.previous",
-  "tts\\cb\\9",
-  "tts\\cb\\7",
-  "tts\\cb\\6",
-  "tts\\cb\\5",
-  "tts\\cb\\3",
-  "tts\\cb\\2",
-  "tts\\profiles\\chatterbox-multilingual-v3-cuda-bf16-default-v4\\2",
-  "tts\\staging\\chatterbox-multilingual-v3-cuda-bf16-default-v4",
-  "tts\\cb\\cache",
-]);
-
 export function validateUninstallAuthority({
   nsisHooks,
   lifecycleScript,
@@ -178,8 +107,7 @@ export function validateUninstallAuthority({
     "NSIS_HOOK_PREUNINSTALL",
     "NSIS_HOOK_POSTUNINSTALL",
     'DeleteAppDataCheckboxState "0"',
-    ...UNINSTALL_FLAG_OPTIONS,
-    ...OPTIONAL_UNINSTALL_ROOTS,
+    "/REMOVE_PREFERENCES_AND_RECOVERY=",
     "EBWebView\\Default\\Local Storage",
     "GetFileAttributesW(w R0)",
     ".R1",
@@ -187,27 +115,24 @@ export function validateUninstallAuthority({
   ]) {
     if (!normalizedHooks.includes(value)) fail("uninstall-authority");
   }
+  const recursive = normalizedHooks.match(/^\s*RMDir\s+\/r\b.*$/gim) ?? [];
   if (
-    normalizedHooks.includes(`RMDir /r "$LOCALAPPDATA\\${identity}"`) ||
-    normalizedHooks.includes(`RMDir /r \\"$LOCALAPPDATA\\${identity}\\"`) ||
-    normalizedHooks.includes('RMDir /r "$LOCALAPPDATA\\${BUNDLEID}"') ||
-    !normalizedHooks.includes(`$LOCALAPPDATA\\${identity}`)
+    recursive.length !== 1 ||
+    recursive[0].trim() !==
+      `RMDir /r "$LOCALAPPDATA\\${identity}\\EBWebView\\Default\\Local Storage"` ||
+    /\/REMOVE_(CHATTERBOX|APP)_DATA=|\\tts\\/i.test(normalizedHooks) ||
+    !normalizedHooks.includes('StrCpy $DeleteAppDataCheckboxState "0"')
   ) {
     fail("uninstall-scope");
   }
   for (const flag of UNINSTALL_FLAGS) {
     if (!lifecycleScript.includes(flag)) fail("lifecycle-flag-coverage");
   }
-  for (const scenario of [
-    "default",
-    "chatterbox-only",
-    "preferences-only",
-    "both",
-    "legacy",
-    "invalid",
-  ]) {
-    if (!lifecycleScript.includes(scenario)) fail("lifecycle-matrix-coverage");
+  for (const [scenario] of LIFECYCLE_MATRIX) {
+    if (!lifecycleScript.includes(`"${scenario}"`))
+      fail("lifecycle-matrix-coverage");
   }
+
   if (/not-exercised/i.test(lifecycleScript)) fail("lifecycle-not-exercised");
   if (!/product\s*=\s*\$productName\b/.test(lifecycleScript)) {
     fail("lifecycle-product-identity");
@@ -221,7 +146,6 @@ export function validateClosedReleaseValues(documents) {
     cargoToml,
     baseConfig,
     releaseConfig,
-    optionalManifest,
     buildScript,
     nsisHooks,
     lifecycleScript,
@@ -247,64 +171,21 @@ export function validateClosedReleaseValues(documents) {
   }
   if (
     !/^release-locked-runtime = \[\]$/m.test(cargoToml) ||
-    /chatterbox-acquisition-validation/.test(cargoToml) ||
     !buildScript.includes('"--features"') ||
     !buildScript.includes('"release-locked-runtime"') ||
-    /OrdinaryChatterboxStatus|ordinary-chatterbox-status/.test(buildScript) ||
-    rootPackage.scripts?.["package:windows:chatterbox-validation"] ||
-    rootPackage.scripts?.["package:windows:chatterbox-validation:check"] ||
-    desktopPackage.scripts?.test?.includes("chatterbox-validation-release") ||
-    !desktopPackage.scripts?.test?.includes(
-      "ordinary-chatterbox-release-host.node-test.mjs",
+    /chatterbox|qwen/i.test(
+      cargoToml +
+        buildScript +
+        JSON.stringify([rootPackage.scripts, desktopPackage.scripts]),
     ) ||
-    !rootPackage.scripts?.["package:windows:ordinary-chatterbox"]?.includes(
-      "ordinary-chatterbox-release-host.mjs --mode journey",
+    !rootPackage.scripts?.["package:windows:evidence"]?.includes(
+      `-LifecycleReceipt ${LIFECYCLE_RECEIPT_PATH}`,
     ) ||
-    !rootPackage.scripts?.[
-      "package:windows:ordinary-chatterbox:preflight"
-    ]?.includes("ordinary-chatterbox-release-host.mjs --mode preflight") ||
-    !rootPackage.scripts?.[
-      "package:windows:ordinary-chatterbox:evidence"
-    ]?.includes("-OrdinaryChatterboxReceipt") ||
-    !rootPackage.scripts?.[
-      "package:windows:ordinary-chatterbox:evidence"
-    ]?.includes(`-LifecycleReceipt ${LIFECYCLE_RECEIPT_PATH}`) ||
-    rootPackage.scripts?.[
-      "package:windows:ordinary-chatterbox:evidence"
-    ]?.includes("--lifecycle-status") ||
     !rootPackage.scripts?.["test:rust"]?.includes(
       "--features release-locked-runtime",
-    ) ||
-    lifecycleScript.includes("com.voxleaf.desktop.chatterbox-validation") ||
-    lifecycleScript.includes("chatterbox-validation")
+    )
   ) {
     fail("release-runtime-boundary");
-  }
-  if (
-    optionalManifest.availability !== "downloadable" ||
-    optionalManifest.identity?.packageVersion !== "9" ||
-    optionalManifest.layout?.installed !== "cb/9" ||
-    optionalManifest.runtime?.releaseTag !== "chatterbox-runtime-v9" ||
-    "runtimeCorrection" in optionalManifest ||
-    "withholdingReason" in optionalManifest ||
-    JSON.stringify(optionalManifest.measurements) !==
-      JSON.stringify({
-        coldStartSeconds: 83,
-        downloadBytes: 8_240_887_439,
-        installedBytes: 8_237_316_655,
-        minimumFreeBytes: 20_000_000_000,
-        temporaryBytes: 13_272_822_954,
-      }) ||
-    optionalManifest.requirements?.platform !== "windows-x86_64" ||
-    optionalManifest.requirements?.provider !== "cuda" ||
-    optionalManifest.requirements?.precision !== "bfloat16" ||
-    optionalManifest.requirements?.minimumLogicalProcessors !== 8 ||
-    optionalManifest.requirements?.minimumTotalRamMiB !== 24_576 ||
-    optionalManifest.requirements?.minimumAvailableRamMiB !== 4_096 ||
-    optionalManifest.requirements?.minimumTotalDedicatedVramMiB !== 5_632 ||
-    optionalManifest.requirements?.minimumAvailableDedicatedVramMiB !== 4_668
-  ) {
-    fail("optional-acquisition-authority");
   }
 
   const bundle = releaseConfig.bundle;
@@ -410,28 +291,6 @@ export async function validateReleaseConfiguration(
       fail("piper-core-manifest-stale");
     }
   }
-  for (const retired of [
-    "apps/desktop/src-tauri/tauri.chatterbox-validation.conf.json",
-    "apps/desktop/src-tauri/windows/nsis-chatterbox-validation-hooks.nsh",
-    "apps/desktop/scripts/chatterbox-validation-release.mjs",
-    "services/tts/release/optional/chatterbox/optional-package-validation-overlay-v1.json",
-    "scripts/build-windows-chatterbox-validation.ps1",
-  ]) {
-    try {
-      await access(path.join(root, retired));
-      fail("validation-channel-retained");
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message.startsWith("windows-release:")
-      ) {
-        throw error;
-      }
-      if (!error || typeof error !== "object" || error.code !== "ENOENT") {
-        fail("validation-channel-check");
-      }
-    }
-  }
 }
 
 async function sha256(file) {
@@ -443,53 +302,6 @@ async function sha256(file) {
 function option(arguments_, name, fallback = undefined) {
   const index = arguments_.indexOf(name);
   return index === -1 ? fallback : arguments_[index + 1];
-}
-
-export function validateOrdinaryChatterboxReceipt(receipt, installerIdentity) {
-  const installedBinary = receipt?.artifact?.applicationBinary;
-  if (
-    JSON.stringify(Object.keys(receipt ?? {}).sort()) !==
-      JSON.stringify(
-        [
-          "application",
-          "artifact",
-          "outcomes",
-          "result",
-          "schemaVersion",
-          "steps",
-        ].sort(),
-      ) ||
-    JSON.stringify(Object.keys(receipt?.artifact ?? {}).sort()) !==
-      JSON.stringify(["applicationBinary", "installer"].sort()) ||
-    receipt?.schemaVersion !== 1 ||
-    !matchesRecord(receipt.application, {
-      identifier: "com.voxleaf.desktop",
-      platform: "windows-x86_64",
-      version: APP_VERSION,
-    }) ||
-    receipt.result !== "passed" ||
-    JSON.stringify(receipt.steps) !==
-      JSON.stringify(ORDINARY_CHATTERBOX_JOURNEY_STEPS) ||
-    !matchesRecord(receipt.outcomes, ORDINARY_CHATTERBOX_JOURNEY_OUTCOMES) ||
-    !matchesRecord(receipt.artifact?.installer, installerIdentity) ||
-    !hasFields(installedBinary, ["fileName", "sizeBytes", "sha256"]) ||
-    installedBinary?.fileName !== "voxleaf-desktop.exe" ||
-    !Number.isSafeInteger(installedBinary?.sizeBytes) ||
-    installedBinary.sizeBytes <= 0 ||
-    typeof installedBinary.sha256 !== "string" ||
-    !/^[a-f0-9]{64}$/.test(installedBinary.sha256)
-  ) {
-    fail("ordinary-chatterbox-receipt");
-  }
-}
-
-function installedBinaryEvidence(receipt) {
-  const {
-    fileName,
-    sizeBytes,
-    sha256: digest,
-  } = receipt.artifact.applicationBinary;
-  return { fileName, sizeBytes, sha256: digest };
 }
 
 function hasFields(value, fields) {
@@ -518,17 +330,25 @@ function utcMilliseconds(value) {
 }
 
 function validateLifecycleReceipt(receipt, installerIdentity, installerStats) {
+  const installedBinary = receipt?.installedApplicationBinary;
   if (
+    !hasFields(installedBinary, ["fileName", "sizeBytes", "sha256"]) ||
+    installedBinary.fileName !== "voxleaf-desktop.exe" ||
+    !Number.isSafeInteger(installedBinary.sizeBytes) ||
+    installedBinary.sizeBytes <= 0 ||
+    typeof installedBinary.sha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(installedBinary.sha256) ||
     !hasFields(receipt, [
       "schemaVersion",
       "status",
       "installer",
+      "installedApplicationBinary",
       "startedAtUtc",
       "completedAtUtc",
       "checks",
       "uninstallOptionMatrix",
     ]) ||
-    receipt.schemaVersion !== 1 ||
+    receipt.schemaVersion !== 2 ||
     receipt.status !== "passed" ||
     !matchesRecord(receipt.installer, {
       ...installerIdentity,
@@ -539,10 +359,10 @@ function validateLifecycleReceipt(receipt, installerIdentity, installerStats) {
     !Array.isArray(receipt.uninstallOptionMatrix) ||
     receipt.uninstallOptionMatrix.length !== LIFECYCLE_MATRIX.length ||
     !LIFECYCLE_MATRIX.every(
-      ([scenario, chatterboxRemoved, preferencesAndRecoveryRemoved], index) =>
+      ([scenario, preferencesAndRecoveryRemoved], index) =>
         matchesRecord(receipt.uninstallOptionMatrix[index], {
           scenario,
-          chatterboxRemoved,
+          legacyDataPreserved: true,
           preferencesAndRecoveryRemoved,
           unrelatedDataPreserved: true,
         }),
@@ -571,7 +391,6 @@ export async function createPackageEvidence({
   antivirusStatus,
   lifecycleStatus = "not-run",
   lifecycleReceipt,
-  ordinaryChatterboxReceipt,
 }) {
   if (!SIGNATURE_STATUSES.has(signatureStatus)) fail("signature-status");
   if (!ANTIVIRUS_STATUSES.has(antivirusStatus)) fail("antivirus-status");
@@ -600,23 +419,10 @@ export async function createPackageEvidence({
       installerStats,
     );
   }
-  if (ordinaryChatterboxReceipt !== undefined) {
-    validateOrdinaryChatterboxReceipt(
-      ordinaryChatterboxReceipt,
-      installerIdentity,
-    );
-  }
-  const ordinaryChatterboxStatus =
-    ordinaryChatterboxReceipt === undefined
-      ? "not-run"
-      : "representative-compatible-host-passed";
   const lifecycleOutcome =
     lifecycleReceipt === undefined ? "not-run" : LIFECYCLE_PASSED;
-  const localReleaseGatesPassed =
-    lifecycleOutcome === LIFECYCLE_PASSED &&
-    ordinaryChatterboxStatus === "representative-compatible-host-passed";
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     application: {
       identifier: "com.voxleaf.desktop",
       platform: "windows-x86_64",
@@ -629,18 +435,6 @@ export async function createPackageEvidence({
       piperRuntimeManifestSha256: await sha256(
         path.join(root, "services/tts/release/core/runtime-manifest-v1.json"),
       ),
-      optionalChatterboxManifestSha256: await sha256(
-        path.join(
-          root,
-          "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
-        ),
-      ),
-      optionalChatterboxRuntimeEvidenceSha256: await sha256(
-        path.join(
-          root,
-          "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
-        ),
-      ),
     },
     package: {
       target: "nsis",
@@ -649,48 +443,30 @@ export async function createPackageEvidence({
       updaterIncluded: false,
       installer: installerIdentity,
       applicationBinary: binaryIdentity,
-      ...(ordinaryChatterboxReceipt === undefined
-        ? {}
-        : {
-            installedApplicationBinary: installedBinaryEvidence(
-              ordinaryChatterboxReceipt,
-            ),
-          }),
+      ...(lifecycleReceipt && {
+        installedApplicationBinary: lifecycleReceipt.installedApplicationBinary,
+      }),
     },
     payload: {
+      releaseLockedRuntime: true,
       piperCoreBundled: true,
       spanishVoiceBundled: true,
       englishVoiceBundled: true,
-      optionalAcquisitionAuthorityBundled: true,
-      chatterboxRuntimeOrWeightsBundled: false,
-      qwenBundled: false,
       benchmarkToolsBundled: false,
       generatedAudioOrBooksBundled: false,
-    },
-    optionalChatterbox: {
-      availability: "downloadable-after-live-compatible-host-gate",
-      packageBundled: false,
-      releaseLockedRuntime: true,
-      rendererCompatibilityGateRequired: true,
-      nativePreNetworkCompatibilityGateRequired: true,
-      downloadBytes: 8_240_887_439,
-      installedBytes: 8_237_316_655,
-      temporaryBytes: 13_272_822_954,
-      minimumFreeBytes: 20_000_000_000,
-      representativeCompatibleHostJourney: ordinaryChatterboxStatus,
     },
     signature: {
       status: signatureStatus,
       executableAndInstallerVerified: signed,
-      publicPublicationAllowed: signed && localReleaseGatesPassed,
+      publicPublicationAllowed: false,
       checksumFileName: `${installerName}.sha256`,
       credentialStoredInRepository: false,
     },
     lifecycle: {
       status: lifecycleOutcome,
       representativeNormalUserHostRequired: true,
-      localReleaseGatesPassed,
-      explicitApplicationDataRemovalStructurallyVerified: true,
+      installedPlaybackVerified: false,
+      explicitPreferencesRemovalStructurallyVerified: true,
       silentUninstallPreservesApplicationData: true,
     },
     observations: {
@@ -699,7 +475,7 @@ export async function createPackageEvidence({
       universalReputationClaimed: false,
     },
     limitations: [
-      "Ordinary Chatterbox acquisition is accepted only when the exact hash-bound representative compatible-host receipt is present.",
+      "The installer lifecycle does not establish offline playback or authorize publication.",
       signed
         ? "A valid local signature does not by itself authorize publication before all release gates pass."
         : "This unsigned artifact is restricted to local or maintainer-operated portfolio validation.",
@@ -720,13 +496,12 @@ async function main(arguments_) {
   }
   if (command === "evidence") {
     await validateReleaseConfiguration(root, true);
-    const receiptPath = option(rest, "--ordinary-chatterbox-receipt");
     const lifecyclePath = option(rest, "--lifecycle-receipt");
     const installer = option(rest, "--installer");
     const binary = option(rest, "--binary");
     const evidencePath = path.join(
       root,
-      "apps/desktop/src-tauri/release/windows-package-evidence-v3.json",
+      "apps/desktop/src-tauri/release/windows-package-evidence-v4.json",
     );
     let lifecycleReceipt;
     if (lifecyclePath !== undefined) {
@@ -744,10 +519,6 @@ async function main(arguments_) {
       antivirusStatus: option(rest, "--antivirus-status", "not-run"),
       lifecycleStatus: option(rest, "--lifecycle-status", "not-run"),
       lifecycleReceipt,
-      ordinaryChatterboxReceipt:
-        receiptPath === undefined
-          ? undefined
-          : await readJson(path.resolve(root, receiptPath)),
     });
     const rendered = `${JSON.stringify(evidence, null, 2)}\n`;
     if (rest.includes("--write")) {
@@ -767,7 +538,7 @@ async function main(arguments_) {
         evidence,
         installer,
         binary,
-        attach: receiptPath !== undefined,
+        attach: lifecyclePath !== undefined,
         buildAuthority,
         verifiedInstaller: option(rest, "--verified-installer-sha256"),
         verifiedBinary: option(rest, "--verified-binary-sha256"),

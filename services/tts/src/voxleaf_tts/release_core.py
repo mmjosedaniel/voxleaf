@@ -212,15 +212,6 @@ def _excluded_site_file(path: Path) -> bool:
     }
     normalized = path.as_posix()
     excluded_modules_and_metadata = {
-        "voxleaf_tts/chatterbox_adapter.py",
-        "voxleaf_tts/adapters/chatterbox.py",
-        "voxleaf_tts/chatterbox_service.py",
-        "voxleaf_tts/chatterbox_service_v2.py",
-        "voxleaf_tts/qwen_adapter.py",
-        "voxleaf_tts/adapters/qwen.py",
-        "voxleaf_tts/qwen_service.py",
-        "voxleaf_tts/release_chatterbox.py",
-        "voxleaf_tts/release_core.py",
         "voxleaf_tts-0.0.0.dist-info/RECORD",
         "voxleaf_tts-0.0.0.dist-info/uv_cache.json",
         # These RECORDs hash unbundled launchers that embed the absolute build environment path.
@@ -235,7 +226,22 @@ def _excluded_site_file(path: Path) -> bool:
         or path.name in {"direct_url.json", "INSTALLER", "REQUESTED"}
         or normalized in dormant_piper_paths
         or normalized in excluded_modules_and_metadata
-        or path.parts[:2] == ("voxleaf_tts", "packaging")
+        or (
+            path.parts[0] == "voxleaf_tts"
+            and normalized
+            not in {
+                "voxleaf_tts/__init__.py",
+                "voxleaf_tts/engine.py",
+                "voxleaf_tts/service.py",
+                "voxleaf_tts/protocol.py",
+                "voxleaf_tts/piper_service.py",
+                "voxleaf_tts/adapters/__init__.py",
+                "voxleaf_tts/adapters/fake.py",
+                "voxleaf_tts/adapters/piper.py",
+                "voxleaf_tts/generated/__init__.py",
+                "voxleaf_tts/generated/protocol_schemas.py",
+            }
+        )
         or normalized.startswith("piper/train/")
         or normalized.startswith("piper/hebrew/")
     )

@@ -39,7 +39,6 @@ release approvals and experiments apply to the versions they describe.
 
 - [0012 · Publication-owned preparation](ADR-0012-bounded-narration-preparation.md) — [Traversal limits](ADR-0057-reader-acquisition-correctness.md#narration-traversal-v2)
 - [0024 · Explicit Spanish and English selection](ADR-0024-freeze-bilingual-v7-authority.md)
-- [0032 · Chatterbox packing limits](ADR-0032-bound-chatterbox-complete-waveform-units.md)
 - [0067 · English titles and Unicode marks](ADR-0067-conservative-english-titles-and-unicode-marks.md) — [Celsius ranges](ADR-0063-default-cuda-and-celsius-boundaries.md#celsius-normalization) · [Numeric context](ADR-0065-validated-runtime-and-narration-boundaries.md#epub-projection-and-numeric-context)
 - [0066 · Silent narration tails and JPEG orientation](ADR-0066-bounded-orientation-and-silent-tail-corrections.md)
 - [0002 · Audio in bounded memory](ADR-0002-in-memory-audio.md)
@@ -56,13 +55,9 @@ release approvals and experiments apply to the versions they describe.
 
 ### Speech profiles and hardware
 
-- [0087 · Planned transition to Piper for the first stable release](ADR-0087-prioritize-piper-for-the-first-stable-release.md) · [Recover the multi-engine source](../../archive/multi-engine-narration.md)
+- [0087 · Piper only for the first stable release](ADR-0087-prioritize-piper-for-the-first-stable-release.md) · [Recover the multi-engine source](../../archive/multi-engine-narration.md)
 - [0019 · Private hardware reports and explicit recovery](ADR-0019-privacy-safe-hardware-profiles-and-recovery.md)
-- [0031 · Bilingual profile selection](ADR-0031-admit-chatterbox-bilingual-and-qwen-language-profiles.md)
-- [0051 · Piper and Chatterbox priority, deferred Qwen](ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md)
 - [0063 · Default CUDA device and Celsius normalization](ADR-0063-default-cuda-and-celsius-boundaries.md)
-- [0044 · Chatterbox VRAM requirements](ADR-0044-use-measured-capacity-for-chatterbox-vram-admission.md)
-- [0068 · Effective available RAM](ADR-0068-align-chatterbox-effective-ram-admission.md)
 - [0065 · Admission and runtime ownership](ADR-0065-validated-runtime-and-narration-boundaries.md) — [Session lifecycle](ADR-0065-validated-runtime-and-narration-boundaries.md#session-and-playback-ownership) · [Native loading](ADR-0065-validated-runtime-and-narration-boundaries.md#native-loading-and-package-retry)
 
 ### Packaging and distribution
@@ -71,15 +66,6 @@ release approvals and experiments apply to the versions they describe.
 - [0049 · Representative host evidence and release claims](ADR-0049-use-representative-compatible-host-evidence.md)
 - [0054 · Piper engine and phonemizer](ADR-0054-refresh-piper-engine-and-phonemizer.md)
 - [0055 · ONNX Runtime and telemetry controls](ADR-0055-onnx-131-offline-runtime.md)
-- [0043 · Verified model and runtime acquisition](ADR-0043-freeze-verified-official-chatterbox-acquisition.md)
-- [0050 · Ordinary download channel](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md)
-- [0079 · Chatterbox v9 distribution and rollback](ADR-0079-chatterbox-v9-distribution.md)
-- [0085 · Chatterbox v9 build and delivery provenance](ADR-0085-chatterbox-v9-delivery-provenance.md)
-- [0086 · Retired Chatterbox maintenance interfaces](ADR-0086-retire-chatterbox-maintenance-interfaces.md)
-- [0059 · Optional download diagnostics](ADR-0059-optional-download-diagnostics.md)
-- [0047 · Uninstall choices](ADR-0047-separate-chatterbox-uninstall-retention.md)
-- [0061 · Promotion backup ownership](ADR-0061-owned-promotion-backup.md)
-- [0075 · Abandoned staging cleanup](ADR-0075-optional-staging-reconciliation.md) — [Cancellation and promotion](ADR-0057-reader-acquisition-correctness.md#acquisition-cancellation)
 
 ## Specialized decisions
 
@@ -155,3 +141,20 @@ Proposed | Accepted | Superseded
 
 ## Related decisions
 ```
+
+### Archived voice integrations
+
+- [0032 · Chatterbox packing limits](ADR-0032-bound-chatterbox-complete-waveform-units.md)
+- [0031 · Bilingual profile selection](ADR-0031-admit-chatterbox-bilingual-and-qwen-language-profiles.md)
+- [0051 · Piper and Chatterbox priority, deferred Qwen](ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md)
+- [0044 · Chatterbox VRAM requirements](ADR-0044-use-measured-capacity-for-chatterbox-vram-admission.md)
+- [0068 · Effective available RAM](ADR-0068-align-chatterbox-effective-ram-admission.md)
+- [0043 · Verified model and runtime acquisition](ADR-0043-freeze-verified-official-chatterbox-acquisition.md)
+- [0050 · Ordinary download channel](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md)
+- [0079 · Chatterbox v9 distribution and rollback](ADR-0079-chatterbox-v9-distribution.md)
+- [0085 · Chatterbox v9 build and delivery provenance](ADR-0085-chatterbox-v9-delivery-provenance.md)
+- [0086 · Retired Chatterbox maintenance interfaces](ADR-0086-retire-chatterbox-maintenance-interfaces.md)
+- [0059 · Optional download diagnostics](ADR-0059-optional-download-diagnostics.md)
+- [0047 · Uninstall choices](ADR-0047-separate-chatterbox-uninstall-retention.md)
+- [0061 · Promotion backup ownership](ADR-0061-owned-promotion-backup.md)
+- [0075 · Abandoned staging cleanup](ADR-0075-optional-staging-reconciliation.md) — [Cancellation and promotion](ADR-0057-reader-acquisition-correctness.md#acquisition-cancellation)

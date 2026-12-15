@@ -15,8 +15,7 @@ Use **PowerShell on Windows x64** with internet access for the first build.
 You can start from PowerShell 7. The packaging command calls Windows
 PowerShell 5.1 and checks its own Authenticode module before compiling
 the desktop app. Leave the system module paths unchanged. You can skip
-the browser preview, development voice settings, test drivers and
-Chatterbox. Piper runs on the CPU.
+the browser preview, development voice settings and test drivers. Piper runs on the CPU.
 
 ### Prerequisite version matrix
 
@@ -106,8 +105,8 @@ models/tts/
 
    Wait for `windows-release:built`. The lines starting with `installer=`
    and `checksum=` show where the build saved your files. The build also
-   updates the [Windows build record](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json)
-   tracked by Git.
+   writes `apps/desktop/src-tauri/release/windows-package-evidence-v4.json`.
+   Preserve older receipts as historical evidence.
 
 2. Check the Windows package configuration and the bundled Piper manifest.
 
@@ -220,7 +219,7 @@ These reduce disk use at the expense of incremental speed and debug symbols.
 ## Optional local speech profiles
 
 Use these settings for development builds and hardware tests. Installed
-releases use private interpreters and ignore these variables. The browser
+releases use a private interpreter and ignore these variables. The browser
 demo needs none of them.
 
 Choose the [profile and language](../architecture/tts-support-matrix-v2.md)
@@ -231,11 +230,8 @@ Each profile needs all three values. When ready, [launch Tauri](#run-the-reader-
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
 checks interpreter paths and locks separately from hardware eligibility.
 
-Workspace setup installs the Python service tools. The speech engines
-use [separate environments](dependencies.md#where-to-check-versions).
-The Piper instructions below prepare one interpreter for both languages.
-The Qwen and Chatterbox commands assume that the matching development
-environment and model files already exist.
+The Piper core environment serves both languages. Older development
+variables have no effect.
 
 ### Piper on CPU
 
@@ -266,30 +262,6 @@ $env:VOXLEAF_TTS_PIPER_EN_PYTHON = $piperPython
 $env:VOXLEAF_TTS_PIPER_EN_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-en_US-joe-medium-0d907f1").Path
 ```
 
-### Chatterbox on GPU
-
-The bilingual development profile uses its own candidate environment.
-The [optional distribution](#check-the-optional-chatterbox-package) has
-a separate runtime.
-
-```powershell
-$env:VOXLEAF_TTS_CHATTERBOX_ENABLED = "1"
-$env:VOXLEAF_TTS_CHATTERBOX_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/.venv/Scripts/python.exe").Path
-$env:VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT = (Resolve-Path "models/chatterbox_multilingual_v3_v2").Path
-```
-
-### Qwen for development only
-
-Serena and Aiden share this environment. The selected language and profile
-determine the voice. For the historical model evaluations see the
-[TTS archive](../../benchmarks/tts/README.md).
-
-```powershell
-$env:VOXLEAF_TTS_DEV_ENABLED = "1"
-$env:VOXLEAF_TTS_DEV_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/.venv/Scripts/python.exe").Path
-$env:VOXLEAF_TTS_DEV_MODEL_ROOT = (Resolve-Path "models/qwen3_1_7b_customvoice_cuda").Path
-```
-
 ## Packaging for maintainers
 
 ### Check the installer lifecycle
@@ -299,7 +271,8 @@ Review changes to the Windows build record separately from source edits.
 `pnpm.cmd package:windows:lifecycle` performs a real installation, repair
 and uninstall. Use an authorized, isolated Windows environment with recovery
 available. Keep the verified lifecycle receipt and check the matching
-installer and optional-engine journey before any release.
+installer and both voices offline. Use `pnpm.cmd package:windows:evidence`
+to bind a matching lifecycle receipt to the existing build.
 
 ### Build the Piper core payload
 
@@ -350,21 +323,3 @@ Each backup sits beside its output. For example, the backup of
 After a successful build, run `pnpm.cmd package:piper-core:check`.
 The [recovery cases](../plans/completed/EXP-0009-tts-package-recovery.md#follow-up-in-pr-28--piper-output-types)
 document which conflicts the builder detects.
-
-### Check the optional Chatterbox package
-
-From the repository root, check the v9 build recipe first, then the
-acquisition manifest and publication records.
-
-```powershell
-pnpm.cmd package:chatterbox-optional:v9:check-source
-pnpm.cmd package:chatterbox-optional:v9:check-acquisition
-```
-
-Expect `chatterbox-optional-source:current` followed by
-`chatterbox-v9-acquisition:current`. These results cover the
-[frozen sources](tts-service-organization.md#distribution-inclusion-policies)
-and records in the checkout. The checks skip the runtime download.
-See the [release assessment](release-security-and-distribution.md#current-assessment)
-for verified downloads and playback. If an older command fails, check the
-[supported package versions](tts-service-organization.md#chatterbox-package-commands).

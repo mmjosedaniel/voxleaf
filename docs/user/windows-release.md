@@ -5,13 +5,12 @@ VoxLeaf 0.1.0 reads local EPUB books aloud in English and Spanish on
 without a separate graphics card or a voice download.
 
 [Verify the installer](#verify-a-release-artifact) · [Install](#install) ·
-[Listen with Piper](#listen-with-piper) · [Chatterbox availability](#optional-chatterbox-download) ·
+[Listen with Piper](#listen-with-piper) ·
 [Fix a problem](#troubleshooting) · [Uninstall](#uninstall)
 
 VoxLeaf is in Alpha. Its unsigned installer is for controlled local
 evaluation. There is no trusted public installer. Use an authorized copy
-of the Windows setup file. Files named `chatterbox-runtime-vN` contain
-only optional voice components.
+of the Windows setup file.
 
 ## Verify a release artifact
 
@@ -43,6 +42,12 @@ folder. Require `Valid` and verify the expected publisher.
 
 ## Install
 
+**Upgrading from an older Alpha?** Previously downloaded Chatterbox files
+stay on disk. To reclaim that space, use **Remove Chatterbox** in the old
+app's Settings before upgrading. This version cannot manage those files.
+Your language stays selected. An old voice selection cannot start playback.
+
+
 1. Use only an authorized Alpha build for local evaluation.
    [Verify your installer](#verify-a-release-artifact) and keep Windows security
    warnings enabled. Stay online during setup if you need Microsoft Edge WebView2.
@@ -58,9 +63,8 @@ folder. Require `Valid` and verify the expected publisher.
 1. Open **Settings → Narration**. Set **Narration language** to match the
    passage. Switching chapters or languages in the book leaves this choice
    unchanged.
-2. Under **Local narration profile**, choose **joe** for English or
-   **davefx** for Spanish. Check the [voice requirements](#piper-requirements)
-   if your preferred voice is unavailable.
+2. Piper uses **joe** for English and **davefx** for Spanish automatically.
+   Check the [voice requirements](#piper-requirements) if your preferred voice is unavailable.
 3. Select **Quick start**, close Settings, scroll to a passage and press
    **Play**. Follow the highlight as you listen.
 
@@ -92,76 +96,6 @@ free on the drive where VoxLeaf stores its voice data.
 | English (joe) | 4 | 8,192 MiB | 2,460 MiB | 2,215 MiB |
 | Spanish (davefx) | 1 | 6,537 MiB | 2,441 MiB | 2,214 MiB |
 
-## Optional Chatterbox download
-
-V9 is the only supported Chatterbox download. Use **Settings** in the
-Windows app. After you confirm, VoxLeaf downloads three runtime files
-from GitHub and six voice model files from Hugging Face. You can leave
-Chatterbox uninstalled and [listen with Piper](#listen-with-piper).
-
-If you have a verified v9 installation on a compatible computer, you can
-use it offline. In **Settings → Narration → Chatterbox quality voice**,
-select **Activate Chatterbox** if offered. Close Settings and press **Play**.
-Keep the installed files if you want to use the voice again.
-
-For licences, open `resources/release/optional/chatterbox/THIRD-PARTY-NOTICES.md`
-in the VoxLeaf installation folder. Its download conditions refer to v2.
-
-### Before downloading
-
-**Keep only one copy of VoxLeaf running** while downloading, installing,
-verifying or removing Chatterbox. Opening a second copy can interrupt an
-active download by clearing temporary files.
-
-Open **Settings** and review **Device compatibility**. VoxLeaf checks the
-computer again before transferring files. The default NVIDIA device and
-driver must support the packaged CUDA runtime.
-
-| Resource | Requirement |
-| --- | --- |
-| CPU | At least 8 logical processors |
-| NVIDIA GPU | CUDA compute capability 12.0 with BF16 support and a driver compatible with CUDA 12.8 |
-| Dedicated GPU memory (VRAM) | 5,632 MiB total and 4,668 MiB available. An 8 GB GPU is recommended. |
-| System memory (RAM) | 24,576 MiB total and 7,042 MiB available |
-| Storage for download | At least 20 GB free on the drive where VoxLeaf keeps its data |
-
-A 6 GB GPU can qualify if it meets the other requirements. VoxLeaf checks
-available RAM and VRAM separately before a download or a new start. Closing
-other applications can free memory.
-
-The v9 download is about 8.24 GB. The installed files occupy about 8.24 GB
-and temporary space can reach 13.27 GB. Settings shows the exact amounts
-before you confirm. Older retained packages can take up additional space.
-
-### Download and activate Chatterbox
-
-1. Under **Settings** → **Narration** → **Chatterbox quality voice**, select
-   **Review Chatterbox download**. Review the requirements and licences.
-2. Select **Download Chatterbox** to fetch the runtime and six voice model
-   files. VoxLeaf verifies them before installation.
-3. After installation, select **Activate Chatterbox**. Close Settings and
-   press **Play**.
-
-The first start after launching VoxLeaf includes file checks and model
-loading. It can take over a minute and temporarily slow down your computer.
-You can keep reading while the voice loads.
-
-### Cancel a download or stop narration
-
-- Before confirming, choose **Cancel** to leave without downloading.
-- During transfer or verification, choose **Cancel download** to discard
-  incomplete files for this attempt. A later attempt starts over. Verified
-  installations remain intact.
-- While the voice loads, use **Cancel start** when available. Once playback
-  begins, use **Stop**. Both leave Chatterbox installed.
-
-### Remove Chatterbox
-
-To free disk space, choose **Remove Chatterbox** in Settings. This removes
-the current and retained VoxLeaf Chatterbox packages and their temporary
-files. Piper, books, preferences and reading positions remain available.
-Reinstalling the voice requires another full download.
-
 ## Troubleshooting
 
 | Symptom | Next step |
@@ -172,26 +106,8 @@ Reinstalling the voice requires another full download.
 | A previous narration check did not confirm cleanup in time | You can keep reading or open another book. The warning clears when the old check finishes. Starting the same voice again may take longer while VoxLeaf finishes reading its files. |
 | “Narration could not be stopped” | Restart VoxLeaf before playing another book. |
 | The highlight moves but I hear nothing | Check **Volume** in the narration bar. At 0% the voice is silent. |
-| Narration failed | **Restart local narration**, when offered, retries once from your last listening position. If audio never started, it uses your original starting point, even if you scrolled away. If prompted, choose a compatible profile in Settings. |
-| The voice reads the wrong language | Stop playback and [choose the language and voice](#listen-with-piper) for the current passage. |
-| Chatterbox will not start | Check [hardware and space](#before-downloading). To keep listening, select a compatible Piper voice manually. |
-| Chatterbox download failed (HTTP 404) | A required file could not be found. Keep any verified v9 installation, use Piper if needed and retry later. You do not need to sign in to GitHub. |
-| Another download error | [Export the error](#exporting-a-download-error) if needed. Check your connection and free space before selecting **Review Chatterbox download again** and confirming. |
-| Removal failed | Close applications using the files and try **Remove Chatterbox** again. |
-
-### Exporting a download error
-
-Before closing VoxLeaf, expand **Download troubleshooting** under
-**Chatterbox quality voice** and choose **Export last download error**.
-The download interface saves `voxleaf-download-error.json` locally.
-VoxLeaf sends nothing automatically.
-
-Only the latest transfer or verification failure is held in memory. A
-retry or status check preserves it until another failure replaces it or
-you close VoxLeaf. Cancelling or failing a compatibility check creates no
-report. The file can include versions, byte counts, timing, artifact
-identifiers and numeric error codes. It excludes URLs, paths, free-form
-messages, response bodies, credentials, book text and audio.
+| Narration failed | **Restart local narration**, when offered, retries once from your last listening position. If audio never started, it uses your original starting point, even if you scrolled away. |
+| The voice reads the wrong language | Stop playback and [choose the language](#listen-with-piper) for the current passage. |
 
 ## Repair or replace a version
 
@@ -203,26 +119,14 @@ in memory only.
 
 ## Uninstall
 
-In Windows **Installed apps**, choose VoxLeaf and select **Uninstall**.
-Review the two independent choices before proceeding. To keep an installed
-voice, clear **Remove Chatterbox optional data**.
-
-| Choice | Default | Effect if selected |
-| --- | --- | --- |
-| Remove Chatterbox optional data, when present | Selected | Frees space used by all retained packages. Using Chatterbox again requires a new download. |
-| Remove preferences, reading positions and recovery state | Cleared | Removes your saved settings and places in books. |
-
-Your EPUB files remain untouched. If you keep Chatterbox, reinstall the
-same VoxLeaf product, open a book and use **Remove Chatterbox** in Settings
-to remove the files later. Avoid deleting Local App Data folders manually.
+Uninstalling leaves your EPUBs and any previously downloaded voice packages
+alone. Keep the preferences and recovery checkbox clear to preserve settings
+and reading positions. Selecting it also removes saved positions.
 
 ### Silent uninstall
 
-Silent uninstall preserves both kinds of data by default. Only the exact
-value `1` requests removal. The first two options can be combined.
-
-| Uninstaller option | Data to remove |
-| --- | --- |
-| `/REMOVE_CHATTERBOX_DATA=1` | Chatterbox only |
-| `/REMOVE_PREFERENCES_AND_RECOVERY=1` | Preferences, reading positions and recovery state only |
-| `/REMOVE_APP_DATA=1` | Both kinds of data (legacy option) |
+Silent removal preserves your data by default. Only
+`/REMOVE_PREFERENCES_AND_RECOVERY=1` requests removal of preferences,
+reading positions and recovery state. The old `/REMOVE_APP_DATA=1` and
+`/REMOVE_CHATTERBOX_DATA=1` switches are ignored. Repair and upgrades
+always preserve that state.

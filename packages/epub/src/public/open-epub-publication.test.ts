@@ -832,7 +832,6 @@ describe("public privacy-safe EPUB opening", () => {
     "narration-v1",
     "narration-bilingual-v2",
     "narration-piper-v2",
-    "narration-chatterbox-v1",
   ] as const)(
     "RCF-08 rejects the code-to-prose bypass through public profile %s",
     async (profile) => {

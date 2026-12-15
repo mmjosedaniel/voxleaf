@@ -6,7 +6,6 @@ import {
   access,
   mkdtemp,
   mkdir,
-  readFile,
   realpath,
   rm,
   symlink,
@@ -261,122 +260,28 @@ test("DCR-12 queued protocolRejected remains readable after EOF and nonzero exit
 test("real locked Python denies execution, sockets and writes even when callers catch denial", async () => {
   await access(lockedPython);
   const root = await mkdtemp(path.join(tmpdir(), "voxleaf-audit-policy-"));
-  const probePath = path.join(root, "numpy/testing/_private/utils.py");
   const marker = path.join(root, "executed.txt");
-  const wrongSource = path.join(root, "other-utils.py");
-  const fixture = `import subprocess,os
-def check_support_sve(operation):
- try:
-  operation()
- except OSError:
-  return False
- raise AssertionError('process was permitted')
-`;
   try {
-    await mkdir(path.dirname(probePath), { recursive: true });
-    await writeFile(probePath, fixture);
-    await writeFile(wrongSource, fixture);
-    const probe = {
-      path: probePath,
-      sha256: createHash("sha256").update(fixture).digest("hex"),
-    };
-    const invoke =
-      "trusted=runpy.run_path(fixture_path,run_name='numpy.testing._private.utils')['check_support_sve']\n";
     const cases = [
-      [
-        "assert trusted(lambda:subprocess.run('lscpu',capture_output=True,text=True)) is False",
-        "optionalProbeDenied",
-        probe,
-        1,
-      ],
-      [
-        "assert trusted(lambda:subprocess.run(['lscpu'],capture_output=True,text=True)) is False",
-        "optionalProbeDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run(['lscpu','extra']))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run([sys.executable,'-c',\"open('executed.txt','w').write('executed')\"]))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run('lscpu',shell=True))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run('lscpu',cwd=root))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run('lscpu',env={}))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run('lscpu',executable='lscpu'))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "runpy.run_path(wrong_source,run_name='numpy.testing._private.utils')['check_support_sve'](lambda:subprocess.run('lscpu'))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "runpy.run_path(fixture_path,run_name='other')['check_support_sve'](lambda:subprocess.run('lscpu'))",
-        "processDenied",
-        probe,
-        1,
-      ],
-      [
-        "trusted(lambda:subprocess.run('lscpu'))",
-        "processDenied",
-        { ...probe, sha256: "0".repeat(64) },
-        1,
-      ],
-      ["subprocess.run('lscpu')", "processDenied", probe, 1],
-      ["os.system('lscpu')", "processDenied", probe, 1],
-      ["os.system(shell_marker)", "processDenied", null, 0],
+      ["subprocess.run('lscpu')", "processDenied"],
+      ["socket.socket(socket.AF_INET6).bind(('::1',0))", "networkDenied"],
+      ["os.system(shell_marker)", "processDenied"],
       [
         "subprocess.run([sys.executable,'-c',\"open('executed.txt','w').write('executed')\"])",
         "processDenied",
-        null,
-        0,
       ],
-      ["socket.getaddrinfo('localhost',80)", "networkDenied", null, 0],
-      ["socket.socket().bind(('127.0.0.1',0))", "networkDenied", null, 0],
-      ["socket.socket().connect(('127.0.0.1',9))", "networkDenied", null, 0],
-      ["open(root/'audio.wav','wb')", "audioWritesDenied", null, 0],
-      ["open(root/'payload.txt','w')", "payloadWritesDenied", null, 0],
-      [
-        "trusted(lambda:subprocess.run('lscpu'));trusted(lambda:subprocess.run('lscpu'))",
-        "optionalProbeDenied",
-        probe,
-        1,
-      ],
+      ["socket.getaddrinfo('localhost',80)", "networkDenied"],
+      ["socket.socket().bind(('127.0.0.1',0))", "networkDenied"],
+      ["socket.socket().connect(('127.0.0.1',9))", "networkDenied"],
+      ["open(root/'audio.wav','wb')", "audioWritesDenied"],
+      ["open(root/'payload.txt','w')", "payloadWritesDenied"],
     ];
     const shellMarker = `"${lockedPython}" -I -B -c "open('executed.txt','w').write('executed')"`;
     const canonicalPython = await realpath(lockedPython);
-    for (const [operation, counter, authority, budget] of cases) {
+    for (const [operation, counter] of cases) {
       const source =
-        `import subprocess,socket,runpy,sys\nfrom pathlib import Path\nassert Path(sys.executable).resolve()==Path(${JSON.stringify(canonicalPython)})\nfixture_path=${JSON.stringify(probePath)}\nwrong_source=${JSON.stringify(wrongSource)}\nshell_marker=${JSON.stringify(shellMarker)}\n` +
-        pythonAuditPolicy(root, root, authority) +
-        invoke +
+        `import subprocess,socket,sys\nfrom pathlib import Path\nassert Path(sys.executable).resolve()==Path(${JSON.stringify(canonicalPython)})\nshell_marker=${JSON.stringify(shellMarker)}\n` +
+        pythonAuditPolicy(root, root) +
         `try:\n ${operation}\nexcept PermissionError:\n pass\n`;
       const result = spawnSync(lockedPython, ["-I", "-B", "-c", source], {
         cwd: root,
@@ -388,25 +293,20 @@ def check_support_sve(operation):
       assert.equal(result.error, undefined);
       assert.equal(result.status, 0, result.stderr);
       const stream = new PassThrough();
-      const reader = new AuditReader(stream, budget);
+      const reader = new AuditReader(stream);
       stream.write(result.stderr);
       assert.ok(reader.last[counter] >= 1);
       for (const key of [
         "networkDenied",
         "processDenied",
-        "optionalProbeDenied",
-        "optionalIpv6ProbeDenied",
         "audioWritesDenied",
         "payloadWritesDenied",
       ])
         if (key !== counter) assert.equal(reader.last[key], 0);
-      if (counter === "optionalProbeDenied" && reader.last[counter] === 1)
-        assert.equal(reader.admit(true).optionalProbeDenied, 1);
-      else assert.throws(() => reader.admit(true), /filesystem-network-audit/u);
+      assert.throws(() => reader.admit(true), /filesystem-network-audit/u);
       await assert.rejects(access(marker), { code: "ENOENT" });
       for (const name of ["audio.wav", "payload.txt"])
         await assert.rejects(access(path.join(root, name)), { code: "ENOENT" });
-      assert.equal(await readFile(probePath, "utf8"), fixture);
     }
     const forced = spawnSync(
       lockedPython,
@@ -428,7 +328,7 @@ def check_support_sve(operation):
     assert.equal(forced.error, undefined);
     assert.equal(forced.status, 0, forced.stderr);
     const stream = new PassThrough();
-    const forcedAudit = new AuditReader(stream, 0);
+    const forcedAudit = new AuditReader(stream);
     stream.write(forced.stderr);
     assert.equal(forcedAudit.final, false);
     assert.equal(forcedAudit.last.processDenied, 1);
@@ -443,35 +343,23 @@ test("streaming audit admission keeps caught violations through truncation and f
     writes: 0,
     networkDenied: 0,
     processDenied: 0,
-    optionalProbeDenied: 0,
-    optionalIpv6ProbeDenied: 0,
     audioWritesDenied: 0,
     payloadWritesDenied: 0,
   };
   const line = (phase, counts = zero) =>
     `VOXLEAF_LAYOUT_AUDIT:${JSON.stringify({ phase, counts })}\n`;
-  const admit = (text, budget = 0, clean = true) => {
+  const admit = (text, clean = true) => {
     const stream = new PassThrough();
-    const reader = new AuditReader(stream, budget);
+    const reader = new AuditReader(stream);
     for (let offset = 0; offset < text.length; offset += 7)
       stream.write(text.slice(offset, offset + 7));
     return reader.admit(clean);
   };
-  assert.equal(admit(line("activation"), 0, false).orderlyExit, false);
+  assert.equal(admit(line("activation"), false).orderlyExit, false);
   assert.equal(admit(line("activation") + line("exit")).orderlyExit, true);
-  for (const clean of [false, true])
-    assert.throws(
-      () => admit(line("activation") + line("exit"), 1, clean),
-      /filesystem-network-audit/u,
-    );
-  const denied = { ...zero, optionalProbeDenied: 1 };
-  assert.equal(
-    admit(line("activation") + line("denial", denied), 1, false)
-      .optionalProbeDenied,
-    1,
-  );
+  const denied = { ...zero, processDenied: 1 };
   assert.throws(
-    () => admit(line("activation") + line("denial", denied), 0, false),
+    () => admit(line("activation") + line("denial", denied), false),
     /filesystem-network-audit/u,
   );
   for (const key of [
@@ -485,7 +373,11 @@ test("streaming audit admission keeps caught violations through truncation and f
       line("denial", { ...zero, [key]: 1 }) +
       "noise".repeat(10_000) +
       "\n";
-    assert.throws(() => admit(text, 1, false), /filesystem-network-audit/u);
+    assert.throws(() => admit(text, false), /filesystem-network-audit/u);
+    assert.throws(
+      () => admit(text + line("exit", { ...zero, [key]: 1 })),
+      /filesystem-network-audit/u,
+    );
   }
   for (const text of [
     "",
@@ -511,220 +403,8 @@ test("streaming audit admission keeps caught violations through truncation and f
   );
   assert.throws(
     () =>
-      admit(
-        line("activation") + line("denial", denied) + line("exit", zero),
-        1,
-      ),
+      admit(line("activation") + line("denial", denied) + line("exit", zero)),
     /audit-sequence/u,
-  );
-  assert.throws(() => new AuditReader(new PassThrough(), 2), /audit-budget/u);
-});
-
-test("real locked Python classifies only the denied provenance-bound IPv6 bind", async () => {
-  await access(lockedPython);
-  const root = await mkdtemp(path.join(tmpdir(), "voxleaf-ipv6-policy-"));
-  const sourcePath = path.join(root, "connection.py");
-  const otherPath = path.join(root, "other-connection.py");
-  const fixture = `import socket
-def _has_ipv6(address=('::1',0),family=socket.AF_INET6,kind=socket.SOCK_STREAM,protocol=0,operation='bind'):
- with socket.socket(family,kind,protocol) as candidate:
-  try:
-   if operation=='bind':candidate.bind(address)
-   elif operation=='connect':candidate.connect(address)
-   else:socket.getaddrinfo('localhost',80)
-  except PermissionError:
-   try:
-    assert candidate.getsockname()[1]==0
-   except OSError:
-    pass
-   return False
-  raise AssertionError('socket operation was permitted')
-`;
-  try {
-    await writeFile(sourcePath, fixture);
-    await writeFile(otherPath, fixture);
-    const authority = {
-      path: sourcePath,
-      sha256: createHash("sha256").update(fixture).digest("hex"),
-    };
-    const canonicalPython = await realpath(lockedPython);
-    const cases = [
-      ["assert trusted() is False", 0],
-      [
-        "assert trusted() is False",
-        1,
-        { ...authority, sha256: "0".repeat(64) },
-      ],
-      [
-        "trusted=runpy.run_path(other_path,run_name='urllib3.util.connection')['_has_ipv6'];assert trusted() is False",
-        1,
-      ],
-      [
-        "trusted=runpy.run_path(fixture_path,run_name='other')['_has_ipv6'];assert trusted() is False",
-        1,
-      ],
-      [
-        "trusted.__globals__['__file__']=other_path;assert trusted() is False",
-        1,
-      ],
-      [
-        "trusted.__code__=trusted.__code__.replace(co_name='other');assert trusted() is False",
-        1,
-      ],
-      ["assert trusted(address=('::',0)) is False", 1],
-      ["assert trusted(address=('::1',1)) is False", 1],
-      ["assert trusted(address=('::1',False)) is False", 1],
-      ["assert trusted(address=('::1',0,0,0)) is False", 1],
-      [
-        "assert trusted(address=('127.0.0.1',0),family=socket.AF_INET) is False",
-        1,
-      ],
-      ["assert trusted(kind=socket.SOCK_DGRAM) is False", 1],
-      ["assert trusted(protocol=socket.IPPROTO_TCP) is False", 1],
-      [
-        "with socket.socket(socket.AF_INET6) as ordinary:\n ordinary.bind(('::1',0))",
-        1,
-      ],
-      ["assert trusted(operation='connect') is False", 1],
-      ["assert trusted(operation='resolve') is False", 1],
-      ["assert trusted() is False;assert trusted() is False", 0, authority, 2],
-    ];
-    for (const [
-      operation,
-      unexpected,
-      descriptor = authority,
-      attempts = 1,
-    ] of cases) {
-      const source =
-        "import sys,json\nevents=[]\ndef observe(event,args):\n if event in ('socket.bind','socket.connect','socket.getaddrinfo'):events.append(event)\nsys.addaudithook(observe)\n" +
-        pythonAuditPolicy(root, root, null, descriptor) +
-        `import runpy\nassert Path(sys.executable).resolve()==Path(${JSON.stringify(canonicalPython)})\nfixture_path=${JSON.stringify(sourcePath)}\nother_path=${JSON.stringify(otherPath)}\ntrusted=runpy.run_path(fixture_path,run_name='urllib3.util.connection')['_has_ipv6']\ntry:\n` +
-        operation
-          .split("\n")
-          .map((line) => ` ${line}\n`)
-          .join("") +
-        "except PermissionError:\n pass\nprint(json.dumps(events))\n";
-      const result = spawnSync(lockedPython, ["-I", "-B", "-c", source], {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 10_000,
-        maxBuffer: 65_536,
-        windowsHide: true,
-      });
-      assert.equal(result.error, undefined);
-      assert.equal(result.status, 0, result.stderr);
-      const expectedEvent = operation.includes("operation='connect'")
-        ? "socket.connect"
-        : operation.includes("operation='resolve'")
-          ? "socket.getaddrinfo"
-          : "socket.bind";
-      assert.deepEqual(
-        JSON.parse(result.stdout),
-        Array(attempts).fill(expectedEvent),
-      );
-      const stream = new PassThrough();
-      const reader = new AuditReader(stream, 0, 1);
-      stream.write(result.stderr);
-      assert.equal(reader.last.networkDenied, unexpected);
-      assert.equal(
-        reader.last.optionalIpv6ProbeDenied,
-        unexpected ? 0 : attempts,
-      );
-      for (const key of [
-        "processDenied",
-        "optionalProbeDenied",
-        "audioWritesDenied",
-        "payloadWritesDenied",
-      ])
-        assert.equal(reader.last[key], 0);
-      if (unexpected || reader.last.optionalIpv6ProbeDenied !== 1)
-        assert.throws(() => reader.admit(true), /filesystem-network-audit/u);
-      else {
-        assert.equal(reader.admit(true).optionalIpv6ProbeDenied, 1);
-        const piperStream = new PassThrough();
-        const piperAudit = new AuditReader(piperStream, 0, 0);
-        piperStream.write(result.stderr);
-        assert.throws(
-          () => piperAudit.admit(true),
-          /filesystem-network-audit/u,
-        );
-      }
-      assert.equal(await readFile(sourcePath, "utf8"), fixture);
-    }
-    const forcedSource =
-      pythonAuditPolicy(root, root, null, authority) +
-      `sys.stderr.write('noise' * 10000)\nwith socket.socket(socket.AF_INET6) as ordinary:\n try:\n  ordinary.bind(('::1',0))\n except PermissionError:\n  pass\nos._exit(0)\n`;
-    const forced = spawnSync(lockedPython, ["-I", "-B", "-c", forcedSource], {
-      cwd: root,
-      encoding: "utf8",
-      timeout: 10_000,
-      maxBuffer: 65_536,
-      windowsHide: true,
-    });
-    assert.equal(forced.error, undefined);
-    assert.equal(forced.status, 0, forced.stderr);
-    const stream = new PassThrough();
-    const reader = new AuditReader(stream, 0, 1);
-    stream.write(forced.stderr);
-    assert.equal(reader.final, false);
-    assert.equal(reader.last.networkDenied, 1);
-    assert.equal(reader.last.optionalIpv6ProbeDenied, 0);
-    assert.throws(() => reader.admit(false), /filesystem-network-audit/u);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-test("both probe budgets and exact IPv6 schema apply to forced and clean evidence", () => {
-  const zero = {
-    writes: 0,
-    networkDenied: 0,
-    processDenied: 0,
-    optionalProbeDenied: 0,
-    optionalIpv6ProbeDenied: 0,
-    audioWritesDenied: 0,
-    payloadWritesDenied: 0,
-  };
-  const line = (phase, counts) =>
-    `VOXLEAF_LAYOUT_AUDIT:${JSON.stringify({ phase, counts })}\n`;
-  function observed(cpu, ipv6, clean, fields = zero) {
-    const stream = new PassThrough();
-    const reader = new AuditReader(stream, 1, 1);
-    stream.write(line("activation", fields));
-    let counts = { ...fields };
-    for (const [key, times] of [
-      ["optionalProbeDenied", cpu],
-      ["optionalIpv6ProbeDenied", ipv6],
-    ])
-      for (let index = 0; index < times; index += 1) {
-        counts = { ...counts, [key]: counts[key] + 1 };
-        stream.write(line("denial", counts));
-      }
-    if (clean) stream.write(line("exit", counts));
-    return reader.admit(clean);
-  }
-  for (const clean of [false, true]) {
-    assert.equal(observed(1, 1, clean).optionalIpv6ProbeDenied, 1);
-    for (const [cpu, ipv6] of [
-      [0, 0],
-      [0, 1],
-      [1, 0],
-      [1, 2],
-      [2, 1],
-    ])
-      assert.throws(
-        () => observed(cpu, ipv6, clean),
-        /filesystem-network-audit/u,
-      );
-    for (const value of [undefined, null, true, -1, 0.5, 4097, "0"])
-      assert.throws(
-        () =>
-          observed(1, 1, clean, { ...zero, optionalIpv6ProbeDenied: value }),
-        /audit-schema/u,
-      );
-  }
-  assert.throws(
-    () => new AuditReader(new PassThrough(), 0, 2),
-    /audit-budget/u,
   );
 });
 
@@ -785,12 +465,6 @@ test("admits only the three modes with absolute contained artifact and receipt p
     const options = parseArguments(["--mode", mode], environment);
     assert.equal(options.mode, mode);
     assert.ok(path.isAbsolute(options.piperRoot));
-    assert.ok(
-      options.chatterboxRoot.endsWith(path.join("v4", "voxleaf-chatterbox-v4")),
-    );
-    assert.ok(
-      options.chatterboxModelRoot.endsWith(path.join("cb", "3", "models")),
-    );
   }
   for (const args of [
     ["--mode", "journey"],
@@ -811,28 +485,24 @@ test("adapter layout arm selection uses exact ordered pairs with one match each"
   const expectedPairs = [
     ["piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1", "es"],
     ["piper-1-4-2-onnx-cpu-en-us-joe-medium-v1", "en"],
-    ["chatterbox-multilingual-v3-cuda-bf16-default-v4", "es"],
-    ["chatterbox-multilingual-v3-cuda-bf16-default-v4", "en"],
   ];
   const expectedArms = expectedPairs.map(([profileId, language]) => ({
     profileId,
     language,
   }));
-  const [piperEs, piperEn, chatterboxEs, chatterboxEn] = expectedArms;
+  const [piperEs, piperEn] = expectedArms;
   const shuffled = [
     {
       profileId: "qwen3-tts-1-7b-customvoice-cuda-bf16-serena-es-v8",
       language: "es",
     },
-    chatterboxEn,
     piperEn,
     piperEs,
-    chatterboxEs,
   ];
   for (const [label, portfolio, valid] of [
     ["shuffled", shuffled, true],
-    ["missing", shuffled.filter((arm) => arm !== chatterboxEn), false],
-    ["duplicate", [...shuffled, { ...chatterboxEn }], false],
+    ["missing", shuffled.filter((arm) => arm !== piperEn), false],
+    ["duplicate", [...shuffled, { ...piperEn }], false],
   ]) {
     if (!valid) {
       assert.throws(
@@ -853,29 +523,26 @@ test("adapter layout arm selection uses exact ordered pairs with one match each"
     );
   }
 });
-test("removes checkout/user/development injection while retaining offline identity", () => {
-  const sanitized = childEnvironment(
-    {
-      ...environment,
-      PYTHONPATH: "checkout",
-      PYTHONHOME: "outside",
-      PYTHONUSERBASE: "user",
-      VIRTUAL_ENV: "dev",
-      VOXLEAF_TTS_PIPER_PYTHON: "dev",
-      VOXLEAF_TTS_CHATTERBOX_ENABLED: "1",
-      PATH: "retained",
-      SystemRoot: "C:\\Windows",
-      PSModulePath: "development-module-path",
-    },
-    "cache",
-  );
+test("removes checkout/user/development injection and disables bytecode writes", () => {
+  const sanitized = childEnvironment({
+    ...environment,
+    PYTHONPATH: "checkout",
+    PYTHONHOME: "outside",
+    PYTHONUSERBASE: "user",
+    VIRTUAL_ENV: "dev",
+    VOXLEAF_TTS_PIPER_PYTHON: "dev",
+    VOXLEAF_TTS_PIPER_EN_ENABLED: "1",
+    PATH: "retained",
+    SystemRoot: "C:\\Windows",
+    PSModulePath: "development-module-path",
+  });
   for (const key of [
     "PYTHONPATH",
     "PYTHONHOME",
     "PYTHONUSERBASE",
     "VIRTUAL_ENV",
     "VOXLEAF_TTS_PIPER_PYTHON",
-    "VOXLEAF_TTS_CHATTERBOX_ENABLED",
+    "VOXLEAF_TTS_PIPER_EN_ENABLED",
   ])
     assert.equal(sanitized[key], undefined);
   assert.equal(sanitized.PATH, "retained");
@@ -885,9 +552,8 @@ test("removes checkout/user/development injection while retaining offline identi
       ? path.join("C:\\Windows", "System32/WindowsPowerShell/v1.0/Modules")
       : "development-module-path",
   );
-  assert.equal(sanitized.HF_HUB_OFFLINE, "1");
-  assert.equal(sanitized.TRANSFORMERS_OFFLINE, "1");
   assert.equal(sanitized.PYTHONDONTWRITEBYTECODE, "1");
+  assert.equal(sanitized.HF_HUB_OFFLINE, "1");
 });
 test("module closure rejects missing required modules, dormant providers and maintainers", () => {
   const prefix = "runtime/Lib/site-packages/voxleaf_tts/";
@@ -979,24 +645,18 @@ test("tree verifier binds actual bytes and rejects missing extra tampered and du
     await rm(root, { recursive: true, force: true });
   }
 });
-test("admits only the verified Windows virtualization pair without root links", () => {
-  const environment = { LOCALAPPDATA: "C:/Users/synthetic/AppData/Local" };
-  const logical =
-    "C:/Users/synthetic/AppData/Local/com.voxleaf.desktop/tts/cb/3";
-  const canonical =
-    "C:/Users/synthetic/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/com.voxleaf.desktop/tts/cb/3";
-  assert.equal(
-    verifyRootBinding(logical, canonical, false, environment),
-    canonical,
-  );
+test("rejects canonical root changes and links", () => {
+  const logical = "C:/artifact",
+    canonical = "C:/different";
   assert.equal(verifyRootBinding(canonical, canonical, false), canonical);
   for (const [root, actual, link] of [
-    [logical, canonical, true],
+    [logical, logical, true],
+    [logical, canonical, false],
     [logical, `${canonical}-other`, false],
     [`${logical}-other`, canonical, false],
   ])
     assert.throws(
-      () => verifyRootBinding(root, actual, link, environment),
+      () => verifyRootBinding(root, actual, link),
       /artifact-link/u,
     );
 });

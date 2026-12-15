@@ -11,7 +11,7 @@ Choose the route you want to try. The same bilingual book works in both readers.
 There is no hosted interactive demo or trusted public installer. You can
 [build the installer](../development/setup.md#build-the-windows-package)
 for local evaluation. **The browser preview has no audio.** Its Settings
-can show unavailable version, device or download information. Check those
+can show unavailable version or device information. Check those
 in the Windows app.
 
 ## Run the reader locally and generate the sample
@@ -64,7 +64,7 @@ site data. [See the browser preview](#browser-preview).
 
 With the [Windows app installed](../user/windows-release.md#install), use
 a reflowable EPUB without DRM. If you have your own book, skip all the
-browser setup. You can listen with Piper without downloading Chatterbox.
+browser setup. Both Piper voices come with the installer.
 
 To generate just the book, [install the dependencies](#run-the-reader-locally-and-generate-the-sample)
 and run `pnpm.cmd demo:sample` from the repository root. Open
@@ -73,18 +73,16 @@ and run `pnpm.cmd demo:sample` from the repository root. Open
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
 2. Open **Settings** → **Narration**. Set **Narration language** to match
-   the passage and choose the corresponding **Local narration profile**.
-   - **English** — **Piper and joe English fast CPU profile**
-   - **Spanish** — **Piper and davefx Spanish fast CPU profile**
+   the passage. English selects joe and Spanish selects davefx.
 3. Choose **Quick start**, close Settings and press **Play**. Follow the
    highlighted passage as you listen. Try **Pause**, then **Resume**.
 4. Press **Stop**. For the sample, choose **Show table of contents** →
-   **Una mañana tranquila**. In Settings, select Spanish and the davefx
-   profile. Close Settings, press **Play** and listen for the Spanish passage.
+   **Una mañana tranquila**. In Settings, select Spanish. Close Settings,
+   press **Play** and listen for the Spanish passage.
 
 If a profile is unavailable or Play stays disabled, check **Device
 compatibility** in Settings and **Show narration details** in the reader.
-When switching chapters, select the narration language and voice yourself.
+When switching chapters, change the narration language yourself if needed.
 
 Quick start targets about 15 seconds of *playable audio*. The time you wait
 depends on the device and whether the model is already loaded. Piper is enough
@@ -93,10 +91,7 @@ for this walkthrough.
 ## Which downloads are the application?
 
 The Windows installer ends in `-setup.exe`. GitHub releases named
-`chatterbox-runtime-vN` contain only optional voice components.
-Use [Settings in the Windows app](../user/windows-release.md#optional-chatterbox-download)
-to download Chatterbox v9 on a compatible device.
-The walkthrough above works with the bundled Piper voices.
+`chatterbox-runtime-vN` are historical voice files for older clients.
 
 ## Browser preview
 

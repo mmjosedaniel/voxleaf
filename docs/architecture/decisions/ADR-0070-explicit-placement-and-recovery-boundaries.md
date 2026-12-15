@@ -59,7 +59,7 @@ still fails. These distinctions must remain visible and bounded.
   reconcile abandoned staging under [ADR-0075](ADR-0075-optional-staging-reconciliation.md). Keep that operation separate
   from cleanup requiring a verified committed runtime.
 - Bound core manifest reads by the embedded authority length. For optional
-  packages use the [native limit for the selected runtime](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs).
+  packages use the [native limit for the selected runtime](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs).
   The former v7 ceiling of 2,662,009 bytes applied to that artifact. The
   published v9 manifest and the local v8 candidate have distinct bounds.
   Reject the first byte over the applicable limit. Preserve digest, path

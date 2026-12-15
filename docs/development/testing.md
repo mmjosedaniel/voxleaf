@@ -29,7 +29,7 @@ compiled `@voxleaf/shared` output. The reader consumes both packages.
 | Original demo EPUB | `pnpm.cmd test:portfolio-sample` |
 | Windows process ownership and both runtime configurations | `pnpm.cmd test:rust` |
 | Local speech, packaging, handoff and archived TTS records | `pnpm.cmd test:python` |
-| Frozen runtime sources and v9 admission | `pnpm.cmd test:chatterbox:v9:preparation` |
+| Frozen runtime identities | `uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py` |
 | Evidence hygiene | `pnpm.cmd check:evidence` and `pnpm.cmd test:evidence` |
 | Production dependency graphs | `pnpm.cmd audit:release` with network access, [uvx](setup.md#prerequisite-version-matrix) and [cargo-audit 0.22.2](../../services/tts/release/audit-policy.json) on `PATH` |
 
@@ -107,17 +107,11 @@ uv run --project services/tts --locked pytest services/tts/tests/test_protocol.p
 The [service case](../../services/tts/tests/test_service.py) checks that a
 repeated ID produces no second synthesis and the next fresh request succeeds.
 The [decoder cases](../../services/tts/tests/test_protocol.py) reject a
-mismatched code, category or severity in v1 and v2, then accept a valid record.
+mismatched code, category or severity in v1, then accept a valid record.
 See [which modules ship](tts-service-organization.md#distribution-inclusion-policies)
 before applying these results to a package.
 
-- For Chatterbox v9, run `pnpm.cmd package:chatterbox-optional:v9:check-source`
-  for the recipe and `pnpm.cmd package:chatterbox-optional:v9:check-acquisition`
-  for local acquisition metadata. The preparation checks cover inherited locks,
-  the opt-in v8 entry point, v9 rollback and smoke observation. Use the
-  [packaged dependency probes](dependencies.md#runtime-probes) for the real
-  libraries. Live download, loading, emitted audio and listening quality need
-  separate evidence.
+- Verify the [Piper core](setup.md#build-the-piper-core-payload) and both languages on the target host.
 - For [reader measurements](../architecture/performance-budget.md#measuring-the-reader)
   and authorized speech host checks, identify the engine, artifact, host,
   task and measurement window. The [TTS archive](../../benchmarks/tts/README.md)
@@ -144,7 +138,7 @@ following files when changing how a check works.
 | Review dependencies | [Release audit](../../scripts/release-audit.mjs) and [inventory builder](../../scripts/release_inventory.py) |
 | Exercise the Windows reader | [Native startup](../../apps/desktop/scripts/native-startup-smoke.mjs) and [WebView2 scenarios](../../apps/desktop/scripts/native-smoke/) |
 | Check a Windows package | [Resource checks](../../apps/desktop/scripts/windows-release.mjs), [build](../../scripts/build-windows-release.ps1) and [installer lifecycle](../../scripts/test-windows-package-lifecycle.ps1) |
-| Maintain speech packages | [Piper core](../../services/tts/src/voxleaf_tts/release_core.py), [Chatterbox versions](tts-service-organization.md#chatterbox-package-commands) and [installed-client journey](../../apps/desktop/scripts/ordinary-chatterbox-release-host.mjs) |
+| Maintain speech packages | [Piper core](../../services/tts/src/voxleaf_tts/release_core.py) and [installer lifecycle](setup.md#check-the-installer-lifecycle) |
 
 ## CI selection
 

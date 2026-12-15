@@ -43,20 +43,20 @@ a time and assign implementation to `code_worker` as appropriate.
 Map these edges from the integrated tree, including dynamic dispatch,
 generated outputs and external command contracts.
 
-- [Package scripts](../../../package.json), [CLI dispatch](../../../services/tts/src/voxleaf_tts/release_chatterbox.py),
+- [Package scripts](../../../package.json), [CLI dispatch](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/release_chatterbox.py),
   [CI selection](../../../scripts/ci-impact.mjs), workflows, smoke defaults,
   Windows builds, release inventory and [inclusion policies](../../development/tts-service-organization.md#distribution-inclusion-policies).
-- [Acquisition construction](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_authority.py)
-  derives successor data from v2 and v3. The [source builder](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_sources.py)
+- [Acquisition construction](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_authority.py)
+  derives successor data from v2 and v3. The [source builder](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_sources.py)
   uses eight frozen v3 inputs and the corrected generated registry for v9.
   Check the [frozen sources](../../../services/tts/release/frozen/chatterbox/)
   against [ADR-0080](../../architecture/decisions/ADR-0080-standalone-source-provenance.md).
 - At the base, `test:chatterbox:v9:security` used the v6 probe with `--v9`.
-  See its [v9 replacement](../../../scripts/test-chatterbox-v9-security.py).
+  See its [v9 replacement](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/scripts/test-chatterbox-v9-security.py).
   `test:chatterbox:v9:preparation` included v7 and v8 cases.
-  Inspect individual assertions and [smoke selection](../../../scripts/test-chatterbox-runtime-smoke.py).
+  Inspect individual assertions and [smoke selection](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/scripts/test-chatterbox-runtime-smoke.py).
   Follow v8 feature flags, v7 inputs and shared helpers to their last use.
-- Trace the [native loader](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
+- Trace the [native loader](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
   through discovery, cancellation, explicit removal and the next action.
   Distinguish a retained directory from an executable package.
 
@@ -104,7 +104,7 @@ migrate or delete an older installation to test the cleanup.
   `pnpm.cmd package:chatterbox-optional:v9:check-acquisition` for their
   respective boundaries. Check inventory only when its inputs change.
 - Select focused CLI, packaging, security or opt-in v8 cases only for
-  changed paths. For native changes use the relevant [retained-root cases](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs)
+  changed paths. For native changes use the relevant [retained-root cases](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs)
   with synthetic fixtures. Verify that observation and cancellation
   preserve older roots, verified v9 wins, and explicit cleanup touches
   only owned roots. Avoid full suites or repeat downloads for unchanged
@@ -156,11 +156,11 @@ installed service or current guide consumer.
 | `audit:chatterbox:v5`, `:v6`, `:v7` | Remove three historical audit shortcuts. The production audit, component inventory and update job select v9. The v8 experiment still uses the original v7 lock. |
 | `test:chatterbox:v6:preparation`, `v7:preparation` | Remove both aggregates. The v9 preparation command now collects inherited checks, both local boundaries, observer and transaction cases. Generic pytest discovery remains available. |
 | `test:chatterbox:v6:security` and both v6/v7 `security:baseline` commands | Remove the obsolete pin selections and transient requests for filelock 3.32.0, setuptools 83.0.0 and msgpack 1.2.1. Keep the real v9 namespace and lock checks in the renamed probe. |
-| `test:chatterbox:v7:security` | Migrate to [`test:chatterbox:msgpack-security`](../../../scripts/test-chatterbox-msgpack-security.py) for the shared 1.2.3 pin. Check legitimate decoding, six error paths, retention and network denial. |
+| `test:chatterbox:v7:security` | Migrate to [`test:chatterbox:msgpack-security`](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/scripts/test-chatterbox-msgpack-security.py) for the shared 1.2.3 pin. Check legitimate decoding, six error paths, retention and network denial. |
 | `test:chatterbox:runtime-smoke` | Remove v5 default and v5/v6/v7 modes. Explicit v9 checks all pins. Preserve the observer entry point used by native supervision and the explicit v9 invocation in exact-local replay. |
-| v9 preparation, security, identifiers, runtime and dependency probes | Keep the documented entry points. The latter two also protect certifi, Pillow, transformers, tokenizers and hub behavior. Update [probe instructions](../../development/dependencies.md#runtime-probes), [testing](../../development/testing.md#speech-and-package-checks) and [tool ownership](../../development/tts-service-organization.md#runtime-and-maintainer-tooling). |
+| v9 preparation, security, identifiers, runtime and dependency probes | Keep the documented entry points. The latter two also protect certifi, Pillow, transformers, tokenizers and hub behavior. Update [probe instructions](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/dependencies.md#runtime-probes), [testing](../../development/testing.md#speech-and-package-checks) and [tool ownership](../../development/tts-service-organization.md#runtime-and-maintainer-tooling). |
 | v1 and v2/v3/v5/v6/v7 records | Keep the withheld v1 recipe and manifest, previous receipts, publications, licences and evidence. No v1 builder exists. Native admission rejects schema v1 and noncurrent ordinary identities. Historical procedures remain scoped to their original results. |
-| v4 and v8 | Keep all four package commands each. The [layout host](../../../apps/desktop/scripts/tts-adapter-layout-host.mjs) consumes v4 in preflight, candidate and desktop modes. The [v8 candidate](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/exact_local_successor.rs) validates v7 first. Keep its Windows feature, v2 service, local receipt and owned Prepare test. Neither candidate publishes. |
+| v4 and v8 | Keep all four package commands each. The [layout host](../../../apps/desktop/scripts/tts-adapter-layout-host.mjs) consumes v4 in preflight, candidate and desktop modes. The [v8 candidate](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/exact_local_successor.rs) validates v7 first. Keep its Windows feature, v2 service, local receipt and owned Prepare test. Neither candidate publishes. |
 | v9 and native recovery | Keep all v9 lock, build, source, local, acquisition, audit, Windows, admission and playback commands. Preserve native v2 correction validation as an independent check on the inherited authority. Retain the legacy profile root, `cb/{2,3,5,6,7}`, backup and staging guards in Rust and NSIS. The retained-root tests cover observation, cancellation, v9 priority, unsafe links and owned-only removal. |
 | CI, inventory and other providers | Keep existing full fallback and build inclusion rules. No version-specific CI filter remains to remove. No dependency declaration, inventory input, installed payload, model, profile, benchmark or provider changed. |
 
@@ -184,9 +184,9 @@ installed service or current guide consumer.
 
 Names omit the common `test_` prefix. Each repeated name applies to every
 listed former module. The surviving checks live in [sources](../../../services/tts/tests/test_chatterbox_sources.py),
-[packaging](../../../services/tts/tests/test_release_chatterbox.py), [CLI](../../../services/tts/tests/test_release_chatterbox_cli.py),
-[v8](../../../services/tts/tests/test_chatterbox_v8_preparation.py), [v9 preparation](../../../services/tts/tests/test_chatterbox_v9_preparation.py)
-and [v9 admission](../../../services/tts/tests/test_chatterbox_v9_authority.py).
+[packaging](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_release_chatterbox.py), [CLI](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_release_chatterbox_cli.py),
+[v8](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_chatterbox_v8_preparation.py), [v9 preparation](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_chatterbox_v9_preparation.py)
+and [v9 admission](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_chatterbox_v9_authority.py).
 
 | Retired responsibility | Why its cases end and what still fails closed |
 | --- | --- |

@@ -1,7 +1,7 @@
 # Performance budget
 
 Use the [MVP](../product/mvp.md#performance) for user-facing requirements
-and the [support matrix](tts-support-matrix-v2.md#chatterbox-admission) for
+and the [support matrix](tts-support-matrix-v2.md#piper-on-cpu) for
 host admission. A benchmark describes one workload, software build and host.
 Record them together so that measurements remain comparable.
 
@@ -111,9 +111,8 @@ lookahead, retained entries, parsing and normalization.
 - Aim to check cancellation every 512 work units and yield every 4,096.
   The respective hard maxima are 1,024 and 8,192 work units.
 - Check Unicode code points and UTF-8 bytes independently. Apply the selected
-  [bilingual](bilingual-narration-authority-v2.md),
-  [Piper](piper-narration-preparation-profile-v2.md) or
-  [Chatterbox](chatterbox-narration-preparation-profile-v1.md) packing rules.
+  [bilingual rules](bilingual-narration-authority-v2.md) and
+  [Piper packing limits](piper-narration-preparation-profile-v2.md).
   Text limits cannot guarantee the length of a generated waveform.
   Reject oversized audio without truncation.
 

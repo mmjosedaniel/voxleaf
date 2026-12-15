@@ -92,14 +92,9 @@ import {
 import { HardwareProfileCompatibilityCoordinator } from "./tts/hardware-profile-compatibility";
 import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-check-binding";
 import { ProductNarrationControls } from "./tts/controls/ProductNarrationControls";
-import {
-  ProductNarrationCoordinator,
-  type ProductNarrationCloseOutcome,
-} from "./tts/product-narration-coordinator";
+import { ProductNarrationCoordinator } from "./tts/product-narration-coordinator";
 import type { NarrationLanguageV1 } from "./tts/narration-language";
 import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "./tts/transport/optional-chatterbox-client";
 
 export interface AppProps {
   readonly openFlow?: LocalPublicationOpenFlow;
@@ -112,9 +107,7 @@ export interface AppProps {
   readonly ReadyPublicationContent?: ComponentType<ReadyPublicationContentProps>;
 }
 
-const narrationSettingsActions = createNarrationSettingsActions(
-  import.meta.env.DEV,
-);
+const narrationSettingsActions = createNarrationSettingsActions();
 
 function hasBlockingCloseFailure(state: ReaderLifecycleState): boolean {
   return state.status === "failure" && state.reason === "close-failed";
@@ -172,7 +165,6 @@ export function App({
       suppliedNarrationPlaybackPreferenceRepository ??
       createWebStorageNarrationPlaybackPreferenceRepository(),
   );
-  const [optionalChatterbox] = useState(() => new OptionalChatterboxClient());
   const [readerPositionRestoreCoordinator] = useState(
     () => new ReaderPositionRestoreCoordinator(readerPositionRepository),
   );
@@ -279,7 +271,6 @@ export function App({
   // A new book can render while the previous narrator is still closing.
   const narrationCloseBarrier = useRef(Promise.resolve(true));
   const [pendingProfileCleanups, setPendingProfileCleanups] = useState(0);
-  const pendingChatterboxRemoval = useRef<Promise<void> | undefined>(undefined);
   const narrationSelectionOperation = useRef(0);
   const pendingNarrationReset = useRef<Promise<boolean> | undefined>(undefined);
   const [narrationResetPending, setNarrationResetPending] = useState(false);
@@ -317,19 +308,10 @@ export function App({
   }, [narrationCoordinator]);
 
   const containNarrationForReplacement = useCallback((): void => {
-    if (
-      narrationCoordinator === undefined &&
-      pendingChatterboxRemoval.current === undefined
-    )
-      return;
+    if (narrationCoordinator === undefined) return;
     setNarrationHandoff("pending");
-    const close: Promise<ProductNarrationCloseOutcome> =
-      narrationCoordinator?.close() ?? Promise.resolve("contained" as const);
-    const barrier = Promise.all([
-      narrationCloseBarrier.current,
-      close,
-      pendingChatterboxRemoval.current?.catch(() => undefined),
-    ]).then(
+    const close = narrationCoordinator.close();
+    const barrier = Promise.all([narrationCloseBarrier.current, close]).then(
       ([previousContained, current]) => {
         if (
           typeof current === "object" &&
@@ -463,49 +445,6 @@ export function App({
     readerPositionRestoreCoordinator,
     readyPublication,
     readyPublicationSequence,
-  ]);
-
-  useEffect(() => {
-    if (narrationCoordinator === undefined) return;
-    let pending:
-      { generation: number; language: NarrationLanguageV1 } | undefined;
-    return optionalChatterbox.subscribe((installation) => {
-      const current = narrationCoordinator.observe();
-      if (installation?.phase === "started") {
-        pending =
-          current.availability === "unavailable" &&
-          current.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
-            ? {
-                generation: installation.generation,
-                language: current.language,
-              }
-            : undefined;
-        return;
-      }
-      if (
-        installation?.phase !== "completed" ||
-        pending?.generation !== installation.generation
-      )
-        return;
-      const language = pending.language;
-      pending = undefined;
-      if (
-        current.availability === "unavailable" &&
-        current.language === language &&
-        readerLifecycle.state.status === "ready" &&
-        readerLifecycle.state.publication === readyPublication &&
-        current.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
-      ) {
-        void narrationCoordinator
-          .refreshSelectedProfile()
-          .catch(() => undefined);
-      }
-    });
-  }, [
-    narrationCoordinator,
-    optionalChatterbox,
-    readerLifecycle,
-    readyPublication,
   ]);
 
   // Start the saver for this restoration before binding audible progress.
@@ -736,43 +675,6 @@ export function App({
     [narrationStartPreferenceRepository, recordFallbackStartProtection],
   );
 
-  const handleHardwareProfileSelection = useCallback(
-    (profileId: string): Promise<boolean> => {
-      const operation = ++narrationSelectionOperation.current;
-      return narrationSettingsActions.selectProfile(
-        profileId,
-        hardwareCompatibilityCoordinator,
-        narrationCoordinator,
-        optionalChatterbox,
-        () =>
-          narrationSelectionOperation.current === operation &&
-          readerLifecycle.state.status === "ready" &&
-          readerLifecycle.state.publication === readyPublication,
-      );
-    },
-    [
-      hardwareCompatibilityCoordinator,
-      narrationCoordinator,
-      optionalChatterbox,
-      readyPublication,
-      readerLifecycle,
-    ],
-  );
-
-  const handleChatterboxRemoval = useCallback(
-    () =>
-      runPendingSettingsAction(pendingChatterboxRemoval, () =>
-        narrationSettingsActions.removeChatterbox(
-          narrationCoordinator,
-          optionalChatterbox,
-          narrationCoordinator === undefined
-            ? containNarrationForReplacement
-            : undefined,
-        ),
-      ),
-    [containNarrationForReplacement, narrationCoordinator, optionalChatterbox],
-  );
-
   const handleNarrationLanguageSelection = useCallback(
     (language: NarrationLanguageV1): Promise<boolean> => {
       const operation = ++narrationSelectionOperation.current;
@@ -925,15 +827,12 @@ export function App({
             ...fallbackNarrationStart,
             onSelectionChange: handleFallbackNarrationStartChange,
           }}
-          onSelectProfile={handleHardwareProfileSelection}
           onSelectLanguage={handleNarrationLanguageSelection}
           onResetNarrationSettings={handleNarrationSettingsReset}
           narrationSettingsPending={narrationResetPending}
           onRecoveryEpisodeReset={() =>
             narrationCoordinator?.resetRecoveryEpisode()
           }
-          optionalChatterbox={optionalChatterbox}
-          onRemoveChatterbox={handleChatterboxRemoval}
         />
       </section>
     </main>

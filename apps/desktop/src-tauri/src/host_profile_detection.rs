@@ -6,7 +6,6 @@ const SCHEMA_VERSION: u8 = 1;
 const MEBIBYTE_BYTES: u64 = 1_048_576;
 const MAXIMUM_LOGICAL_PROCESSORS: u64 = 1_024;
 const MAXIMUM_QUANTITY_MIB: u64 = 16_777_216;
-const MAXIMUM_NATIVE_ADAPTERS: usize = 64;
 
 static HOST_PROBE_ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -47,7 +46,6 @@ enum Architecture {
 #[serde(rename_all = "kebab-case")]
 enum Availability {
     Available,
-    Unavailable,
     Unknown,
 }
 
@@ -55,23 +53,6 @@ enum Availability {
 #[serde(rename_all = "kebab-case")]
 enum DeviceClass {
     Cpu,
-    DiscreteGpu,
-    #[cfg_attr(
-        all(not(windows), not(test)),
-        expect(
-            dead_code,
-            reason = "Constructed by the Windows probe and synthetic tests."
-        )
-    )]
-    IntegratedGpu,
-    #[cfg_attr(
-        all(not(windows), not(test)),
-        expect(
-            dead_code,
-            reason = "Constructed by the Windows probe and synthetic tests."
-        )
-    )]
-    Software,
     Unknown,
 }
 
@@ -138,7 +119,6 @@ struct ProviderReports {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "kebab-case")]
 enum CudaComputeCapability {
-    Known { major: u8, minor: u8 },
     Unknown,
 }
 
@@ -165,6 +145,10 @@ enum ProbeValue<T> {
         )
     )]
     Known(T),
+    #[cfg_attr(
+        all(not(windows), not(test)),
+        expect(dead_code, reason = "Only probed on Windows.")
+    )]
     Unknown,
     #[cfg_attr(
         all(not(windows), not(test)),
@@ -174,6 +158,13 @@ enum ProbeValue<T> {
         )
     )]
     PermissionDenied,
+    #[cfg_attr(
+        all(windows, not(test)),
+        expect(
+            dead_code,
+            reason = "Only unsupported platforms lack the native probe."
+        )
+    )]
     Unavailable,
     #[cfg_attr(
         not(windows),
@@ -188,22 +179,6 @@ struct NativeMemory {
     available_bytes: u64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct NativeAdapter {
-    luid: u64,
-    device_class: DeviceClass,
-    dedicated_memory_bytes: Option<u64>,
-    available_dedicated_memory_bytes: Option<u64>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct NativeProviderDevice {
-    luid: u64,
-    precisions: PrecisionReport,
-    cuda_compute_capability: Option<(u8, u8)>,
-    cuda_available_memory_bytes: Option<u64>,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct NativeHostSnapshot {
     platform_supported: bool,
@@ -211,9 +186,6 @@ struct NativeHostSnapshot {
     logical_processor_count: ProbeValue<u64>,
     memory: ProbeValue<NativeMemory>,
     application_volume_available_bytes: ProbeValue<u64>,
-    adapters: ProbeValue<Vec<NativeAdapter>>,
-    cuda_devices: ProbeValue<Vec<NativeProviderDevice>>,
-    directml_devices: ProbeValue<Vec<NativeProviderDevice>>,
 }
 
 trait HostProbePort {
@@ -234,14 +206,6 @@ impl ProbeStatusAccumulator {
             ProbeValue::Unknown | ProbeValue::Unavailable | ProbeValue::Malformed => {
                 self.incomplete = true;
             }
-        }
-    }
-
-    fn observe_provider<T>(&mut self, value: &ProbeValue<T>) {
-        match value {
-            ProbeValue::Known(_) | ProbeValue::Unavailable => {}
-            ProbeValue::PermissionDenied => self.permission_denied = true,
-            ProbeValue::Unknown | ProbeValue::Malformed => self.incomplete = true,
         }
     }
 
@@ -289,15 +253,6 @@ fn unknown_precisions() -> PrecisionReport {
     }
 }
 
-fn unavailable_precisions() -> PrecisionReport {
-    PrecisionReport {
-        float32: Availability::Unavailable,
-        float16: Availability::Unavailable,
-        bfloat16: Availability::Unavailable,
-        int8: Availability::Unavailable,
-    }
-}
-
 fn unknown_provider() -> ProviderReport {
     ProviderReport {
         availability: Availability::Unknown,
@@ -305,16 +260,6 @@ fn unknown_provider() -> ProviderReport {
         dedicated_memory_mi_b: Quantity::Unknown,
         available_dedicated_memory_mi_b: Quantity::Unknown,
         precisions: unknown_precisions(),
-    }
-}
-
-fn unavailable_provider() -> ProviderReport {
-    ProviderReport {
-        availability: Availability::Unavailable,
-        device_class: DeviceClass::Unknown,
-        dedicated_memory_mi_b: Quantity::Unknown,
-        available_dedicated_memory_mi_b: Quantity::Unknown,
-        precisions: unavailable_precisions(),
     }
 }
 
@@ -407,154 +352,6 @@ fn cpu_provider(logical_processor_count: Quantity) -> ProviderReport {
     }
 }
 
-fn class_rank(value: DeviceClass) -> u8 {
-    match value {
-        DeviceClass::DiscreteGpu => 3,
-        DeviceClass::IntegratedGpu => 2,
-        DeviceClass::Software => 1,
-        DeviceClass::Cpu | DeviceClass::Unknown => 0,
-    }
-}
-
-fn provider_rank(value: &ProviderReport) -> (bool, u64, bool, u64, u8) {
-    let available = match value.available_dedicated_memory_mi_b {
-        Quantity::Known { value } => Some(value),
-        Quantity::Unknown => None,
-    };
-    let dedicated = match value.dedicated_memory_mi_b {
-        Quantity::Known { value } => Some(value),
-        Quantity::Unknown => None,
-    };
-    (
-        available.is_some(),
-        available.unwrap_or(0),
-        dedicated.is_some(),
-        dedicated.unwrap_or(0),
-        class_rank(value.device_class),
-    )
-}
-
-fn provider_candidate(
-    device: NativeProviderDevice,
-    adapters: &[NativeAdapter],
-    cuda: bool,
-) -> Option<ProviderReport> {
-    let mut matching = adapters
-        .iter()
-        .filter(|adapter| adapter.luid == device.luid);
-    let adapter = matching.next()?;
-    if matching.next().is_some()
-        || matches!(
-            adapter.device_class,
-            DeviceClass::Cpu | DeviceClass::Unknown
-        )
-    {
-        return None;
-    }
-    if ![
-        device.precisions.float32,
-        device.precisions.float16,
-        device.precisions.bfloat16,
-        device.precisions.int8,
-    ]
-    .contains(&Availability::Available)
-    {
-        return None;
-    }
-
-    let dedicated_memory_mi_b = match adapter.dedicated_memory_bytes {
-        Some(bytes) => quantity_from_bytes(bytes).unwrap_or(Quantity::Unknown),
-        None => Quantity::Unknown,
-    };
-    let available_dedicated_memory_mi_b = match if cuda {
-        device.cuda_available_memory_bytes
-    } else {
-        adapter.available_dedicated_memory_bytes
-    } {
-        Some(bytes) => quantity_from_bytes(bytes).unwrap_or(Quantity::Unknown),
-        None => Quantity::Unknown,
-    };
-    if let (Quantity::Known { value: dedicated }, Quantity::Known { value: available }) =
-        (dedicated_memory_mi_b, available_dedicated_memory_mi_b)
-        && available > dedicated
-    {
-        return None;
-    }
-
-    Some(ProviderReport {
-        availability: Availability::Available,
-        device_class: adapter.device_class,
-        dedicated_memory_mi_b,
-        available_dedicated_memory_mi_b,
-        precisions: device.precisions,
-    })
-}
-
-fn normalize_accelerated_provider(
-    devices: &ProbeValue<Vec<NativeProviderDevice>>,
-    adapters: &ProbeValue<Vec<NativeAdapter>>,
-    status: &mut ProbeStatusAccumulator,
-    default_device_only: bool,
-) -> ProviderReport {
-    let ProbeValue::Known(devices) = devices else {
-        return match devices {
-            ProbeValue::Unavailable => unavailable_provider(),
-            _ => unknown_provider(),
-        };
-    };
-    if devices.is_empty() {
-        return unavailable_provider();
-    }
-    let ProbeValue::Known(adapters) = adapters else {
-        status.mark_incomplete();
-        return unknown_provider();
-    };
-    if devices.len() > MAXIMUM_NATIVE_ADAPTERS || adapters.len() > MAXIMUM_NATIVE_ADAPTERS {
-        status.mark_incomplete();
-        return unknown_provider();
-    }
-
-    let mut selected: Option<ProviderReport> = None;
-    let mut ambiguous = false;
-    // CUDA engines use visible ordinal zero. Never admit a different device
-    // when that ordinal cannot be mapped or lacks usable capacity.
-    let candidate_count = if default_device_only {
-        1
-    } else {
-        devices.len()
-    };
-    for device in devices.iter().take(candidate_count) {
-        let Some(candidate) = provider_candidate(*device, adapters, default_device_only) else {
-            continue;
-        };
-        match selected {
-            None => selected = Some(candidate),
-            Some(current) => match provider_rank(&candidate).cmp(&provider_rank(&current)) {
-                std::cmp::Ordering::Greater => {
-                    selected = Some(candidate);
-                    ambiguous = false;
-                }
-                std::cmp::Ordering::Equal if candidate != current => ambiguous = true,
-                _ => {}
-            },
-        }
-    }
-    if ambiguous {
-        status.mark_incomplete();
-        return unknown_provider();
-    }
-    let Some(selected) = selected else {
-        status.mark_incomplete();
-        return unknown_provider();
-    };
-    // Free provider memory is optional. Its unknown fact rejects allocations
-    // requiring that provider without invalidating otherwise complete CPU facts.
-    if selected.dedicated_memory_mi_b == Quantity::Unknown {
-        status.mark_incomplete();
-    }
-    selected
-}
-
 fn normalize_snapshot(snapshot: NativeHostSnapshot) -> HostProfileCompatibilityReportV1 {
     if !snapshot.platform_supported {
         return HostProfileCompatibilityReportV1 {
@@ -586,37 +383,13 @@ fn normalize_snapshot(snapshot: NativeHostSnapshot) -> HostProfileCompatibilityR
     status.observe_required(&snapshot.logical_processor_count);
     status.observe_required(&snapshot.memory);
     status.observe_required(&snapshot.application_volume_available_bytes);
-    status.observe_required(&snapshot.adapters);
-    status.observe_provider(&snapshot.cuda_devices);
-    status.observe_provider(&snapshot.directml_devices);
 
     let logical_processor_count =
         normalize_processor_count(&snapshot.logical_processor_count, &mut status);
     let memory = normalize_memory(&snapshot.memory, &mut status);
     let storage = normalize_storage(&snapshot.application_volume_available_bytes, &mut status);
-    let cuda = normalize_accelerated_provider(
-        &snapshot.cuda_devices,
-        &snapshot.adapters,
-        &mut status,
-        true,
-    );
-    let directml = normalize_accelerated_provider(
-        &snapshot.directml_devices,
-        &snapshot.adapters,
-        &mut status,
-        false,
-    );
-
     HostProfileCompatibilityReportV1 {
-        cuda_compute_capability: match &snapshot.cuda_devices {
-            ProbeValue::Known(devices) if cuda.availability == Availability::Available => devices
-                .first()
-                .and_then(|device| device.cuda_compute_capability)
-                .map_or(CudaComputeCapability::Unknown, |(major, minor)| {
-                    CudaComputeCapability::Known { major, minor }
-                }),
-            _ => CudaComputeCapability::Unknown,
-        },
+        cuda_compute_capability: CudaComputeCapability::Unknown,
         schema_version: SCHEMA_VERSION,
         probe_status: status.finish(),
         platform: snapshot.platform,
@@ -627,10 +400,11 @@ fn normalize_snapshot(snapshot: NativeHostSnapshot) -> HostProfileCompatibilityR
         storage,
         providers: ProviderReports {
             cpu: cpu_provider(logical_processor_count),
-            cuda,
-            directml,
-            rocm: unavailable_provider(),
-            metal: unavailable_provider(),
+            // The shared v1 report requires all providers. Piper probes only the CPU.
+            cuda: unknown_provider(),
+            directml: unknown_provider(),
+            rocm: unknown_provider(),
+            metal: unknown_provider(),
         },
     }
 }
@@ -665,97 +439,27 @@ impl HostProbePort for UnsupportedHostProbe {
             logical_processor_count: ProbeValue::Unavailable,
             memory: ProbeValue::Unavailable,
             application_volume_available_bytes: ProbeValue::Unavailable,
-            adapters: ProbeValue::Unavailable,
-            cuda_devices: ProbeValue::Unknown,
-            directml_devices: ProbeValue::Unknown,
         }
     }
 }
 
 fn detect_host_profile() -> Result<HostProfileCompatibilityReportV1, ProbeBusy> {
     let _guard = ActiveProbeGuard::acquire()?;
-    #[cfg(test)]
-    if let Some(snapshot) = tests::synthetic_snapshot() {
-        return Ok(normalize_snapshot(snapshot));
-    }
     #[cfg(windows)]
     {
-        let probe = windows_probe::WindowsHostProbe {
-            destination: crate::APPLICATION_DATA_ROOT
-                .get()
-                .map(|root| root.as_path()),
-        };
-        Ok(normalize_snapshot(probe.snapshot()))
+        Ok(normalize_snapshot(
+            windows_probe::WindowsHostProbe {
+                destination: crate::APPLICATION_DATA_ROOT
+                    .get()
+                    .map(|root| root.as_path()),
+            }
+            .snapshot(),
+        ))
     }
     #[cfg(not(windows))]
     {
         Ok(normalize_snapshot(UnsupportedHostProbe.snapshot()))
     }
-}
-
-fn quantity_at_least(quantity: Quantity, required: u64) -> bool {
-    matches!(quantity, Quantity::Known { value } if value >= required)
-}
-
-/// Apply the closed optional-profile hardware facts without returning the raw
-/// host report to another native caller. The renderer's compatibility view is
-/// explanatory only; acquisition independently rechecks this gate before it
-/// is allowed to open a network connection.
-pub(crate) fn optional_cuda_bf16_profile_admitted(
-    minimum_logical_processors: u64,
-    minimum_total_ram_mi_b: u64,
-    minimum_available_ram_mi_b: u64,
-    minimum_total_dedicated_vram_mi_b: u64,
-    minimum_available_dedicated_vram_mi_b: u64,
-) -> Result<bool, ProbeBusy> {
-    Ok(optional_cuda_bf16_profile_admitted_from_report(
-        detect_host_profile()?,
-        minimum_logical_processors,
-        minimum_total_ram_mi_b,
-        minimum_available_ram_mi_b,
-        minimum_total_dedicated_vram_mi_b,
-        minimum_available_dedicated_vram_mi_b,
-    ))
-}
-
-fn optional_cuda_bf16_profile_admitted_from_report(
-    report: HostProfileCompatibilityReportV1,
-    minimum_logical_processors: u64,
-    minimum_total_ram_mi_b: u64,
-    minimum_available_ram_mi_b: u64,
-    minimum_total_dedicated_vram_mi_b: u64,
-    minimum_available_dedicated_vram_mi_b: u64,
-) -> bool {
-    let cuda = report.providers.cuda;
-    report.schema_version == SCHEMA_VERSION
-        && report.probe_status == ProbeStatus::Complete
-        && report.platform.operating_system == OperatingSystem::Windows
-        && report.platform.architecture == Architecture::X86_64
-        && quantity_at_least(
-            report.processor.logical_processor_count,
-            minimum_logical_processors,
-        )
-        && quantity_at_least(report.memory.total_physical_mi_b, minimum_total_ram_mi_b)
-        && quantity_at_least(
-            report.memory.available_physical_mi_b,
-            minimum_available_ram_mi_b,
-        )
-        && cuda.availability == Availability::Available
-        && cuda.device_class == DeviceClass::DiscreteGpu
-        && report.cuda_compute_capability
-            == (CudaComputeCapability::Known {
-                major: 12,
-                minor: 0,
-            })
-        && cuda.precisions.bfloat16 == Availability::Available
-        && quantity_at_least(
-            cuda.dedicated_memory_mi_b,
-            minimum_total_dedicated_vram_mi_b,
-        )
-        && quantity_at_least(
-            cuda.available_dedicated_memory_mi_b,
-            minimum_available_dedicated_vram_mi_b,
-        )
 }
 
 #[tauri::command]
@@ -769,9 +473,3 @@ pub async fn detect_host_profile_compatibility()
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-pub(crate) use tests::synthetic_host;
-
-#[cfg(test)]
-pub(crate) static PROBE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -9,12 +9,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { HardwareProfilePreferenceRepository } from "../../persistence/hardware-profile-preference";
 import type { NarrationLanguagePreferenceRepository } from "../../persistence/narration-language-preference";
 import { HardwareCompatibilityControls } from "./HardwareCompatibilityControls";
 import { HardwareProfileCompatibilityCoordinator } from "../hardware-profile-compatibility";
 import {
-  EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
   PIPER_CPU_FALLBACK_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
@@ -108,13 +106,6 @@ function compatibleReport(
   });
 }
 
-function preference(): HardwareProfilePreferenceRepository {
-  return {
-    read: vi.fn(async () => ({ status: "missing" as const })),
-    write: vi.fn(async () => ({ status: "saved" as const })),
-  };
-}
-
 function languagePreference(): NarrationLanguagePreferenceRepository {
   return {
     read: vi.fn(async () => ({
@@ -128,8 +119,6 @@ function languagePreference(): NarrationLanguagePreferenceRepository {
 
 function coordinator(
   options: {
-    gate?: "available" | "unavailable";
-    preference?: HardwareProfilePreferenceRepository;
     availableRamMiB?: number;
     availableDedicatedVramMiB?: number;
     languagePreference?: NarrationLanguagePreferenceRepository;
@@ -144,12 +133,6 @@ function coordinator(
         ),
       ),
     },
-    developmentGate: {
-      exactDemoAvailability: vi.fn(
-        async () => options.gate ?? ("available" as const),
-      ),
-    },
-    preferenceRepository: options.preference ?? preference(),
     languagePreferenceRepository:
       options.languagePreference ?? languagePreference(),
   });
@@ -164,7 +147,7 @@ async function ensureChecked(
 }
 
 describe("hardware compatibility controls", () => {
-  it.each(["profile", "language", "reset"] as const)(
+  it.each(["language", "reset"] as const)(
     "SPM-02 explains rejected %s and clears feedback after retry",
     async (action) => {
       const subject = coordinator();
@@ -173,7 +156,6 @@ describe("hardware compatibility controls", () => {
         <HardwareCompatibilityControls
           coordinator={subject}
           presentation="narration"
-          onSelectProfile={operation}
           onSelectLanguage={operation}
           onResetNarrationSettings={operation}
         />,
@@ -183,10 +165,7 @@ describe("hardware compatibility controls", () => {
         action === "reset"
           ? screen.getByRole("button", { name: "Reset narration settings" })
           : screen.getByRole("radio", {
-              name:
-                action === "language"
-                  ? "English"
-                  : "Qwen and Serena Spanish quality profile (Development)",
+              name: "English",
             });
       fireEvent.click(trigger);
       const message =
@@ -204,7 +183,6 @@ describe("hardware compatibility controls", () => {
     },
   );
   it.each([
-    ["profile", "selectProfile", [EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID]],
     ["language", "selectLanguage", ["en"]],
     ["reset", "resetLanguage", []],
   ] as const)(
@@ -239,11 +217,9 @@ describe("hardware compatibility controls", () => {
           });
           const callbacks = !callbackProvided
             ? {}
-            : operation === "profile"
-              ? { onSelectProfile: callback }
-              : operation === "language"
-                ? { onSelectLanguage: callback }
-                : { onResetNarrationSettings: callback };
+            : operation === "language"
+              ? { onSelectLanguage: callback }
+              : { onResetNarrationSettings: callback };
           const rendered = render(
             <HardwareCompatibilityControls
               coordinator={subject}
@@ -262,10 +238,7 @@ describe("hardware compatibility controls", () => {
             operation === "reset"
               ? reset
               : screen.getByRole("radio", {
-                  name:
-                    operation === "profile"
-                      ? "Qwen and Serena Spanish quality profile (Development)"
-                      : "English",
+                  name: "English",
                 });
           fireEvent.click(trigger);
           expect(events).toEqual(["pending:true", "operation"]);
@@ -355,188 +328,40 @@ describe("hardware compatibility controls", () => {
     expect(recheck).toHaveFocus();
   });
 
-  it("announces the admitted fallback and exposes only admitted selection controls", async () => {
+  it("exposes only Piper diagnostics and keeps the retry keyboard-accessible", async () => {
     const subject = coordinator();
     render(
-      <>
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="narration"
-        />
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="device"
-        />
-      </>,
+      <HardwareCompatibilityControls
+        coordinator={subject}
+        presentation="device"
+      />,
     );
-
-    expect(
-      screen.getByText("Checking local narration compatibility."),
-    ).toHaveAttribute("aria-live", "polite");
     await ensureChecked(subject);
-    await waitFor(() =>
+    const diagnostics = screen.getByRole("list", {
+      name: "Measured narration profiles",
+      hidden: true,
+    });
+    expect(diagnostics.children).toHaveLength(2);
+    for (const id of [
+      PIPER_CPU_FALLBACK_PROFILE_ID,
+      PIPER_ENGLISH_CPU_PROFILE_ID,
+    ]) {
       expect(
-        screen.getByText("Local narration is compatible on this device."),
-      ).toBeInTheDocument(),
-    );
-
-    const fallback = screen.getByRole("radio", {
-      name: "Piper and davefx Spanish fast CPU profile",
-    });
-    expect(fallback).toBeChecked();
-    expect(fallback).toHaveAttribute("value", PIPER_CPU_FALLBACK_PROFILE_ID);
-    expect(
-      screen.getByRole("radio", {
-        name: "Qwen and Serena Spanish quality profile (Development)",
-      }),
-    ).not.toBeChecked();
-    expect(
-      screen.queryByRole("radio", {
-        name: "Supertonic and F1 evaluated profile",
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("A measured CPU fallback is available."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("list", { name: "Measured narration profiles" }),
-    ).toHaveTextContent(
-      "This profile did not pass the required product evaluation.",
-    );
-    const qwenProfile = screen
-      .getByText("Qwen and Serena Spanish quality profile (Development):")
-      .closest("li");
-    expect(qwenProfile).toHaveAttribute(
-      "data-profile-id",
-      EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
-    );
-    expect(qwenProfile).toHaveAttribute("data-profile-state", "compatible");
-    expect(qwenProfile).toHaveAttribute("data-profile-reason", "none");
-  });
-
-  it("exposes closed profile diagnostics for exact-host automation", async () => {
-    const subject = coordinator({ availableDedicatedVramMiB: 6_507 });
-    render(
-      <>
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="narration"
-        />
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="device"
-        />
-      </>,
-    );
-
-    await ensureChecked(subject);
-    await waitFor(() => expect(subject.observe().status).toBe("compatible"));
-
-    const qwenProfile = screen
-      .getByText("Qwen and Serena Spanish quality profile (Development):")
-      .closest("li");
-    expect(qwenProfile).toHaveAttribute("data-profile-state", "incompatible");
-    expect(qwenProfile).toHaveAttribute(
-      "data-profile-reason",
-      "available-dedicated-vram",
-    );
-    expect(qwenProfile).toHaveTextContent(
-      "The current free dedicated graphics-memory budget is below this profile's safety reserve.",
-    );
-    expect(
-      screen.queryByRole("radio", {
-        name: "Qwen and Serena Spanish quality profile (Development)",
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("radio", {
-        name: "Piper and davefx Spanish fast CPU profile",
-      }),
-    ).toBeChecked();
-  });
-
-  it("offers development-only Qwen at its frozen available-VRAM boundary", async () => {
-    const subject = coordinator({ availableDedicatedVramMiB: 6_508 });
-    render(
-      <>
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="narration"
-        />
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="device"
-        />
-      </>,
-    );
-
-    await ensureChecked(subject);
-    await waitFor(() => expect(subject.observe().status).toBe("compatible"));
-
-    expect(
-      screen.getByRole("radio", {
-        name: "Qwen and Serena Spanish quality profile (Development)",
-      }),
-    ).toBeInTheDocument();
-    const qwenProfile = screen
-      .getByText("Qwen and Serena Spanish quality profile (Development):")
-      .closest("li");
-    expect(qwenProfile).toHaveAttribute("data-profile-state", "compatible");
-    expect(qwenProfile).toHaveAttribute("data-profile-reason", "none");
-  });
-
-  it("supports explicit keyboard-focus-safe selection and recheck", async () => {
-    const preferenceRepository = preference();
-    const subject = coordinator({ preference: preferenceRepository });
-    const onRecoveryEpisodeReset = vi.fn();
-    render(
-      <>
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="narration"
-          onRecoveryEpisodeReset={onRecoveryEpisodeReset}
-        />
-        <HardwareCompatibilityControls
-          coordinator={subject}
-          presentation="device"
-          onRecoveryEpisodeReset={onRecoveryEpisodeReset}
-        />
-      </>,
-    );
-    await ensureChecked(subject);
-    await waitFor(() => expect(subject.observe().status).toBe("compatible"));
-
-    const profile = screen.getByRole("radio", {
-      name: "Qwen and Serena Spanish quality profile (Development)",
-    });
-    fireEvent.click(profile);
-    await waitFor(() =>
-      expect(preferenceRepository.write).toHaveBeenCalledWith(
-        EXACT_QWEN_SERENA_DEVELOPMENT_PROFILE_ID,
-      ),
-    );
-    expect(onRecoveryEpisodeReset).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByText(
-        "A development-only local narration profile is available.",
-      ),
-    ).toBeInTheDocument();
-
-    const recheck = screen.getByRole("button", {
+        diagnostics.querySelector('[data-profile-id="' + id + '"]'),
+      ).toHaveAttribute("data-profile-state", "compatible");
+    }
+    const retry = screen.getByRole("button", {
       name: "Check compatibility again",
     });
-    recheck.focus();
-    fireEvent.click(recheck);
-    expect(recheck).toHaveFocus();
-    await waitFor(() => expect(recheck).toBeEnabled());
-    expect(recheck).toHaveFocus();
-    expect(onRecoveryEpisodeReset).toHaveBeenCalledTimes(2);
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toBeEnabled());
+    expect(retry).toHaveFocus();
   });
-
   it("keeps narration settings populated and announces a pending selection", async () => {
     const subject = coordinator();
     let settle: ((value: boolean) => void) | undefined;
-    const onSelectProfile = vi.fn(
+    const onSelectLanguage = vi.fn(
       () =>
         new Promise<boolean>((resolve) => {
           settle = resolve;
@@ -546,12 +371,12 @@ describe("hardware compatibility controls", () => {
       <HardwareCompatibilityControls
         coordinator={subject}
         presentation="narration"
-        onSelectProfile={onSelectProfile}
+        onSelectLanguage={onSelectLanguage}
       />,
     );
     await ensureChecked(subject);
     const profile = await screen.findByRole("radio", {
-      name: "Qwen and Serena Spanish quality profile (Development)",
+      name: "English",
     });
 
     fireEvent.click(profile);
@@ -596,19 +421,9 @@ describe("hardware compatibility controls", () => {
     expect(
       screen.getByText("The selected narration language is English."),
     ).toHaveAttribute("aria-live", "polite");
-    const englishFallback = screen.getByRole("radio", {
-      name: "Piper and joe English fast CPU profile",
-    });
-    expect(englishFallback).toBeChecked();
-    expect(englishFallback).toHaveAttribute(
-      "value",
-      PIPER_ENGLISH_CPU_PROFILE_ID,
-    );
-    expect(
-      screen.queryByRole("radio", {
-        name: "Piper and davefx Spanish fast CPU profile",
-      }),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByText(/Piper and joe/)).toBeVisible();
+    expect(subject.activeProfileId()).toBe(PIPER_ENGLISH_CPU_PROFILE_ID);
   });
 
   it("EXP-0016 F01 leaves profile and partial reset available when language storage is unavailable", async () => {
@@ -632,7 +447,7 @@ describe("hardware compatibility controls", () => {
     expect(
       screen.getByText(/language preference storage is unavailable/i),
     ).toBeVisible();
-    expect(screen.getByRole("radio", { name: /Piper and joe/ })).toBeEnabled();
+    expect(screen.getByText(/Piper and joe/)).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Reset narration settings" }),
     );
@@ -675,7 +490,6 @@ describe("hardware compatibility controls", () => {
 
   it("keeps unavailable and failure presentation content-free", async () => {
     const unavailable = coordinator({
-      gate: "unavailable",
       availableRamMiB: 0,
     });
     const { unmount } = render(
@@ -700,10 +514,6 @@ describe("hardware compatibility controls", () => {
           throw new Error("private-adapter-name");
         }),
       },
-      developmentGate: {
-        exactDemoAvailability: vi.fn(async () => "available" as const),
-      },
-      preferenceRepository: preference(),
     });
     render(
       <HardwareCompatibilityControls

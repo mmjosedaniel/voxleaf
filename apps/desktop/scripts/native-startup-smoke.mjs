@@ -26,12 +26,7 @@ import {
   externalResourceCountScript,
   createNativeResourceObservation,
 } from "./native-smoke/resource-observation.mjs";
-import {
-  EXACT_QWEN_SERENA_PROFILE_ID,
-  EXACT_QWEN_AIDEN_PROFILE_ID,
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-  BILINGUAL_PAIRS,
-} from "./tts-host/profiles.mjs";
+import { PIPER_PAIRS } from "./tts-host/profiles.mjs";
 import { createNativeTtsScenarios } from "./native-smoke/tts-scenarios.mjs";
 
 export { runNativeOperation, nativeSmokeFailureCodes, settleObservations };
@@ -43,8 +38,6 @@ export {
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const desktopRoot = path.resolve(scriptDirectory, "..");
 const STARTUP_TIMEOUT_MS = 90_000;
-const OPTIONAL_PROFILE_SELECTION_TIMEOUT_MS = 180_000;
-const OPTIONAL_PROFILE_VERIFICATION_TIMEOUT_MS = 300_000;
 const INTERACTION_TIMEOUT_MS = 15_000;
 const MAX_OPERATION_TIMEOUT_MS = 30 * 60 * 1_000;
 let operationSignal;
@@ -75,8 +68,6 @@ export function nativeOperationTimeout(arguments_) {
 const OBSERVATION_WINDOW_MS = 500;
 const ADAPTIVE_TTS_PROFILE_ARGUMENT = "--tts-profile=";
 const ADAPTIVE_TTS_LANGUAGE_ARGUMENT = "--tts-language=";
-const EXPECTED_UNAVAILABLE_PROFILE_REASON_ARGUMENT =
-  "--allow-profile-unavailable-reason=";
 
 function resolveNativeSmokeMode(args) {
   const modes = [
@@ -110,9 +101,6 @@ export function resolveNativeSmokeCommand(cliArgs) {
 
   const mode = resolveNativeSmokeMode(cliArgs);
   const ADAPTIVE_TTS_EXACT_HOST_MODE = mode === "--adaptive-tts-exact-host";
-  const EXERCISE_EXACT_HOST_PROFILE_SWITCH = cliArgs.includes(
-    "--exercise-profile-switch",
-  );
   const EXERCISE_PLAYBACK_SPEEDS = cliArgs.includes(
     "--exercise-playback-speeds",
   );
@@ -132,36 +120,30 @@ export function resolveNativeSmokeCommand(cliArgs) {
     throw new Error("Unknown focused native keyboard placement scenario.");
   }
 
-  const adaptiveTtsProfileArgument = cliArgs.find((argument) =>
+  const profiles = cliArgs.filter((argument) =>
     argument.startsWith(ADAPTIVE_TTS_PROFILE_ARGUMENT),
   );
-  const ADAPTIVE_TTS_PROFILE_ID =
-    adaptiveTtsProfileArgument?.slice(ADAPTIVE_TTS_PROFILE_ARGUMENT.length) ??
-    EXACT_QWEN_SERENA_PROFILE_ID;
-  const languages = BILINGUAL_PAIRS.filter(
-    ({ profileId }) => profileId === ADAPTIVE_TTS_PROFILE_ID,
-  ).map(({ language }) => language);
-  const adaptiveTtsLanguageArgument = cliArgs.find((argument) =>
+  const languages = cliArgs.filter((argument) =>
     argument.startsWith(ADAPTIVE_TTS_LANGUAGE_ARGUMENT),
   );
-  const ADAPTIVE_TTS_LANGUAGE =
-    adaptiveTtsLanguageArgument?.slice(ADAPTIVE_TTS_LANGUAGE_ARGUMENT.length) ??
-    languages[0];
-  const expectedUnavailableReasonArgument = cliArgs.find((argument) =>
-    argument.startsWith(EXPECTED_UNAVAILABLE_PROFILE_REASON_ARGUMENT),
+  const profile = profiles[0]?.slice(ADAPTIVE_TTS_PROFILE_ARGUMENT.length);
+  const language = languages[0]?.slice(ADAPTIVE_TTS_LANGUAGE_ARGUMENT.length);
+  const pair = PIPER_PAIRS.find(
+    (candidate) =>
+      (profile === undefined || candidate.profileId === profile) &&
+      (language === undefined || candidate.language === language),
   );
-  const EXPECTED_UNAVAILABLE_PROFILE_REASON =
-    expectedUnavailableReasonArgument?.slice(
-      EXPECTED_UNAVAILABLE_PROFILE_REASON_ARGUMENT.length,
-    );
   if (
-    ADAPTIVE_TTS_EXACT_HOST_MODE &&
-    !languages.includes(ADAPTIVE_TTS_LANGUAGE)
+    !pair ||
+    profiles.length > 1 ||
+    languages.length > 1 ||
+    cliArgs.some(
+      (arg) =>
+        arg === "--exercise-profile-switch" ||
+        arg.startsWith("--allow-profile-unavailable-reason="),
+    )
   ) {
     throw new Error("Unknown exact-host TTS profile or language.");
-  }
-  if (EXERCISE_EXACT_HOST_PROFILE_SWITCH && !ADAPTIVE_TTS_EXACT_HOST_MODE) {
-    throw new Error("Exact-host profile switching requires adaptive TTS mode.");
   }
   if (EXERCISE_PLAYBACK_SPEEDS && !ADAPTIVE_TTS_EXACT_HOST_MODE) {
     throw new Error("Playback-speed exercise requires adaptive TTS mode.");
@@ -169,29 +151,17 @@ export function resolveNativeSmokeCommand(cliArgs) {
   if (EXERCISE_READER_CORRECTIONS && !ADAPTIVE_TTS_EXACT_HOST_MODE) {
     throw new Error("Reader corrections require adaptive TTS mode.");
   }
-  if (
-    EXPECTED_UNAVAILABLE_PROFILE_REASON !== undefined &&
-    (!ADAPTIVE_TTS_EXACT_HOST_MODE ||
-      ![EXACT_QWEN_SERENA_PROFILE_ID, EXACT_QWEN_AIDEN_PROFILE_ID].includes(
-        ADAPTIVE_TTS_PROFILE_ID,
-      ) ||
-      EXPECTED_UNAVAILABLE_PROFILE_REASON !== "available-dedicated-vram")
-  ) {
-    throw new Error("Unknown exact-host unavailable-profile expectation.");
-  }
 
   return {
     executablePath,
     mode,
     timeoutMs: nativeOperationTimeout(cliArgs),
-    EXERCISE_EXACT_HOST_PROFILE_SWITCH,
     tts: {
-      ADAPTIVE_TTS_LANGUAGE,
-      ADAPTIVE_TTS_PROFILE_ID,
+      ADAPTIVE_TTS_LANGUAGE: pair.language,
+      ADAPTIVE_TTS_PROFILE_ID: pair.profileId,
       EXERCISE_PLAYBACK_SPEEDS,
       EXERCISE_READER_CORRECTIONS,
       KEYBOARD_PLACEMENT_ONLY,
-      EXPECTED_UNAVAILABLE_PROFILE_REASON,
     },
   };
 }
@@ -222,7 +192,6 @@ const {
   memoryDelta,
   processWorkingSetBytes,
   nativeMemorySnapshot,
-  nvidiaSnapshot,
   waitForAdaptiveResourceCleanup,
   startAdaptiveResourceSampler,
   installNativeResourceInstrumentation,
@@ -287,25 +256,14 @@ const {
   restoreNativeImageCheckpoint,
 });
 
-async function run({
-  executablePath,
-  mode,
-  timeoutMs,
-  EXERCISE_EXACT_HOST_PROFILE_SWITCH,
-  tts,
-}) {
+async function run({ executablePath, mode, timeoutMs, tts }) {
   const NOVEMBER_READER_MODE = mode === "--exercise-nov23-reader";
   const READER_PERFORMANCE_MODE = mode === "--reader-performance";
   const SCROLLBAR_PROBE_ONLY = mode === "--scrollbar-probe-only";
   const ADAPTIVE_TTS_EXACT_HOST_MODE = mode === "--adaptive-tts-exact-host";
-  const {
-    ADAPTIVE_TTS_LANGUAGE,
-    ADAPTIVE_TTS_PROFILE_ID,
-    EXPECTED_UNAVAILABLE_PROFILE_REASON,
-  } = tts;
+  const { ADAPTIVE_TTS_LANGUAGE, ADAPTIVE_TTS_PROFILE_ID } = tts;
   const {
     runAdaptiveTtsExactHostMatrix,
-    selectAdaptiveTtsProfile,
     exerciseNarrationLanguagePreference,
     exerciseNativeTtsProtocolProbe,
     exerciseNativeTtsServiceLifecycle,
@@ -317,15 +275,11 @@ async function run({
     closeReaderSettings,
     injectNativeFile,
     ...tts,
-    CHATTERBOX_BILINGUAL_PROFILE_ID,
     INTERACTION_TIMEOUT_MS,
-    OPTIONAL_PROFILE_SELECTION_TIMEOUT_MS,
-    OPTIONAL_PROFILE_VERIFICATION_TIMEOUT_MS,
     STARTUP_TIMEOUT_MS,
     WEBDRIVER_SPACE,
     generatedAudioFileCount,
     inspectPerformanceLogs,
-    nvidiaSnapshot,
     percentile95,
     processWorkingSetBytes,
     rounded,
@@ -425,45 +379,13 @@ async function run({
             driver,
             ADAPTIVE_TTS_LANGUAGE,
           );
-          setStage("adaptive exact-host profile selection");
-          const profileSelected = await selectAdaptiveTtsProfile(
+          setStage("adaptive exact-host Piper voice");
+          await waitForCondition(
             driver,
-            ADAPTIVE_TTS_PROFILE_ID,
-            EXERCISE_EXACT_HOST_PROFILE_SWITCH,
+            `return document.querySelector(".hardware-compatibility")?.getAttribute("data-compatibility-profile") === ${JSON.stringify(ADAPTIVE_TTS_PROFILE_ID)};`,
+            INTERACTION_TIMEOUT_MS,
           );
           await closeReaderSettings(driver);
-          if (!profileSelected) {
-            setStage("adaptive exact-host unavailable-profile assertions");
-            await delay(OBSERVATION_WINDOW_MS);
-            const browserLogs = await driver.getLogs("browser");
-            const performanceLogs = inspectPerformanceLogs(
-              await driver.getLogs("performance"),
-            );
-            const externalLoadedResourceCount = await driver.execute(
-              externalResourceCountScript,
-            );
-            assert(
-              browserLogs.every((entry) => entry?.level !== "SEVERE") &&
-                performanceLogs.runtimeErrorCount === 0,
-              "Native application emitted a page or console error.",
-            );
-            assert(
-              externalLoadedResourceCount === 0 &&
-                performanceLogs.externalRequestCount === 0,
-              "Native application attempted an external request.",
-            );
-            console.log(
-              `Adaptive exact-host unavailable-profile matrix passed: ${JSON.stringify(
-                {
-                  externalRequests: 0,
-                  language: ADAPTIVE_TTS_LANGUAGE,
-                  profileId: ADAPTIVE_TTS_PROFILE_ID,
-                  reason: EXPECTED_UNAVAILABLE_PROFILE_REASON,
-                },
-              )}`,
-            );
-            return;
-          }
           await runAdaptiveTtsExactHostMatrix(
             driver,
             fixturePath,

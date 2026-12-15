@@ -33,12 +33,12 @@ function Get-LifecycleInstallerIdentity {
 }
 
 if (-not $LifecycleReceipt) {
-  $LifecycleReceipt = Join-Path $repositoryRoot "tmp\evidence\windows-release\windows-lifecycle-receipt-v1.json"
+  $LifecycleReceipt = Join-Path $repositoryRoot "tmp\evidence\windows-release\windows-lifecycle-receipt-v2.json"
 }
 $LifecycleReceipt = [IO.Path]::GetFullPath($LifecycleReceipt)
 $receiptDirectory = [IO.Path]::GetDirectoryName($LifecycleReceipt)
 if ([string]::Equals($LifecycleReceipt, $Installer, [StringComparison]::OrdinalIgnoreCase) -or
-    [IO.Path]::GetFileName($LifecycleReceipt) -ne "windows-lifecycle-receipt-v1.json") {
+    [IO.Path]::GetFileName($LifecycleReceipt) -ne "windows-lifecycle-receipt-v2.json") {
   throw "windows-release-lifecycle-receipt-path"
 }
 for ($directory = $receiptDirectory; $directory; $directory = [IO.Path]::GetDirectoryName($directory)) {
@@ -272,18 +272,11 @@ function Initialize-DataFixtures {
 function Assert-ScenarioResult {
   param(
     [Parameter(Mandatory = $true)][string]$Name,
-    [Parameter(Mandatory = $true)][bool]$ChatterboxRemoved,
     [Parameter(Mandatory = $true)][bool]$PreferencesRemoved
   )
 
   foreach ($index in 0..($optionalRoots.Count - 1)) {
-    if ($ChatterboxRemoved) {
-      if (Test-Path -LiteralPath $optionalRoots[$index]) {
-        throw "windows-release-lifecycle-$Name-chatterbox-scope-$index"
-      }
-    } else {
-      Assert-FixturePreserved $optionalMarkers[$index] "windows-release-lifecycle-$Name-chatterbox-scope-$index"
-    }
+    Assert-FixturePreserved $optionalMarkers[$index] "windows-release-lifecycle-$Name-legacy-scope-$index"
   }
   if ($PreferencesRemoved) {
     if (Test-Path -LiteralPath $preferenceRoot) {
@@ -304,17 +297,16 @@ function Invoke-SilentScenario {
   param(
     [Parameter(Mandatory = $true)][string]$Name,
     [Parameter(Mandatory = $true)][string[]]$Arguments,
-    [Parameter(Mandatory = $true)][bool]$ChatterboxRemoved,
     [Parameter(Mandatory = $true)][bool]$PreferencesRemoved
   )
 
   Invoke-Installer
   Initialize-DataFixtures
   Invoke-Uninstaller $Arguments
-  Assert-ScenarioResult $Name $ChatterboxRemoved $PreferencesRemoved
+  Assert-ScenarioResult $Name $PreferencesRemoved
   $matrixResults.Add([ordered]@{
     scenario = $Name
-    chatterboxRemoved = $ChatterboxRemoved
+    legacyDataPreserved = $true
     preferencesAndRecoveryRemoved = $PreferencesRemoved
     unrelatedDataPreserved = $true
   })
@@ -346,7 +338,11 @@ try {
       throw "windows-release-lifecycle-installed-file-missing"
     }
   }
-
+  $installedBinary = [ordered]@{
+    fileName = [IO.Path]::GetFileName($application)
+    sizeBytes = (Get-Item -LiteralPath $application).Length
+    sha256 = (Get-FileHash -LiteralPath $application -Algorithm SHA256).Hash.ToLowerInvariant()
+  }
   $applicationProcess = Start-Process -FilePath $application -WindowStyle Hidden -PassThru
   Write-RecoveryJournal
   Start-Sleep -Seconds 5
@@ -361,17 +357,17 @@ try {
   if (-not (Test-Path -LiteralPath $coreManifest -PathType Leaf)) {
     throw "windows-release-lifecycle-repair-failed"
   }
-  Assert-ScenarioResult "repair" $false $false
+  Assert-ScenarioResult "repair" $false
   Invoke-Uninstaller @("/S")
-  Assert-ScenarioResult "post-repair-default-uninstall" $false $false
+  Assert-ScenarioResult "post-repair-default-uninstall" $false
   Remove-TestDataRoot
 
-  Invoke-SilentScenario "default-preserve" @("/S") $false $false
-  Invoke-SilentScenario "chatterbox-only" @("/S", "/REMOVE_CHATTERBOX_DATA=1") $true $false
-  Invoke-SilentScenario "preferences-only" @("/S", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $false $true
-  Invoke-SilentScenario "both-explicit" @("/S", "/REMOVE_CHATTERBOX_DATA=1", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true $true
-  Invoke-SilentScenario "legacy-both" @("/S", "/REMOVE_APP_DATA=1") $true $true
-  Invoke-SilentScenario "invalid-values-preserve" @("/S", "/REMOVE_CHATTERBOX_DATA=true", "/REMOVE_PREFERENCES_AND_RECOVERY=0", "/REMOVE_APP_DATA=yes") $false $false
+  Invoke-SilentScenario "default-preserve" @("/S") $false
+  Invoke-SilentScenario "legacy-optional" @("/S", "/REMOVE_CHATTERBOX_DATA=1") $false
+  Invoke-SilentScenario "preferences-only" @("/S", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
+  Invoke-SilentScenario "preferences-with-legacy" @("/S", "/REMOVE_CHATTERBOX_DATA=1", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
+  Invoke-SilentScenario "legacy-app-data" @("/S", "/REMOVE_APP_DATA=1") $false
+  Invoke-SilentScenario "invalid-values-preserve" @("/S", "/REMOVE_CHATTERBOX_DATA=true", "/REMOVE_PREFERENCES_AND_RECOVERY=0", "/REMOVE_APP_DATA=yes") $false
 
   $resultJson = [ordered]@{
     schemaVersion = 2
@@ -446,7 +442,8 @@ if (($installerIdentity | ConvertTo-Json -Compress) -cne ($finalInstallerIdentit
 }
 $completedAtUtc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", [Globalization.CultureInfo]::InvariantCulture)
 $lifecycleReceiptJson = [ordered]@{
-  schemaVersion = 1
+  schemaVersion = 2
+  installedApplicationBinary = $installedBinary
   status = "passed"
   installer = $installerIdentity
   startedAtUtc = $startedAtUtc

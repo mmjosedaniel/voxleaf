@@ -24,7 +24,7 @@ for the reasons behind these choices.
 | Playback | [Coordinator](../../apps/desktop/src/tts/product-narration-coordinator.ts), [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts) and [player](../../apps/desktop/src/tts/pcm-playback.ts) | Active identity, work admission, audio ownership, timing and audible progress |
 | Profile selection | [Registry](../../apps/desktop/src/tts/hardware-profile-registry.ts), [matcher](../../apps/desktop/src/tts/hardware-profile-matcher.ts) and [native detection](../../apps/desktop/src-tauri/src/host_profile_detection.rs) | Language, device compatibility and resource checks |
 | Local inference | [Native clients and probes](../../apps/desktop/src/tts/transport/), [Rust supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs) and [Python service](../../services/tts/src/voxleaf_tts/) | Typed commands, verified startup, process lifetime, synthesis and one complete audio unit per request |
-| Package management | [Piper core](../../apps/desktop/src-tauri/src/tts_release_core.rs) and [optional Chatterbox](../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs) | Local verification, optional download, activation, cleanup and removal |
+| Packaged speech | [Piper core](../../apps/desktop/src-tauri/src/tts_release_core.rs) | Verify interpreter, voice paths and payload identity |
 | Shared contracts | [Schemas](../../packages/shared/schemas/) and [decoders](../../packages/shared/src/contracts/) | Versioned data shared across packages, storage and processes |
 
 The desktop consumes the public APIs of `@voxleaf/epub` and `@voxleaf/shared`.
@@ -32,14 +32,8 @@ The EPUB engine depends on shared contracts and stays independent of React,
 Tauri and model runtimes. Shared contracts have no dependency on their
 consumers. Keep adapter details within the [speech service](../development/tts-service-organization.md).
 
-[Native setup and commands](../../apps/desktop/src-tauri/src/main.rs) share
-one installation root between package management and the Windows volume
-probe. The [Chatterbox manifest](../../apps/desktop/src-tauri/src/tts_optional_chatterbox/manifest.rs)
-defines accepted package metadata. The manager verifies installed files.
-For removal, the command connects the manager to the supervisor. The
-manager reserves the operation before Stop and holds the supervisor's
-start guard through deletion. If Stop cannot be confirmed, the manager
-restores the previous operation and leaves the files in place.
+[Native setup](../../apps/desktop/src-tauri/src/main.rs) supplies the application data
+location for the free-space check. The probe reports capacity without paths.
 
 ## Core data flow
 
@@ -51,7 +45,6 @@ restores the previous operation and leaves the files in place.
 3. **Start.** Play uses the visible passage unless the user selects a
    specific start. Check the selected language, profile, hardware and
    installed runtime. The Windows app includes Piper for English and Spanish.
-   Chatterbox v9 is optional on compatible hosts. Qwen is development-only.
 4. **Prepare and synthesize.** Prepare bounded text with source ranges.
    Reserve FIFO capacity and send one segment to the selected local adapter.
    Validate the complete waveform and its identity before accepting it.
@@ -197,7 +190,6 @@ assigns audio timing.
   across [bilingual normalization](narration-normalization-v2.md), including
   unsupported numeric compounds, language changes and code.
 - Apply [Piper expansion accounting](piper-narration-preparation-profile-v2.md)
-  or [Chatterbox packing](chatterbox-narration-preparation-profile-v1.md)
   for the chosen voice. A [silent tail](decisions/ADR-0066-bounded-orientation-and-silent-tail-corrections.md)
   can contribute a boundary to the preceding spoken segment.
 - Reconstruct a cold interior start from its containing block. A matching
@@ -227,9 +219,7 @@ constrains the messages it can exchange with the app.
 
 [Protocol v1](tts-service-protocol-v1.md) carries control messages and
 one complete 24 kHz mono float32 waveform per successful synthesis.
-Chatterbox v9 uses v1. The [v8 protocol v2 experiment](decisions/ADR-0078-version-chatterbox-provider-loss.md)
-is isolated from the distributed package. Neither the renderer nor the
-book can select arbitrary executable paths or invoke shell commands.
+The renderer and book cannot select arbitrary executable paths or invoke shell commands.
 
 ### Buffering and audible progress
 
@@ -290,23 +280,10 @@ signals outstanding checks before shutting down the service.
 
 ## Distribution and privacy
 
-The Windows core includes Piper and its two voices. The native package
-manager requests [Chatterbox v9](decisions/ADR-0079-chatterbox-v9-distribution.md)
-only after consent. It uses [public download URLs](../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary).
-Bind the confirmation to the current request, check it on both sides of
-the native host probe and verify the runtime parts and six official model
-files before promotion.
-
-Cancellation before the [commit point](decisions/ADR-0057-reader-acquisition-correctness.md#acquisition-cancellation)
-preserves the installed tree. Once promotion wins, report the completed
-outcome. Observation leaves staging intact. Reclaim only [owned staging](decisions/ADR-0075-optional-staging-reconciliation.md)
-and preserve a [sole backup](decisions/ADR-0061-owned-promotion-backup.md).
-Removal can outlive book replacement. Delay narration handoff until removal
-and old-service cleanup finish.
-
+The Windows core includes Piper and both voices. The application never
+fetches a voice or opens a previous installation of another engine.
 Reading and inference stay local. Never log book content or prepared text,
-or persist generated audio. The [download diagnostic](decisions/ADR-0059-optional-download-diagnostics.md)
-is a content-free record in native memory that the user can export explicitly.
+or persist generated audio.
 See the [trust boundaries](system-diagram.md#privacy-persistence-cancellation-and-bounds)
 for network and storage ownership.
 

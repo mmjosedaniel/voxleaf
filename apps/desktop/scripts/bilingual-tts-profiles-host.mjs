@@ -1,6 +1,6 @@
 import console from "node:console";
 import process from "node:process";
-import { BILINGUAL_PAIRS } from "./tts-host/profiles.mjs";
+import { PIPER_PAIRS } from "./tts-host/profiles.mjs";
 import { hasServiceEnvironment, runServiceHost } from "./tts-host/service.mjs";
 
 const hostArgument = "--voxleaf-tts-bilingual-profile-service-host";
@@ -10,8 +10,8 @@ const requestedProfile = process.argv
 
 const selected =
   requestedProfile === undefined
-    ? BILINGUAL_PAIRS
-    : BILINGUAL_PAIRS.filter(({ profileId }) => profileId === requestedProfile);
+    ? PIPER_PAIRS
+    : PIPER_PAIRS.filter(({ profileId }) => profileId === requestedProfile);
 
 if (
   process.platform !== "win32" ||

@@ -1,6 +1,4 @@
-use crate::{
-    tts_protocol_probe, tts_service_fake_child, tts_service_handoff, tts_service_supervisor,
-};
+use crate::{tts_protocol_probe, tts_service_fake_child, tts_service_supervisor};
 
 fn exit_with_diagnostic_status(succeeded: bool) -> ! {
     std::process::exit(if succeeded { 0 } else { 1 })
@@ -38,11 +36,6 @@ pub(crate) fn dispatch_if_requested() {
             exit_with_diagnostic_status(tts_service_supervisor::run_host().is_ok());
         }
         Some(argument)
-            if argument == std::ffi::OsStr::new(tts_service_supervisor::EXACT_HOST_ARGUMENT) =>
-        {
-            exit_with_diagnostic_status(tts_service_supervisor::run_exact_host().is_ok());
-        }
-        Some(argument)
             if argument == std::ffi::OsStr::new(tts_service_supervisor::PIPER_HOST_ARGUMENT) =>
         {
             exit_with_diagnostic_status(tts_service_supervisor::run_piper_host().is_ok());
@@ -65,16 +58,6 @@ pub(crate) fn dispatch_if_requested() {
                             .is_ok()
                     }),
             );
-        }
-        Some(argument) if argument == std::ffi::OsStr::new(tts_service_handoff::HOST_ARGUMENT) => {
-            exit_with_diagnostic_status(tts_service_handoff::run_host().is_ok());
-        }
-        Some(argument)
-            if argument.to_str().is_some_and(|value| {
-                value.starts_with(tts_service_handoff::HOST_ARGUMENT_PREFIX)
-            }) =>
-        {
-            exit_with_diagnostic_status(false);
         }
         _ => {}
     }

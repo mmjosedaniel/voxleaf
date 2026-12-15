@@ -11,18 +11,15 @@ The device owns the original publication and the generated audio.
 
 The maintainer proposed the product, selected some of its tools and chose
 agent-assisted development. Coding agents implemented the software. The
-maintainer directed the work and chose to prioritize bilingual Piper and
-Chatterbox support while [deferring Qwen production work](../architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md).
+maintainer directed the work and [selected Piper for the first stable release](../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md).
 The project integrates existing speech models. It makes no claim of manual
 implementation, model training or independent human certification.
 
 ## Three design choices
 
 **Keep speech local.** Sending a chapter to a hosted API would expose reading
-material. The Windows core packages two CPU voices. Chatterbox is optional
-because its hardware, download size and initial load are substantial. The
-[native host](../architecture/tts-support-matrix-v2.md) checks compatibility
-before acquisition and verifies the package before use.
+material. The Windows core packages two CPU voices. The native host
+[checks resources](../architecture/tts-support-matrix-v2.md) and verifies the packaged files before use.
 
 **Start from playable audio.** The service generates short segments ahead of
 playback. Quick start targets about 15 seconds of actual audio, with a rule for
@@ -51,5 +48,4 @@ generation before the next passage can play.
 
 The browser demonstrates reading and navigation. Speech needs the native
 Windows app, whose unsigned installer is for controlled evaluation. Use
-Piper for the walkthrough. [Chatterbox v9](../user/windows-release.md#optional-chatterbox-download)
-is a separate download for compatible NVIDIA devices.
+the bundled Piper voices for the walkthrough.

@@ -8,7 +8,7 @@ the evidence needed for support and [ADR-0050](ADR-0050-promote-ordinary-chatter
 Use the [release assessment](../../development/release-security-and-distribution.md#current-assessment)
 for the scope of current validation.
 [ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
-keeps the Piper core and plans to retire optional acquisition in the app.
+keeps the Piper core and retires optional acquisition in the app.
 
 ## Context
 

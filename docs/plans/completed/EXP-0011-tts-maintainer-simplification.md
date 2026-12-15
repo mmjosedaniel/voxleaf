@@ -28,7 +28,7 @@ Preserve uncertain public interfaces and record the reason.
 
 | Module | Explicit re-exports | No observed Python use | Private candidates |
 | --- | ---: | ---: | --- |
-| [Chatterbox](../../../services/tts/src/voxleaf_tts/release_chatterbox.py) | 53 | 22 | `_commit_sha`, `_current_runtime_evidence`, `_file_record`, `_nonnegative` |
+| [Chatterbox](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/release_chatterbox.py) | 53 | 22 | `_commit_sha`, `_current_runtime_evidence`, `_file_record`, `_nonnegative` |
 | [Piper](../../../services/tts/src/voxleaf_tts/release_core.py) | 19 | 3 | `_file_record`, `_manifest_records`, `_nonnegative_int` |
 
 Remove confirmed unused private re-exports. The other 18 names may serve
@@ -47,7 +47,7 @@ frozen setting and the resulting candidate identity.
 ## Stage 2 — Keep package validation near its data (R5)
 
 Trace `_verify_local_archive_parts` and `_verify_local_archive_members`.
-Move them to [Chatterbox integrity](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_integrity.py)
+Move them to [Chatterbox integrity](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_integrity.py)
 only if the move reduces coupling. Keep orchestration, command handling and
 file promotion explicit. Preserve independent version rules and the boundary
 between publication records and local packages. Avoid new import cycles,
@@ -65,7 +65,7 @@ update. Keep the helper if removing it would lose behavior or compatibility.
   v8 object obtained through v11, v10 and v9 can serve the same load. Reuse
   it only within that operation and preserve all identity checks. A fresh
   load must still detect modified inputs. Avoid a global cache.
-- In [the handoff observer](../../../services/tts/benchmarks/service_handoff_cli.py),
+- In [the handoff observer](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/benchmarks/service_handoff_cli.py),
   decode each record once. Preserve validation of the greeting, event shapes,
   ordering, limits, cleanup acknowledgements and rejection of trailing data.
   Keep diagnostics free of content. Change direct callers of `_parse_event`

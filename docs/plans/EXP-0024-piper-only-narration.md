@@ -1,6 +1,6 @@
 # ExecPlan EXP-0024 — Make Piper the only active narration engine
 
-**Planned on 2026-12-15. Implementation has not started.** Work on
+**In progress since 2026-12-15.** Work on
 `codex/exp-0024-piper-only-narration`. The product baseline is
 [`aa2e33d`](https://github.com/mmjosedaniel/voxleaf/commit/aa2e33da278b129ac767cd02af357b455016a743).
 The preparation commit `fd98540` adds documentation only.
@@ -41,20 +41,20 @@ VoxLeaf remains in Alpha.
 
 ## 4. Plan and execution baseline
 
-This file is the planning deliverable. Start a future execution here.
+This file is the planning deliverable. Execution started at ab03165.
 Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 
-- [ ] Read [AGENTS.md](../../AGENTS.md), the [review workflow](../development/agentic-change-review.md),
+- [x] Read [AGENTS.md](../../AGENTS.md), the [review workflow](../development/agentic-change-review.md),
   [safe refactoring](../development/agentic-refactoring.md) and
   [glossary](../product/glossary.md). Check branch, HEAD, index, local
   changes and differences from the archived tree. Confirm the tag targets
   read-only. Resolve unexpected drift before removal.
-- [ ] Have a fresh `change_reviewer` assess the plan, data retention and
+- [x] Have a fresh `change_reviewer` assess the plan, data retention and
   packaging risks. Use the same `regression_controller` before edits and
   against the stable patch. The coordinator owns scope and acceptance.
   Use `code_worker` and `presentation_worker` where appropriate with one
   writer at a time. Observe [Git permissions](../development/git-workflow.md).
-- [ ] Trace each removal candidate through imports, dynamic dispatch, CLI
+- [x] Trace each removal candidate through imports, dynamic dispatch, CLI
   strings, schemas, generated files, build inputs, CI, tests and guides.
   Identify the surviving owner and evidence for each shared behavior.
   Record decisions by group. Keep uncertain items until resolved.
@@ -64,23 +64,23 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 
 ### A. Reader, settings and saved state
 
-- [ ] Trace `apps/desktop/src/App.tsx`, `settings/`, `persistence/` and
+- [x] Trace `apps/desktop/src/App.tsx`, `settings/`, `persistence/` and
   `tts/` through the registry, matcher, compatibility checks and narration
   coordinator. Remove optional downloads, subscriptions, profile lists,
   development probes, GPU messages and related actions. Select the eligible
   Piper voice for the chosen language. Remove redundant controls while
   retaining keyboard access, status and retry.
-- [ ] Preserve valid language and Piper preferences. Handle a stored
+- [x] Preserve valid language and Piper preferences. Handle a stored
   retired ID without loading its runtime, writing over unrelated state,
   changing the language or starting playback. Keep the existing first-use
   language. An ineligible voice must leave the reader usable.
-- [ ] In `packages/epub/src/narration/` keep bilingual preparation,
+- [x] In `packages/epub/src/narration/` keep bilingual preparation,
   Piper segmentation, source mapping and bounded work. Remove policies
   used only by retired engines after checking public exports and callers.
 
 ### B. Native host and local service
 
-- [ ] In `apps/desktop/src-tauri/src/` trace `main.rs`, optional package
+- [x] In `apps/desktop/src-tauri/src/` trace `main.rs`, optional package
   startup, commands, diagnostics, hardware detection, `tts_service_supervisor.rs`
   and `tts_release_core.rs`. Retire optional staging, downloads, activation,
   GPU-only checks, Qwen3 launch paths and candidate builds. Reject requests
@@ -88,7 +88,7 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
   retired environment settings so they cannot activate a voice or block
   Piper. Preserve the packaged runtime restriction, Piper CPU checks,
   verified paths, cancellation, process cleanup and content-safe errors.
-- [ ] Follow `include_bytes!` and embedded scripts before removing candidate
+- [x] Follow `include_bytes!` and embedded scripts before removing candidate
   environments. In `services/tts/` inspect services, adapters, entry points,
   distribution allowlists and Python imports. Keep shared protocol and
   handoff behavior. Change `packages/shared/` only for demonstrated consumers.
@@ -97,19 +97,19 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 
 ### C. Installer, dependencies and maintenance
 
-- [ ] Update Tauri resources, NSIS hooks and language files, the Windows
+- [x] Update Tauri resources, NSIS hooks and language files, the Windows
   build, validator and lifecycle scripts together. Remove requirements for
   the optional package, its download receipt and its uninstall choices.
   Preserve app identity, upgrade and repair behavior, reading positions,
   explicit preference removal, Piper integrity, notices and source fulfilment.
   Leave existing optional data untouched, including during silent uninstall.
   Check broad cleanup paths and old installer switches with isolated fixtures.
-- [ ] Separate active package evidence from historical receipts. A Piper
+- [x] Separate active package evidence from historical receipts. A Piper
   build must be verifiable on its own. Never recast a historical success
   as a result for the new installer. Preserve
   [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md),
   published identities and any validators still needed to read them.
-- [ ] Trace root and desktop scripts, Cargo features, Python projects,
+- [x] Trace root and desktop scripts, Cargo features, Python projects,
   locks, `scripts/release_inventory.py`, audit policy, Dependabot,
   `.github/workflows/chatterbox-updates.yml` and `scripts/ci-impact.mjs`.
   Remove only exclusive dependencies, jobs, fixtures and tests. Preserve
@@ -117,7 +117,7 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
   strict and distinguish historical inputs from shipped components.
   Regenerate changed locks and inventory. Check surviving commands and
   selectors. Count actual test deletions separately from moves or rewrites.
-- [ ] Update the bundled `docs/user/windows-release.md` before building.
+- [x] Update the bundled `docs/user/windows-release.md` before building.
   Document how to use the previous app's explicit removal option before
   upgrading if desired. Never delete user data or run an old installer
   against the user's profile as part of this work.
@@ -146,7 +146,7 @@ an existing test double before removing the old fixture.
 | Build and CI | Check affected types and generated contracts. Verify the changed inventory with `pnpm.cmd inventory:release:check` and changed production graphs with `pnpm.cmd audit:release`. Exercise affected CI routing and installer resource checks only. |
 | Windows | Verify a fresh unsigned candidate with both bundled voices offline and no developer runtime. Check installation, first launch, repair and uninstall on an authorized isolated host. Confirm saved state, retained optional data and unrelated files survive where expected. Record the installer hash and scope. |
 
-- [ ] Record the checks actually run and any unavailable baseline.
+- [x] Record the checks actually run and any unavailable baseline.
 - [ ] Verify the installer with the [build guide](../development/setup.md#build-the-windows-package).
 
 Run `node apps/desktop/scripts/windows-release.mjs check --for-installer`
@@ -159,12 +159,12 @@ are missing, continue independent work and leave that acceptance item open.
 
 ## 7. Update guidance and close
 
-- [ ] Align the README, docs index, both system diagrams, MVP, support
+- [x] Align the README, docs index, both system diagrams, MVP, support
   matrix, user and development guides, release assessment, portfolio
   walkthrough and affected ADR statuses. Distinguish the live product from
   archived work. Preserve historical results and repair links to retired
   paths using pinned snapshots. Recheck packaged documentation if it changes.
-- [ ] Inspect the final diff, links, privacy and remaining references.
+- [x] Inspect the final diff, links, privacy and remaining references.
   Explain each retained group. Run `pnpm.cmd check:evidence`. Have the
   original controller compare the stable result, a fresh `change_reviewer`
   review the patch and a fresh `final_reviewer` check the integrated outcome.
@@ -175,3 +175,93 @@ are missing, continue independent work and leave that acceptance item open.
   verified inputs. Keep blocked work open. After acceptance follow
   [the plan lifecycle](../../.agents/PLANS.md), move this file to
   `completed/`, fix links and record the PR and commit after merge.
+
+## Execution record
+
+- Clean branch and index at ab03165. Only documentation changed from aa2e33d.
+  Both annotated objects and all three targets match the recovery guide.
+  Plan review APPROVE. The regression controller recorded language, cancellation,
+  checkpoint, package and uninstall invariants. Independent source snapshots
+  isolate worker drafts for serial integration by the coordinator.
+- Baseline passed 18 filtered desktop cases (compatibility, Settings and
+  coordinator), 35 Piper adapter cases and the Rust substituted payload case.
+  The installer preflight reported 261 characters against 259. Both pinned
+  Piper voice directories were absent. All six downloaded files match SHA-256.
+- Keep historical candidate and package lock bytes referenced by frozen
+  manifests. Remove their runnable projects and delivery tools. Handoff v2
+  inherits a Qwen-specific v1 identity. Retain offline validation and Git
+  checks without relabelling Piper as that candidate. The active service
+  needs only v1 framing. The native host report retains its shared shape.
+
+- Native admission retains the shared v1 CPU, RAM and application-volume
+  checks. Integration review caught an omitted storage reading before the
+  build. Restored the probe and its tests. Retired CUDA probes, optional
+  commands, acquisition, package writes and the direct reqwest and zip edges.
+  The uninstaller suppresses broad cleanup, ignores both retired switches
+  and retains explicit preference removal with path guards.
+- Regenerated 17 contract outputs/checks, the packaged core manifest and
+  evidence, Python licences and the 302-component inventory (previously 427).
+  Rustix left the graph. Removed its stale informational entry after the
+  first strict audit detected the mismatch. The new audit passed for Node,
+  Rust (eight informational, five reachable) and both Python graphs without
+  blind spots. Inventory check and three focused CI routing cases passed.
+  Generated core smoke produced 244088 Spanish and 227368 English payload
+  bytes. No listening or installed result inferred.
+- Settings and the coordinator now derive davefx or joe from language.
+  English remains the first-use default. Existing language and position
+  stores retain their formats. Legacy profile values remain inert and
+  untouched. Piper owns segmentation for both languages. The reader keeps
+  retry, keyboard access, cancellation and the audible progress boundary.
+- Removed exclusive workflow, acquisition and candidate scripts, six
+  Chatterbox requirements inputs and two candidate Python projects.
+  The active Python notice set fell from 85 to 14. No new production
+  dependency. Generic CI routing and Dependabot still cover the live graphs.
+  Remaining references identify frozen sources, locks, versioned evidence,
+  historical decisions and measurements, compatibility or rejection cases,
+  and old data markers checked for retention. Historical links use aa2e33d.
+- Counted source test declarations against ab03165, excluding parameter
+  rows. Retired 451 (129 desktop, 2 EPUB, 130 Rust, 150 Python, 40 Node).
+  Of those, 324 were in deleted files. Added four covering legacy preference
+  isolation, native refusal, frozen identities and language selection.
+  Net decrease 447. Rewrites, relocated preflight checks and the silent
+  prefix case ported to Piper are outside the deletion count. No new skips.
+- Focused checks passed. These included 45 desktop cases, a separate
+  43-case selection for coordination and scheduling, highlighting, eight
+  EPUB cases, 59 Python cases, frozen identity and cancellation checks,
+  and Rust development and locked selections (21 and 15), storage,
+  tamper detection and both host environment cases. Reused matching
+  results across overlapping selections. Affected type, lint, generated
+  contract, adapter, native script and Windows resource checks passed.
+  NSIS fixture and simulated lifecycle checks covered old switches,
+  retention, repair and explicit preference removal.
+- Seven filtered Chromium scenarios passed with synthetic service input,
+  including language, replacement, Busy recovery, focus, passive motion,
+  cancellation, worklet completion and next Play. A temporary bilingual
+  variant of five-pass 5.1 also restored the exact heard locator after
+  Stop and reopen, then restored the subsequent manual position.
+- Used a short path with byte-compared inputs and a frozen install of
+  build dependencies. The first package run built NSIS but the copy
+  lacked the evidence directory. Native preparation failed for both
+  voices even though direct synthesis passed. Restoring HF_HUB_OFFLINE=1
+  in both launchers fixed that discrepancy. Rebuilt with the identical
+  verified core via package:windows:verified-core and restored the receipt
+  directory. package:windows:check passed. Both development and release
+  diagnostics synthesized Spanish and English, cancelled and reloaded.
+  The release run had only System32 on PATH and refused both retired IDs.
+  The core smoke blocked sockets. These checks do not measure listening
+  quality or establish installed offline playback.
+- [Unsigned Windows receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+  matches the binary, installer, checksum and build authority. Current-user
+  x64 NSIS installer SHA-256
+  `e837a0ed400c2ab1fe38a6e0a2fcd597ae55f58828068ffa883298ade95124b2`.
+  The same regression controller found no actionable change to protected
+  behavior. Independent patch and receipt reviews both returned APPROVE.
+- Final review APPROVE for the integrated patch and BLOCKED for installed
+  acceptance. Only this record changed after review. Local Markdown link,
+  diff, privacy, evidence retention and original checkout package checks
+  passed. No staged changes, archive mutations or publication.
+- **Open** No authorized isolated Windows host was available. On such a
+  host verify installation, first launch, both voices offline, saved
+  progress, repair, upgrade and uninstall with retained legacy and unrelated
+  data. Bind the result to this installer. No installation, antivirus,
+  SmartScreen, signing or publication result is claimed. Keep this plan open.

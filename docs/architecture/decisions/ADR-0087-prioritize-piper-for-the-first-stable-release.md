@@ -2,7 +2,7 @@
 
 ## Status
 
-Direction accepted on 2026-12-15. Implementation is pending. The
+Direction accepted on 2026-12-15. Implemented in the Alpha source. Installed validation remains separate. The
 [support matrix](../tts-support-matrix-v2.md) describes today's Alpha.
 The [recovery guide](../../archive/multi-engine-narration.md) identifies
 both archived source versions and the separate Chatterbox v9 download.
@@ -33,7 +33,7 @@ preserve reading progress and leave previously installed voice data alone.
 Ignore a retired profile when choosing an eligible voice for the saved
 language. Keep reading available if that voice cannot start.
 
-Once implemented, this changes the active profiles in
+This changes the active profiles in
 [ADR-0031](ADR-0031-admit-chatterbox-bilingual-and-qwen-language-profiles.md),
 the optional package scope of
 [ADR-0042](ADR-0042-freeze-mvp-release-authority.md), ordinary acquisition

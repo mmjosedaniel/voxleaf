@@ -34,7 +34,7 @@ Exercise shared rollback and probe failures through supported callers.
 
 ## Consequences
 
-Maintainer automation must select a [supported package version](../../development/tts-service-organization.md#chatterbox-package-commands)
+Maintainer automation must select a [supported package version](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/tts-service-organization.md#chatterbox-package-commands)
 explicitly. The [command inventory](../../plans/completed/EXP-0015-retire-obsolete-chatterbox-tooling.md#command-and-consumer-decisions)
 lists the retired commands and the checks that remain. Historical
 recipes and measurements remain inspectable. Recreating old publications or

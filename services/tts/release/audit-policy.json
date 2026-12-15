@@ -58,13 +58,6 @@
       "windowsReachable": true
     },
     {
-      "id": "RUSTSEC-2026-0486",
-      "package": "rustix",
-      "version": "1.1.4",
-      "kind": "unsound",
-      "windowsReachable": false
-    },
-    {
       "id": "RUSTSEC-2026-0543",
       "package": "chrono",
       "version": "0.4.45",
@@ -83,35 +76,10 @@
       "id": "piper-core",
       "lock": "services/tts/release/core/uv.lock",
       "project": "services/tts/release/core",
-      "excludedFirstPartyRequirements": ["../.."],
+      "excludedFirstPartyRequirements": [
+        "../.."
+      ],
       "expectedBlindSpots": []
-    },
-    {
-      "id": "chatterbox-optional",
-      "lock": "services/tts/release/profiles/chatterbox-v9/requirements.lock",
-      "requirements": "services/tts/release/profiles/chatterbox-v9/requirements.lock",
-      "expectedBlindSpots": [
-        {
-          "name": "chatterbox-tts",
-          "version": "0.1.7",
-          "reason": "The advisory service cannot identify a commit-pinned URL requirement; source revision and archive SHA-256 require manual review."
-        },
-        {
-          "name": "resemble-perth",
-          "version": "1.0.1",
-          "reason": "The advisory service cannot identify a commit-pinned URL requirement; source revision and archive SHA-256 require manual review."
-        },
-        {
-          "name": "torch",
-          "version": "2.9.1+cu128",
-          "reason": "The advisory service cannot identify the exact CUDA wheel URL; its version, origin, and wheel SHA-256 require manual review."
-        },
-        {
-          "name": "torchaudio",
-          "version": "2.9.1+cu128",
-          "reason": "The advisory service cannot identify the exact CUDA wheel URL; its version, origin, and wheel SHA-256 require manual review."
-        }
-      ]
     }
   ]
 }

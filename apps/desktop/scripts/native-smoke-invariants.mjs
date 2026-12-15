@@ -5,7 +5,6 @@ const FIXED_INVARIANT_CODES = new Set([
   "action-contract",
   "cleanup-compact-visible",
   "cleanup-detail-collapsed",
-  "cleanup-gpu-released",
   "cleanup-highlight-cleared",
   "cleanup-leaf-bounded",
   "cleanup-leaf-inactive",

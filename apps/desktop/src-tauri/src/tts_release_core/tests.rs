@@ -79,6 +79,18 @@ impl Drop for TestRoot {
     }
 }
 
+#[cfg(windows)]
+pub(crate) fn deny_piper_voice_read() -> File {
+    use std::os::windows::fs::OpenOptionsExt;
+    PIPER_VERIFICATION_FIXTURE.with_borrow(|fixture| {
+        File::options()
+            .read(true)
+            .share_mode(0)
+            .open(fixture.as_ref().unwrap().root.join("voices/es/model.onnx"))
+            .unwrap()
+    })
+}
+
 fn write_test_package(root: &Path) -> Vec<u8> {
     let files = [
         ("runtime/python.exe", b"python".as_slice()),

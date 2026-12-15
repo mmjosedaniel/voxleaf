@@ -44,11 +44,9 @@ for recovery.
 The v1 manifest's Qwen 0.6B and Supertonic project paths describe the
 original setup. Their rejection remains documented in
 [selection v2](selection-v2.md). The projects and their unreferenced locks
-have been retired. For Piper, MOSS and the first three Chatterbox variants,
-only the verified benchmark locks remain. They identify measured or
-superseded configurations. The two executable development projects are
-[Qwen 1.7B and Chatterbox](../../docs/development/setup.md#optional-local-speech-profiles).
-The installed packages have their own recipes.
+have been retired. The remaining candidate locks identify measured or
+superseded configurations. See the [archive guide](../../docs/archive/multi-engine-narration.md)
+for historical development projects. Current Piper uses its own core lock.
 
 ## Verify the archive
 

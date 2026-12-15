@@ -52,10 +52,10 @@ Trace both `checkAvailability` and the `start-service` action in the
 [coordinator](../../../apps/desktop/src/tts/product-narration-coordinator.ts).
 Follow [TtsProcessClient](../../../apps/desktop/src/tts/transport/process-client.ts)
 through the [native command](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
-to [installed verification](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs).
+to [installed verification](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs).
 A service start ID is created only after the check. Include
 [command registration and exit](../../../apps/desktop/src-tauri/src/main.rs),
-the [release host](../../../apps/desktop/scripts/ordinary-chatterbox-release-host.mjs)
+the [release host](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/scripts/ordinary-chatterbox-release-host.mjs)
 and browser doubles in the caller inventory.
 
 Use a synthetic installed tree and controlled barriers. Hold a cold hash
@@ -115,7 +115,7 @@ Keep temporary timing probes outside the permanent suite.
   Check local v8 only if affected. Use barriers to show a cancelled waiter
   exits while the other owner still holds the lock. After a held read returns,
   verify no further hashing, partial receipt, fallback or stale launch.
-- Verify affected types, lint, formatting and [release-host compatibility](../../../apps/desktop/scripts/ordinary-chatterbox-release-host.node-test.mjs).
+- Verify affected types, lint, formatting and [release-host compatibility](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/scripts/ordinary-chatterbox-release-host.node-test.mjs).
   Exercise Play → Stop → replace book → Play with the real Tauri boundary
   on Windows using synthetic inputs. Follow [WebView2 prerequisites](../../development/setup.md#native-smoke-prerequisites).
   The general startup smoke alone cannot prove cancellation of a held hash.

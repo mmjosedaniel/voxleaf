@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 3,
+  "application": {
+    "identifier": "com.voxleaf.desktop",
+    "platform": "windows-x86_64",
+    "version": "0.1.0"
+  },
+  "authority": {
+    "releaseConfigSha256": "2f98568e4a1cb54b213849161a60108bb68f0a57d17ad5e363a13c7a0bd766a6",
+    "piperRuntimeManifestSha256": "edd750e1c2d4374f0e73a18e4635a45a892fa0ae1c6d9d14f0ce37a38616d2a6"
+  },
+  "package": {
+    "target": "nsis",
+    "installMode": "current-user",
+    "webview2Bootstrapper": "embedded",
+    "updaterIncluded": false,
+    "installer": {
+      "fileName": "VoxLeaf_0.1.0_x64-setup.exe",
+      "sizeBytes": 203342947,
+      "sha256": "e837a0ed400c2ab1fe38a6e0a2fcd597ae55f58828068ffa883298ade95124b2"
+    },
+    "applicationBinary": {
+      "fileName": "voxleaf-desktop.exe",
+      "sizeBytes": 9973248,
+      "sha256": "acc47dcb32072cc2446c028035f8971ffb53d06a6cd36852a2361ad9a2e5c53c"
+    }
+  },
+  "payload": {
+    "releaseLockedRuntime": true,
+    "piperCoreBundled": true,
+    "spanishVoiceBundled": true,
+    "englishVoiceBundled": true,
+    "benchmarkToolsBundled": false,
+    "generatedAudioOrBooksBundled": false
+  },
+  "signature": {
+    "status": "unsigned-local",
+    "executableAndInstallerVerified": false,
+    "publicPublicationAllowed": false,
+    "checksumFileName": "VoxLeaf_0.1.0_x64-setup.exe.sha256",
+    "credentialStoredInRepository": false
+  },
+  "lifecycle": {
+    "status": "not-run",
+    "representativeNormalUserHostRequired": true,
+    "installedPlaybackVerified": false,
+    "explicitPreferencesRemovalStructurallyVerified": true,
+    "silentUninstallPreservesApplicationData": true
+  },
+  "observations": {
+    "antivirus": "not-run",
+    "smartScreen": "not-observed",
+    "universalReputationClaimed": false
+  },
+  "limitations": [
+    "The installer lifecycle does not establish offline playback or authorize publication.",
+    "This unsigned artifact is restricted to local or maintainer-operated portfolio validation.",
+    "WebView2 installation can require Microsoft network access when the Windows prerequisite is absent."
+  ]
+}

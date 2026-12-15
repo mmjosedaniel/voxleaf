@@ -3,7 +3,7 @@
 Use the [component map](#component-and-trust-boundary-map) for process
 ownership, the [WebView map](#inside-the-desktop-webview) for reader state,
 the [playback flow](#epub-to-audio-flow) for timing and the
-[installation map](#installation-and-optional-download) for network access.
+[installation map](#installation) for network access.
 The [compact view](system-diagram-compact.md) is suitable for an introduction.
 The [architecture overview](overview.md#component-boundaries) links each
 responsibility to its implementation.
@@ -22,9 +22,8 @@ flowchart TB
     classDef external fill:#dcecff,stroke:#356aa0,color:#13253a
 
     BOOK["User-selected EPUB"]:::external
-    HOST["Windows device facts<br/>CPU, RAM and GPU"]:::external
+    HOST["Windows device facts<br/>CPU, RAM and available storage"]:::external
     AUDIO["OS audio device"]:::external
-    GPU["Default CUDA device"]:::external
 
     subgraph WEB["Desktop WebView"]
         EPUB["Reader and EPUB engine<br/>Validation and preparation"]:::local
@@ -42,8 +41,6 @@ flowchart TB
     subgraph SERVICE["Local Python service"]
         PROTOCOL["Framed control and audio<br/>One selected adapter"]:::native
         PIPER["Piper CPU<br/>joe and davefx"]:::native
-        CHAT["Chatterbox Multilingual<br/>Optional GPU profile"]:::native
-        QWEN["Qwen Serena and Aiden<br/>Development only"]:::native
     end
 
     BOOK -->|"bounded byte read"| EPUB
@@ -57,10 +54,6 @@ flowchart TB
     HOST --> DETECT
     RUST <-->|"framed stdin and stdout"| PROTOCOL
     PROTOCOL --> PIPER
-    PROTOCOL --> CHAT
-    PROTOCOL -.-> QWEN
-    CHAT --> GPU
-    QWEN -.-> GPU
 ```
 
 The arrows show logical transfers. The [shared schemas](../../packages/shared/schemas/)
@@ -73,13 +66,8 @@ The [profile check](overview.md#profile-and-process-ownership) uses a
 one-use ticket. The client can cancel an obsolete check and wait for
 confirmation that the host has released its resources.
 
-Only one adapter runs at a time. The Windows release accepts bundled Piper
-or a verified Chatterbox v9 installation. Both use protocol v1. The
-[local v8 experiment](decisions/ADR-0078-version-chatterbox-provider-loss.md)
-uses a separate v2 handshake. The host checks BF16 capability independently
-of the precision used during inference. See the
-[support matrix](tts-support-matrix-v2.md#chatterbox-admission) for limits
-and the distinction between hardware checks and measured execution.
+The supervisor starts a single Piper service over protocol v1. See the
+[support matrix](tts-support-matrix-v2.md#piper-on-cpu) for CPU and memory requirements.
 
 ## Inside the desktop WebView
 
@@ -180,71 +168,44 @@ flowchart TD
 - [Stop during navigation](overview.md#cancellation-and-recovery) cancels
   the restart even if the reader finishes displaying the new passage.
 
-## Installation and optional download
-
-The core installer includes Piper and the metadata required to verify
-optional downloads. Only a compatible host with explicit user consent can
-start a Chatterbox transfer. The [release assessment](../development/release-security-and-distribution.md#current-assessment)
-records the installed download checks separately from installer signing.
+## Installation
 
 ```mermaid
-flowchart TB
-    classDef local fill:#d9f2e6,stroke:#247a52,color:#102a20
-    classDef native fill:#e8e0f7,stroke:#6f4aa8,color:#241735
-    classDef external fill:#dcecff,stroke:#356aa0,color:#13253a
-
-    SIGN["Trusted signing for public distribution"]:::external
-    CORE["Windows x64 installer<br/>Piper core, voices and notices"]:::native
-    WEBVIEW["Microsoft WebView2 bootstrapper"]:::external
-    SETTINGS["Settings<br/>Compatibility review and consent"]:::local
-    CHECK["Native confirmation and fresh host check"]:::native
-    FETCH["Bounded native download and staging"]:::native
-    RUNTIME["GitHub prerelease<br/>Three runtime parts"]:::external
-    MODEL["Resemble AI on Hugging Face<br/>Six voice model files"]:::external
-    VERIFY["Verify size, SHA-256, paths and installed tree"]:::native
-    OPTIONAL["Installed optional package<br/>Explicit activation or removal"]:::native
-
-    SIGN -.-> CORE
-    CORE -->|"only if the prerequisite is missing"| WEBVIEW
-    CORE -->|"installed application"| SETTINGS
-    SETTINGS -->|"confirmed request"| CHECK
-    CHECK -->|"eligible host and matching confirmation"| FETCH
-    RUNTIME -->|"pinned v9 assets"| FETCH
-    MODEL -->|"pinned revision"| FETCH
-    FETCH --> VERIFY --> OPTIONAL
-    OPTIONAL -->|"package status"| SETTINGS
+flowchart LR
+    BUILD["Windows build"] --> SETUP["Per-user NSIS installer"]
+    SETUP --> APP["VoxLeaf"]
+    SETUP --> CORE["Private Python runtime and two Piper voices"]
+    SETUP --> DOCS["User guide, notices and source materials"]
+    SETUP -.->|"if missing"| WEB["WebView2 prerequisite"]
+    APP --> VERIFY["Check manifest, paths and file hashes"]
+    CORE --> VERIFY
+    VERIFY -->|"eligible voice"| CHILD["Local Piper child"]
 ```
 
-The [v9 distribution](decisions/ADR-0079-chatterbox-v9-distribution.md)
-includes the PerTh watermark model and two tokenizer samples in the runtime.
-The six voice model files are separate. Check the [acquisition manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
-for exact sizes and identities. A failed optional operation leaves Piper
-available. Installation never starts speech.
+The installer leaves older voice data untouched. See the
+[upgrade and uninstall guide](../user/windows-release.md#uninstall).
 
 ## Privacy, persistence, cancellation, and bounds
 
 | Boundary | What must hold |
 | --- | --- |
-| Device | EPUB bytes, narration text and inference stay local. The WebView2 prerequisite and consented Chatterbox acquisition are the only end-user network flows. Neither carries book data or generated audio. |
+| Device | EPUB bytes, narration text and inference stay local. WebView2 setup may need the network. |
 | Storage | Keep validated logical positions and bounded preferences. Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
 | Process | The supervisor owns startup, cancellation, deadlines and child cleanup. The child retains ordinary user privileges. Process supervision provides no OS sandbox. |
 | Profile checks | Before startup, cancel the obsolete [profile check](decisions/ADR-0083-cancellable-profile-checks.md) by its ticket. A stopped service alone cannot confirm release of the installation lock. |
 | Work identity | Invalidate obsolete work before cancellation. After dispatch, use the start request or service identity. Reject late audio. Once playback and the service are contained, a new book can open while a cancelled check finishes. |
 | Playback | Pause can continue bounded work for the same identity. Resume respects the [queue and timing limits](performance-budget.md#adaptive-buffering-policy). |
-| Downloads | Verify the current request before transfer. Cancellation and promotion share a [commit point](decisions/ADR-0057-reader-acquisition-correctness.md#acquisition-cancellation). Keep recoverable backups and isolate old versions from execution. |
 
 ## Evidence and decision authority
 
 Use the [MVP](../product/mvp.md#implementation-status) and
 [decision index](decisions/README.md#current-decisions) for current behavior.
 The [release assessment](../development/release-security-and-distribution.md#current-assessment)
-separates the unsigned installer, published runtime parts, live delivery
-and installation checks.
+distinguishes local package checks from installed behavior and publication.
 
 | Evidence | Scope |
 | --- | --- |
 | [TTS experiments](../../benchmarks/tts/README.md#find-an-experiment) and [playback comparison](../../benchmarks/playback/boundary-deferred-v3-result.json) | Historical workloads and measured builds |
 | [Component inventory](../../services/tts/release/component-inventory-v1.json) and [Piper evidence](../../services/tts/release/core/core-package-evidence-v1.json) | Dependencies and the recorded core build |
-| [Chatterbox runtime](../../services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json) | Original build and current delivery of the three runtime parts |
-| [Windows installer](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json) | Installer, compiled and installed binaries, and results for this build |
+| [Earlier Windows builds](../archive/multi-engine-narration.md) | Historical installation and optional delivery evidence |
 | [Source provenance](decisions/ADR-0080-standalone-source-provenance.md) | Frozen inputs and limits on historical re-derivation |

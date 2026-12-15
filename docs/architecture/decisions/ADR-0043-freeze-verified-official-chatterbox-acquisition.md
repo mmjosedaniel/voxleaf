@@ -31,7 +31,7 @@ redirects, staging paths and complete installed identity.
 
 The [original acquisition design](../chatterbox-official-acquisition-authority-v2.md)
 used a withheld v2 manifest. Follow the
-[current acquisition boundary](../../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
+[current acquisition boundary](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
 for live checks, consent, verification and activation. Piper remains
 independently releasable.
 

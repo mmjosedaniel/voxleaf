@@ -2,7 +2,7 @@
 
 Use this guide to inspect or reproduce a historical Windows configuration.
 [ADR-0087](../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md)
-records the planned transition to Piper. Check the [support matrix](../architecture/tts-support-matrix-v2.md)
+records the transition to Piper. Check the [support matrix](../architecture/tts-support-matrix-v2.md)
 for the active product.
 
 ## Choose a snapshot

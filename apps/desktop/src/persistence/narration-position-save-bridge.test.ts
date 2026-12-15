@@ -58,7 +58,7 @@ function snapshot(
 ): ProductNarrationSnapshot {
   return Object.freeze({
     availability: "available",
-    profileId: "qwen3-tts-12hz-1-7b-customvoice-serena-cuda-bf16-v1",
+    profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
     selection: Object.freeze({ kind: "quick" }),
     startPreferenceStatus: "ready",

@@ -68,7 +68,7 @@ the supervisor. Avoid a new coordinator object or general-purpose trait.
    managed paths and backups before any deletion. Preserve failure state
    and retry after partial cleanup. Release ownership on every exit.
 
-**Accept when** the [removal cases](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs)
+**Accept when** the [removal cases](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs)
 still cover a held start, rejected concurrent launch, unverified termination,
 unsafe ancestry, Windows sharing failure and retry. Verify a previously
 validated configuration cannot launch after removal. Check the resulting
@@ -242,7 +242,7 @@ Do not move the following responsibilities in this change.
   publication, Windows Job ownership, writer shutdown and recovery together.
   No process or lifecycle change is needed for either cycle.
 
-The private [manifest module](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/manifest.rs)
+The private [manifest module](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/manifest.rs)
 now owns 14 schema types, seven functions and the immutable release inputs.
 It imports only Serde deserialization, two shared identity constants and
 the existing error type. Its 60 `pub(super)` items keep 43 fields, 12

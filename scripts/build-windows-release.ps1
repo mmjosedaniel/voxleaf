@@ -1,11 +1,8 @@
 [CmdletBinding()]
 param(
-  [switch]$LocalChatterboxCandidate,
   [switch]$Sign,
   [switch]$ScanWithDefender,
-  [switch]$AttachOrdinaryEvidence,
   [string]$LifecycleReceipt,
-  [string]$OrdinaryChatterboxReceipt,
   [ValidateSet("not-run")]
   [string]$LifecycleStatus = "not-run"
 )
@@ -264,19 +261,7 @@ function Invoke-DefenderArtifactScan {
 
 Push-Location $repositoryRoot
 try {
-  if ($LocalChatterboxCandidate) {
-    if ($Sign -or $ScanWithDefender -or $AttachOrdinaryEvidence -or $LifecycleReceipt -or $OrdinaryChatterboxReceipt) {
-      throw "windows-release-candidate-arguments"
-    }
-    Assert-CanonicalCargoLayout
-    Invoke-PrivateWindowsTauriBuild @(
-      "--debug", "--no-bundle",
-      "--config", "src-tauri/tauri.local-chatterbox-v8.conf.json",
-      "--features", "local-chatterbox-v8-candidate"
-    )
-    return
-  }
-  if ($AttachOrdinaryEvidence -and ($Sign -or !$LifecycleReceipt -or !$OrdinaryChatterboxReceipt)) {
+  if ($LifecycleReceipt -and $Sign) {
     throw 'windows-release-attach-arguments'
   }
 
@@ -286,7 +271,7 @@ try {
   Import-Module -Name $securityModule -Scope Local -ErrorAction Stop
   $null = Microsoft.PowerShell.Security\Get-AuthenticodeSignature -LiteralPath $PSCommandPath -ErrorAction Stop
 
-  if ($AttachOrdinaryEvidence) {
+  if ($LifecycleReceipt) {
     $binary = Join-Path $srcTauri "target\release\voxleaf-desktop.exe"
     $installer = Join-Path $srcTauri "target\release\bundle\nsis\VoxLeaf_0.1.0_x64-setup.exe"
     $binaryHash = Get-LockedReleaseHash $binary
@@ -313,7 +298,7 @@ try {
       "--verified-installer-sha256" $installerHash "--verified-binary-sha256" $binaryHash `
       "--build-authority" $buildAuthorityPath `
       "--signature-status" $signatureStatus "--antivirus-status" $antivirusStatus `
-      "--lifecycle-receipt" $LifecycleReceipt "--ordinary-chatterbox-receipt" $OrdinaryChatterboxReceipt `
+      "--lifecycle-receipt" $LifecycleReceipt `
       "--write" @scanArguments
     return
   }
@@ -321,12 +306,9 @@ try {
   Invoke-CheckedCommand node "apps/desktop/scripts/windows-release.mjs" "check" "--require-core" "--for-installer"
 
   $coreDirectory = Join-Path $repositoryRoot "services\tts\release\core"
-  $optionalDirectory = Join-Path $repositoryRoot "services\tts\release\optional\chatterbox"
   $authority = [ordered]@{
     releaseConfigSha256 = Get-LockedReleaseHash $releaseConfig
     piperRuntimeManifestSha256 = Get-LockedReleaseHash (Join-Path $coreDirectory "runtime-manifest-v1.json")
-    optionalChatterboxManifestSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "optional-package-manifest-v9.json")
-    optionalChatterboxRuntimeEvidenceSha256 = Get-LockedReleaseHash (Join-Path $optionalDirectory "runtime-package-evidence-v9.json")
   }
   $bundledPiperManifestHash = Get-LockedReleaseHash (Join-Path $coreDirectory "dist\voxleaf-piper-core-v1\runtime-manifest-v1.json")
   if ($bundledPiperManifestHash -cne $authority.piperRuntimeManifestSha256) {

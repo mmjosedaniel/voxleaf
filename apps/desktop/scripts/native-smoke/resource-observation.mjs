@@ -392,59 +392,18 @@ export function createNativeResourceObservation({
     });
   }
 
-  async function nvidiaSnapshot() {
-    const output = await executeText("nvidia-smi.exe", [
-      "--query-gpu=memory.used,temperature.gpu,power.draw,pstate,utilization.gpu",
-      "--format=csv,noheader,nounits",
-    ]);
-    const fields = output
-      .trim()
-      .split(/\r?\n/u)[0]
-      ?.split(",")
-      .map((field) => field.trim());
-    const dedicatedMemoryMiB = Number(fields?.[0]);
-    const temperatureCelsius = Number(fields?.[1]);
-    const powerWatts = Number(fields?.[2]);
-    const utilizationPercent = Number(fields?.[4]);
-    assert(
-      Number.isFinite(dedicatedMemoryMiB) &&
-        Number.isFinite(temperatureCelsius) &&
-        Number.isFinite(powerWatts) &&
-        Number.isFinite(utilizationPercent) &&
-        typeof fields?.[3] === "string" &&
-        fields[3].length > 0,
-      "Native reader performance metrics were unavailable.",
-    );
-    return Object.freeze({
-      dedicatedMemoryMiB,
-      temperatureCelsius,
-      powerWatts: rounded(powerWatts),
-      powerState: fields[3],
-      utilizationPercent,
-    });
-  }
-
   async function waitForAdaptiveResourceCleanup(
     rootProcessId,
     baselineWorkingSetBytes,
-    baselineGpu,
   ) {
     const startedAtMs = now();
     const deadline = startedAtMs + INTERACTION_TIMEOUT_MS;
     let workingSetBytes;
-    let gpu;
 
     do {
-      [workingSetBytes, gpu] = await Promise.all([
-        processWorkingSetBytes(rootProcessId),
-        nvidiaSnapshot(),
-      ]);
-      if (
-        gpu.dedicatedMemoryMiB <= baselineGpu.dedicatedMemoryMiB + 512 &&
-        workingSetBytes <= baselineWorkingSetBytes + 512 * MEBIBYTE
-      ) {
+      workingSetBytes = await processWorkingSetBytes(rootProcessId);
+      if (workingSetBytes <= baselineWorkingSetBytes + 512 * MEBIBYTE) {
         return Object.freeze({
-          gpu,
           releaseMs: now() - startedAtMs,
           workingSetBytes,
         });
@@ -453,10 +412,6 @@ export function createNativeResourceObservation({
     } while (now() < deadline);
 
     assertNativeSmokeInvariants([
-      [
-        "cleanup-gpu-released",
-        gpu?.dedicatedMemoryMiB <= baselineGpu.dedicatedMemoryMiB + 512,
-      ],
       [
         "cleanup-working-set-released",
         workingSetBytes <= baselineWorkingSetBytes + 512 * MEBIBYTE,
@@ -471,14 +426,9 @@ export function createNativeResourceObservation({
     const activeSamples = new Set();
     const sample = async () => {
       try {
-        const [workingSetBytes, gpu] = await Promise.all([
-          processWorkingSetBytes(rootProcessId),
-          nvidiaSnapshot(),
-        ]);
         samples.push(
           Object.freeze({
-            workingSetBytes,
-            gpu,
+            workingSetBytes: await processWorkingSetBytes(rootProcessId),
           }),
         );
       } catch (error) {
@@ -643,7 +593,6 @@ export function createNativeResourceObservation({
     memoryDelta,
     processWorkingSetBytes,
     nativeMemorySnapshot,
-    nvidiaSnapshot,
     waitForAdaptiveResourceCleanup,
     startAdaptiveResourceSampler,
     installNativeResourceInstrumentation,

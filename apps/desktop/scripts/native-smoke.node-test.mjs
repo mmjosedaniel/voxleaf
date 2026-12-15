@@ -49,9 +49,6 @@ import {
   WebDriverClient,
   WebDriverClientError,
 } from "./native-webdriver-client.mjs";
-import { openEpubPublication } from "@voxleaf/epub";
-import { buildMinimalEpubFixture } from "@voxleaf/epub/testing";
-import { chatterboxPlaybackSpeedParagraph } from "./native-smoke/narration-fixture.mjs";
 
 test("NOV17 measurement accepts the completed edge for the observed operation only", () => {
   assert.equal(matchingNarrationElapsedMs(1, 1, 32), 32);
@@ -565,6 +562,18 @@ test("native smoke CLI rejects invalid commands before scratch creation or launc
       ["--scrollbar-probe-only", adaptive],
       "Native smoke modes are mutually exclusive.",
     ],
+    [
+      [adaptive, "--tts-profile=retired"],
+      "Unknown exact-host TTS profile or language.",
+    ],
+    [
+      [
+        adaptive,
+        "--tts-profile=piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
+        "--tts-language=en",
+      ],
+      "Unknown exact-host TTS profile or language.",
+    ],
     [[corrections], "Reader corrections require adaptive TTS mode."],
   ]) {
     const result = invoke(["--executable", process.execPath, ...args]);
@@ -752,34 +761,49 @@ for (const mode of [
   );
 }
 
-for (const language of ["es", "en"]) {
-  test(`Chatterbox ${language} speed fixture has sentence boundaries throughout the six-rate matrix`, async () => {
-    const bytes = await buildMinimalEpubFixture({
-      chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${language}"><head><title>Synthetic</title></head><body><h1 id="chapter-one">Synthetic</h1><p>${chatterboxPlaybackSpeedParagraph(language)}</p></body></html>`,
-    });
-    const opened = await openEpubPublication(bytes);
-    assert.equal(opened.ok, true);
-    try {
-      const prepared = await opened.publication.prepareNarration({
-        startLocator: opened.publication.locators[0].startLocator,
-        profile: "narration-chatterbox-v1",
-        defaultLanguage: language,
-        maximumSegments: 8,
-      });
-      assert.ok(["batch", "complete"].includes(prepared.status));
-      assert.deepEqual(
-        prepared.segments.map((segment) => segment.boundaryReason),
-        ["heading", ...Array(7).fill("sentence")],
-      );
-    } finally {
-      await opened.publication.close();
-    }
-  });
-}
-
 function smokeAssert(condition, message) {
   if (!condition) throw new Error(message);
 }
+
+test("language changes wait for the fieldset and committed selection", async (t) => {
+  const dom = new JSDOM(
+    `<div class="hardware-compatibility" data-compatibility-status="compatible" data-narration-language="en">
+      <fieldset disabled>
+        <input type="radio" name="narration-language" value="en" checked>
+        <input type="radio" name="narration-language" value="es">
+      </fieldset>
+    </div>`,
+    { runScripts: "outside-only", url: "https://reader.invalid/" },
+  );
+  t.after(() => dom.window.close());
+  const { document, localStorage } = dom.window;
+  const owner = document.querySelector(".hardware-compatibility");
+  const fieldset = document.querySelector("fieldset");
+  const clicks = [];
+  fieldset.addEventListener("change", (event) => {
+    const language = event.target.value;
+    clicks.push(language);
+    owner.dataset.narrationLanguage = language;
+    localStorage.setItem(
+      "voxleaf.narration.language-preference",
+      JSON.stringify({ language, schemaVersion: 2 }),
+    );
+    fieldset.disabled = true;
+  });
+  const driver = { execute: (script) => new dom.window.Function(script)() };
+  const subject = createNativeTtsScenarios({
+    assert: smokeAssert,
+    waitForCondition: async (_driver, script) => {
+      if (!driver.execute(script)) {
+        assert.equal(fieldset.disabled, true);
+        fieldset.disabled = false;
+        assert.equal(driver.execute(script), true);
+      }
+    },
+  });
+  await subject.exerciseNarrationLanguagePreference(driver, "es");
+  assert.deepEqual(clicks, ["es", "en", "es"]);
+});
 
 for (const phaseAtCancel of ["loading", "warming", "ready"]) {
   test(`VF-0159 startup cancellation does not label the sampled phase as interrupted (${phaseAtCancel})`, async () => {
@@ -1113,7 +1137,8 @@ function controlledSampler() {
   });
   const complete = (index, error = null) => {
     const { file, callback } = pending[index];
-    callback(error, file === "powershell.exe" ? "4096" : "128,40,55,P8,0");
+    assert.equal(file, "powershell.exe");
+    callback(error, "4096");
   };
   return { subject, pending, events, complete, tick: () => tick() };
 }
@@ -1121,10 +1146,10 @@ function controlledSampler() {
 test("sampler starts immediately, unreferences its timer, and drains timed samples on stop", async () => {
   const f = controlledSampler();
   const sampler = f.subject.startAdaptiveResourceSampler(1);
-  assert.equal(f.pending.length, 2);
+  assert.equal(f.pending.length, 1);
   assert.deepEqual(f.events, ["unref"]);
   f.tick();
-  assert.equal(f.pending.length, 4);
+  assert.equal(f.pending.length, 2);
   let settled = false;
   const stopping = sampler.stop().then((samples) => {
     settled = true;
@@ -1132,26 +1157,24 @@ test("sampler starts immediately, unreferences its timer, and drains timed sampl
   });
   assert.deepEqual(f.events, ["unref", "clear"]);
   f.complete(0);
-  f.complete(1);
   await Promise.resolve();
   assert.equal(settled, false);
-  f.complete(2);
-  f.complete(3);
+  f.complete(1);
   const samples = await stopping;
   assert.equal(samples.length, 2);
   assert.equal(samples[0].workingSetBytes, 4096);
-  assert.equal(samples[1].gpu.dedicatedMemoryMiB, 128);
+  assert.equal(samples[1].workingSetBytes, 4096);
   assert.ok(Object.isFrozen(samples) && samples.every(Object.isFrozen));
 });
 
 test("sampler retains immediate or stop-time failure despite another successful sample", async () => {
-  for (const failureIndex of [0, 2]) {
+  for (const failureIndex of [0, 1]) {
     const f = controlledSampler();
     const sampler = f.subject.startAdaptiveResourceSampler(1);
     f.tick();
     const stopping = sampler.stop();
     const rejected = assert.rejects(stopping, metricsFailure);
-    for (let index = 0; index < 4; index += 1)
+    for (let index = 0; index < 2; index += 1)
       f.complete(
         index,
         index === failureIndex ? new Error("private hardware detail") : null,
@@ -1162,14 +1185,9 @@ test("sampler retains immediate or stop-time failure despite another successful 
 });
 
 test("cleanup admits exact resource bounds and polls at 250 ms before reporting fixed failures", async () => {
-  for (const [gpu, workingSet, expectedCode] of [
-    [512, 100 + 512 * 1_048_576, undefined],
-    [513, 100, "native-invariant-cleanup-gpu-released"],
-    [
-      512,
-      101 + 512 * 1_048_576,
-      "native-invariant-cleanup-working-set-released",
-    ],
+  for (const [workingSet, expectedCode] of [
+    [100 + 512 * 1_048_576, undefined],
+    [101 + 512 * 1_048_576, "native-invariant-cleanup-working-set-released"],
   ]) {
     let clock = 0;
     const waits = [];
@@ -1180,14 +1198,9 @@ test("cleanup admits exact resource bounds and polls at 250 ms before reporting 
         clock += ms;
       },
       execFile: (file, _args, _options, callback) =>
-        callback(
-          null,
-          file === "powershell.exe" ? String(workingSet) : `${gpu},40,55,P8,0`,
-        ),
+        callback(null, String(workingSet)),
     });
-    const result = subject.waitForAdaptiveResourceCleanup(1, 100, {
-      dedicatedMemoryMiB: 0,
-    });
+    const result = subject.waitForAdaptiveResourceCleanup(1, 100);
     if (expectedCode === undefined) {
       assert.equal((await result).releaseMs, 0);
       assert.deepEqual(waits, []);

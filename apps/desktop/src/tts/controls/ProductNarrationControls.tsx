@@ -3,7 +3,6 @@ import { useEffect, useId, useState, type ReactElement } from "react";
 import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
 import { loadedAudioStatusText } from "./adaptive-preparation-presentation";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
 import type { ProductNarrationCoordinator } from "../product-narration-coordinator";
 import {
   productNarrationAvailabilityMessage,
@@ -210,16 +209,6 @@ export function ProductNarrationControls({
             <p role="status">
               Playback speed preferences use a newer version. Use a compatible
               VoxLeaf version to change them.
-            </p>
-          ) : null}
-          {snapshot.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID &&
-          !snapshot.hasConfirmedRendering &&
-          (showStart || startupCanBeCancelled) ? (
-            <p className="product-narration-policy">
-              Chatterbox may take more than one minute to load. Narration and
-              model controls can be temporarily unavailable and the computer may
-              be less responsive, while visual reading remains available. Cancel
-              start stops this work without keeping stale audio.
             </p>
           ) : null}
           {state?.hasUnfinishedAudioSection === true &&

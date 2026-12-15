@@ -19,7 +19,6 @@ import path from "node:path";
 import process from "node:process";
 import test from "node:test";
 
-import { createJourneyReceipt } from "./ordinary-chatterbox-release-host.mjs";
 import {
   APP_VERSION,
   createPackageEvidence,
@@ -27,7 +26,6 @@ import {
   releaseResourceSources,
   repositoryRoot,
   validateNsisSourcePaths,
-  validateOrdinaryChatterboxReceipt,
   writePackageEvidence,
   validateClosedReleaseValues,
   validateReleaseConfiguration,
@@ -128,14 +126,6 @@ for (const scenario of [
           ["services/tts/release/core/runtime-manifest-v1.json", "{}"],
           [
             "services/tts/release/core/dist/voxleaf-piper-core-v1/runtime-manifest-v1.json",
-            "{}",
-          ],
-          [
-            "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
-            "{}",
-          ],
-          [
-            "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
             "{}",
           ],
         ]) {
@@ -653,7 +643,7 @@ $fixtureInstaller = Join-Path $fixtureRoot 'VoxLeaf_0.1.0_x64-setup.exe'
 $fixtureWriteUtc = [DateTime]::UtcNow.AddSeconds(-2)
 $fixtureWriteUtc = $fixtureWriteUtc.AddTicks(7500 - ($fixtureWriteUtc.Ticks % 10000))
 [IO.File]::SetLastWriteTimeUtc($fixtureInstaller, $fixtureWriteUtc)
-$fixtureReceipt = Join-Path $fixtureRoot 'windows-lifecycle-receipt-v1.json'
+$fixtureReceipt = Join-Path $fixtureRoot 'windows-lifecycle-receipt-v2.json'
 [IO.File]::WriteAllText($fixtureReceipt, 'stale prior receipt')
 $fixtureEvents = [Collections.Generic.List[string]]::new()
 $fixtureJournalSeen = [Collections.Generic.List[bool]]::new()
@@ -706,10 +696,7 @@ function Start-Process {
       Assert-NoReparsePoints $rootToRemove 'synthetic-reparse'
       Remove-Item -LiteralPath $rootToRemove -Recurse -Force
     }
-    if ($ArgumentList -contains '/REMOVE_APP_DATA=1' -or $ArgumentList -contains '/REMOVE_CHATTERBOX_DATA=1') {
-      foreach ($optional in $optionalRoots) { if (Test-Path -LiteralPath $optional) { Remove-Item -LiteralPath $optional -Recurse -Force } }
-    }
-    if ($ArgumentList -contains '/REMOVE_APP_DATA=1' -or $ArgumentList -contains '/REMOVE_PREFERENCES_AND_RECOVERY=1') {
+    if ($ArgumentList -contains '/REMOVE_PREFERENCES_AND_RECOVERY=1') {
       if (Test-Path -LiteralPath $preferenceRoot) { Remove-Item -LiteralPath $preferenceRoot -Recurse -Force }
     }
     if ($fixtureMode -eq 'installer-drift' -and @($fixtureEvents | Where-Object { $_ -eq 'uninstall' }).Count -eq 7) {
@@ -766,7 +753,7 @@ if ($blockedCleanup) {
 if ($fixtureJournalSeen.Count -eq 0 -or $fixtureJournalSeen.Contains($false)) { throw 'synthetic-preinstall-journal-missing' }
 if ($fixtureMode -eq 'success') {
   $record = Get-Content -Raw -LiteralPath $fixtureReceipt | ConvertFrom-Json
-  if ($record.schemaVersion -ne 1 -or $record.status -ne 'passed' -or -not $record.checks.cleanupVerified -or
+  if ($record.schemaVersion -ne 2 -or $record.status -ne 'passed' -or -not $record.checks.cleanupVerified -or
       $record.installer.fileName -ne 'VoxLeaf_0.1.0_x64-setup.exe' -or $record.installer.sizeBytes -ne (Get-Item -LiteralPath $fixtureInstaller).Length -or
       $record.installer.sha256 -ne (Get-FileHash -LiteralPath $fixtureInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -or
       $record.uninstallOptionMatrix.Count -ne 6) { throw 'synthetic-lifecycle-receipt-invalid' }
@@ -804,7 +791,7 @@ Write-Output 'ownership-cleanup-order-and-recovery-verified'
           await writeFile(binary, "synthetic binary");
           const lifecycleReceipt = JSON.parse(
             await readFile(
-              path.join(root, "windows-lifecycle-receipt-v1.json"),
+              path.join(root, "windows-lifecycle-receipt-v2.json"),
               "utf8",
             ),
           );
@@ -826,7 +813,7 @@ Write-Output 'ownership-cleanup-order-and-recovery-verified'
             evidence.lifecycle.status,
             "local-install-first-start-repair-uninstall-passed",
           );
-          assert.equal(evidence.lifecycle.localReleaseGatesPassed, false);
+          assert.equal(evidence.lifecycle.installedPlaybackVerified, false);
         }
       } finally {
         await rm(root, { recursive: true, force: true });
@@ -982,7 +969,7 @@ $fixtureInstall = Join-Path $env:LOCALAPPDATA 'VoxLeaf'
 New-Item -ItemType Directory -Path $fixtureData | Out-Null
 [IO.File]::WriteAllText((Join-Path $fixtureData 'original.marker'), 'original')
 $fixtureInstaller = Join-Path $fixtureRoot 'VoxLeaf_0.1.0_x64-setup.exe'
-$fixtureReceipt = Join-Path $fixtureRoot 'windows-lifecycle-receipt-v1.json'
+$fixtureReceipt = Join-Path $fixtureRoot 'windows-lifecycle-receipt-v2.json'
 [IO.File]::WriteAllText($fixtureReceipt, 'stale prior receipt')
 $fixtureCode = @'
 using System;
@@ -1171,235 +1158,152 @@ try {
   );
 }
 
-for (const lcf of [false, true]) {
-  test(
-    lcf
-      ? "FSF-VF-0087 VAF H9 and LCF compiled NSIS report incomplete independent data cleanup"
-      : "CLB-01 compiled NSIS detects directories and each optional root",
-    {
-      skip: process.platform !== "win32",
-    },
-    async () => {
-      const { nsisHooks } = await loadReleaseDocuments(repositoryRoot());
-      const directoryFunction = nsisHooks.match(
-        /Function un\.ExactDirectoryExists[\s\S]*?FunctionEnd/,
-      )?.[0];
-      const optionalFunction = nsisHooks.match(
-        /Function un\.OptionalChatterboxDataExists[\s\S]*?FunctionEnd/,
-      )?.[0];
-      assert.ok(directoryFunction && optionalFunction);
-      const root = await mkdtemp(
-        path.join(await realpath(os.tmpdir()), "voxleaf-nsis-clb-"),
-      );
-      try {
-        const ownedRoot = path.join(root, "owned");
-        const optionalRoots = [
-          ...optionalFunction.matchAll(
-            /\$LOCALAPPDATA\\com\.voxleaf\.desktop\\([^"\r\n]+)/g,
-          ),
-        ].map((match) => match[1]);
-        assert.equal(optionalRoots.length, 10);
-        assert.ok(optionalRoots.includes("tts\\cb\\9"));
-        assert.ok(optionalRoots.includes("tts\\cb\\7"));
-        assert.ok(optionalRoots.includes("tts\\cb\\6"));
-        assert.ok(optionalRoots.includes("tts\\cb\\5"));
-        assert.ok(optionalRoots.includes("tts\\cb\\.previous"));
-        const safeFunctions = ["IsSafeOwnedDirectory", "IsSafeOwnedTree"]
-          .map((name) => {
-            const fn = nsisHooks.match(
-              new RegExp(`Function un\\.${name}[\\s\\S]*?FunctionEnd`),
-            )?.[0];
-            assert.ok(fn);
-            return fn;
-          })
-          .join("\n");
-        const hooks = nsisHooks
-          .slice(nsisHooks.indexOf("!macro NSIS_HOOK_PREUNINSTALL"))
-          .replaceAll("$LOCALAPPDATA\\com.voxleaf.desktop", "$EXEDIR\\owned");
-        const fixture = `Unicode true
-!include "FileFunc.nsh"
-Var RemoveChatterboxData
-Var RemovePreferencesAndRecovery
+test(
+  "Compiled NSIS preserves legacy data and restricts preference cleanup",
+  {
+    skip: process.platform !== "win32",
+  },
+  async () => {
+    const { nsisHooks } = await loadReleaseDocuments(repositoryRoot());
+    const root = await mkdtemp(
+      path.join(await realpath(os.tmpdir()), "voxleaf-nsis-clb-"),
+    );
+    try {
+      const ownedRoot = path.join(root, "owned");
+      const hooks = nsisHooks
+        .trim()
+        .replaceAll("$LOCALAPPDATA\\com.voxleaf.desktop", "$EXEDIR\\owned");
+      const fixture = `Unicode true
 Var DeleteAppDataCheckboxState
-Var ChatterboxDataCheckboxState
 RequestExecutionLevel user
 SilentInstall silent
 SilentUnInstall silent
 OutFile "${root}\\fixture.exe"
-${directoryFunction}
-${optionalFunction.replaceAll("$LOCALAPPDATA\\com.voxleaf.desktop", "$EXEDIR\\owned")}
-${safeFunctions}
 ${hooks}
 Section
   WriteUninstaller "$EXEDIR\\uninstall.exe"
 SectionEnd
 Section "Uninstall"
-  StrCpy $R0 "$EXEDIR\\candidate"
-  Call un.ExactDirectoryExists
-  FileOpen $0 "$EXEDIR\\result.txt" w
-  FileWrite $0 "$R0"
-  Call un.OptionalChatterboxDataExists
-  FileWrite $0 "$R0"
-  FileClose $0
+  StrCpy $DeleteAppDataCheckboxState "1"
   !insertmacro NSIS_HOOK_PREUNINSTALL
+  StrCmp $DeleteAppDataCheckboxState "0" +2
+    SetErrorLevel 2
   !insertmacro NSIS_HOOK_POSTUNINSTALL
 SectionEnd
 `;
-        await writeFile(path.join(root, "fixture.nsi"), fixture);
-        const compiler = path.join(
-          process.env.LOCALAPPDATA,
-          "tauri",
-          "NSIS",
-          "makensis.exe",
-        );
-        const compiled = spawnSync(
-          compiler,
-          ["/V2", path.join(root, "fixture.nsi")],
-          { encoding: "utf8" },
-        );
-        assert.equal(compiled.status, 0, compiled.stderr || compiled.stdout);
-        assert.equal(
-          spawnSync(path.join(root, "fixture.exe"), ["/S"]).status,
-          0,
-        );
-        const observe = async (expected) => {
+      await writeFile(path.join(root, "fixture.nsi"), fixture);
+      const compiler = path.join(
+        process.env.LOCALAPPDATA,
+        "tauri",
+        "NSIS",
+        "makensis.exe",
+      );
+      const compiled = spawnSync(
+        compiler,
+        ["/V2", path.join(root, "fixture.nsi")],
+        { encoding: "utf8" },
+      );
+      assert.equal(compiled.status, 0, compiled.stderr || compiled.stdout);
+      assert.equal(spawnSync(path.join(root, "fixture.exe"), ["/S"]).status, 0);
+      const backup = path.join(ownedRoot, "tts", "cb", ".previous");
+      const preferences = path.join(
+        ownedRoot,
+        "EBWebView",
+        "Default",
+        "Local Storage",
+      );
+      const outside = path.join(root, "outside");
+      for (const directory of [backup, preferences, outside]) {
+        await mkdir(directory, { recursive: true });
+        await writeFile(path.join(directory, "keep.bin"), "synthetic");
+      }
+      const uninstall = (...flags) =>
+        spawnSync(path.join(root, "uninstall.exe"), [
+          "/S",
+          ...flags,
+          `_?=${root}`,
+        ]).status;
+      for (const flag of [
+        "/REMOVE_CHATTERBOX_DATA=1",
+        "/REMOVE_APP_DATA=1",
+        "/REMOVE_PREFERENCES_AND_RECOVERY=0",
+      ]) {
+        assert.equal(uninstall(flag), 0);
+        for (const directory of [backup, preferences, outside])
           assert.equal(
-            spawnSync(path.join(root, "uninstall.exe"), ["/S", `_?=${root}`])
-              .status,
-            0,
-          );
-          assert.equal(
-            await readFile(path.join(root, "result.txt"), "utf8"),
-            expected,
-          );
-        };
-        if (!lcf) {
-          await observe("00");
-          await writeFile(path.join(root, "candidate"), "synthetic");
-          await observe("00");
-          await rm(path.join(root, "candidate"));
-          await mkdir(path.join(root, "candidate"));
-          await observe("10");
-          await writeFile(
-            path.join(root, "candidate", "sentinel"),
+            await readFile(path.join(directory, "keep.bin"), "utf8"),
             "synthetic",
           );
-          await observe("10");
-          for (const relative of optionalRoots) {
-            await mkdir(path.join(ownedRoot, relative), { recursive: true });
-            await observe("11");
-            await rm(ownedRoot, { recursive: true });
-          }
-        }
-        const backup = path.join(ownedRoot, "tts", "cb", ".previous");
-        const preferences = path.join(
-          ownedRoot,
-          "EBWebView",
-          "Default",
-          "Local Storage",
+      }
+      const removalFlag = "/REMOVE_PREFERENCES_AND_RECOVERY=1";
+      const junction = path.join(preferences, "external");
+      await symlink(outside, junction, "junction");
+      try {
+        assert.equal(uninstall(removalFlag), 1);
+        assert.equal(
+          await readFile(path.join(outside, "keep.bin"), "utf8"),
+          "synthetic",
         );
-        const outside = path.join(root, "outside");
-        for (const directory of [
-          ...(lcf ? [] : [backup]),
-          preferences,
-          outside,
-        ]) {
-          await mkdir(directory, { recursive: true });
-          await writeFile(path.join(directory, "keep.bin"), "synthetic");
+      } finally {
+        await rm(junction);
+      }
+      const quote = (value) => `'${value.replaceAll("'", "''")}'`;
+      const runPowerShell = (script) => {
+        const result = spawnSync(
+          "powershell.exe",
+          ["-NoProfile", "-NonInteractive", "-Command", script],
+          {
+            encoding: "utf8",
+            timeout: 30_000,
+            windowsHide: true,
+            // Windows PowerShell must resolve its own modules, not inherit
+            // PowerShell 7's incompatible module search path from the host.
+            env: Object.fromEntries(
+              Object.entries(process.env).filter(
+                ([name]) => name.toLowerCase() !== "psmodulepath",
+              ),
+            ),
+          },
+        );
+        assert.equal(result.error, undefined);
+        return result;
+      };
+      for (const relative of ["EBWebView\\Default\\Local Storage"]) {
+        const directory = path.join(ownedRoot, relative);
+        await mkdir(directory, { recursive: true });
+        const sentinel = path.join(directory, "locked.bin");
+        await writeFile(sentinel, "synthetic");
+        assert.equal(uninstall(), 0);
+        assert.equal(uninstall("/UPDATE", removalFlag), 0);
+        assert.equal(await readFile(sentinel, "utf8"), "synthetic");
+        const locked = runPowerShell(
+          `$ErrorActionPreference='Stop'; $handle=[IO.File]::Open(${quote(sentinel)}, 'Open', 'Read', 'Read'); try { $result=(Start-Process -FilePath ${quote(path.join(root, "uninstall.exe"))} -ArgumentList @('/S', ${quote(removalFlag)}, ${quote(`_?=${root}`)}) -Wait -PassThru -WindowStyle Hidden).ExitCode } finally { $handle.Dispose() }; exit $result`,
+        );
+        assert.equal(
+          locked.status,
+          1,
+          `${relative}: ${locked.stderr || locked.stdout}`,
+        );
+        assert.equal(await readFile(sentinel, "utf8"), "synthetic");
+        assert.equal(uninstall(removalFlag), 0);
+        await assert.rejects(readFile(sentinel), { code: "ENOENT" });
+        await mkdir(path.dirname(directory), { recursive: true });
+        await symlink(outside, directory, "junction");
+        try {
+          assert.equal(uninstall(removalFlag), 1, relative);
+          assert.equal(
+            await readFile(path.join(outside, "keep.bin"), "utf8"),
+            "synthetic",
+          );
+        } finally {
+          await rm(directory);
         }
-        const uninstall = (...flags) =>
-          spawnSync(path.join(root, "uninstall.exe"), [
-            "/S",
-            ...flags,
-            `_?=${root}`,
-          ]).status;
-        if (lcf) {
-          const quote = (value) => `'${value.replaceAll("'", "''")}'`;
-          const runPowerShell = (script) => {
-            const result = spawnSync(
-              "powershell.exe",
-              ["-NoProfile", "-NonInteractive", "-Command", script],
-              {
-                encoding: "utf8",
-                timeout: 30_000,
-                windowsHide: true,
-                // Windows PowerShell must resolve its own modules, not inherit
-                // PowerShell 7's incompatible module search path from the host.
-                env: Object.fromEntries(
-                  Object.entries(process.env).filter(
-                    ([name]) => name.toLowerCase() !== "psmodulepath",
-                  ),
-                ),
-              },
-            );
-            assert.equal(result.error, undefined);
-            return result;
-          };
-          // Missing leaves below an unsafe intermediate are not proof of
-          // absence. The target has only an outside sentinel, no optional data.
-          for (const relative of [
-            "tts",
-            "tts\\cb",
-            "tts\\profiles",
-            "tts\\staging",
-          ]) {
-            const intermediate = path.join(ownedRoot, relative);
-            await mkdir(path.dirname(intermediate), { recursive: true });
-            await symlink(outside, intermediate, "junction");
-            try {
-              assert.equal(uninstall("/REMOVE_CHATTERBOX_DATA=1"), 1, relative);
-              assert.equal(
-                await readFile(path.join(outside, "keep.bin"), "utf8"),
-                "synthetic",
-              );
-            } finally {
-              await rm(intermediate);
-            }
-          }
-          // Each literal root must participate in the final postcondition; there
-          // is no .previous directory while testing cb/6 and the other roots.
-          for (const relative of [
-            ...optionalRoots,
-            "EBWebView\\Default\\Local Storage",
-          ]) {
-            const removalFlag = relative.startsWith("EBWebView")
-              ? "/REMOVE_PREFERENCES_AND_RECOVERY=1"
-              : "/REMOVE_CHATTERBOX_DATA=1";
-            const directory = path.join(ownedRoot, relative);
-            await mkdir(directory, { recursive: true });
-            const sentinel = path.join(directory, "locked.bin");
-            await writeFile(sentinel, "synthetic");
-            assert.equal(uninstall(), 0);
-            assert.equal(uninstall("/UPDATE", removalFlag), 0);
-            assert.equal(await readFile(sentinel, "utf8"), "synthetic");
-            const locked = runPowerShell(
-              `$ErrorActionPreference='Stop'; $handle=[IO.File]::Open(${quote(sentinel)}, 'Open', 'Read', 'Read'); try { $result=(Start-Process -FilePath ${quote(path.join(root, "uninstall.exe"))} -ArgumentList @('/S', ${quote(removalFlag)}, ${quote(`_?=${root}`)}) -Wait -PassThru -WindowStyle Hidden).ExitCode } finally { $handle.Dispose() }; exit $result`,
-            );
-            assert.equal(
-              locked.status,
-              1,
-              `${relative}: ${locked.stderr || locked.stdout}`,
-            );
-            assert.equal(await readFile(sentinel, "utf8"), "synthetic");
-            assert.equal(uninstall(removalFlag), 0);
-            await assert.rejects(readFile(sentinel), { code: "ENOENT" });
-            await mkdir(path.dirname(directory), { recursive: true });
-            await symlink(outside, directory, "junction");
-            try {
-              assert.equal(uninstall(removalFlag), 1, relative);
-              assert.equal(
-                await readFile(path.join(outside, "keep.bin"), "utf8"),
-                "synthetic",
-              );
-            } finally {
-              await rm(directory);
-            }
-          }
-          // Deny directory lookup under a test-owned parent, then restore its ACL
-          // even if the child uninstaller fails. Access denied is not absence.
-          // Runners can bypass directory traversal ACLs. Remove that privilege
-          // only from this short-lived fixture process and its uninstaller child.
-          const attributeProbe = `
+      }
+      // Deny directory lookup under a test-owned parent, then restore its ACL
+      // even if the child uninstaller fails. Access denied is not absence.
+      // Runners can bypass directory traversal ACLs. Remove that privilege
+      // only from this short-lived fixture process and its uninstaller child.
+      const attributeProbe = `
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -1429,155 +1333,46 @@ public static class LcfAttributes {
     } finally { CloseHandle(token); }
   }
 }`;
-          for (const [parent, child, flag] of [
-            ["tts\\cb", "6", "/REMOVE_CHATTERBOX_DATA=1"],
-            [
-              "EBWebView\\Default",
-              "Local Storage",
-              "/REMOVE_PREFERENCES_AND_RECOVERY=1",
-            ],
-          ]) {
-            const deniedParent = path.join(ownedRoot, parent);
-            await mkdir(path.join(deniedParent, child), { recursive: true });
-            const denied = runPowerShell(
-              `$ErrorActionPreference='Stop'; $path=${quote(deniedParent)}; $original=Get-Acl -LiteralPath $path; $blocked=Get-Acl -LiteralPath $path; $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User; $rule=New-Object Security.AccessControl.FileSystemAccessRule($sid,'ReadData,ReadAttributes,ReadExtendedAttributes,ExecuteFile','ContainerInherit,ObjectInherit','None','Deny'); $blocked.AddAccessRule($rule); Add-Type ${quote(attributeProbe)}; [LcfAttributes]::RemoveTraverseBypass(); try { Set-Acl -LiteralPath $path -AclObject $blocked; $attributes=[LcfAttributes]::GetFileAttributesW((Join-Path $path ${quote(child)})); $inspectionError=[Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($attributes -ne -1 -or $inspectionError -ne 5) { throw "expected-access-denied-inspection: attributes=$attributes error=$inspectionError" }; Write-Output 'inspection-error=5'; $result=(Start-Process -FilePath ${quote(path.join(root, "uninstall.exe"))} -ArgumentList @('/S', ${quote(flag)}, ${quote(`_?=${root}`)}) -Wait -PassThru -WindowStyle Hidden).ExitCode } finally { Set-Acl -LiteralPath $path -AclObject $original }; exit $result`,
-            );
-            assert.equal(denied.status, 1, denied.stderr || denied.stdout);
-            assert.equal(denied.stderr, "");
-            assert.match(denied.stdout, /inspection-error=5/);
-            assert.equal(uninstall(flag), 0);
-          }
-          await mkdir(preferences, { recursive: true });
-          await writeFile(path.join(preferences, "keep.bin"), "synthetic");
-          assert.equal(
-            await readFile(path.join(preferences, "keep.bin"), "utf8"),
-            "synthetic",
-          );
-          assert.equal(uninstall("/REMOVE_PREFERENCES_AND_RECOVERY=1"), 0);
-          await assert.rejects(readFile(path.join(preferences, "keep.bin")), {
-            code: "ENOENT",
-          });
-          assert.equal(
-            await readFile(path.join(outside, "keep.bin"), "utf8"),
-            "synthetic",
-          );
-          return;
-        }
-        assert.equal(uninstall(), 0);
-        assert.equal(
-          await readFile(path.join(backup, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-        assert.equal(uninstall("/UPDATE", "/REMOVE_CHATTERBOX_DATA=1"), 0);
-        assert.equal(
-          await readFile(path.join(backup, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-        const junction = path.join(backup, "external");
-        await symlink(outside, junction, "junction");
-        assert.equal(uninstall("/REMOVE_CHATTERBOX_DATA=1"), 1);
-        assert.equal(
-          await readFile(path.join(outside, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-        await rm(junction);
-        assert.equal(uninstall("/REMOVE_CHATTERBOX_DATA=1"), 0);
-        await assert.rejects(readFile(path.join(backup, "keep.bin")), {
-          code: "ENOENT",
-        });
-        assert.equal(
-          await readFile(path.join(preferences, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-        assert.equal(
-          await readFile(path.join(outside, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-  );
-}
-
-test(
-  "NSIS resolves optional-data strings after Tauri includes hooks before languages",
-  { skip: process.platform !== "win32" },
-  async () => {
-    const { nsisHooks } = await loadReleaseDocuments(repositoryRoot());
-    const root = await mkdtemp(path.join(os.tmpdir(), "voxleaf-nsis-lang-"));
-    try {
-      const fixture = `Unicode true
-!include "MUI2.nsh"
-RequestExecutionLevel user
-SilentInstall silent
-SilentUnInstall silent
-OutFile "${root}\\fixture.exe"
-${nsisHooks}
-!insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "Spanish"
-Function un.onInit
-  \${GetParameters} $R0
-  \${GetOptions} $R0 "/TEST_LANGUAGE=" $LANGUAGE
-FunctionEnd
-Section
-  WriteUninstaller "$EXEDIR\\uninstall.exe"
-SectionEnd
-Section "Uninstall"
-  FileOpen $0 "$EXEDIR\\strings.txt" w
-  FileWriteUTF16LE $0 "$(chatterboxDataPageTitle)$\\r$\\n"
-  FileWriteUTF16LE $0 "$(chatterboxDataPageSubtitle)$\\r$\\n"
-  FileWriteUTF16LE $0 "$(chatterboxDataPageText)$\\r$\\n"
-  FileWriteUTF16LE $0 "$(chatterboxDataCheckbox)$\\r$\\n"
-  FileClose $0
-SectionEnd
-`;
-      const script = path.join(root, "fixture.nsi");
-      await writeFile(script, fixture);
-      const compiler = path.join(
-        process.env.LOCALAPPDATA,
-        "tauri",
-        "NSIS",
-        "makensis.exe",
-      );
-      const compiled = spawnSync(compiler, ["/V2", script], {
-        encoding: "utf8",
-        timeout: 30_000,
-      });
-      assert.equal(compiled.status, 0, compiled.stderr || compiled.stdout);
-      assert.equal(
-        spawnSync(path.join(root, "fixture.exe"), ["/S"], { timeout: 30_000 })
-          .status,
-        0,
-      );
-      for (const [language, title] of [
-        [1033, "Chatterbox data"],
-        [1034, "Datos de Chatterbox"],
+      for (const [parent, child, flag] of [
+        [
+          "EBWebView\\Default",
+          "Local Storage",
+          "/REMOVE_PREFERENCES_AND_RECOVERY=1",
+        ],
       ]) {
-        assert.equal(
-          spawnSync(
-            path.join(root, "uninstall.exe"),
-            ["/S", `/TEST_LANGUAGE=${language}`, `_?=${root}`],
-            { timeout: 30_000 },
-          ).status,
-          0,
+        const deniedParent = path.join(ownedRoot, parent);
+        await mkdir(path.join(deniedParent, child), { recursive: true });
+        const denied = runPowerShell(
+          `$ErrorActionPreference='Stop'; $path=${quote(deniedParent)}; $original=Get-Acl -LiteralPath $path; $blocked=Get-Acl -LiteralPath $path; $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User; $rule=New-Object Security.AccessControl.FileSystemAccessRule($sid,'ReadData,ReadAttributes,ReadExtendedAttributes,ExecuteFile','ContainerInherit,ObjectInherit','None','Deny'); $blocked.AddAccessRule($rule); Add-Type ${quote(attributeProbe)}; [LcfAttributes]::RemoveTraverseBypass(); try { Set-Acl -LiteralPath $path -AclObject $blocked; $attributes=[LcfAttributes]::GetFileAttributesW((Join-Path $path ${quote(child)})); $inspectionError=[Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($attributes -ne -1 -or $inspectionError -ne 5) { throw "expected-access-denied-inspection: attributes=$attributes error=$inspectionError" }; Write-Output 'inspection-error=5'; $result=(Start-Process -FilePath ${quote(path.join(root, "uninstall.exe"))} -ArgumentList @('/S', ${quote(flag)}, ${quote(`_?=${root}`)}) -Wait -PassThru -WindowStyle Hidden).ExitCode } finally { Set-Acl -LiteralPath $path -AclObject $original }; exit $result`,
         );
-        const strings = (
-          await readFile(path.join(root, "strings.txt"), "utf16le")
-        )
-          .trimEnd()
-          .split("\r\n");
-        assert.equal(strings[0], title);
-        assert.equal(strings.length, 4);
-        assert.ok(strings.every((value) => value.trim().length > 0));
+        assert.equal(denied.status, 1, denied.stderr || denied.stdout);
+        assert.equal(denied.stderr, "");
+        assert.match(denied.stdout, /inspection-error=5/);
+        assert.equal(uninstall(flag), 0);
       }
+      await mkdir(preferences, { recursive: true });
+      await writeFile(path.join(preferences, "keep.bin"), "synthetic");
+      assert.equal(
+        await readFile(path.join(preferences, "keep.bin"), "utf8"),
+        "synthetic",
+      );
+      assert.equal(uninstall("/REMOVE_PREFERENCES_AND_RECOVERY=1"), 0);
+      await assert.rejects(readFile(path.join(preferences, "keep.bin")), {
+        code: "ENOENT",
+      });
+      assert.equal(
+        await readFile(path.join(outside, "keep.bin"), "utf8"),
+        "synthetic",
+      );
+      assert.equal(
+        await readFile(path.join(backup, "keep.bin"), "utf8"),
+        "synthetic",
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }
   },
 );
-
 // The accepted NSIS build at this checkout length used a 259-unit source.
 const nsisBoundaryRoot = "C:\\fixture".padEnd(47, "x");
 
@@ -1654,9 +1449,7 @@ test("the checked-in Windows release configuration is closed and current", async
   );
   await validateReleaseConfiguration(repositoryRoot(), false);
   const { nsisHooks } = await loadReleaseDocuments(repositoryRoot());
-  assert.match(nsisHooks, /después.*podrá/);
-  assert.match(nsisHooks, /deberá adquirirlos/);
-  assert.doesNotMatch(nsisHooks, /Ã|Â|\uFFFD|8\.23 GB/);
+  assert.doesNotMatch(nsisHooks, /chatterbox|REMOVE_APP_DATA|\\tts\\/iu);
 });
 
 test("the release authority rejects broader targets, elevation, and optional payloads", async () => {
@@ -1679,33 +1472,9 @@ test("the release authority rejects broader targets, elevation, and optional pay
   }
 });
 
-test("the ordinary release requires one downloadable manifest and locked runtime feature", async () => {
+test("the Piper release requires a locked runtime and bound lifecycle evidence", async () => {
   const source = await loadReleaseDocuments(repositoryRoot());
   for (const [mutate, code] of [
-    [
-      (value) => (value.optionalManifest.availability = "withheld"),
-      "optional-acquisition-authority",
-    ],
-    [
-      (value) => (value.optionalManifest.identity.packageVersion = "2"),
-      "optional-acquisition-authority",
-    ],
-    [
-      (value) => (value.optionalManifest.identity.packageVersion = "7"),
-      "optional-acquisition-authority",
-    ],
-    [
-      (value) => (value.optionalManifest.identity.packageVersion = "8"),
-      "optional-acquisition-authority",
-    ],
-    [
-      (value) => (value.optionalManifest.layout.installed = "cb/7"),
-      "optional-acquisition-authority",
-    ],
-    [
-      (value) => (value.optionalManifest.runtimeCorrection = {}),
-      "optional-acquisition-authority",
-    ],
     [
       (value) =>
         (value.cargoToml = value.cargoToml.replace(
@@ -1730,19 +1499,11 @@ test("the ordinary release requires one downloadable manifest and locked runtime
     ],
     [
       (value) =>
-        delete value.rootPackage.scripts["package:windows:ordinary-chatterbox"],
-      "release-runtime-boundary",
-    ],
-    [
-      (value) =>
-        (value.rootPackage.scripts[
-          "package:windows:ordinary-chatterbox:evidence"
-        ] = value.rootPackage.scripts[
-          "package:windows:ordinary-chatterbox:evidence"
-        ].replace(
-          "-LifecycleReceipt tmp/evidence/windows-release/windows-lifecycle-receipt-v1.json ",
-          "",
-        )),
+        (value.rootPackage.scripts["package:windows:evidence"] =
+          value.rootPackage.scripts["package:windows:evidence"].replace(
+            "-LifecycleReceipt tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json",
+            "",
+          )),
       "release-runtime-boundary",
     ],
     [
@@ -1765,9 +1526,10 @@ test("the release authority rejects broad uninstall roots and incomplete lifecyc
   const source = await loadReleaseDocuments(repositoryRoot());
   for (const mutate of [
     (value) =>
-      (value.nsisHooks += '\\nRMDir /r "$LOCALAPPDATA\\\\com.voxleaf.desktop"'),
+      (value.nsisHooks += '\nRMDir /r "$LOCALAPPDATA\\com.voxleaf.desktop"'),
     (value) =>
-      (value.nsisHooks += String.raw`\nRMDir /r \"$LOCALAPPDATA\\com.voxleaf.desktop\"`),
+      (value.nsisHooks +=
+        '\nRMDir /r "$LOCALAPPDATA\\com.voxleaf.desktop\\tts"'),
     (value) =>
       (value.lifecycleScript =
         "default chatterbox-only preferences-only both legacy invalid"),
@@ -1798,12 +1560,8 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
     `VoxLeaf_${APP_VERSION}_x64-setup.exe`,
   );
   const binary = path.join(temporary, "voxleaf-desktop.exe");
-  const installedRoot = path.join(temporary, "installed");
-  const installedBinary = path.join(installedRoot, "voxleaf-desktop.exe");
   await writeFile(installer, "installer");
   await writeFile(binary, "binary");
-  await mkdir(installedRoot);
-  await writeFile(installedBinary, "installed binary");
   const unsigned = await createPackageEvidence({
     root: repositoryRoot(),
     installer,
@@ -1811,18 +1569,12 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
     signatureStatus: "unsigned-local",
     antivirusStatus: "not-run",
     lifecycleStatus: "not-run",
-    ordinaryChatterboxReceipt: undefined,
   });
-  assert.equal(unsigned.schemaVersion, 2);
+  assert.equal(unsigned.schemaVersion, 3);
   assert.equal(unsigned.signature.publicPublicationAllowed, false);
-  assert.equal(unsigned.lifecycle.localReleaseGatesPassed, false);
-  assert.equal(unsigned.payload.chatterboxRuntimeOrWeightsBundled, false);
-  assert.equal(unsigned.optionalChatterbox.releaseLockedRuntime, true);
-  assert.equal(unsigned.optionalChatterbox.downloadBytes, 8_240_887_439);
-  assert.equal(
-    unsigned.optionalChatterbox.representativeCompatibleHostJourney,
-    "not-run",
-  );
+  assert.equal(unsigned.lifecycle.installedPlaybackVerified, false);
+  assert.equal(unsigned.payload.releaseLockedRuntime, true);
+  assert.doesNotMatch(JSON.stringify(unsigned), /chatterbox|qwen/iu);
   assert.equal(JSON.stringify(unsigned).includes(temporary), false);
   const evidencePath = path.join(temporary, "attached.json");
   const attachment = {
@@ -1851,8 +1603,6 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   const fixtureInputs = [
     "apps/desktop/src-tauri/tauri.release.conf.json",
     "services/tts/release/core/runtime-manifest-v1.json",
-    "services/tts/release/optional/chatterbox/optional-package-manifest-v9.json",
-    "services/tts/release/optional/chatterbox/runtime-package-evidence-v9.json",
   ];
   for (const file of fixtureInputs) {
     await mkdir(path.dirname(path.join(temporary, file)), { recursive: true });
@@ -1953,48 +1703,6 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   assert.equal(await readFile(evidencePath, "utf8"), prior);
   await writeFile(binary, "binary");
 
-  const receipt = await createJourneyReceipt({
-    installer,
-    executable: installedBinary,
-  });
-  const reversed = (record) =>
-    Object.fromEntries(Object.entries(record).reverse());
-  validateOrdinaryChatterboxReceipt(
-    {
-      ...receipt,
-      application: reversed(receipt.application),
-      outcomes: reversed(receipt.outcomes),
-      artifact: {
-        ...receipt.artifact,
-        installer: reversed(receipt.artifact.installer),
-      },
-    },
-    receipt.artifact.installer,
-  );
-  for (const binary of [
-    {
-      ...receipt.artifact.applicationBinary,
-      sha256: [receipt.artifact.applicationBinary.sha256],
-    },
-    { ...receipt.artifact.applicationBinary, extra: "forbidden" },
-    { ...receipt.artifact.applicationBinary, sizeBytes: "1" },
-    {
-      fileName: "voxleaf-desktop.exe",
-      sha256: receipt.artifact.applicationBinary.sha256,
-    },
-  ]) {
-    assert.throws(
-      () =>
-        validateOrdinaryChatterboxReceipt(
-          {
-            ...receipt,
-            artifact: { ...receipt.artifact, applicationBinary: binary },
-          },
-          receipt.artifact.installer,
-        ),
-      /windows-release:ordinary-chatterbox-receipt/u,
-    );
-  }
   await assert.rejects(
     () =>
       createPackageEvidence({
@@ -2004,7 +1712,6 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
         signatureStatus: "signed-valid",
         antivirusStatus: "not-run",
         lifecycleStatus: "local-install-first-start-repair-uninstall-passed",
-        ordinaryChatterboxReceipt: receipt,
       }),
     /windows-release:lifecycle-status/u,
   );
@@ -2012,10 +1719,15 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   await utimes(installer, fixtureTime, fixtureTime);
   const installerStats = await stat(installer);
   const lifecycleReceipt = {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    installedApplicationBinary: {
+      fileName: "voxleaf-desktop.exe",
+      sizeBytes: 12,
+      sha256: "b".repeat(64),
+    },
     status: "passed",
     installer: {
-      ...receipt.artifact.installer,
+      ...unsigned.package.installer,
       modifiedAtUtc: new Date(Math.trunc(installerStats.mtimeMs)).toISOString(),
     },
     startedAtUtc: "2020-01-01T00:00:01.000Z",
@@ -2028,15 +1740,15 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
       cleanupVerified: true,
     },
     uninstallOptionMatrix: [
-      ["default-preserve", false, false],
-      ["chatterbox-only", true, false],
-      ["preferences-only", false, true],
-      ["both-explicit", true, true],
-      ["legacy-both", true, true],
-      ["invalid-values-preserve", false, false],
-    ].map(([scenario, chatterboxRemoved, preferencesAndRecoveryRemoved]) => ({
+      ["default-preserve", false],
+      ["legacy-optional", false],
+      ["preferences-only", true],
+      ["preferences-with-legacy", true],
+      ["legacy-app-data", false],
+      ["invalid-values-preserve", false],
+    ].map(([scenario, preferencesAndRecoveryRemoved]) => ({
       scenario,
-      chatterboxRemoved,
+      legacyDataPreserved: true,
       preferencesAndRecoveryRemoved,
       unrelatedDataPreserved: true,
     })),
@@ -2047,12 +1759,28 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
     binary,
     signatureStatus: "signed-valid",
     antivirusStatus: "windows-defender-no-threats",
-    ordinaryChatterboxReceipt: receipt,
   };
   const missing = await createPackageEvidence(signedInputs);
-  assert.equal(missing.lifecycle.localReleaseGatesPassed, false);
+  assert.equal(missing.lifecycle.status, "not-run");
   assert.equal(missing.signature.publicPublicationAllowed, false);
   for (const mutate of [
+    (value) => {
+      value.schemaVersion = 1;
+    },
+    (value) => {
+      value.installedApplicationBinary.sizeBytes = "1";
+    },
+    (value) => {
+      value.installedApplicationBinary.sha256 = [
+        value.installedApplicationBinary.sha256,
+      ];
+    },
+    (value) => {
+      value.installedApplicationBinary.extra = true;
+    },
+    (value) => {
+      delete value.installedApplicationBinary.sizeBytes;
+    },
     (value) => {
       value.installer.sha256 = "0".repeat(64);
     },
@@ -2105,7 +1833,7 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
       value.uninstallOptionMatrix[0].extra = true;
     },
     (value) => {
-      delete value.uninstallOptionMatrix[0].chatterboxRemoved;
+      value.uninstallOptionMatrix[0].legacyDataPreserved = false;
     },
     (value) => {
       value.uninstallOptionMatrix.reverse();
@@ -2128,6 +1856,9 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
   const reordered = reverseKeys({
     ...lifecycleReceipt,
     installer: reverseKeys(lifecycleReceipt.installer),
+    installedApplicationBinary: reverseKeys(
+      lifecycleReceipt.installedApplicationBinary,
+    ),
     checks: reverseKeys(lifecycleReceipt.checks),
     uninstallOptionMatrix:
       lifecycleReceipt.uninstallOptionMatrix.map(reverseKeys),
@@ -2141,40 +1872,24 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
     signed,
   );
   assert.equal(signed.signature.executableAndInstallerVerified, true);
-  assert.equal(signed.signature.publicPublicationAllowed, true);
-  assert.equal(signed.lifecycle.localReleaseGatesPassed, true);
+  assert.equal(signed.signature.publicPublicationAllowed, false);
+  assert.equal(
+    signed.lifecycle.status,
+    "local-install-first-start-repair-uninstall-passed",
+  );
   assert.equal(
     signed.package.applicationBinary.sha256,
     unsigned.package.applicationBinary.sha256,
   );
   assert.equal(
     signed.package.installedApplicationBinary.sha256,
-    receipt.artifact.applicationBinary.sha256,
+    lifecycleReceipt.installedApplicationBinary.sha256,
   );
   assert.notEqual(
     signed.package.applicationBinary.sha256,
     signed.package.installedApplicationBinary.sha256,
   );
-  assert.equal(
-    signed.optionalChatterbox.representativeCompatibleHostJourney,
-    "representative-compatible-host-passed",
-  );
-
-  const mismatched = JSON.parse(JSON.stringify(receipt));
-  mismatched.artifact.installer.sha256 = "0".repeat(64);
-  await assert.rejects(
-    () =>
-      createPackageEvidence({
-        root: repositoryRoot(),
-        installer,
-        binary,
-        signatureStatus: "unsigned-local",
-        antivirusStatus: "not-run",
-        lifecycleStatus: "not-run",
-        ordinaryChatterboxReceipt: mismatched,
-      }),
-    /windows-release:ordinary-chatterbox-receipt/,
-  );
+  assert.equal(signed.lifecycle.installedPlaybackVerified, false);
 });
 
 test(

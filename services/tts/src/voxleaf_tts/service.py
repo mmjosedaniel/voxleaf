@@ -16,7 +16,6 @@ from .engine import (
 )
 from .protocol import (
     CHANNEL_COUNT,
-    CHATTERBOX_PROTOCOL_VERSION,
     PROTOCOL_VERSION,
     SAMPLE_FORMAT,
     SAMPLE_RATE_HZ,
@@ -26,7 +25,6 @@ from .protocol import (
     FrozenJson,
     ProtocolFailure,
     ProtocolReason,
-    ProtocolVersion,
     ServiceState,
     decode_control_payload,
     encode_control_message,
@@ -56,11 +54,8 @@ class ModelFreeTtsService:
     def __init__(
         self,
         engine: TtsEngine | None = None,
-        *,
-        protocol_version: ProtocolVersion = PROTOCOL_VERSION,
     ) -> None:
         self._engine = engine or FakeTtsEngine()
-        self._protocol_version = protocol_version
         self._state = ServiceState.STARTING
         self._service_instance_id: str | None = None
         self._active_identity: WorkIdentity | None = None
@@ -79,7 +74,7 @@ class ModelFreeTtsService:
             raise ProtocolFailure(ProtocolReason.INVALID_STATE)
         return {
             "schemaVersion": SCHEMA_VERSION,
-            "protocolVersion": self._protocol_version,
+            "protocolVersion": PROTOCOL_VERSION,
             "kind": kind,
             "serviceInstanceId": self._service_instance_id,
         }
@@ -87,7 +82,7 @@ class ModelFreeTtsService:
     def _control(self, message: Mapping[str, object]) -> Frame:
         return Frame(
             FrameKind.CONTROL,
-            encode_control_message(message, protocol_version=self._protocol_version),
+            encode_control_message(message),
         )
 
     def _state_record(self) -> Frame:
@@ -153,14 +148,8 @@ class ModelFreeTtsService:
         loading = self._state_record()
         try:
             self._engine.load()
-        except EngineFailure as error:
-            reason = (
-                ProtocolReason.TORCH_CUDA_UNAVAILABLE
-                if self._protocol_version == CHATTERBOX_PROTOCOL_VERSION
-                and error.code is EngineFailureCode.TORCH_CUDA_UNAVAILABLE
-                else ProtocolReason.ENGINE_FAILURE
-            )
-            return self._fail_engine(reason=reason)
+        except EngineFailure:
+            return self._fail_engine()
         self._state = ServiceState.WARMING
         return (loading, self._state_record())
 
@@ -310,9 +299,7 @@ class ModelFreeTtsService:
             }
         )
         try:
-            metadata_payload = encode_control_message(
-                metadata, protocol_version=self._protocol_version
-            )
+            metadata_payload = encode_control_message(metadata)
             validate_audio_payload(result.payload, metadata)
         except ProtocolFailure:
             self._engine.release_result()
@@ -341,23 +328,20 @@ class ModelFreeTtsService:
             self._state = ServiceState.STOPPED
 
 
-def _write_records(
-    writer: BinaryIO, records: tuple[Frame, ...], protocol_version: ProtocolVersion
-) -> None:
+def _write_records(writer: BinaryIO, records: tuple[Frame, ...]) -> None:
     for record in records:
-        write_frame(writer, record, protocol_version=protocol_version)
+        write_frame(writer, record)
     writer.flush()
 
 
-def _protocol_rejected(reason: ProtocolReason, protocol_version: ProtocolVersion) -> Frame:
+def _protocol_rejected(reason: ProtocolReason) -> Frame:
     payload = encode_control_message(
         {
             "schemaVersion": SCHEMA_VERSION,
-            "protocolVersion": protocol_version,
+            "protocolVersion": PROTOCOL_VERSION,
             "kind": "protocolRejected",
             "reason": reason.value,
         },
-        protocol_version=protocol_version,
     )
     return Frame(FrameKind.CONTROL, payload)
 
@@ -366,31 +350,27 @@ def run_service(
     reader: BinaryIO,
     writer: BinaryIO,
     engine: TtsEngine | None = None,
-    *,
-    protocol_version: ProtocolVersion = PROTOCOL_VERSION,
 ) -> int:
     """Run the bounded service loop until shutdown, clean EOF, or rejection."""
 
-    service = ModelFreeTtsService(engine, protocol_version=protocol_version)
+    service = ModelFreeTtsService(engine)
     try:
         while True:
-            frame = read_frame(reader, protocol_version=protocol_version)
+            frame = read_frame(reader)
             if frame is None:
                 clean_exit = service.state is ServiceState.STOPPED
                 service.cleanup()
                 return 0 if clean_exit else 1
             if frame.kind is not FrameKind.CONTROL:
                 raise ProtocolFailure(ProtocolReason.UNKNOWN_RECORD_KIND)
-            message = decode_control_payload(frame.payload, protocol_version=protocol_version)
-            _write_records(writer, service.handle_control(message), protocol_version)
-            _write_records(writer, service.settle_active(), protocol_version)
+            message = decode_control_payload(frame.payload)
+            _write_records(writer, service.handle_control(message))
+            _write_records(writer, service.settle_active())
             if service.state is ServiceState.STOPPED:
                 return 0
     except ProtocolFailure as error:
         with suppress(OSError, ProtocolFailure):
-            _write_records(
-                writer, (_protocol_rejected(error.reason, protocol_version),), protocol_version
-            )
+            _write_records(writer, (_protocol_rejected(error.reason),))
         service.cleanup()
         return 1
     except (OSError, EngineFailure):
