@@ -14,6 +14,7 @@ for the reasons behind these choices.
 
 | Responsibility | Start in | Owned decisions |
 | --- | --- | --- |
+| Desktop composition | [Opening and replacing a book](#opening-and-replacing-a-book) | Connect the reader, Settings and narration to the current book and manage resource lifetimes |
 | Local file and book lifetime | [File ingress](../../apps/desktop/src/file-ingress/local-epub-file.ts) and [publication session](../../apps/desktop/src/publication/publication-session.ts) | Selection, byte read, replacement, cancellation and close |
 | EPUB semantics | [EPUB package](../../packages/epub/src/) | Archive validation, safe content, navigation targets, resource access and logical locators |
 | Reader | [Reader](../../apps/desktop/src/reader/) and [image loader](../../apps/desktop/src/reader/images/) | DOM rendering, viewport, reflow, image lifetime, highlighting and focus |
@@ -68,6 +69,30 @@ See the [MVP](../product/mvp.md#implementation-status) for scope, the
 for what has been verified on an installer.
 
 ## Publication and reader
+
+### Opening and replacing a book
+
+[App.tsx](../../apps/desktop/src/App.tsx) applies a [restoration result](../../apps/desktop/src/app-reader-restoration.ts)
+only when the publication object and opening sequence both match. This
+keeps an earlier result from replacing the current one when the user
+reopens the same EPUB. The heading and Settings remain available while
+the reader prepares the saved position.
+
+[AppPresentation](../../apps/desktop/src/AppPresentation.tsx) renders the
+application bar and status messages. [ReadyPublicationSection](../../apps/desktop/src/ReadyPublicationSection.tsx)
+shows the reader and narration controls together. It tracks whether the
+user dismissed the restoration notice. Dismissal leaves the reader mounted.
+App keys the error boundary by opening sequence so a new opening gets its
+own notice state.
+
+The [controls](../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
+send actions to the narration coordinator and display its current state.
+App connects that coordinator to the position saver through the
+[audible progress bridge](../../apps/desktop/src/persistence/narration-position-save-bridge.ts).
+Only segment starts and completions supply [heard checkpoints](#reading-state-persistence-boundary).
+When the user selects another book, App closes the previous position saver,
+cancels pending restoration and starts [narration cleanup](#cancellation-and-recovery)
+before asking the reader to open the new book.
 
 ### Local file ingress
 

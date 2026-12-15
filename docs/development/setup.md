@@ -196,7 +196,9 @@ Keep Windows and WSL checkouts, build outputs and Python environments separate.
    launching**, in this same PowerShell window. For visual reading, skip
    voice setup.
 4. Stop any browser preview you started with Ctrl+C. Tauri starts its own
-   server on port 5173. Run the following command and wait for the window.
+   Vite server. If another project uses port 5173, [choose a free port for
+   both Vite and Tauri](troubleshooting.md#port-5173-is-already-in-use).
+   Otherwise, run the following command and wait for the VoxLeaf window.
 
    ```powershell
    pnpm.cmd dev:desktop

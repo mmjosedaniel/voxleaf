@@ -1,7 +1,8 @@
 # ExecPlan EXP-0021 — Review and simplify ProductNarrationCoordinator
 
 **Completed on 2026-12-14 against `31e8fa47`.** [PR #41](https://github.com/mmjosedaniel/voxleaf/pull/41)
-includes the [coordinator refactor](#focused-comparison) in
+merged into `main` as [`02b72e7`](https://github.com/mmjosedaniel/voxleaf/commit/02b72e73c835b383eca3feba7eb53a1a632f29ee).
+It includes the [coordinator refactor](#focused-comparison) in
 [`c5c1682`](https://github.com/mmjosedaniel/voxleaf/commit/c5c168257a1d792147a05f750fbbccc147d140c8)
 and the [fix for Stop during navigation](#follow-up-on-reentrant-stop) in
 [`fe4e6d1`](https://github.com/mmjosedaniel/voxleaf/commit/fe4e6d15c56a944ea57569bd8b219ac25822ef66).

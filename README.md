@@ -46,13 +46,25 @@ pnpm.cmd install --frozen-lockfile
 pnpm.cmd demo
 ```
 
-Visit [the local reader](http://127.0.0.1:5173), choose **Open a book** and
-select `tmp/portfolio/voxleaf-sample.epub`. Use **Next chapter** to read
+Open the URL printed by Vite (usually `http://127.0.0.1:5173`). Choose
+**Open a book** and select `tmp/portfolio/voxleaf-sample.epub`.
+Use **Next chapter** to read
 **Una mañana tranquila** in Spanish and **Previous chapter** to return to
 English. Change the text size, reload and open the same file to check your
 saved place. Press Ctrl+C in PowerShell to stop the server.
 [See the walkthrough](docs/portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample)
 if the port is busy.
+
+### Run the Windows app from source
+
+Follow the [Windows development setup](docs/development/setup.md#run-the-reader-from-source)
+to try the app without building an installer. For speech, [configure a
+local voice](docs/development/setup.md#optional-local-speech-profiles) first.
+Stop the browser preview, then run this command from the repository root.
+
+```powershell
+pnpm.cmd dev:desktop
+```
 
 ### Listen on Windows
 

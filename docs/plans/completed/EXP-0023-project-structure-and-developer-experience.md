@@ -1,7 +1,7 @@
-# EXP-0023 — Improve project structure and developer experience
+# ExecPlan EXP-0023 — Improve project structure and developer experience
 
-**Completed locally on 2026-12-14.** Started on `codex/exp-0023-project-structure-and-developer-experience`
-from `main` at `b1002d4a8ab7c6a70af7b0072aafa173cde202bd`.
+**Completed on 2026-12-14 against `b1002d4`.** [PR #43](https://github.com/mmjosedaniel/voxleaf/pull/43)
+merged into `main` as [`c1b6806`](https://github.com/mmjosedaniel/voxleaf/commit/c1b68063af590ef7d747b15fd3810892c1aa9987).
 
 ## Outcome and execution
 
@@ -204,7 +204,8 @@ pnpm 11.15.1 and the project's Playwright Chromium.
    to Tauri's package-local `beforeDevCommand`. Checked both development
    launchers through `--help`. The existing Node installer check reported
    261 > 259 before and after. Documented it ahead of setup and deferred
-   `doctor`. No native window, installer or speech run was needed.
+   `doctor`. A [later check](#native-startup-after-local-acceptance) verified
+   the native window.
 3. Kept the original prose and English path. Added Spanish XHTML, book
    metadata, ordered spine targets and its exact CI path. Before and after,
    `pnpm.cmd test:portfolio-sample` passed 2/2 and
@@ -292,7 +293,7 @@ Selector tests passed 8/8. Verified old, new and combined paths for every
 move. Each source selects foundation and each isolated test selects short.
 The whole change selects full. Literal command targets, local links,
 scoped lint and formatting, evidence hygiene and whitespace checks passed.
-No full suites, remote CI, benchmarks, models or inference were run.
+Local verification excluded full suites, benchmarks, model downloads and inference.
 
 ### Acceptance
 
@@ -304,4 +305,16 @@ reviews covered the same 115-path candidate (local manifest SHA-256
 `d466c5de4a9c185c8d8a851bf659b6605bc97b30e90380ffa670590f4b0a5253`),
 including both sides of 25 moves. Only this acceptance record and the
 plan's archive location and relative links changed after review.
-The work remains unstaged. No commit or publication was requested.
+
+### Native startup after local acceptance
+
+The Windows check used [`f782254`](https://github.com/mmjosedaniel/voxleaf/commit/f782254bf33a838cfd2a352a8f61715ccc896dfb).
+Another project occupied port 5173. Running `pnpm.cmd dev:desktop` with a
+[temporary configuration](../../development/troubleshooting.md#port-5173-is-already-in-use)
+started one Vite server on port 5183. The VoxLeaf window responded in
+WebView2, opened the bilingual sample in English and displayed the Spanish
+chapter after **Next chapter**. The command exited with code 0 on close.
+The session's processes exited and its temporary files were removed.
+
+The default port, installer and speech synthesis were outside this check.
+The merge preserved the verified tree.
