@@ -193,3 +193,25 @@ the base has SHA-256
 `925d9ec7bbe574b9c45427d3c6b6e4b68b49d8e787032a2de83d34be19d913a8`
 over `git diff --binary --no-ext-diff HEAD -- packages apps` before staging.
 The archive changes only the plan and its relative links.
+
+### Follow-up on reentrant Stop
+
+On `c5c1682`, a one-shot subscriber called Stop during the first cleanup
+publication of a valid Next action. The coordinator reinstated the move
+and sent a placement request. Accepting it in the test harness started
+a second run at offset 12 before another Play. This reproduces a public
+coordinator defect. The current UI calls Stop from a click handler and
+the production state subscribers reviewed here do not trigger that call.
+
+The coordinator now registers the move only if it remains open and both
+the Stop index and navigation revision still match. Callers retain the
+real cleanup promise. The same test passed with one shutdown, no request
+or restart, no blocked navigation and an explicit Play from offset 0.
+
+The following Windows check passed all four selected cases, including
+normal movement, paused Resume during cleanup and chapter replacement
+followed by close. Only the new case ran against the original code.
+
+```powershell
+pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/product-narration-coordinator.test.ts -t 'honors synchronous Stop during Next before reader placement or restart|moves by bounded stable prepared-segment boundaries after containment|PSC-01 ignores Resume while paused navigation releases its retired player|five-pass 1\.1 lets a newer chapter supersede a delayed paragraph request \(paused: false, replaced: true\)' --reporter=verbose --hideSkippedTests
+```

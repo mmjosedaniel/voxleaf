@@ -1938,19 +1938,25 @@ export class ProductNarrationCoordinator {
       priorIntent === "paused"
         ? this.#pausedStateFrom(this.#snapshot.state)
         : undefined;
+    const stopIndex = this.#stopIndex;
     const pending: PendingNavigation = {
       revision: this.#navigationRevision,
       event,
       priorIntent,
       restart: forceRestart || priorIntent === "playing",
-      stop: Promise.resolve(),
+      stop: this.#stopActiveRun(),
       target: undefined,
     };
-    const stop = this.#stopActiveRun();
-    const active = Object.assign(pending, { stop });
-    this.#pendingNavigation = active;
+    // Cleanup can synchronously publish to listeners that cancel or replace this move.
+    if (
+      !this.#closed &&
+      this.#stopIndex === stopIndex &&
+      this.#navigationRevision === pending.revision
+    ) {
+      this.#pendingNavigation = pending;
+    }
     this.#publish();
-    return active;
+    return pending;
   }
 
   async #finishNavigation(revision: number): Promise<void> {

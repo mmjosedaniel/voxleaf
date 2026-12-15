@@ -6146,6 +6146,55 @@ describe("product narration coordinator", () => {
     await coordinator.close();
   });
 
+  it("honors synchronous Stop during Next before reader placement or restart", async () => {
+    const { coordinator, client, prepareNarration } = createHarness({
+      result: completeSegments([
+        preparedSegment("Synthetic first passage."),
+        preparedSegment("Synthetic next passage.", sourceRange(12, 24)),
+      ]),
+    });
+    const requests: NarrationPlacementRequest[] = [];
+    coordinator.subscribeNavigationRequests((request) => {
+      requests.push(request);
+      coordinator.settleExternalNavigation(request.locator);
+    });
+    try {
+      await coordinator.checkAvailability();
+      coordinator.start();
+      await settleUntil(() => coordinator.observe().state?.phase === "playing");
+      expect(coordinator.observe().navigation.canGoNext).toBe(true);
+
+      let stop: Promise<void> | undefined;
+      const unsubscribe = coordinator.subscribe(() => {
+        unsubscribe();
+        stop = coordinator.stop();
+      });
+      coordinator.goToNextBoundary();
+      expect(stop).toBeDefined();
+      await stop;
+      // Drain placement and restart continuations from the same cleanup.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      expect.soft(client.shutdownCount).toBe(1);
+      expect.soft(requests).toHaveLength(0);
+      expect.soft(coordinator.observe().navigation).toMatchObject({
+        playIntent: "inactive",
+        settling: false,
+      });
+      expect.soft(client.startedProfiles).toHaveLength(1);
+      expect.soft(prepareNarration).toHaveBeenCalledTimes(1);
+
+      coordinator.start();
+      await settleUntil(() => coordinator.observe().state?.phase === "playing");
+      expect(prepareNarration).toHaveBeenCalledTimes(2);
+      expect(prepareNarration.mock.calls[1]![0].startLocator).toEqual(
+        START_LOCATOR,
+      );
+    } finally {
+      await coordinator.close();
+    }
+  });
+
   it.each([
     { older: "boundary", paused: false, replaced: false },
     { older: "boundary", paused: true, replaced: false },
