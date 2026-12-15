@@ -91,7 +91,7 @@ import {
 
 import { HardwareProfileCompatibilityCoordinator } from "./tts/hardware-profile-compatibility";
 import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-check-binding";
-import { ProductNarrationControls } from "./tts/ProductNarrationControls";
+import { ProductNarrationControls } from "./tts/controls/ProductNarrationControls";
 import {
   ProductNarrationCoordinator,
   type ProductNarrationCloseOutcome,
@@ -99,7 +99,7 @@ import {
 import type { NarrationLanguageV1 } from "./tts/narration-language";
 import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
 import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "./tts/optional-chatterbox-client";
+import { OptionalChatterboxClient } from "./tts/transport/optional-chatterbox-client";
 
 export interface AppProps {
   readonly openFlow?: LocalPublicationOpenFlow;

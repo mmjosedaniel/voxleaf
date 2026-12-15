@@ -66,8 +66,7 @@ describe("semantic DOM range mapping", () => {
   ])(
     "VF-0096 round-trips an authored direction on <%s%s> across strong markup",
     async (element, attributes) => {
-      const { buildMinimalEpubFixture } =
-        await import("../../../../packages/epub/test-support/epub-fixture");
+      const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
       const result = await openEpubPublication(
         await buildMinimalEpubFixture({
           chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" dir="ltr"><body><p>A<${element} dir="rtl"${attributes}>א<strong>ב</strong>ג</${element}>Z</p><small dir="rtl">ד<strong>ה</strong>ו<p>Block retained.</p>ז<strong>ח</strong>ט</small></body></html>`,

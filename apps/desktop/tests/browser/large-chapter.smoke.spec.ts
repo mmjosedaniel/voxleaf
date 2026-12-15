@@ -3,16 +3,7 @@ import { expect, test } from "@playwright/test";
 const LOCAL_ORIGIN = "http://127.0.0.1:4173";
 
 async function buildOversizedChapterFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderLongChapterEpubFixture(options: {
-      readonly semanticBlockCount: number;
-    }): Promise<Uint8Array>;
-    READER_SEMANTIC_BLOCK_OVER_LIMIT: number;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderLongChapterEpubFixture({
     semanticBlockCount: fixtureModule.READER_SEMANTIC_BLOCK_OVER_LIMIT,
   });

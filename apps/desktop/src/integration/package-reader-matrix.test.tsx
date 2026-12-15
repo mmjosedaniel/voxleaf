@@ -57,27 +57,6 @@ import type {
   RasterImageSourceResult,
 } from "../reader/images/raster-image-source";
 
-interface ReaderFixtureModule {
-  buildPrimaryStartEpubFixture(version: "2.0" | "3.0"): Promise<Uint8Array>;
-  readonly READER_SEMANTIC_BLOCK_OVER_LIMIT: number;
-  buildReaderLongChapterEpubFixture(options: {
-    readonly semanticBlockCount: number;
-  }): Promise<Uint8Array>;
-  buildEpubVersionEquivalenceFixture(
-    version: "2.0" | "3.0",
-  ): Promise<Uint8Array>;
-  buildReaderNavigationEpubFixture(): Promise<Uint8Array>;
-  buildReaderRasterEpubFixture(options?: {
-    readonly imageCase?:
-      "missing-reference" | "signature-mismatch" | "valid-png";
-  }): Promise<Uint8Array>;
-  buildReaderReflowEpubFixture(options?: {
-    readonly paragraphCount?: number;
-    readonly preservedPassageIndex?: number;
-  }): Promise<Uint8Array>;
-  buildReaderRestorationEpubFixture(): Promise<Uint8Array>;
-}
-
 interface ReadyDesktopPublication {
   readonly flow: LocalPublicationOpenFlow;
   readonly publication: OpenedPublication;
@@ -88,7 +67,6 @@ interface Deferred<Value> {
   resolve(value: Value): void;
 }
 
-let readerFixtureModule: Promise<ReaderFixtureModule> | undefined;
 let consoleSpies: MockInstance[] = [];
 
 beforeEach(() => {
@@ -108,13 +86,6 @@ afterEach(() => {
   window.localStorage.clear();
   vi.restoreAllMocks();
 });
-
-async function readerFixtures(): Promise<ReaderFixtureModule> {
-  readerFixtureModule ??= vi.importActual<ReaderFixtureModule>(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-  );
-  return readerFixtureModule;
-}
 
 function epubFile(bytes: Uint8Array, name = "synthetic-reader.epub"): File {
   return new File([Uint8Array.from(bytes).buffer], name, {
@@ -230,7 +201,7 @@ describe("package-to-reader integration matrix", () => {
   it.each(["2.0", "3.0"] as const)(
     "CLB-04 starts EPUB %s at primary and preserves auxiliary navigation/restoration",
     async (version) => {
-      const fixtures = await readerFixtures();
+      const fixtures = await import("@voxleaf/epub/testing");
       const bytes = await fixtures.buildPrimaryStartEpubFixture(version);
       const { publication, flow } = await openThroughDesktop(bytes);
       const repository = createWebStorageReaderPositionRepository();
@@ -267,7 +238,7 @@ describe("package-to-reader integration matrix", () => {
     },
   );
   it("opens, renders, navigates, saves, closes, reopens, and restores exact same-byte state", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const bytes = await fixtures.buildReaderNavigationEpubFixture();
     const repository = createWebStorageReaderPositionRepository();
     const first = await openThroughDesktop(bytes, "private-reader.epub");
@@ -363,7 +334,7 @@ describe("package-to-reader integration matrix", () => {
   });
 
   it("routes a nested NCX target and restores exact and nearest EPUB 2 state without persisting package details", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const bytes = await fixtures.buildEpubVersionEquivalenceFixture("2.0");
     const repository = createWebStorageReaderPositionRepository();
     const first = await openThroughDesktop(bytes, "private-legacy-reader.epub");
@@ -487,7 +458,7 @@ describe("package-to-reader integration matrix", () => {
   });
 
   it("recovers a nearest valid locator and isolates malformed, future, and different-byte state", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const bytes = await fixtures.buildReaderRestorationEpubFixture();
     const opened = await openThroughDesktop(bytes);
     const repository = createWebStorageReaderPositionRepository();
@@ -582,7 +553,7 @@ describe("package-to-reader integration matrix", () => {
   });
 
   it("routes recovered and unavailable targets and rejects an over-limit chapter before rendering", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const navigationBytes = await fixtures.buildReaderNavigationEpubFixture();
     const navigation = await openThroughDesktop(navigationBytes);
     const coordinator = new ReaderNavigationCoordinator(navigation.publication);
@@ -634,7 +605,7 @@ describe("package-to-reader integration matrix", () => {
   });
 
   it("loads a valid package raster and contains signature and reference failures", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const validBytes = await fixtures.buildReaderRasterEpubFixture({
       imageCase: "valid-png",
     });
@@ -746,7 +717,7 @@ describe("package-to-reader integration matrix", () => {
   });
 
   it("closes a real stale package success without replacing the current publication", async () => {
-    const fixtures = await readerFixtures();
+    const fixtures = await import("@voxleaf/epub/testing");
     const firstBytes = await fixtures.buildReaderNavigationEpubFixture();
     const secondBytes = await fixtures.buildReaderRasterEpubFixture();
     const firstOpened = deferred<void>();

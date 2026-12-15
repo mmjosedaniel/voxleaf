@@ -6,7 +6,7 @@ import {
   type TtsProtocolControlV1,
   type TtsServiceStateV1,
 } from "@voxleaf/shared";
-import type { NarrationLanguageV1 } from "./narration-language";
+import type { NarrationLanguageV1 } from "../narration-language";
 
 const MAX_AUDIO_PAYLOAD_BYTES = 1_920_000;
 const MAX_AUDIO_SAMPLE_COUNT = 480_000;

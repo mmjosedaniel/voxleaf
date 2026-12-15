@@ -183,7 +183,7 @@ git diff --check
 - **Late synthesis reply.** This remains unconfirmed. If a test reuses
   segment IDs and an injected client returns a late success, the coordinator
   could delete a newer prepared entry before checking the run token.
-  The [production client](../../../apps/desktop/src/tts/process-client.ts)
+  The [production client](../../../apps/desktop/src/tts/transport/process-client.ts)
   rejects invalidated replies and the coordinator assigns a fresh UUID to
   each segment.
 
@@ -208,7 +208,7 @@ called Stop from a subscriber during the first cleanup notification for
 Next. On `c5c1682`, the coordinator reinstated the cancelled move and sent
 a placement request. When the simulated reader accepted it, narration restarted at
 offset 12 without another Play. This reproduced the defect through the
-coordinator's public API. The [UI](../../../apps/desktop/src/tts/ProductNarrationControls.tsx)
+coordinator's public API. The [UI](../../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
 calls Stop from a click handler. The production subscribers reviewed here
 did not trigger this sequence.
 

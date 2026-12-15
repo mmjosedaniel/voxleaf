@@ -41,6 +41,21 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/hardware-profile-regi
 uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py
 ```
 
+### Synthetic EPUBs and package boundaries
+
+Use `@voxleaf/epub` for the public opener and `@voxleaf/epub/testing` for
+[synthetic book builders](../../packages/epub/test-support/index.ts). The
+private workspace exposes the latter as TypeScript source so the pinned
+Node.js can generate the sample before any package build. Root tooling
+declares EPUB as a workspace development dependency. Tests that need
+shared identifiers and clocks can import `@voxleaf/shared/testing`.
+
+[ESLint](../../eslint.config.js) checks static imports and re-exports across
+package boundaries. Use the public entry points instead of reaching into
+`src`, `dist` or `test-support`. Keep both testing entries out of production
+code. Review dynamic imports, file URLs and paths assembled from segments
+separately. Package-internal tests can still exercise private modules.
+
 ### Speech archive and playback speed
 
 For historical speech results, [run the archive checks](../../benchmarks/tts/README.md#verify-the-archive).
@@ -116,6 +131,20 @@ Run the relevant integration checks above separately. Both suites need a
 Git checkout with a committed HEAD. Use full history when comparing new
 revisions. See [source provenance](../architecture/decisions/ADR-0080-standalone-source-provenance.md)
 for earlier measurements.
+
+## Where the tools live
+
+Use the [root commands](../../package.json) to run checks. Start with the
+following files when changing how a check works.
+
+| Task | Entry point |
+| --- | --- |
+| Generate the bilingual book | [Generator](../../scripts/portfolio-sample.mjs) and [source chapters](../portfolio/sample/) |
+| Select CI jobs or check evidence | [Impact selector](../../scripts/ci-impact.mjs) and [evidence guard](../../scripts/check-evidence.mjs) |
+| Review dependencies | [Release audit](../../scripts/release-audit.mjs) and [inventory builder](../../scripts/release_inventory.py) |
+| Exercise the Windows reader | [Native startup](../../apps/desktop/scripts/native-startup-smoke.mjs) and [WebView2 scenarios](../../apps/desktop/scripts/native-smoke/) |
+| Check a Windows package | [Resource checks](../../apps/desktop/scripts/windows-release.mjs), [build](../../scripts/build-windows-release.ps1) and [installer lifecycle](../../scripts/test-windows-package-lifecycle.ps1) |
+| Maintain speech packages | [Piper core](../../services/tts/src/voxleaf_tts/release_core.py), [Chatterbox versions](tts-service-organization.md#chatterbox-package-commands) and [installed-client journey](../../apps/desktop/scripts/ordinary-chatterbox-release-host.mjs) |
 
 ## CI selection
 

@@ -15,7 +15,7 @@ import {
 import {
   HostProfileDetectionClient,
   HostProfileDetectionClientError,
-} from "./host-profile-client";
+} from "./transport/host-profile-client";
 import {
   matchHardwareProfilesV1,
   type HardwareProfileMatchResultV1,
@@ -37,7 +37,7 @@ import { profileSupportsNarrationLanguageV1 } from "./narration-profile-language
 import {
   TtsProcessClient,
   type TtsExactDemoAvailability,
-} from "./process-client";
+} from "./transport/process-client";
 
 export type HardwareCompatibilityCheckTriggerV1 =
   | "application-start"

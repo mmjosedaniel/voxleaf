@@ -54,13 +54,13 @@ new files and deletions. Recheck inputs on resumption.
 
 ## Stage 1 — Retire unused playback controls
 
-[ProductNarrationControls](../../../apps/desktop/src/tts/ProductNarrationControls.tsx)
+[ProductNarrationControls](../../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
 turns off all three optional control groups in
-[AdaptivePreparationControls](../../../apps/desktop/src/tts/AdaptivePreparationControls.tsx).
+[AdaptivePreparationControls](../../../apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx).
 Recheck consumers. Reduce the latter to the information it displays from
 `state` and `startHint`. Remove the old single-speed selector, hidden
 control groups, unused handlers, props and exclusive styles. Keep the active
-narration bar and [Settings choices](../../../apps/desktop/src/tts/NarrationStartPreferenceControls.tsx).
+narration bar and [Settings choices](../../../apps/desktop/src/tts/controls/NarrationStartPreferenceControls.tsx).
 Check shared CSS selectors and [native automation](../../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs)
 before removing any.
 
@@ -156,7 +156,7 @@ inputs. Reuse matching results. Adapt existing cases before adding coverage
 for a specific gap. These commands illustrate focused selections.
 
 ```powershell
-pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/AdaptivePreparationControls.test.tsx src/tts/ProductNarrationControls.test.tsx
+pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/controls/AdaptivePreparationControls.test.tsx src/tts/controls/ProductNarrationControls.test.tsx
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/settings/app-preference-effects.test.tsx src/App.test.tsx -t "narration start preference binding|disconnects replaced narrators|SPM-F1"
 pnpm.cmd --filter @voxleaf/desktop typecheck
 pnpm.cmd --filter @voxleaf/desktop exec playwright test tests/browser/reader-narration-bugfixes.smoke.spec.ts --grep "NSL-03|MAF-11"
@@ -281,7 +281,7 @@ Source `7cb2cfc51c18` has three new modules and retires two hooks.
   choices and typing. Existing duration formatting replaces the label table.
   The V1 schema stays pinned, including the Quick 60-second serialized
   sentinel. The playable Quick lead stays 15 seconds.
-- [One hook](../../../apps/desktop/src/tts/use-coordinator-snapshot.ts)
+- [One hook](../../../apps/desktop/src/tts/controls/use-coordinator-snapshot.ts)
   serves three UI modules. Eight tests became four covering stable reads,
   replacement, concurrent consumers, Strict Mode, cleanup and server render.
 

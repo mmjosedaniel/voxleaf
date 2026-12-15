@@ -3,7 +3,7 @@ import {
   type ProductNarrationAudibleProgressObservation,
   type ProductNarrationSnapshot,
 } from "../tts/product-narration-coordinator";
-import { TtsProcessClient } from "../tts/process-client";
+import { TtsProcessClient } from "../tts/transport/process-client";
 import type {
   ContentDocumentId,
   OpenedPublication,
@@ -48,7 +48,7 @@ import { openEpubPublication } from "@voxleaf/epub";
 import {
   buildMinimalEpubFixture,
   minimalPackageDocument,
-} from "../../../../packages/epub/test-support/epub-fixture";
+} from "@voxleaf/epub/testing";
 import type {
   ReaderNarrationSource,
   SegmentHighlightEnvironment,

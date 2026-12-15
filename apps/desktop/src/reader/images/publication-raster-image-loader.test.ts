@@ -3,7 +3,7 @@ import {
   createRasterImageSafetyPolicy,
   type RasterImageSafetyPolicyOverrides,
 } from "./raster-image-policy";
-import { syntheticStaticPngBytes } from "../../../../../packages/epub/test-support/epub-fixture";
+import { syntheticStaticPngBytes } from "@voxleaf/epub/testing";
 import type {
   OpenedPublication,
   RasterImageMediaType,

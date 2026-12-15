@@ -8,8 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
-import { OptionalChatterboxClient } from "./optional-chatterbox-client";
+import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
+import { OptionalChatterboxClient } from "../transport/optional-chatterbox-client";
 import { OptionalChatterboxControls } from "./OptionalChatterboxControls";
 
 afterEach(() => {

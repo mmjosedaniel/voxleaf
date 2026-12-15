@@ -370,7 +370,6 @@ async function run({
         operationSignal = signal;
         const fixtures = await prepareNativeFixtures({
           temporaryDirectory,
-          desktopRoot,
           mode,
           tts,
           MAX_LOCAL_EPUB_FILE_BYTES,

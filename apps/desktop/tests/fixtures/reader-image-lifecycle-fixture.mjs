@@ -2,7 +2,7 @@ import {
   buildMinimalEpubFixture,
   minimalPackageDocument,
   syntheticStaticPngBytes,
-} from "../../../../packages/epub/test-support/epub-fixture.ts";
+} from "@voxleaf/epub/testing";
 import { openEpubPublication } from "@voxleaf/epub";
 
 export async function readerImageLifecycleCheckpoint(bytes) {

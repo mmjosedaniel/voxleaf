@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { calculateProfileCapacityRequirementMiB } from "./hardware-profile-authority";
+import { calculateProfileCapacityRequirementMiB } from "../hardware-profile-authority";
 import {
   CHATTERBOX_BILINGUAL_PROFILE_ID,
   HARDWARE_PROFILE_REGISTRY_V1,
-} from "./hardware-profile-registry";
+} from "../hardware-profile-registry";
 
 import {
   decodeDownloadDiagnostic,

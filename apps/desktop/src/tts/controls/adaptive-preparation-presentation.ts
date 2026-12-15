@@ -1,5 +1,5 @@
-import type { AdaptivePreparationUiState } from "./adaptive-preparation";
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
+import type { AdaptivePreparationUiState } from "../adaptive-preparation";
+import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
 
 export function formatPreparationDuration(durationMs: number): string {
   if (durationMs < 60_000) {

@@ -49,7 +49,7 @@ same selection path can be called directly without bypassing its guards.
 ## 3. Share profile eligibility
 
 Compare `admittedForLanguage` in [compatibility](../../../apps/desktop/src/tts/hardware-profile-compatibility.ts)
-with [the picker](../../../apps/desktop/src/tts/HardwareCompatibilityControls.tsx),
+with [the picker](../../../apps/desktop/src/tts/controls/HardwareCompatibilityControls.tsx),
 [the dialog](../../../apps/desktop/src/settings/ReaderSettingsDialog.tsx)
 and the action. Reuse the common language, support and device checks.
 Keep operation-specific rules for storage, pending work, native selection,

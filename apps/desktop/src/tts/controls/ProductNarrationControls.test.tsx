@@ -11,8 +11,8 @@ import { ProductNarrationControls } from "./ProductNarrationControls";
 import type {
   ProductNarrationCoordinator,
   ProductNarrationSnapshot,
-} from "./product-narration-coordinator";
-import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "./operational-recovery";
+} from "../product-narration-coordinator";
+import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "../operational-recovery";
 
 afterEach(() => {
   cleanup();

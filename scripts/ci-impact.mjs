@@ -72,7 +72,7 @@ function classify(path) {
   }
   if (
     desktopUnitTests.has(path) ||
-    /^docs\/portfolio\/sample\/(?:chapter\.xhtml|nav\.xhtml|package\.opf)$/u.test(
+    /^docs\/portfolio\/sample\/(?:chapter\.xhtml|spanish\.xhtml|nav\.xhtml|package\.opf)$/u.test(
       path,
     ) ||
     /^scripts\/portfolio-sample(?:\.test)?\.mjs$/u.test(path)

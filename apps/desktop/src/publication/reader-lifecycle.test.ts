@@ -19,7 +19,7 @@ import { openEpubPublication } from "@voxleaf/epub";
 import {
   buildMinimalEpubFixture,
   minimalPackageDocument,
-} from "../../../../packages/epub/test-support/epub-fixture";
+} from "@voxleaf/epub/testing";
 
 const TEST_BLOCK: SemanticBlock = Object.freeze({
   kind: "paragraph",

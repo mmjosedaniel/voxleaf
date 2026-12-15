@@ -27,8 +27,7 @@ afterEach(cleanup);
 
 it("FSF-VF-0075 preserves explicit nested Auto and inherited siblings from public EPUB", async () => {
   const { openEpubPublication } = await import("@voxleaf/epub");
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const opened = await openEpubPublication(
     await buildMinimalEpubFixture({
       chapterDocument:

@@ -4,7 +4,7 @@ import {
 } from "@voxleaf/shared";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { OptionalChatterboxClient } from "./optional-chatterbox-client";
+import { OptionalChatterboxClient } from "./transport/optional-chatterbox-client";
 
 import {
   HARDWARE_PROFILE_AUTHORITY_V1,

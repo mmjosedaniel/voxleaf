@@ -50,7 +50,7 @@ import {
   WebDriverClientError,
 } from "./native-webdriver-client.mjs";
 import { openEpubPublication } from "@voxleaf/epub";
-import { buildMinimalEpubFixture } from "../../../packages/epub/test-support/epub-fixture.ts";
+import { buildMinimalEpubFixture } from "@voxleaf/epub/testing";
 import { chatterboxPlaybackSpeedParagraph } from "./native-smoke/narration-fixture.mjs";
 
 test("NOV17 measurement accepts the completed edge for the observed operation only", () => {

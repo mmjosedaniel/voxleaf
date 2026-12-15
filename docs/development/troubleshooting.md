@@ -26,11 +26,11 @@ The [Vite configuration](../../apps/desktop/vite.config.ts) excludes
 `**/src-tauri/**` so Cargo and Tauri own native file watching.
 
 Stop older development sessions you started with Ctrl+C. From the repository
-root, rebuild the workspace packages if needed and launch one native session.
+root, launch one native session. The command builds the workspace packages
+and Tauri starts its own Vite server.
 
 ```powershell
-pnpm.cmd build:packages
-pnpm.cmd --filter @voxleaf/desktop tauri dev
+pnpm.cmd dev:desktop
 ```
 
 Check that the window stays open and a frontend edit reloads the reader.

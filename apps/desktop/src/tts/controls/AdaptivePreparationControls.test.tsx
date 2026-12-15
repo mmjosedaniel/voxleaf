@@ -1,9 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { AdaptiveBufferResourceSnapshot } from "./adaptive-buffer-authority";
-import type { AdaptiveBufferSchedulerObservation } from "./adaptive-buffer-scheduler";
-import { createAdaptivePreparationUiState } from "./adaptive-preparation";
+import type { AdaptiveBufferResourceSnapshot } from "../adaptive-buffer-authority";
+import type { AdaptiveBufferSchedulerObservation } from "../adaptive-buffer-scheduler";
+import { createAdaptivePreparationUiState } from "../adaptive-preparation";
 import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
 
 afterEach(cleanup);

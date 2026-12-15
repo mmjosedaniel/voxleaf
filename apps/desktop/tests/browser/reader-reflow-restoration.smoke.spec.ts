@@ -18,8 +18,7 @@ for (const [element, direction, href] of [
   test(`VF-0096 preserves visual order across strong formatting in ${element} for ${direction}${href ? " with external href" : ""}`, async ({
     page,
   }) => {
-    const { buildMinimalEpubFixture } =
-      await import("../../../../packages/epub/test-support/epub-fixture");
+    const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
     const bytes = await buildMinimalEpubFixture({
       chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" dir="ltr"><body><p id="target">Before <${element} dir="${direction}"${href}>א<strong>ב</strong>ג</${element}> after</p><p dir="ltr">A<strong>B</strong>C</p><small dir="rtl"><p>Block retained.</p></small></body></html>`,
     });
@@ -72,8 +71,7 @@ for (const [element, direction, href] of [
 test("FSF-VF-0075 nested explicit Auto resolves locally after same-byte reopen", async ({
   page,
 }) => {
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const bytes = await buildMinimalEpubFixture({
     chapterDocument:
       '<html xmlns="http://www.w3.org/1999/xhtml" dir="auto"><head><title>Synthetic direction</title></head><body><p>English.</p><p dir="auto">עברית <em dir="auto">English</em></p><p>עברית</p><p dir="rtl">עברית</p></body></html>',
@@ -123,8 +121,7 @@ test("FSF-VF-0075 nested explicit Auto resolves locally after same-byte reopen",
 test("FSF-CR1-VF-0075 flattened Auto containers share direction and survive reopen", async ({
   page,
 }) => {
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const bytes = await buildMinimalEpubFixture({
     chapterDocument:
       '<html xmlns="http://www.w3.org/1999/xhtml" dir="auto"><head><title>Synthetic direction</title></head><body><p>א <span dir="auto">א <em>Inherited English</em><span dir="auto">English <strong>עברית nested</strong></span><em dir="ltr">Fixed English</em></span><em>Sibling English</em></p><div dir="auto"><p>א first</p><p>Second English</p></div><div dir="ltr"><p><span dir="auto">א <em>Opposite English</em></span></p></div>' +
@@ -211,8 +208,7 @@ test("FSF-CR1-VF-0075 flattened Auto containers share direction and survive reop
 test("VF-0064 implicit RTL has explicit paragraph geometry after reopening", async ({
   page,
 }) => {
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const sentence = "עברית בעברית עם טקסט לבדיקה.";
   const bytes = await buildMinimalEpubFixture({
     chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" dir="ltr"><head><title>Synthetic direction</title></head><body><div dir="rtl">${sentence}</div><p dir="rtl">${sentence}</p><div dir="ltr"><span dir="rtl">${sentence}</span></div>${"<p>Filler.</p>".repeat(30)}</body></html>`,
@@ -323,20 +319,7 @@ async function exerciseAudibleReflow(
 ): Promise<void> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.name));
-  const fixture = (await import(
-    new URL(
-      "../../../../packages/epub/test-support/epub-fixture.ts",
-      import.meta.url,
-    ).href
-  )) as {
-    buildMinimalEpubFixture(options: {
-      chapterDocument: string;
-      packageDocument?: string;
-      additionalEntries?: { name: string; content: Uint8Array }[];
-    }): Promise<Uint8Array>;
-    minimalPackageDocument(): string;
-    syntheticStaticPngBytes(): Uint8Array;
-  };
+  const fixture = await import("@voxleaf/epub/testing");
   const bytes = await fixture.buildMinimalEpubFixture({
     ...(delayedImage
       ? {
@@ -738,16 +721,7 @@ async function exerciseAudibleReflow(
 test("EFC-01 same-chapter destination ref churn keeps geometry work bounded", async ({
   page,
 }) => {
-  const fixture = (await import(
-    new URL(
-      "../../../../packages/epub/test-support/epub-fixture.ts",
-      import.meta.url,
-    ).href
-  )) as {
-    buildMinimalEpubFixture(options: {
-      chapterDocument: string;
-    }): Promise<Uint8Array>;
-  };
+  const fixture = await import("@voxleaf/epub/testing");
   const bytes = await fixture.buildMinimalEpubFixture({
     chapterDocument:
       '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body><p id="a">Alpha passage <a href="#b">Go beta</a></p><p id="b">Beta passage <a href="#a">Go alpha</a></p><p>Third mounted passage.</p></body></html>',
@@ -803,16 +777,7 @@ test("EFC-01 same-chapter destination ref churn keeps geometry work bounded", as
 test("MAF-07 restores an empty line-break range using its actual block geometry", async ({
   page,
 }) => {
-  const fixtureModule = (await import(
-    new URL(
-      "../../../../packages/epub/test-support/epub-fixture.ts",
-      import.meta.url,
-    ).href
-  )) as {
-    buildMinimalEpubFixture(options: {
-      chapterDocument: string;
-    }): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   const paragraphs =
     "<p>Synthetic surrounding passage with ordinary words.</p>".repeat(40);
   const bytes = await fixtureModule.buildMinimalEpubFixture({
@@ -910,24 +875,12 @@ interface ReflowRangeSample {
 }
 
 async function buildReflowFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderRestorationEpubFixture(): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderRestorationEpubFixture();
 }
 
 async function buildNavigationFixture(): Promise<Uint8Array> {
-  const fixtureModuleUrl = new URL(
-    "../../../../packages/epub/test-support/epub-fixture.ts",
-    import.meta.url,
-  );
-  const fixtureModule = (await import(fixtureModuleUrl.href)) as {
-    buildReaderNavigationEpubFixture(): Promise<Uint8Array>;
-  };
+  const fixtureModule = await import("@voxleaf/epub/testing");
   return fixtureModule.buildReaderNavigationEpubFixture();
 }
 
@@ -1525,8 +1478,7 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
 test("VF-0143 a trusted wheel at the boundary cannot claim the later restoration scroll", async ({
   page,
 }) => {
-  const { buildMinimalEpubFixture } =
-    await import("../../../../packages/epub/test-support/epub-fixture");
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
   const bytes = await buildMinimalEpubFixture({
     chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>${"Synthetic text for measuring a wrapped reading position. ".repeat(120)}</p>${"<p>Synthetic control passage.</p>".repeat(20)}</body></html>`,
   });

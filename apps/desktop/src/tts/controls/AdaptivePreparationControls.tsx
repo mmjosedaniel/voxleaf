@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import type { AdaptivePreparationUiState } from "./adaptive-preparation";
+import type { AdaptivePreparationUiState } from "../adaptive-preparation";
 import {
   formatLoadedDuration,
   formatPreparationDuration,
