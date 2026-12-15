@@ -1,8 +1,9 @@
 # ExecPlan EXP-0019 — Simplify EPUB preparation and semantic rendering
 
-**Completed on 2026-12-14 against `aaa1de50`.** The audit used `ffd7504`.
-Rechecked the shared API and rebuilt affected inputs after
-[EXP-0018](EXP-0018-shared-contracts-and-epub-paths.md).
+**Completed on 2026-12-14 against `aaa1de50`.** [PR #39](https://github.com/mmjosedaniel/voxleaf/pull/39)
+merged into `main` as [`f24f6de`](https://github.com/mmjosedaniel/voxleaf/commit/f24f6deef6333719dce0df465e491f2e79934f45).
+The audit used `ffd7504`. Rechecked the shared API and rebuilt affected inputs
+after [EXP-0018](EXP-0018-shared-contracts-and-epub-paths.md).
 
 ## Outcome and scope
 

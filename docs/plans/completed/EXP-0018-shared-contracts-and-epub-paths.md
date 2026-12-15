@@ -1,7 +1,8 @@
 # ExecPlan EXP-0018 — Consolidate shared contracts and EPUB path checks
 
-**Completed on 2026-12-14 against `d2334ff`.** The original audit used
-`ffd7504`. This work is independent of the Settings UI.
+**Completed on 2026-12-14 against `d2334ff`.** [PR #38](https://github.com/mmjosedaniel/voxleaf/pull/38)
+merged into `main` as [`aaa1de5`](https://github.com/mmjosedaniel/voxleaf/commit/aaa1de50ffa134852d871e3b20ab5e87f0e55c30).
+The original audit used `ffd7504`. This work is independent of the Settings UI.
 
 ## Outcome and scope
 
@@ -169,5 +170,5 @@ for `git diff --binary --no-ext-diff HEAD -- packages apps` on the base.
       No corrective changes were requested.
 - [x] The coordinator verified the three steps, the sole intended API
       addition, the original error categories and the compiled consumer,
-      then accepted and archived this plan. Updated the incoming EXP-0019
-      link only. No other plan was executed. The changes were left unstaged.
+      then accepted and archived this plan. Updated the incoming link from
+      [EXP-0019](EXP-0019-epub-preparation-and-reader-rendering.md).

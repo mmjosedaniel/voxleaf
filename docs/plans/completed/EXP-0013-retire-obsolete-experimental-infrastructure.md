@@ -1,8 +1,9 @@
 # ExecPlan EXP-0013 — Retire obsolete experimental infrastructure
 
-**Completed locally on 2026-12-14.** [PR #32](https://github.com/mmjosedaniel/voxleaf/pull/32)
-includes the [retirement of experimental tooling](#execution-record) in
-`6bceeb4` and the [diagnostic privacy fix](#follow-up-on-filename-privacy)
+**Completed on 2026-12-14.** [PR #32](https://github.com/mmjosedaniel/voxleaf/pull/32)
+merged into `main` as [`904885f`](https://github.com/mmjosedaniel/voxleaf/commit/904885fc270667f371b618aa5f37d79500babc5f).
+It included the [retirement of experimental tooling](#execution-record)
+in `6bceeb4` and the [diagnostic privacy fix](#follow-up-on-filename-privacy)
 in `4268f29`.
 
 Proposed against `8fb9552`. Execution started at `f5a5d63` after

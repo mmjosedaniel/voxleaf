@@ -1,8 +1,12 @@
 # ExecPlan EXP-0021 — Review and simplify ProductNarrationCoordinator
 
-**Completed on 2026-12-14 against `31e8fa47`.** Both comparisons passed.
-The `ffd7504` audit identified candidates for review. It did not establish
-that splitting the coordinator would improve playback or maintainability.
+**Completed on 2026-12-14 against `31e8fa47`.** [PR #41](https://github.com/mmjosedaniel/voxleaf/pull/41)
+includes the [coordinator refactor](#focused-comparison) in
+[`c5c1682`](https://github.com/mmjosedaniel/voxleaf/commit/c5c168257a1d792147a05f750fbbccc147d140c8)
+and the [fix for Stop during navigation](#follow-up-on-reentrant-stop) in
+[`fe4e6d1`](https://github.com/mmjosedaniel/voxleaf/commit/fe4e6d15c56a944ea57569bd8b219ac25822ef66).
+The original audit at `ffd7504` identified candidates for review. The
+coordinator retained ownership of both cleanup and passage navigation.
 
 ## Outcome and scope
 
@@ -134,10 +138,11 @@ two local changes. The regression controller traced these paths before edits.
 
 ### Focused comparison
 
-Windows, Node 24.18.0, pnpm 11.15.1 and Vitest 5.0.5. The same two extra
-assertions ran against original and changed production. Both runs passed
-the same 13 cases in one file. The name filter left 235 other cases unrun.
-No test cases were added, removed or moved.
+For the refactor in `c5c1682`, the same 13 cases passed before and after
+the production change on Windows with Node 24.18.0, pnpm 11.15.1 and
+Vitest 5.0.5. Both runs included two extra assertions in existing cases.
+The filter left 235 other cases unrun. The later Stop fix added a separate
+regression case.
 
 ```powershell
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/product-narration-coordinator.test.ts -t 'SPM-01 keeps saved and visible start choices coherent after (contained|cleanup-failed)|SAC-06 retries retained Stop owners before same-profile Recheck|CAF-R2\.1 coordinator timeout|DCR-20 explicit close joins verified backend outcome|keeps the audible successor navigable with 112 segments in quick mode|PN-01 rejects an unwitnessed successor after revisiting separated windows \(paused: true\)|RCF-06 disables Previous across disjoint prepared windows|B03 discards incompatible overlapping boundaries after profile replacement|PN-02 real App/reader preserves requested segment and checkpoint \(clamped, paused: true\)|RAF-04 settled paused navigation keeps Resume target across passive inspection and reflow' --reporter=verbose --hideSkippedTests
@@ -152,7 +157,8 @@ git diff --check
   observation. Preference reset now reuses `#verifiedStoppedOwnership`.
   SPM-01 verified a reset to Quick after containment. Failed cleanup
   prevented the repository reset and kept Prepared selected. Both SAC-06
-  outcomes checked the next Play after recheck. DCR-20 joined repeated close calls on success and failure.
+  outcomes checked the next Play after recheck. DCR-20 joined repeated
+  close calls on success and failure.
   CAF-R2.1 exercised the real process client with simulated IPC and time.
   A late cancellation rejection left the replacement service playing.
 - **Navigation, 6 cases.** `#hasPredecessor` compares both full ranges in
@@ -172,45 +178,50 @@ git diff --check
 
 ### Separate observations
 
-Two pre-existing possibilities came up in static review. A synchronous
-subscriber could call Stop during the initial navigation publication before
-the pending request is installed. A late successful injected synthesis
-could delete a prepared entry before the token check if segment IDs were
-reused. The production client rejects invalidated replies and production
-IDs include a fresh UUID. Neither scenario was reproduced in the product.
-Keep these questions separate from the predicate changes.
+- **Stop during navigation.** The [follow-up](#follow-up-on-reentrant-stop)
+  reproduced and fixed the coordinator defect.
+- **Late synthesis reply.** This remains unconfirmed. If a test reuses
+  segment IDs and an injected client returns a late success, the coordinator
+  could delete a newer prepared entry before checking the run token.
+  The [production client](../../../apps/desktop/src/tts/process-client.ts)
+  rejects invalidated replies and the coordinator assigns a fresh UUID to
+  each segment.
 
 ### Review and acceptance
 
-The independent scope and patch reviewers both returned APPROVE. The same
-regression controller compared the original and stable paths and found no
-regression. A fresh integrated reviewer returned APPROVE after tracing the
-next actions in Settings, App and the reader. The reviewers used static
-inspection and the coordinator's execution results. No corrections were
-required. The coordinator verified unchanged diffs through both reviews
-and accepted the two local simplifications. The code and test diff against
-the base has SHA-256
+The independent scope and patch reviewers approved the refactor in
+`c5c1682`. The same regression controller compared the original and
+revised code and found no regression. An independent reviewer traced
+the next actions in Settings, App and the reader and approved the
+integrated change. The reviewers used static inspection and the
+coordinator's execution results. The coordinator verified the diff
+remained unchanged through review and accepted both simplifications.
+The SHA-256 of the code and test diff was
 `925d9ec7bbe574b9c45427d3c6b6e4b68b49d8e787032a2de83d34be19d913a8`
 over `git diff --binary --no-ext-diff HEAD -- packages apps` before staging.
-The archive changes only the plan and its relative links.
+This hash covers the original refactor before the Stop fix.
 
 ### Follow-up on reentrant Stop
 
-On `c5c1682`, a one-shot subscriber called Stop during the first cleanup
-publication of a valid Next action. The coordinator reinstated the move
-and sent a placement request. Accepting it in the test harness started
-a second run at offset 12 before another Play. This reproduces a public
-coordinator defect. The current UI calls Stop from a click handler and
-the production state subscribers reviewed here do not trigger that call.
+The [regression test](https://github.com/mmjosedaniel/voxleaf/blob/fe4e6d15c56a944ea57569bd8b219ac25822ef66/apps/desktop/src/tts/product-narration-coordinator.test.ts#L6149-L6196)
+called Stop from a subscriber during the first cleanup notification for
+Next. On `c5c1682`, the coordinator reinstated the cancelled move and sent
+a placement request. When the simulated reader accepted it, narration restarted at
+offset 12 without another Play. This reproduced the defect through the
+coordinator's public API. The [UI](../../../apps/desktop/src/tts/ProductNarrationControls.tsx)
+calls Stop from a click handler. The production subscribers reviewed here
+did not trigger this sequence.
 
-The coordinator now registers the move only if it remains open and both
-the Stop index and navigation revision still match. Callers retain the
-real cleanup promise. The same test passed with one shutdown, no request
-or restart, no blocked navigation and an explicit Play from offset 0.
+In `fe4e6d1`, the coordinator registers the move only if it remains open
+and both the Stop index and navigation revision still match. Callers wait
+for the same cleanup operation. The test observed one shutdown, no placement
+request, no automatic restart and no pending move. The next explicit Play
+started at offset 0.
 
-The following Windows check passed all four selected cases, including
-normal movement, paused Resume during cleanup and chapter replacement
-followed by close. Only the new case ran against the original code.
+Only the new case ran on `c5c1682` for this follow-up. On `fe4e6d1` all
+four selected cases passed on Windows. The other three covered normal
+movement, Resume during paused navigation cleanup and a chapter change
+that superseded a paragraph request before closure.
 
 ```powershell
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/product-narration-coordinator.test.ts -t 'honors synchronous Stop during Next before reader placement or restart|moves by bounded stable prepared-segment boundaries after containment|PSC-01 ignores Resume while paused navigation releases its retired player|five-pass 1\.1 lets a newer chapter supersede a delayed paragraph request \(paused: false, replaced: true\)' --reporter=verbose --hideSkippedTests

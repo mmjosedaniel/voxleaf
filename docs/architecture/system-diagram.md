@@ -134,7 +134,9 @@ flowchart TD
     SEEK -->|"paragraph leaf or start at visible passage"| START
     SEEK -->|"Previous, Next or chapter change while playing"| START
     SEEK -->|"Previous, Next or chapter change while paused"| PAUSED["Wait for Resume"]
+    SEEK -->|"Stop before playback resumes"| STOPPED["Cancel the pending restart"]
     PAUSED -->|"Resume"| START
+    STOPPED -->|"Once cleanup and any placement finish"| VISUAL
 ```
 
 - The [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts)
@@ -147,6 +149,8 @@ flowchart TD
 - [Heard progress](overview.md#reading-state-persistence-boundary) advances
   at matching segment start and completion. Reflow and passive scrolling
   cannot seek, restart or cancel speech.
+- [Stop during navigation](overview.md#cancellation-and-recovery) cancels
+  the restart even if the reader finishes displaying the new passage.
 
 ## Installation and optional download
 
