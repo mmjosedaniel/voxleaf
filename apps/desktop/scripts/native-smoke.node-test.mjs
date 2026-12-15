@@ -30,8 +30,9 @@ import {
   terminateOwnedProcesses,
   waitForOwnedProcessesToExit,
 } from "./native-smoke/resource-observation.mjs";
+import { cleanupSession } from "./native-smoke/session.mjs";
 import {
-  cleanupNativeRun,
+  settleObservations,
   captureCurrentChildProcesses,
   nativeOperationTimeout,
   resolveNativeSmokeCommand,
@@ -661,7 +662,8 @@ for (const mode of [
           },
           cleanup: async () => {
             assert.equal(settled, true);
-            await cleanupNativeRun({
+            await cleanupSession({
+              settleObservations,
               child,
               temporaryDirectory: owned,
               identities,

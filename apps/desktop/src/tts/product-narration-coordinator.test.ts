@@ -943,6 +943,46 @@ function createHarness(
   };
 }
 
+function serviceControls(serviceInstanceId: string) {
+  const control = (kind: string, extra = {}) => ({
+    schemaVersion: 1,
+    protocolVersion: 1,
+    kind,
+    serviceInstanceId,
+    ...extra,
+  });
+  const state = (value: string) => control("state", { state: value });
+  const capabilities = () =>
+    control("capabilities", {
+      report: {
+        schemaVersion: 1,
+        capabilities: {
+          localSpeechGeneration: "unknown",
+          streamingGeneration: "unsupported",
+          generationCancellation: "unsupported",
+          hardwareAcceleration: "unknown",
+          cpuFallback: "unsupported",
+        },
+      },
+      cancellationContainment: "identity-invalidation-then-worker-termination",
+    });
+  return {
+    start: () => [
+      state("handshaking"),
+      control("handshakeAccepted"),
+      state("unloaded"),
+      capabilities(),
+    ],
+    prepare: () => [
+      state("loading"),
+      state("warming"),
+      state("ready"),
+      capabilities(),
+    ],
+    shutdown: () => [state("stopping"), state("stopped")],
+  };
+}
+
 async function settleUntil(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     await Promise.resolve();
@@ -968,29 +1008,6 @@ describe("product narration coordinator", () => {
       let instance = "";
       const profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
       const shutdownRequests: unknown[] = [];
-      const control = (kind: string, extra = {}) => ({
-        schemaVersion: 1,
-        protocolVersion: 1,
-        kind,
-        serviceInstanceId: instance,
-        ...extra,
-      });
-      const state = (value: string) => control("state", { state: value });
-      const capabilities = () =>
-        control("capabilities", {
-          report: {
-            schemaVersion: 1,
-            capabilities: {
-              localSpeechGeneration: "unknown",
-              streamingGeneration: "unsupported",
-              generationCancellation: "unsupported",
-              hardwareAcceleration: "unknown",
-              cpuFallback: "unsupported",
-            },
-          },
-          cancellationContainment:
-            "identity-invalidation-then-worker-termination",
-        });
       const client = new TtsProcessClient(
         async <T>(
           command: string,
@@ -1007,25 +1024,15 @@ describe("product narration coordinator", () => {
               verifying = false;
               throw "tts-service-cancelled";
             }
-            return [
-              state("handshaking"),
-              control("handshakeAccepted"),
-              state("unloaded"),
-              capabilities(),
-            ] as T;
+            return serviceControls(instance).start() as T;
           }
           if (command === "shutdown_tts_service") {
             shutdownRequests.push(args?.startRequestId);
             if (verifying) throw "tts-service-busy";
-            return [state("stopping"), state("stopped")] as T;
+            return serviceControls(instance).shutdown() as T;
           }
           if (command === "prepare_tts_service")
-            return [
-              state("loading"),
-              state("warming"),
-              state("ready"),
-              capabilities(),
-            ] as T;
+            return serviceControls(instance).prepare() as T;
           if (command === "synthesize_tts_segment")
             return new Float32Array(360_000).buffer as T;
           if (command === "cancel_tts_generation")
@@ -4140,29 +4147,6 @@ describe("product narration coordinator", () => {
     let rejectCancel!: (error: unknown) => void;
     let finishSynthesis!: (buffer: ArrayBuffer) => void;
     const shutdownIds: unknown[] = [];
-    const control = (kind: string, extra = {}) => ({
-      schemaVersion: 1,
-      protocolVersion: 1,
-      kind,
-      serviceInstanceId: instance,
-      ...extra,
-    });
-    const state = (value: string) => control("state", { state: value });
-    const capabilities = () =>
-      control("capabilities", {
-        report: {
-          schemaVersion: 1,
-          capabilities: {
-            localSpeechGeneration: "unknown",
-            streamingGeneration: "unsupported",
-            generationCancellation: "unsupported",
-            hardwareAcceleration: "unknown",
-            cpuFallback: "unsupported",
-          },
-        },
-        cancellationContainment:
-          "identity-invalidation-then-worker-termination",
-      });
     const invoke = async (
       command: string,
       args?: Record<string, unknown>,
@@ -4172,20 +4156,10 @@ describe("product narration coordinator", () => {
       if (command.endsWith("available")) return true;
       if (command === "start_tts_service") {
         instance = `service:caf-${++starts}`;
-        return [
-          state("handshaking"),
-          control("handshakeAccepted"),
-          state("unloaded"),
-          capabilities(),
-        ];
+        return serviceControls(instance).start();
       }
       if (command === "prepare_tts_service")
-        return [
-          state("loading"),
-          state("warming"),
-          state("ready"),
-          capabilities(),
-        ];
+        return serviceControls(instance).prepare();
       if (command === "synthesize_tts_segment")
         return starts === 1
           ? new Promise<ArrayBuffer>((resolve) => {
@@ -4199,7 +4173,7 @@ describe("product narration coordinator", () => {
       if (command === "shutdown_tts_service") {
         shutdownIds.push(args?.serviceInstanceId);
         finishSynthesis?.(new ArrayBuffer(96_000));
-        return [state("stopping"), state("stopped")];
+        return serviceControls(instance).shutdown();
       }
       throw "tts-service-unavailable";
     };
@@ -4244,31 +4218,6 @@ describe("product narration coordinator", () => {
     "RAF-14 permits explicit restart after typed completed-synthesis cancellation during %s",
     async (cause) => {
       const serviceInstanceId = "service:coordinator-race";
-      const state = (value: string) => ({
-        schemaVersion: 1,
-        protocolVersion: 1,
-        kind: "state",
-        serviceInstanceId,
-        state: value,
-      });
-      const capabilities = {
-        schemaVersion: 1,
-        protocolVersion: 1,
-        kind: "capabilities",
-        serviceInstanceId,
-        report: {
-          schemaVersion: 1,
-          capabilities: {
-            localSpeechGeneration: "unknown",
-            streamingGeneration: "unsupported",
-            generationCancellation: "unsupported",
-            hardwareAcceleration: "unknown",
-            cpuFallback: "unsupported",
-          },
-        },
-        cancellationContainment:
-          "identity-invalidation-then-worker-termination",
-      };
       let finishSynthesis!: (value: ArrayBuffer) => void;
       let starts = 0;
       let syntheses = 0;
@@ -4282,25 +4231,10 @@ describe("product narration coordinator", () => {
           return true;
         if (command === "start_tts_service") {
           starts += 1;
-          return [
-            state("handshaking"),
-            {
-              schemaVersion: 1,
-              protocolVersion: 1,
-              kind: "handshakeAccepted",
-              serviceInstanceId,
-            },
-            state("unloaded"),
-            capabilities,
-          ];
+          return serviceControls(serviceInstanceId).start();
         }
         if (command === "prepare_tts_service")
-          return [
-            state("loading"),
-            state("warming"),
-            state("ready"),
-            capabilities,
-          ];
+          return serviceControls(serviceInstanceId).prepare();
         if (command === "synthesize_tts_segment") {
           syntheses += 1;
           if (syntheses === (cause === "stop" ? 1 : 2))
@@ -4312,7 +4246,7 @@ describe("product narration coordinator", () => {
         if (command === "cancel_tts_generation")
           throw "tts-service-invalid-state";
         if (command === "shutdown_tts_service")
-          return [state("stopping"), state("stopped")];
+          return serviceControls(serviceInstanceId).shutdown();
         throw new Error("unexpected synthetic command");
       });
       const client = new TtsProcessClient(
@@ -7411,29 +7345,6 @@ describe("product narration coordinator", () => {
       let containedId: string | undefined;
       let failedStartRequest: unknown;
       const shutdownIds: unknown[] = [];
-      const control = (kind: string, extra = {}) => ({
-        schemaVersion: 1,
-        protocolVersion: 1,
-        kind,
-        serviceInstanceId,
-        ...extra,
-      });
-      const state = (value: string) => control("state", { state: value });
-      const capabilities = () =>
-        control("capabilities", {
-          report: {
-            schemaVersion: 1,
-            capabilities: {
-              localSpeechGeneration: "unknown",
-              streamingGeneration: "unsupported",
-              generationCancellation: "unsupported",
-              hardwareAcceleration: "unknown",
-              cpuFallback: "unsupported",
-            },
-          },
-          cancellationContainment:
-            "identity-invalidation-then-worker-termination",
-        });
       // The native real-child diagnostic separately proves this exact error ->
       // identity-bound stopping/stopped response. Keep the actual client here.
       const invoke = async (
@@ -7455,12 +7366,7 @@ describe("product narration coordinator", () => {
             failedStartRequest = args?.startRequestId;
             throw failureCode;
           }
-          return [
-            state("handshaking"),
-            control("handshakeAccepted"),
-            state("unloaded"),
-            capabilities(),
-          ];
+          return serviceControls(serviceInstanceId).start();
         }
         if (command === failedCommand && failNext) {
           failNext = false;
@@ -7468,12 +7374,7 @@ describe("product narration coordinator", () => {
           throw failureCode;
         }
         if (command === "prepare_tts_service")
-          return [
-            state("loading"),
-            state("warming"),
-            state("ready"),
-            capabilities(),
-          ];
+          return serviceControls(serviceInstanceId).prepare();
         if (command === "synthesize_tts_segment")
           return new Float32Array(360_000).buffer;
         if (command === "cancel_tts_generation")
@@ -7484,10 +7385,10 @@ describe("product narration coordinator", () => {
             args?.startRequestId !== undefined &&
             args.startRequestId === failedStartRequest
           )
-            return [state("stopping"), state("stopped")];
+            return serviceControls(serviceInstanceId).shutdown();
           if (args?.serviceInstanceId !== (containedId ?? serviceInstanceId))
             throw "tts-service-cancelled";
-          return [state("stopping"), state("stopped")];
+          return serviceControls(serviceInstanceId).shutdown();
         }
         throw new Error("unexpected synthetic command");
       };
