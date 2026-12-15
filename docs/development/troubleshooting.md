@@ -14,6 +14,7 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | A voice check times out or a warning persists after Stop | [Distinguish a pending check from a failed stop](#a-narration-check-is-still-pending-after-stop) |
 | Chatterbox is unavailable | [Download fails with HTTP 404](#chatterbox-download-fails-with-http-404) or [download button is disabled](#chatterbox-download-is-disabled) |
 | Audio takes too long or stops | [Check preparation and playback](#playback-and-reader-position) |
+| Playback restarts after Stop or jumps when I scroll | [Check navigation and playback](#unexpected-playback-after-stop-or-scrolling) |
 | A desktop test fails after the browser passes | [Check the native drivers](#the-browser-passes-but-webview2-cannot-start) |
 
 ## Native development loop
@@ -229,18 +230,24 @@ Preserve source ranges and complete waveforms. Never truncate audio, raise
 the protocol limit or add automatic retries to hide a failure. Use only
 the explicit recovery action offered for the current failure.
 
-### Stop, navigation or scrolling interrupts narration
+### Unexpected playback after Stop or scrolling
 
-Stop, book replacement and closure invalidate old work before cancellation.
-Explicit paragraph, visible-passage, previous/next or chapter actions may
-replace the narration target. Passive scrolling, reflow and automatic
-following must leave narration identity and play intent intact.
+Compare the action with the [playback controls](../product/reader-settings-and-playback-controls.md#navigation-and-recovery).
 
-Check [reader movement](../../apps/desktop/src/reader/ReaderPublication.test.tsx)
-and [coordinator behavior](../../apps/desktop/src/tts/product-narration-coordinator.test.ts)
-with the sample. Verify that inspecting another passage leaves the active
-highlight on the spoken segment and that explicit navigation reaches the
-chosen target. If stale audio is audible, stop the run and report the defect.
+- **Speech resumes after Stop.** If the reader was already moving, it can
+  finish displaying the passage. It must stay silent. For a regression
+  check, use the [focused Stop case](../plans/completed/EXP-0021-narration-coordinator.md#follow-up-on-reentrant-stop).
+  It calls Stop from a coordinator notification before Next reaches the
+  reader. In that case the reader should receive no move request and the
+  next explicit Play should use the unchanged visible passage.
+- **Scrolling changes what you hear.** Check [reader movement](../../apps/desktop/src/reader/ReaderPublication.test.tsx)
+  and [coordinator behavior](../../apps/desktop/src/tts/product-narration-coordinator.test.ts).
+  Passive scrolling, reflow and automatic following must leave playback
+  and the spoken highlight intact. Explicit navigation can change the target.
+
+Closing or replacing a book also cancels the old narration. If you hear
+audio from a cancelled run, stop playback and report the
+[steps to reproduce it](../../CONTRIBUTING.md#reproduce-the-problem).
 
 ## Native WebView2 checks
 

@@ -231,8 +231,19 @@ narration. Resume follows the audible range once.
 
 Invalidate the old identity before cancellation. A playback-only pause may
 continue bounded production for that identity. Completion during Pause
-releases the finished unit without starting its successor. Preserve paused
-intent through an explicit seek.
+releases the finished unit without starting its successor. While paused,
+moving to a [neighboring passage](decisions/ADR-0073-passage-continuity-and-placement-outcomes.md)
+or another chapter changes the target for Resume. Selecting the leaf beside
+a paragraph or **Start narration at visible passage** requests playback
+immediately.
+
+The [coordinator](../../apps/desktop/src/tts/product-narration-coordinator.ts)
+can notify listeners while it stops the previous run. Before registering
+a move, it checks that the book is still open and that neither Stop nor a
+newer navigation request has superseded the move. Only the current request
+can trigger playback after cleanup and placement. A reader placement already
+in progress can update the visible position after Stop without restarting
+speech. See [navigation and recovery](../product/reader-settings-and-playback-controls.md#navigation-and-recovery).
 
 Before dispatch, Stop cancels the profile check. If a file read outlasts
 the five-second cleanup budget, the reader [shows a warning](../development/troubleshooting.md#a-narration-check-is-still-pending-after-stop).

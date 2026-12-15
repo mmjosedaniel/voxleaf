@@ -1,7 +1,10 @@
 # ExecPlan EXP-0020 — Simplify test support and keep essential coverage
 
-**Completed on 2026-12-14 against `f24f6dee`.** Rechecked the original
-fixtures, assertions and test names after EXP-0016 through EXP-0019.
+**Completed on 2026-12-14 against `f24f6dee`.** [PR #40](https://github.com/mmjosedaniel/voxleaf/pull/40)
+merged into `main` as [`31e8fa4`](https://github.com/mmjosedaniel/voxleaf/commit/31e8fa47c543dab63ead784c5c1715a93803cf64).
+Rechecked the original fixtures, assertions and test names after
+[EXP-0016](EXP-0016-reader-and-narration-fixes.md) through
+[EXP-0019](EXP-0019-epub-preparation-and-reader-rendering.md).
 
 ## Outcome and boundaries
 

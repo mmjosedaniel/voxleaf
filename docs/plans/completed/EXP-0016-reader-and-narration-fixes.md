@@ -1,7 +1,9 @@
 # ExecPlan EXP-0016 — Protect narration and EPUB replacement on failure
 
-**Completed on 2026-12-14 against `bf48ceb`.** The four findings came from static inspection of
-`ffd7504`. The execution record separates reproduction from verification.
+**Completed on 2026-12-14 against `bf48ceb`.** [PR #36](https://github.com/mmjosedaniel/voxleaf/pull/36)
+merged into `main` as [`975c4ad`](https://github.com/mmjosedaniel/voxleaf/commit/975c4ad0ef20a984a7627e63e985b9b8c66979a7).
+The four findings came from static inspection of `ffd7504`. The execution
+record separates reproduction from verification.
 
 ## Outcome and scope
 
@@ -209,6 +211,5 @@ Seven adjacent UI cases and twelve additional preservation cases passed.
       product guidance and evidence. The native timing claim above is
       limited to the observed sequence. Prettier, ESLint and Git whitespace
       checks passed on the affected inputs.
-- [x] Accepted F01–F04 and archived this plan on 2026-12-14. The link
-      from EXP-0017 was updated. The later plans remain unexecuted.
-      No commit, push, pull request or merge was requested.
+- [x] Accepted F01–F04 and archived this plan on 2026-12-14. Updated the
+      link from [EXP-0017](EXP-0017-desktop-lifecycle-and-settings.md).

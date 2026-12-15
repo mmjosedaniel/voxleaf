@@ -1,7 +1,8 @@
 # ExecPlan EXP-0017 — Simplify the reader lifecycle and narration settings
 
-**Completed on 2026-12-14 against `975c4ad`.** Preserved the accepted
-behavior from [EXP-0016](EXP-0016-reader-and-narration-fixes.md).
+**Completed on 2026-12-14 against `975c4ad`.** [PR #37](https://github.com/mmjosedaniel/voxleaf/pull/37)
+merged into `main` as [`d2334ff`](https://github.com/mmjosedaniel/voxleaf/commit/d2334ff025001018bce978bae0a4dd0a323c14d4).
+Preserved the accepted behavior from [EXP-0016](EXP-0016-reader-and-narration-fixes.md).
 The original audit used `ffd7504`.
 
 ## Outcome and limits
@@ -166,6 +167,5 @@ against `975c4ad` has SHA-256 prefix `d98a7fbae250` for
       `3f61353784c3` of the full binary diff before archival). No changes
       were requested. The coordinator verified the source, test coverage,
       rendered checks and review inputs and accepted all three steps.
-- [x] Archived this plan and updated the EXP-0016 link. Product guidance
-      remains accurate. No other plan was executed. Work remains local
-      and unstaged.
+- [x] Archived this plan and updated the EXP-0016 link. The changes
+      required no updates to the product guidance.

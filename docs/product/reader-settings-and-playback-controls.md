@@ -219,7 +219,7 @@ visible without moving the main controls unexpectedly.
 | **Pause** | Keeps your place while you look elsewhere. Audio preparation can continue within the buffer limits for the same session. |
 | **Resume** | Continues where you paused, or at the passage reached with the previous, next or chapter controls. Scrolling and resizing leave that target unchanged. |
 | **Cancel start** | Cancels preparation before audio output begins, including during recovery or startup at a slower speed. |
-| **Stop** | Saves the last heard position, cancels obsolete work and clears the Resume target. The next Play starts at the visible passage. |
+| **Stop** | Keeps your last heard position and clears the Resume target. A pending passage change cannot restart speech. The next **Play** starts at the visible passage. |
 | **Play available audio** | Starts with the audio already prepared when the buffer is full and the target cannot be reached. |
 | **Restart local narration** | When offered after a recoverable failure, retries once from the last heard checkpoint. If audio never started, it uses the original starting point even if you scrolled away. |
 | **Start narration at visible passage** | Starts at the visible passage, even while paused. To start at a specific paragraph, select the leaf beside it. |
@@ -244,10 +244,13 @@ newly opened book starts at 100%.
 - If chapter navigation cannot restart under the current compatibility rules,
   release playback intent so manual reading can save progress. Preserve any
   cleanup failure. A later check must not start playback.
-- Stop immediately invalidates pending checks. Already dispatched service work
-  still needs verified cleanup. A failed preparation remains visible after
-  successful cleanup until Stop, reset or a new explicit action. Cleanup
-  failures take priority.
+- **Stop** cancels pending narration checks and any automatic restart.
+  If the reader has already started moving, it can finish displaying the
+  passage without playing it. Wait for the view to settle, then press
+  **Play** to listen there.
+- Work already sent to the service still needs [verified cleanup](../architecture/overview.md#cancellation-and-recovery).
+  A preparation error stays visible after successful cleanup until Stop,
+  reset or a new explicit action. Cleanup failures take priority.
 - If a local profile check is still retiring after five seconds, show a
   notice until that check finishes. Once playback and the service are
   contained, a different book can open while the notice is visible. A
