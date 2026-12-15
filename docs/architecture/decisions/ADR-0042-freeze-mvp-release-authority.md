@@ -7,6 +7,8 @@ optional package. [ADR-0047](ADR-0047-separate-chatterbox-uninstall-retention.md
 the evidence needed for support and [ADR-0050](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md) enables ordinary acquisition.
 Use the [release assessment](../../development/release-security-and-distribution.md#current-assessment)
 for the scope of current validation.
+[ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+keeps the Piper core and plans to retire optional acquisition in the app.
 
 ## Context
 

@@ -31,6 +31,7 @@
 | Measure reader performance | [Chromium and WebView2 measurements](architecture/performance-budget.md#measuring-the-reader) | [What to report](architecture/performance-budget.md#benchmark-reporting) |
 | Check a past speech experiment | [Find the result](../benchmarks/tts/README.md#find-an-experiment) | [Verify the archive](../benchmarks/tts/README.md#verify-the-archive), [interpret a failure](../benchmarks/tts/README.md#understand-a-failed-check), [recover an interrupted session](development/benchmark-safety-v1.md) |
 | Review a release | [Release status and requirements](development/release-security-and-distribution.md#current-assessment) | [Dependencies](development/dependencies.md), [security](../SECURITY.md) |
+| Recover the multi-engine source | [Archived source and verification records](archive/multi-engine-narration.md) | [Decision to focus on Piper](architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md) |
 
 ## Contributor workflow
 

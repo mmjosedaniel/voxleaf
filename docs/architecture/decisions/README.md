@@ -56,6 +56,7 @@ release approvals and experiments apply to the versions they describe.
 
 ### Speech profiles and hardware
 
+- [0087 · Planned transition to Piper for the first stable release](ADR-0087-prioritize-piper-for-the-first-stable-release.md) · [Recover the multi-engine source](../../archive/multi-engine-narration.md)
 - [0019 · Private hardware reports and explicit recovery](ADR-0019-privacy-safe-hardware-profiles-and-recovery.md)
 - [0031 · Bilingual profile selection](ADR-0031-admit-chatterbox-bilingual-and-qwen-language-profiles.md)
 - [0051 · Piper and Chatterbox priority, deferred Qwen](ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md)
