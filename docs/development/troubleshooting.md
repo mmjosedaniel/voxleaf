@@ -9,6 +9,7 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | Problem | Start here |
 | --- | --- |
 | Installation or build failed | [Build messages](setup.md#if-the-build-stops) or [installer verification](../user/windows-release.md#verify-a-release-artifact) |
+| Vite reports a port conflict | [Choose a free port for the browser or desktop app](#port-5173-is-already-in-use) |
 | The desktop window closes or the book never opens | [Development startup](#native-development-loop) |
 | Play is disabled or the wrong voice is selected | [Check the launch mode, profile and device](#narration-controls-are-unavailable) |
 | A voice check times out or a warning persists after Stop | [Distinguish a pending check from a failed stop](#a-narration-check-is-still-pending-after-stop) |
@@ -18,6 +19,53 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | A desktop test fails after the browser passes | [Check the native drivers](#the-browser-passes-but-webview2-cannot-start) |
 
 ## Native development loop
+
+### Port 5173 is already in use
+
+Both the browser preview and Tauri start Vite on port 5173 by default.
+If you left a preview running, press Ctrl+C in its terminal and retry.
+To see which processes are listening on the default and example ports,
+run this in PowerShell.
+
+```powershell
+Get-NetTCPConnection -State Listen |
+  Where-Object { $_.LocalPort -in 5173, 5183 } |
+  Select-Object LocalPort, OwningProcess
+```
+
+Leave other projects running. If 5183 is free, choose one of the following
+options from the repository root. Use a different free port if needed.
+
+**Browser preview.** Run `pnpm.cmd demo --port 5183` and open the URL Vite
+prints. Use the same port when checking saved positions and preferences.
+The browser keeps separate storage for each origin.
+
+**Windows app.** Tauri starts Vite through `beforeDevCommand` and loads
+`devUrl` in WebView2. Set both to the same port for this session. The
+following override leaves the [project configuration](../../apps/desktop/src-tauri/tauri.conf.json)
+unchanged.
+
+```powershell
+$port = 5183
+$configPath = Join-Path $env:TEMP ("voxleaf-{0}.conf.json" -f [guid]::NewGuid())
+@{
+  build = @{
+    beforeDevCommand = "pnpm dev --port $port"
+    devUrl = "http://127.0.0.1:$port"
+  }
+} | ConvertTo-Json -Depth 3 |
+  Set-Content -LiteralPath $configPath -Encoding ascii -ErrorAction Stop
+try {
+  pnpm.cmd dev:desktop --config $configPath
+} finally {
+  Remove-Item -LiteralPath $configPath
+}
+```
+
+Open the [sample book](../portfolio/try-voxleaf.md#desktop-narration-walkthrough)
+in the VoxLeaf window. From the English chapter, choose **Next chapter**
+to reach the Spanish chapter. Close the window to end the session. Once
+5173 is free, use `pnpm.cmd dev:desktop` again.
 
 ### Tauri exits with an `EBUSY` watcher error
 

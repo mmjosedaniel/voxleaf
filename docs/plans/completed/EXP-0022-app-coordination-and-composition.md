@@ -1,7 +1,8 @@
 # ExecPlan EXP-0022 — Verify reader feedback and simplify App.tsx
 
-**Completed locally on 2026-12-14.** The static review of
-[App.tsx](../../../apps/desktop/src/App.tsx) on `02b72e7` raised two issues.
+**Completed on 2026-12-14 against `02b72e7`.** [PR #42](https://github.com/mmjosedaniel/voxleaf/pull/42)
+merged into `main` as [`b1002d4`](https://github.com/mmjosedaniel/voxleaf/commit/b1002d4a8ab7c6a70af7b0072aafa173cde202bd).
+The static review of [App.tsx](../../../apps/desktop/src/App.tsx) raised two issues.
 F01 was reproduced and fixed. F02 remained unconfirmed. The verified
 Block A result served as the baseline for the four refactoring stages.
 
@@ -304,7 +305,12 @@ production files the net change was +31 lines, including the save result
 and the moved presentation and restoration logic. The two test files grew
 by 88 lines in total. Two cases were added and none were removed.
 
-Only the evidence record, completion status and plan location with its
-relative links changed after review. The eight reviewed desktop files
-retain manifest prefix `d956a869228d`. No staging, commit, push, pull
-request or merge was performed.
+The eight desktop files in [`c8cb91f`](https://github.com/mmjosedaniel/voxleaf/commit/c8cb91f5310784f1239dc7414cfa3323b85dc33c)
+match the locally reviewed manifest prefix `d956a869228d`. The figures and
+checks above describe that candidate.
+
+Before merge, [`6a8c501`](https://github.com/mmjosedaniel/voxleaf/commit/6a8c501ffba06e369d7a2c988a321e78609d6081)
+changed only `App.test.tsx`. It clears storage before each case to isolate
+late position writes. The file picker cancellation case now waits for a
+successful open and verifies that the same book stays visible without a
+second open or a close. The merged tree matches this follow-up.

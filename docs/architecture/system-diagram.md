@@ -1,7 +1,8 @@
 # Canonical system diagram
 
 Use the [component map](#component-and-trust-boundary-map) for process
-ownership, the [playback flow](#epub-to-audio-flow) for timing and the
+ownership, the [WebView map](#inside-the-desktop-webview) for reader state,
+the [playback flow](#epub-to-audio-flow) for timing and the
 [installation map](#installation-and-optional-download) for network access.
 The [compact view](system-diagram-compact.md) is suitable for an introduction.
 The [architecture overview](overview.md#component-boundaries) links each
@@ -21,25 +22,20 @@ flowchart TB
     classDef external fill:#dcecff,stroke:#356aa0,color:#13253a
 
     BOOK["User-selected EPUB"]:::external
-    HOST["Windows CPU, RAM and GPU facts"]:::external
+    HOST["Windows device facts<br/>CPU, RAM and GPU"]:::external
     AUDIO["OS audio device"]:::external
     GPU["Default CUDA device"]:::external
 
     subgraph WEB["Desktop WebView"]
-        SESSION["File input and publication session"]:::local
-        EPUB["EPUB engine<br/>Validation and semantic model"]:::local
-        READER["React reader<br/>Reflow, navigation and focus"]:::local
-        STORE["Local storage<br/>Checkpoints and preferences"]:::local
-        PREP["EPUB narration preparation<br/>Text and locator ranges"]:::local
-        COMPAT["Settings and profile matcher"]:::local
-        COORD["Narration coordinator<br/>Scheduler and recovery"]:::local
-        PLAYER["In-memory FIFO<br/>Web Audio and WSOLA"]:::local
-        CLIENT["Typed process client"]:::local
+        EPUB["Reader and EPUB engine<br/>Validation and preparation"]:::local
+        COORD["Narration coordinator<br/>Scheduling and recovery"]:::local
+        CLIENT["Typed Tauri clients"]:::local
+        PLAYER["Web Audio player<br/>In-memory FIFO and WSOLA"]:::local
     end
 
     subgraph NATIVE["Tauri host"]
         DETECT["Device checks"]:::native
-        CHECK["Profile checks<br/>One ticket per desktop check"]:::native
+        CHECK["Profile checks<br/>One ticket per check"]:::native
         RUST["Rust supervisor<br/>One active service"]:::native
     end
 
@@ -50,35 +46,21 @@ flowchart TB
         QWEN["Qwen Serena and Aiden<br/>Development only"]:::native
     end
 
-    BOOK -->|"bounded byte read"| SESSION
-    SESSION -->|"open and close"| EPUB
-    EPUB -->|"safe content and resources"| READER
-    EPUB -->|"located source"| PREP
-    READER -->|"visual position"| STORE
-    STORE -->|"restore"| READER
-    COMPAT -->|"selected preferences"| STORE
+    BOOK -->|"bounded byte read"| EPUB
+    EPUB -->|"text and locators"| COORD
+    COORD -->|"admitted audio"| PLAYER
+    PLAYER --> AUDIO
+    COORD <-->|"requests and results"| CLIENT
+    CLIENT <-->|"commands and audio"| RUST
+    CLIENT <-->|"checks and cancellation"| CHECK
+    CLIENT <-->|"query and device report"| DETECT
     HOST --> DETECT
-    DETECT -->|"bounded device report"| COMPAT
-    COMPAT -->|"eligible language and voice"| COORD
-    READER -->|"play or explicit navigation"| COORD
-    PREP -->|"bounded segments"| COORD
-    COORD -->|"check profile or request service work"| CLIENT
-    CLIENT -->|"reserve, check or cancel"| CHECK
-    CHECK -->|"status and cleanup confirmation"| CLIENT
-    CLIENT -->|"service commands"| RUST
-    RUST -->|"framed stdin"| PROTOCOL
+    RUST <-->|"framed stdin and stdout"| PROTOCOL
     PROTOCOL --> PIPER
     PROTOCOL --> CHAT
     PROTOCOL -.-> QWEN
     CHAT --> GPU
     QWEN -.-> GPU
-    PROTOCOL -->|"framed stdout"| RUST
-    RUST -->|"control and binary response"| CLIENT
-    CLIENT -->|"validated complete unit"| COORD
-    COORD -->|"admitted audio"| PLAYER
-    PLAYER --> AUDIO
-    PLAYER -->|"audible range"| READER
-    PLAYER -->|"heard checkpoint"| STORE
 ```
 
 The arrows show logical transfers. The [shared schemas](../../packages/shared/schemas/)
@@ -87,6 +69,10 @@ uses framed standard streams. No speech server listens on a network port.
 Native code supplies the executable, environment and model paths. The
 renderer receives typed results and bounded binary audio.
 
+The [profile check](overview.md#profile-and-process-ownership) uses a
+one-use ticket. The client can cancel an obsolete check and wait for
+confirmation that the host has released its resources.
+
 Only one adapter runs at a time. The Windows release accepts bundled Piper
 or a verified Chatterbox v9 installation. Both use protocol v1. The
 [local v8 experiment](decisions/ADR-0078-version-chatterbox-provider-loss.md)
@@ -94,6 +80,48 @@ uses a separate v2 handshake. The host checks BF16 capability independently
 of the precision used during inference. See the
 [support matrix](tts-support-matrix-v2.md#chatterbox-admission) for limits
 and the distinction between hardware checks and measured execution.
+
+## Inside the desktop WebView
+
+[App connects the reader and narration](overview.md#opening-and-replacing-a-book)
+for each opening. The reader restores the saved location. During playback,
+the coordinator supplies the audible range for highlighting. The controls
+display the current state and send user actions to the coordinator.
+
+```mermaid
+flowchart TB
+    classDef local fill:#d9f2e6,stroke:#247a52,color:#102a20
+
+    APP["App.tsx<br/>Book and resource lifetimes"]:::local
+    READER["React reader<br/>Reflow and navigation"]:::local
+    CONTROLS["Narration controls"]:::local
+    SETTINGS["Settings<br/>Profile selection"]:::local
+    COORD["Narration coordinator"]:::local
+    CLIENT["Typed process client"]:::local
+    PLAYER["Web Audio player"]:::local
+    BRIDGE["Audible progress bridge"]:::local
+    SAVE["Position saver"]:::local
+    STORE["Local storage"]:::local
+
+    APP --> READER
+    APP --> CONTROLS
+    APP --> SETTINGS
+    READER -->|"explicit navigation"| COORD
+    CONTROLS <-->|"actions and status"| COORD
+    SETTINGS -->|"eligible voice"| COORD
+    COORD <-->|"requests and audio"| CLIENT
+    COORD <-->|"audio and progress"| PLAYER
+    COORD -->|"audible events"| BRIDGE
+    BRIDGE -->|"segment boundaries"| SAVE
+    READER -->|"visible position"| SAVE
+    SAVE -->|"checkpoint"| STORE
+    SETTINGS -->|"preferences"| STORE
+```
+
+The [position saver](overview.md#reading-state-persistence-boundary) receives
+both the visible location and heard segment boundaries. While narration is
+active, the heard position takes precedence. Scrolling to another passage
+leaves that checkpoint intact.
 
 ## EPUB-to-audio flow
 
