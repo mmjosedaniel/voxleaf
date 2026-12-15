@@ -328,7 +328,7 @@ def test_nov23_windows_inventory_requires_unambiguous_graph(
 def test_release_component_inventory_is_complete_and_content_safe() -> None:
     inventory = json.loads(COMPONENT_INVENTORY.read_text(encoding="utf-8"))
     components = inventory["components"]
-    assert len(components) == 421
+    assert len(components) == 427
     assert len({component["id"] for component in components}) == len(components)
     onnx = next(
         component for component in components if component["id"] == "pypi:onnxruntime@1.31.0"
@@ -354,7 +354,7 @@ def test_release_component_inventory_is_complete_and_content_safe() -> None:
         component["id"]
         for component in components
         if component["ecosystem"] == "rust" and component["name"] == "windows"
-    } == {"cargo:windows@0.61.3", "cargo:windows@0.62.2"}
+    } == {"cargo:windows@0.61.3", "cargo:windows@0.101.0"}
     assert {
         component["id"]
         for component in components
@@ -362,7 +362,7 @@ def test_release_component_inventory_is_complete_and_content_safe() -> None:
         and component["name"]
         in {"zip", "typed-path", "zlib-rs", "constant_time_eq", "rustversion", "zeroize_derive"}
     } == {
-        "cargo:zip@9.5.1",
+        "cargo:zip@9.9.0",
         "cargo:typed-path@0.13.0",
         "cargo:zlib-rs@0.6.7",
         "cargo:constant_time_eq@0.6.1",
@@ -375,7 +375,7 @@ def test_release_component_inventory_is_complete_and_content_safe() -> None:
         if component["ecosystem"] == "rust" and component["name"] in {"sha2", "digest"}
     } == {
         "cargo:sha2@0.10.9",
-        "cargo:sha2@0.11.1",
+        "cargo:sha2@0.11.3",
         "cargo:digest@0.10.7",
         "cargo:digest@0.11.3",
     }
