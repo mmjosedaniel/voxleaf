@@ -265,3 +265,22 @@ are missing, continue independent work and leave that acceptance item open.
   progress, repair, upgrade and uninstall with retained legacy and unrelated
   data. Bind the result to this installer. No installation, antivirus,
   SmartScreen, signing or publication result is claimed. Keep this plan open.
+
+### PR #48 follow-up
+
+- Reproduced the [CI failures on f2b1a21](https://github.com/mmjosedaniel/voxleaf/actions/runs/49601689281).
+  Prettier corrected the audit policy layout with identical JSON values.
+  The core copy test expected four fictional modules outside the explicit
+  runtime list. It now checks all ten permitted modules by path and bytes,
+  excludes those four and an unrelated unknown module, and retains the
+  retired engine and maintainer exclusions. The targeted pytest case and
+  Prettier check passed. Independent patch review returned APPROVE.
+- Reused v4 after comparing the build copy, checksum, installer, binary,
+  authority and current package inputs. Only the plan, audit formatting
+  and test differ. No isolated host was supplied. Use synthetic data on
+  an authorized recoverable Windows host to verify the lifecycle, actual
+  offline listening in both languages and Stop followed by reopen.
+- Both v3 and v4 report 0.1.0. Reinstalling v4 tests repair. Replacing
+  v3 with v4 tests a same-version transition. Neither proves an upgrade
+  to a higher version. Propose testing that at the next version increase.
+  Upgrade acceptance stays open pending a decision and evidence.

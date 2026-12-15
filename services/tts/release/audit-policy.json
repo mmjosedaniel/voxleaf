@@ -76,9 +76,7 @@
       "id": "piper-core",
       "lock": "services/tts/release/core/uv.lock",
       "project": "services/tts/release/core",
-      "excludedFirstPartyRequirements": [
-        "../.."
-      ],
+      "excludedFirstPartyRequirements": ["../.."],
       "expectedBlindSpots": []
     }
   ]
