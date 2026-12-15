@@ -3,14 +3,20 @@
 ## Current assessment
 
 The current Alpha packages only Piper. Both languages use local CPU
-inference. The [implementation record](../plans/EXP-0024-piper-only-narration.md)
-distinguishes core synthesis, installer construction and isolated host checks.
-No public installer is approved.
+inference. The [implementation record](../plans/completed/EXP-0024-piper-only-narration.md)
+separates local Alpha checks in temporary standard user profiles from
+public distribution requirements. No public installer is approved.
 
 Windows package records v1–v3 and the [17-step journey](../../apps/desktop/src-tauri/release/ordinary-chatterbox-journey-evidence-v2.json)
 belong to earlier builds. Preserve the [published v9 runtime and recovery tags](../archive/multi-engine-narration.md)
-for those clients. The current build writes a separate v4 record. A lifecycle
-receipt cannot establish offline listening.
+for those clients. The [v4 receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+records installation, first start, same-build repair and uninstall.
+The [Alpha evidence](../plans/completed/EXP-0024-piper-only-narration.md#evidence-for-offline-use)
+combines listening in the installed app with connectivity available,
+inspection of the local runtime and synthesis with Python socket access
+blocked. First launch and playback with the host disconnected were not tested.
+Both v3 and v4 identify version `0.1.0`. The Alpha scope excludes replacing
+one with the other. Verify an upgrade at the next version increase.
 
 ## Minimum distributable MVP
 
@@ -36,7 +42,9 @@ both run SHAs to the source used for the package.
 
 ## Public Windows installer
 
-Public distribution requires explicit approval, trusted signing with timestamp,
-signature verification, checksums, malware and SmartScreen observations and
-the appropriate installer checks. Keep keys out of the repository. Repeat
-applicable checks on the exact signed artifact. See the [Windows guide](../user/windows-release.md).
+Before public distribution, verify the installer on a clean Windows
+system. Public distribution requires explicit approval,
+trusted signing with timestamp, signature verification, checksums, malware
+and SmartScreen observations and the appropriate installer checks.
+Keep keys out of the repository. Repeat applicable checks on the exact
+signed artifact. See the [Windows guide](../user/windows-release.md).

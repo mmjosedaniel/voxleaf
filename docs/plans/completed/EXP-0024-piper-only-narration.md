@@ -1,9 +1,11 @@
 # ExecPlan EXP-0024 — Make Piper the only active narration engine
 
-**In progress since 2026-12-15.** Work on
-`codex/exp-0024-piper-only-narration`. The product baseline is
+**Completed for Alpha on 2026-12-15.** [PR #48](https://github.com/mmjosedaniel/voxleaf/pull/48)
+on `codex/exp-0024-piper-only-narration` targets `main`. The product baseline is
 [`aa2e33d`](https://github.com/mmjosedaniel/voxleaf/commit/aa2e33da278b129ac767cd02af357b455016a743).
-The preparation commit `fd98540` adds documentation only.
+The preparation commit `fd98540` added documentation only. The last
+implementation and evidence checkpoint before this documentation update
+was [`1846270`](https://github.com/mmjosedaniel/voxleaf/commit/1846270c1a2d6e14e1428018e52ede7bb593f893).
 
 ## Outcome
 
@@ -13,11 +15,11 @@ builds offer only Piper. Neither requires a GPU, an optional voice download
 or a Qwen3 or Chatterbox environment. Reading works even when speech is
 unavailable. The browser remains a reading preview.
 
-Follow [ADR-0087](../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md).
-Retire optional Chatterbox and development-only Qwen3 from the active app.
-Keep the existing speech boundary. Exclude engine flags, plugins, new
-voices, model tuning, unrelated redesigns, version changes and publication.
-VoxLeaf remains in Alpha.
+[ADR-0087](../../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+is implemented. Optional Chatterbox and development-only Qwen3 are retired
+from the active app. The speech boundary and app version are unchanged.
+The [Alpha scope](#approved-alpha-scope) and [offline evidence](#evidence-for-offline-use)
+below describe what was accepted. Public distribution remains separate.
 
 ## Preparation completed before implementation
 
@@ -36,24 +38,24 @@ VoxLeaf remains in Alpha.
    multi-engine tree carries that historical record. No new model or
    installer run took place. Qwen3 remained development-only.
 3. **Record the decision and recovery procedure — done.** ADR-0087 and the
-   [archive guide](../archive/multi-engine-narration.md) cover the choice,
+   [archive guide](../../archive/multi-engine-narration.md) cover the choice,
    previous decisions, source recovery, limitations and reintroduction.
 
 ## 4. Plan and execution baseline
 
-This file is the planning deliverable. Execution started at ab03165.
+Execution started at ab03165.
 Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 
-- [x] Read [AGENTS.md](../../AGENTS.md), the [review workflow](../development/agentic-change-review.md),
-  [safe refactoring](../development/agentic-refactoring.md) and
-  [glossary](../product/glossary.md). Check branch, HEAD, index, local
+- [x] Read [AGENTS.md](../../../AGENTS.md), the [review workflow](../../development/agentic-change-review.md),
+  [safe refactoring](../../development/agentic-refactoring.md) and
+  [glossary](../../product/glossary.md). Check branch, HEAD, index, local
   changes and differences from the archived tree. Confirm the tag targets
   read-only. Resolve unexpected drift before removal.
 - [x] Have a fresh `change_reviewer` assess the plan, data retention and
   packaging risks. Use the same `regression_controller` before edits and
   against the stable patch. The coordinator owns scope and acceptance.
   Use `code_worker` and `presentation_worker` where appropriate with one
-  writer at a time. Observe [Git permissions](../development/git-workflow.md).
+  writer at a time. Observe [Git permissions](../../development/git-workflow.md).
 - [x] Trace each removal candidate through imports, dynamic dispatch, CLI
   strings, schemas, generated files, build inputs, CI, tests and guides.
   Identify the surviving owner and evidence for each shared behavior.
@@ -93,7 +95,7 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
   distribution allowlists and Python imports. Keep shared protocol and
   handoff behavior. Change `packages/shared/` only for demonstrated consumers.
   Regenerate affected outputs with their owners. Preserve frozen sources,
-  benchmark identities and the [closed records](../architecture/decisions/ADR-0084-close-experimental-records.md).
+  benchmark identities and the [closed records](../../architecture/decisions/ADR-0084-close-experimental-records.md).
 
 ### C. Installer, dependencies and maintenance
 
@@ -107,7 +109,7 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 - [x] Separate active package evidence from historical receipts. A Piper
   build must be verifiable on its own. Never recast a historical success
   as a result for the new installer. Preserve
-  [frozen inputs](../architecture/decisions/ADR-0080-standalone-source-provenance.md),
+  [frozen inputs](../../architecture/decisions/ADR-0080-standalone-source-provenance.md),
   published identities and any validators still needed to read them.
 - [x] Trace root and desktop scripts, Cargo features, Python projects,
   locks, `scripts/release_inventory.py`, audit policy, Dependabot,
@@ -124,7 +126,7 @@ Reuse steps 1–3. Never recreate, move, delete or republish the tags.
 
 ## 6. Verify only the essential behavior
 
-Use the [focused checks](../development/testing.md#focused-test-commands)
+Use the [focused checks](../../development/testing.md#focused-test-commands)
 that reach the changed paths. Reuse matching results. Prefer individual
 cases and one combined installed journey. Repeat only affected cases after
 corrections. Avoid full local suites, unrelated benchmarks and downloads
@@ -144,18 +146,31 @@ an existing test double before removing the old fixture.
 | Playback and preparation | Use a synthetic bilingual EPUB. Check Piper segmentation and highlighting, passive scroll, Pause/Resume, Stop during pending work, seek or chapter change and book replacement. Verify the next Play and absence of stale audio. Preserve Quick start, Prepared, the complete-tail rule and queue bounds. |
 | Process and package | Focus Rust cases on admission and cleanup in development and `release-locked-runtime`. Reject a retired profile and a tampered Piper payload. Exercise the affected Python adapter or protocol cases. Confirm that retired services and downloads are unreachable. |
 | Build and CI | Check affected types and generated contracts. Verify the changed inventory with `pnpm.cmd inventory:release:check` and changed production graphs with `pnpm.cmd audit:release`. Exercise affected CI routing and installer resource checks only. |
-| Windows | Verify a fresh unsigned candidate with both bundled voices offline and no developer runtime. Check installation, first launch, repair and uninstall on an authorized isolated host. Confirm saved state, retained optional data and unrelated files survive where expected. Record the installer hash and scope. |
+| Windows | Check the unsigned candidate in temporary standard Windows profiles with WebView2 and the bundled runtime. Verify installation, first launch, repair, uninstall, saved state and retained data. Confirm both voices by listening in the installed app and verify local operation through the packaged core check and runtime inspection. Record the installer hash and scope. |
+
+### Approved Alpha scope
+
+The owner approved these changes to the original acceptance criteria.
+
+- Use a fresh standard user profile on the existing Windows host. Defer
+  clean Windows validation to preparation for public distribution.
+- Accept the separate evidence for installed listening and local synthesis.
+  The owner removed the requirement to disconnect the host for first launch
+  and playback. That end-to-end case was not run.
+- Test a higher-version upgrade at the next version increase. Exclude
+  replacement of v3 with v4 from this plan because both receipts identify
+  version `0.1.0`. Reinstalling v4 covers same-build repair only.
+
+None of the deferred or excluded cases counts as a pass. The [public
+distribution requirements](../../development/release-security-and-distribution.md#public-windows-installer)
+remain in force.
 
 - [x] Record the checks actually run and any unavailable baseline.
-- [ ] Verify the installer with the [build guide](../development/setup.md#build-the-windows-package).
+- [x] Verify the installer with the [build guide](../../development/setup.md#build-the-windows-package)
+  within the approved Alpha scope.
 
-Run `node apps/desktop/scripts/windows-release.mjs check --for-installer`
-early. The original checkout exceeded the NSIS limit by two characters.
-Use a short isolated build path with the exact reviewed inputs if needed.
-Run `pnpm.cmd package:windows` and `pnpm.cmd package:windows:check` once
-for the final inputs. The [lifecycle check](../development/setup.md#check-the-installer-lifecycle)
-performs real machine changes. If required host access, voices or isolation
-are missing, continue independent work and leave that acceptance item open.
+The installer preflight and [lifecycle check](../../development/setup.md#check-the-installer-lifecycle)
+are recorded below. The lifecycle check performs real machine changes.
 
 ## 7. Update guidance and close
 
@@ -169,12 +184,10 @@ are missing, continue independent work and leave that acceptance item open.
   original controller compare the stable result, a fresh `change_reviewer`
   review the patch and a fresh `final_reviewer` check the integrated outcome.
   Resolve actionable findings and revisit affected evidence.
-- [ ] Record decisions, checks, limitations and verdicts once under the
-  [evidence policy](../development/evidence-retention.md). On interruption
-  preserve unrelated work and recovery records. Resume from the last
-  verified inputs. Keep blocked work open. After acceptance follow
-  [the plan lifecycle](../../.agents/PLANS.md), move this file to
-  `completed/`, fix links and record the PR and commit after merge.
+- [x] Record decisions, checks, limitations and verdicts under the
+  [evidence policy](../../development/evidence-retention.md). Archive the
+  accepted plan and update links under [the plan lifecycle](../../../.agents/PLANS.md).
+  Record the merge commit only after merge.
 
 ## Execution record
 
@@ -250,21 +263,18 @@ are missing, continue independent work and leave that acceptance item open.
   The release run had only System32 on PATH and refused both retired IDs.
   The core smoke blocked sockets. These checks do not measure listening
   quality or establish installed offline playback.
-- [Unsigned Windows receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+- [Unsigned Windows receipt](../../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
   matches the binary, installer, checksum and build authority. Current-user
   x64 NSIS installer SHA-256
   `e837a0ed400c2ab1fe38a6e0a2fcd597ae55f58828068ffa883298ade95124b2`.
   The same regression controller found no actionable change to protected
   behavior. Independent patch and receipt reviews both returned APPROVE.
-- Final review APPROVE for the integrated patch and BLOCKED for installed
-  acceptance. Only this record changed after review. Local Markdown link,
-  diff, privacy, evidence retention and original checkout package checks
-  passed. No staged changes, archive mutations or publication.
-- **Open** No authorized isolated Windows host was available. On such a
-  host verify installation, first launch, both voices offline, saved
-  progress, repair, upgrade and uninstall with retained legacy and unrelated
-  data. Bind the result to this installer. No installation, antivirus,
-  SmartScreen, signing or publication result is claimed. Keep this plan open.
+- Initial final review returned APPROVE for the integrated patch and
+  BLOCKED for installed acceptance because no isolated host was available.
+  Local Markdown link, diff, privacy, evidence retention and package checks
+  passed. The later installation results and approved Alpha criteria
+  resolve that blocker for this plan. No antivirus, SmartScreen, signing
+  or publication result is claimed.
 
 ### PR #48 follow-up
 
@@ -277,13 +287,7 @@ are missing, continue independent work and leave that acceptance item open.
   Prettier check passed. Independent patch review returned APPROVE.
 - Reused v4 after comparing the build copy, checksum, installer, binary,
   authority and current package inputs. Only the plan, audit formatting
-  and test differ. No isolated host was supplied. Use synthetic data on
-  an authorized recoverable Windows host to verify the lifecycle, actual
-  offline listening in both languages and Stop followed by reopen.
-- Both v3 and v4 report 0.1.0. Reinstalling v4 tests repair. Replacing
-  v3 with v4 tests a same-version transition. Neither proves an upgrade
-  to a higher version. Propose testing that at the next version increase.
-  Upgrade acceptance stays open pending a decision and evidence.
+  and test differed at this point.
 - The [next run on 30adee9](https://github.com/mmjosedaniel/voxleaf/actions/runs/49605527774)
   passed formatting and the native Rust and Python check. Both frontend
   hosts then reached an obsolete Settings assertion. Reproduced it locally
@@ -313,5 +317,39 @@ are missing, continue independent work and leave that acceptance item open.
 - Uninstalled the application, removed the disposable profile and verified
   the original data against its backup. A default network route remained
   available during listening. The lifecycle receipt alone cannot establish
-  offline playback. Keep clean-host offline listening, previous-build
-  replacement and higher-version upgrade acceptance open.
+  offline playback.
+
+### Evidence for offline use
+
+All five CI jobs passed on `1846270` in [Foundation](https://github.com/mmjosedaniel/voxleaf/actions/runs/49618641225)
+and the [release audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49618641181).
+Rechecked the v4 installer and application digests, checksum, build authority and packaged inputs.
+The differences from the build copy cover tests, audit formatting,
+this record and generated evidence. The prior installation, repair,
+uninstall, listening and position results still apply to this candidate.
+
+Before changing the listening criterion, the coordinator verified the
+local reading and speech paths for this installer.
+
+- The [desktop configuration](../../../apps/desktop/src-tauri/tauri.conf.json)
+  uses built frontend assets. The production entry point references local
+  JavaScript and CSS. The [reader](../../../apps/desktop/src/publication/local-publication-open.ts)
+  opens a user-selected file. No remote service is required for these steps.
+- All 2,019 files listed in the [runtime manifest](../../../services/tts/release/core/runtime-manifest-v1.json)
+  matched their sizes and SHA-256 digests in the build payload. The v4 and
+  core receipts identify the same manifest. The payload includes Python,
+  Piper, both ONNX voices and their configurations.
+- The [native supervisor](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+  launches the verified private runtime with offline mode enabled and
+  communicates through local pipes. The [adapter](../../../services/tts/src/voxleaf_tts/adapters/piper.py)
+  loads the voice files from disk. The [core check](../../../services/tts/release/core/core-package-evidence-v1.json)
+  produced audio for both languages while the [builder](../../../services/tts/src/voxleaf_tts/release_core.py)
+  blocked Python socket creation and connections in the synthesis process.
+
+These checks support offline reading and narration with WebView2 installed
+and an EPUB available locally. The [installer configuration](../../../apps/desktop/src-tauri/tauri.release.conf.json)
+embeds a bootstrapper that may need Internet access to obtain WebView2
+when it is missing. The installed listening check had a network route.
+The proposed disconnected run ended before account creation or installation.
+The temporary files were removed and the original data matched the backup
+byte for byte. The generated receipts remain unchanged.
