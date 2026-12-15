@@ -1,22 +1,19 @@
-import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
 import { describe, expect, it } from "vitest";
 
 import {
+  codePointLength,
+  createNarrationFixture,
+  text,
+  code,
+  paragraph,
+  scanLeaf,
+} from "../../test-support/narration-fixture.js";
+import {
   NARRATION_NORMALIZATION_CORPUS,
-  type NarrationCorpusSourceUnit,
   type NarrationNormalizationCorpusCase,
 } from "../../test-support/narration-normalization-corpus.js";
 import { EpubArchiveError } from "../archive/archive-error.js";
-import type {
-  ContentDocumentId,
-  SemanticBlock,
-  SemanticDocument,
-  SemanticInline,
-  SensitivePublicationText,
-} from "../document/document-model.js";
-import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
-import { createPublicationLocatorIndex } from "../locator/locator-index.js";
-import { createEpubProcessingBudget } from "../security/processing-budget.js";
+import type { ContentDocumentId } from "../document/document-model.js";
 import {
   scanNarrationBoundaries,
   type NarrationBoundaryScan,
@@ -27,13 +24,12 @@ import {
   type NarrationNormalizedStream,
 } from "./narration-normalizer.js";
 import { NARRATION_V1_SOURCE_WINDOW_POLICY } from "./narration-policy.js";
-import {
-  mapNarrationSourceTokens,
-  projectNarrationSource,
-} from "../../test-support/narration-source-reference.js";
-import type { NarrationSourceTokenLeafEvent } from "./narration-source.js";
 
 const DOCUMENT_ID = "document:boundaries" as ContentDocumentId;
+const { tokenLeavesFor, leafFor, corpusFixture } = createNarrationFixture(
+  DOCUMENT_ID,
+  "Synthetic boundaries",
+);
 
 describe("narration boundary scanner", () => {
   it("finds Spanish sentence clusters and carries endings through closing quotations", () => {
@@ -288,185 +284,6 @@ describe("narration boundary scanner", () => {
   });
 });
 
-function sensitive(value: string): SensitivePublicationText {
-  return value as SensitivePublicationText;
-}
-
-function text(value: string, language?: string): SemanticInline {
-  return Object.freeze({
-    kind: "text" as const,
-    text: sensitive(value),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function code(value: string, language?: string): SemanticInline {
-  return Object.freeze({
-    kind: "code" as const,
-    children: Object.freeze([text(value)]),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function paragraph(
-  children: readonly SemanticInline[],
-  language?: string,
-): SemanticBlock {
-  return Object.freeze({
-    kind: "paragraph" as const,
-    children: Object.freeze([...children]),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function semanticInline(unit: NarrationCorpusSourceUnit): SemanticInline {
-  switch (unit.kind) {
-    case "code":
-      return code(String(unit.text), unit.semanticLanguage);
-    case "line-break":
-      return unit.semanticLanguage === undefined
-        ? Object.freeze({ kind: "line-break" as const })
-        : Object.freeze({
-            kind: "emphasis" as const,
-            language: unit.semanticLanguage,
-            children: Object.freeze([
-              Object.freeze({ kind: "line-break" as const }),
-            ]),
-          });
-    case "text":
-      return text(String(unit.text), unit.semanticLanguage);
-  }
-}
-
-function corpusFixture(corpusCase: NarrationNormalizationCorpusCase) {
-  const children = corpusCase.source.map(semanticInline);
-  const block: SemanticBlock =
-    corpusCase.blockKind === "heading"
-      ? Object.freeze({
-          kind: "heading",
-          level: 2,
-          children: Object.freeze(children),
-        })
-      : paragraph(children);
-  return Object.freeze({ block, leaf: leafFor(block) });
-}
-
-function projection(blocks: readonly SemanticBlock[]): XhtmlDocumentProjection {
-  const document = Object.freeze({
-    id: DOCUMENT_ID,
-    location: Object.freeze({
-      kind: "spine",
-      spineItemId: createSpineItemId("spine:0"),
-      spineItemIndex: createIndex(0),
-    }),
-    blocks: Object.freeze([...blocks]),
-  } as const satisfies SemanticDocument);
-  return Object.freeze({
-    document,
-    addressableBlocks: Object.freeze(
-      addressableBlocks(blocks).map((block) => Object.freeze({ block })),
-    ),
-  });
-}
-
-function addressableBlocks(
-  blocks: readonly SemanticBlock[],
-): readonly SemanticBlock[] {
-  const result: SemanticBlock[] = [];
-  const pending = [...blocks].reverse();
-  while (pending.length > 0) {
-    const block = pending.pop();
-    if (block === undefined) {
-      throw new Error("expected synthetic semantic block");
-    }
-    switch (block.kind) {
-      case "heading":
-      case "paragraph":
-        result.push(block);
-        break;
-      case "block-quote": {
-        result.push(block);
-        pending.push(...[...block.children].reverse());
-        break;
-      }
-      case "list": {
-        result.push(block);
-        for (
-          let itemIndex = block.items.length - 1;
-          itemIndex >= 0;
-          itemIndex -= 1
-        ) {
-          const item = block.items[itemIndex];
-          if (item !== undefined) {
-            pending.push(...[...item.children].reverse());
-          }
-        }
-        break;
-      }
-    }
-  }
-  return Object.freeze(result);
-}
-
-function tokenLeavesFor(
-  blocks: readonly SemanticBlock[],
-): readonly NarrationSourceTokenLeafEvent[] {
-  const index = createPublicationLocatorIndex(
-    decodeBookV1({
-      schemaVersion: 1,
-      identity: {
-        scheme: "sha256",
-        schemeVersion: 1,
-        value: "0".repeat(64),
-      },
-      metadata: { title: "Synthetic boundaries", authors: [] },
-      resources: [
-        {
-          path: "chapter.xhtml",
-          mediaType: "application/xhtml+xml",
-          role: "content-document",
-        },
-      ],
-      spine: [
-        {
-          id: "spine:0",
-          index: 0,
-          resourcePath: "chapter.xhtml",
-        },
-      ],
-      navigation: [],
-    }),
-    [projection(blocks)],
-    createEpubProcessingBudget(),
-  );
-  return mapNarrationSourceTokens(projectNarrationSource(index.blocks)).filter(
-    (event): event is NarrationSourceTokenLeafEvent => event.kind === "leaf",
-  );
-}
-
-function leafFor(
-  blockOrBlocks: SemanticBlock | readonly SemanticBlock[],
-): NarrationSourceTokenLeafEvent {
-  const leaves = tokenLeavesFor(
-    Array.isArray(blockOrBlocks) ? blockOrBlocks : [blockOrBlocks],
-  );
-  const leaf = leaves[0];
-  if (leaf === undefined) {
-    throw new Error("expected narration boundary source leaf");
-  }
-  return leaf;
-}
-
-function scanLeaf(
-  leaf: NarrationSourceTokenLeafEvent,
-  defaultLanguage: "es" | "und",
-): NarrationBoundaryScan {
-  return scanNarrationBoundaries(
-    leaf,
-    normalizeNarrationSourceTokens(leaf.sourceTokens, defaultLanguage),
-  );
-}
-
 function scanText(
   value: string,
   defaultLanguage: "es" | "und" = "es",
@@ -497,10 +314,6 @@ function boundaryShape(
   return scan.boundaries.map(({ kind, sourceOffsetCodePoints }) =>
     Object.freeze([kind, Number(sourceOffsetCodePoints)] as const),
   );
-}
-
-function codePointLength(value: string): number {
-  return Array.from(value).length;
 }
 
 function assertOrderedSourceMappedBoundaries(

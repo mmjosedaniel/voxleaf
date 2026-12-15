@@ -19,7 +19,6 @@ import {
 import { createStartupReaderChecks } from "./native-smoke/startup-reader.mjs";
 import {
   createNativeSession,
-  cleanupSession,
   runNativeOperation,
 } from "./native-smoke/session.mjs";
 import { createNativeReaderScenarios } from "./native-smoke/reader-scenarios.mjs";
@@ -35,7 +34,7 @@ import {
 } from "./tts-host/profiles.mjs";
 import { createNativeTtsScenarios } from "./native-smoke/tts-scenarios.mjs";
 
-export { runNativeOperation, nativeSmokeFailureCodes };
+export { runNativeOperation, nativeSmokeFailureCodes, settleObservations };
 export {
   captureCurrentChildProcesses,
   closeNativeSessionForRestart,
@@ -287,10 +286,6 @@ const {
   replaceNativePublicationForCleanup,
   restoreNativeImageCheckpoint,
 });
-
-export function cleanupNativeRun(options) {
-  return cleanupSession({ ...options, settleObservations });
-}
 
 async function run({
   executablePath,

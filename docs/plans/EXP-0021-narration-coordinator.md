@@ -17,7 +17,7 @@ Read [AGENTS.md](../../AGENTS.md), the [glossary](../product/glossary.md),
 [playback contract](../product/reader-settings-and-playback-controls.md#navigation-and-recovery)
 and [safe refactoring guide](../development/agentic-refactoring.md).
 Recheck the actual base after earlier plans, including any
-[test support changes](EXP-0020-essential-test-support.md). Reuse the
+[test support changes](completed/EXP-0020-essential-test-support.md). Reuse the
 [preflight contract](completed/EXP-0008-cancellable-profile-preflight.md#reviewed-contract)
 and check current callers. Preserve unrelated changes.
 

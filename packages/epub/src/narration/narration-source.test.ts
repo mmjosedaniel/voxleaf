@@ -1,18 +1,20 @@
-import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
+import { createIndex } from "@voxleaf/shared";
 import { describe, expect, it } from "vitest";
 
+import {
+  createNarrationFixture,
+  text,
+  paragraph,
+  tokenLeaves,
+} from "../../test-support/narration-fixture.js";
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
   ContentDocumentId,
   RasterImageResourceId,
   SemanticBlock,
-  SemanticDocument,
   SemanticInline,
   SensitivePublicationText,
 } from "../document/document-model.js";
-import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
-import { createPublicationLocatorIndex } from "../locator/locator-index.js";
-import { createEpubProcessingBudget } from "../security/processing-budget.js";
 import {
   mapNarrationSourceTokens,
   projectNarrationSource,
@@ -27,6 +29,10 @@ import {
 
 const IMAGE_ID = "resource:synthetic" as RasterImageResourceId;
 const DOCUMENT_ID = "document:0" as ContentDocumentId;
+const { createIndexFor } = createNarrationFixture(
+  DOCUMENT_ID,
+  "Synthetic source tokens",
+);
 const OBJECT_REPLACEMENT_CHARACTER = "\ufffc";
 
 describe("narration source tokens", () => {
@@ -215,95 +221,6 @@ describe("narration source tokens", () => {
     );
   });
 });
-
-function text(value: string) {
-  return Object.freeze({
-    kind: "text" as const,
-    text: value as SensitivePublicationText,
-  });
-}
-
-function paragraph(children: readonly SemanticInline[]) {
-  return Object.freeze({
-    kind: "paragraph" as const,
-    children: Object.freeze([...children]),
-  });
-}
-
-function flattenBlocks(
-  blocks: readonly SemanticBlock[],
-  output: SemanticBlock[] = [],
-): readonly SemanticBlock[] {
-  for (const block of blocks) {
-    output.push(block);
-    if (block.kind === "block-quote") {
-      flattenBlocks(block.children, output);
-    } else if (block.kind === "list") {
-      for (const item of block.items) {
-        flattenBlocks(item.children, output);
-      }
-    }
-  }
-  return output;
-}
-
-function projection(blocks: readonly SemanticBlock[]): XhtmlDocumentProjection {
-  const addressableBlocks = flattenBlocks(blocks);
-  const document = Object.freeze({
-    id: DOCUMENT_ID,
-    location: Object.freeze({
-      kind: "spine",
-      spineItemId: createSpineItemId("spine:0"),
-      spineItemIndex: createIndex(0),
-    }),
-    blocks: Object.freeze([...blocks]),
-  } as const satisfies SemanticDocument);
-  return Object.freeze({
-    document,
-    addressableBlocks: Object.freeze(
-      addressableBlocks.map((block) => Object.freeze({ block })),
-    ),
-  });
-}
-
-function createIndexFor(blocks: readonly SemanticBlock[]) {
-  return createPublicationLocatorIndex(
-    decodeBookV1({
-      schemaVersion: 1,
-      identity: {
-        scheme: "sha256",
-        schemeVersion: 1,
-        value: "0".repeat(64),
-      },
-      metadata: { title: "Synthetic source tokens", authors: [] },
-      resources: [
-        {
-          path: "chapter.xhtml",
-          mediaType: "application/xhtml+xml",
-          role: "content-document",
-        },
-      ],
-      spine: [
-        {
-          id: "spine:0",
-          index: 0,
-          resourcePath: "chapter.xhtml",
-        },
-      ],
-      navigation: [],
-    }),
-    [projection(blocks)],
-    createEpubProcessingBudget(),
-  );
-}
-
-function tokenLeaves(
-  events: readonly NarrationSourceTokenEvent[],
-): readonly NarrationSourceTokenLeafEvent[] {
-  return events.filter(
-    (event): event is NarrationSourceTokenLeafEvent => event.kind === "leaf",
-  );
-}
 
 function requiredLeaf(
   leaf: NarrationSourceTokenLeafEvent | undefined,

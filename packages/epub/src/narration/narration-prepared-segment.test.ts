@@ -1,39 +1,33 @@
-import {
-  createIndex,
-  createSpineItemId,
-  decodeBookV1,
-  decodeNarrationSegmentV1,
-} from "@voxleaf/shared";
+import { createIndex, decodeNarrationSegmentV1 } from "@voxleaf/shared";
 import { describe, expect, it } from "vitest";
 
+import {
+  createNarrationFixture,
+  text,
+  paragraph as paragraphBlock,
+  heading as headingBlock,
+} from "../../test-support/narration-fixture.js";
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
   ContentDocumentId,
   SemanticBlock,
-  SemanticDocument,
-  SemanticInline,
-  SensitivePublicationText,
 } from "../document/document-model.js";
-import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
-import {
-  createPublicationLocatorIndex,
-  type PublicationLocatorIndex,
-} from "../locator/locator-index.js";
-import { resolvePublicationLocator } from "../locator/locator-resolver.js";
+import type { PublicationLocatorIndex } from "../locator/locator-index.js";
 import { createEpubProcessingBudget } from "../security/processing-budget.js";
+import { resolvePublicationLocator } from "../locator/locator-resolver.js";
 import { NARRATION_PIPER_V2_SEGMENT_POLICY } from "./narration-piper-policy.js";
 import {
   prepareNarrationSourceLeaf,
   type PreparedNarrationBlock,
   type PreparedNarrationSegment,
 } from "./narration-prepared-segment.js";
-import {
-  mapNarrationSourceTokens,
-  projectNarrationSource,
-} from "../../test-support/narration-source-reference.js";
 import type { NarrationSourceTokenLeafEvent } from "./narration-source.js";
 
 const DOCUMENT_ID = "document:prepared-segment" as ContentDocumentId;
+const { narrationFixture } = createNarrationFixture(
+  DOCUMENT_ID,
+  "Synthetic prepared narration",
+);
 
 describe("canonical prepared narration segments", () => {
   it.each([319, 320, 321])(
@@ -268,88 +262,12 @@ describe("canonical prepared narration segments", () => {
   });
 });
 
-function narrationFixture(blocks: readonly SemanticBlock[]): Readonly<{
-  index: PublicationLocatorIndex;
-  leaves: readonly NarrationSourceTokenLeafEvent[];
-}> {
-  const index = createPublicationLocatorIndex(
-    decodeBookV1({
-      schemaVersion: 1,
-      identity: {
-        scheme: "sha256",
-        schemeVersion: 1,
-        value: "0".repeat(64),
-      },
-      metadata: { title: "Synthetic prepared narration", authors: [] },
-      resources: [
-        {
-          path: "chapter.xhtml",
-          mediaType: "application/xhtml+xml",
-          role: "content-document",
-        },
-      ],
-      spine: [
-        {
-          id: "spine:0",
-          index: 0,
-          resourcePath: "chapter.xhtml",
-        },
-      ],
-      navigation: [],
-    }),
-    [projection(blocks)],
-    createEpubProcessingBudget(),
-  );
-  const leaves = mapNarrationSourceTokens(
-    projectNarrationSource(index.blocks),
-  ).filter(
-    (event): event is NarrationSourceTokenLeafEvent => event.kind === "leaf",
-  );
-  return Object.freeze({ index, leaves });
-}
-
-function projection(blocks: readonly SemanticBlock[]): XhtmlDocumentProjection {
-  const document = Object.freeze({
-    id: DOCUMENT_ID,
-    location: Object.freeze({
-      kind: "spine",
-      spineItemId: createSpineItemId("spine:0"),
-      spineItemIndex: createIndex(0),
-    }),
-    blocks: Object.freeze([...blocks]),
-  } as const satisfies SemanticDocument);
-  return Object.freeze({
-    document,
-    addressableBlocks: Object.freeze(
-      blocks.map((block) => Object.freeze({ block })),
-    ),
-  });
-}
-
-function sensitive(value: string): SensitivePublicationText {
-  return value as SensitivePublicationText;
-}
-
-function text(value: string): SemanticInline {
-  return Object.freeze({
-    kind: "text",
-    text: sensitive(value),
-  });
-}
-
 function paragraph(value: string): SemanticBlock {
-  return Object.freeze({
-    kind: "paragraph",
-    children: Object.freeze([text(value)]),
-  });
+  return paragraphBlock([text(value)]);
 }
 
 function heading(value: string): SemanticBlock {
-  return Object.freeze({
-    kind: "heading",
-    level: 2,
-    children: Object.freeze([text(value)]),
-  });
+  return headingBlock([text(value)]);
 }
 
 function requiredLeaf(

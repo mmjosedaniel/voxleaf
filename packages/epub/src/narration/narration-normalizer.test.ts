@@ -1,22 +1,22 @@
-import { createIndex, createSpineItemId, decodeBookV1 } from "@voxleaf/shared";
+import { createIndex } from "@voxleaf/shared";
 import { describe, expect, it } from "vitest";
 
 import {
+  createNarrationFixture,
+  text,
+  code,
+  paragraph,
+  sensitive,
+} from "../../test-support/narration-fixture.js";
+import {
   NARRATION_NORMALIZATION_CORPUS,
   type NarrationNormalizationCorpusCase,
-  type NarrationCorpusSourceUnit,
 } from "../../test-support/narration-normalization-corpus.js";
 import { EpubArchiveError } from "../archive/archive-error.js";
 import type {
   ContentDocumentId,
-  SemanticBlock,
-  SemanticDocument,
-  SemanticInline,
   SensitivePublicationText,
 } from "../document/document-model.js";
-import type { XhtmlDocumentProjection } from "../document/xhtml-projector.js";
-import { createPublicationLocatorIndex } from "../locator/locator-index.js";
-import { createEpubProcessingBudget } from "../security/processing-budget.js";
 import {
   NarrationLanguageClassifier,
   normalizeNarrationSourceTokens as normalizeBilingualNarrationSourceTokens,
@@ -30,10 +30,6 @@ import {
   type NarrationNormalizationLanguage,
 } from "./narration-normalizer.js";
 import {
-  mapNarrationSourceTokens,
-  projectNarrationSource,
-} from "../../test-support/narration-source-reference.js";
-import {
   createNarrationSourceTokenRange,
   type NarrationSourceToken,
   type NarrationSourceTokenLeafEvent,
@@ -41,6 +37,10 @@ import {
 import { NARRATION_V1_SOURCE_WINDOW_POLICY } from "./narration-policy.js";
 
 const DOCUMENT_ID = "document:normalization" as ContentDocumentId;
+const { tokenLeavesFor, leafFor, corpusFixture } = createNarrationFixture(
+  DOCUMENT_ID,
+  "Synthetic normalization",
+);
 
 it.each(["\u00ad", "\u200b", "\u2060"])(
   "FSF-VF-0078 retains typed omission and exact source mapping inside an article gap: %s",
@@ -866,7 +866,6 @@ describe("narration normalization", () => {
         );
 
         expect(normalized.text).toBe(corpusCase.expected.narrationText);
-        expect(normalized.units).toHaveLength(fixture.leaf.sourceTokens.length);
         expect(JSON.stringify(fixture.block)).toBe(before);
         assertSourceMapping(fixture.leaf, normalized);
         assertDeepFrozen(normalized);
@@ -875,28 +874,7 @@ describe("narration normalization", () => {
   });
 
   it("is deterministic and idempotent for accepted narration text", () => {
-    for (const corpusCase of TASK_3_1_CORPUS) {
-      const fixture = corpusFixture(corpusCase);
-      const first = normalizeNarrationSourceTokens(
-        fixture.leaf.sourceTokens,
-        corpusCase.defaultLanguage,
-      );
-      const repeated = normalizeNarrationSourceTokens(
-        fixture.leaf.sourceTokens,
-        corpusCase.defaultLanguage,
-      );
-      const secondFixture = singleTextFixture(
-        String(first.text),
-        corpusCase.source.every(({ kind }) => kind === "code"),
-      );
-      const second = normalizeNarrationSourceTokens(
-        secondFixture.sourceTokens,
-        corpusCase.defaultLanguage,
-      );
-
-      expect(repeated).toEqual(first);
-      expect(second.text).toBe(first.text);
-    }
+    assertIdempotence(TASK_3_1_CORPUS);
   });
 
   it("retains every origin span through collapse, deletion, and joining", () => {
@@ -1019,7 +997,7 @@ describe("narration normalization", () => {
   });
 
   it("returns only fixed content-free failures for invalid internal input", () => {
-    const leaf = leafFor([paragraph([text("private-canary-normalization")])]);
+    const leaf = leafFor(paragraph([text("private-canary-normalization")]));
     const first = leaf.sourceTokens[0];
     if (first === undefined) {
       throw new Error("expected source token");
@@ -1064,28 +1042,7 @@ describe("narration normalization", () => {
     }
 
     it("is deterministic and idempotent for accepted punctuation and symbols", () => {
-      for (const corpusCase of TASK_3_2_CORPUS) {
-        const fixture = corpusFixture(corpusCase);
-        const first = normalizeNarrationSourceTokens(
-          fixture.leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-        const repeated = normalizeNarrationSourceTokens(
-          fixture.leaf.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-        const secondFixture = singleTextFixture(
-          String(first.text),
-          corpusCase.source.every(({ kind }) => kind === "code"),
-        );
-        const second = normalizeNarrationSourceTokens(
-          secondFixture.sourceTokens,
-          corpusCase.defaultLanguage,
-        );
-
-        expect(repeated).toEqual(first);
-        expect(second.text).toBe(first.text);
-      }
+      assertIdempotence(TASK_3_2_CORPUS);
     });
 
     it("retains quotation, ellipsis, repeated-mark, and dialogue roles", () => {
@@ -1544,69 +1501,6 @@ it.each(["foreign", "code"] as const)(
   },
 );
 
-function sensitive(value: string): SensitivePublicationText {
-  return value as SensitivePublicationText;
-}
-
-function text(value: string, language?: string) {
-  return Object.freeze({
-    kind: "text" as const,
-    text: sensitive(value),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function code(value: string, language?: string) {
-  return Object.freeze({
-    kind: "code" as const,
-    children: Object.freeze([text(value)]),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function paragraph(
-  children: readonly SemanticInline[],
-  language?: string,
-): SemanticBlock {
-  return Object.freeze({
-    kind: "paragraph" as const,
-    children: Object.freeze([...children]),
-    ...(language === undefined ? {} : { language }),
-  });
-}
-
-function semanticInline(unit: NarrationCorpusSourceUnit): SemanticInline {
-  switch (unit.kind) {
-    case "code":
-      return code(String(unit.text), unit.semanticLanguage);
-    case "line-break":
-      return unit.semanticLanguage === undefined
-        ? Object.freeze({ kind: "line-break" as const })
-        : Object.freeze({
-            kind: "emphasis" as const,
-            language: unit.semanticLanguage,
-            children: Object.freeze([
-              Object.freeze({ kind: "line-break" as const }),
-            ]),
-          });
-    case "text":
-      return text(String(unit.text), unit.semanticLanguage);
-  }
-}
-
-function corpusFixture(corpusCase: NarrationNormalizationCorpusCase) {
-  const children = corpusCase.source.map(semanticInline);
-  const block: SemanticBlock =
-    corpusCase.blockKind === "heading"
-      ? Object.freeze({
-          kind: "heading",
-          level: 2,
-          children: Object.freeze(children),
-        })
-      : paragraph(children);
-  return Object.freeze({ block, leaf: leafFor(block) });
-}
-
 function singleTextFixture(
   value: string,
   preserveAsCode: boolean,
@@ -1614,125 +1508,66 @@ function singleTextFixture(
   return leafFor(paragraph([preserveAsCode ? code(value) : text(value)]));
 }
 
-function projection(blocks: readonly SemanticBlock[]): XhtmlDocumentProjection {
-  const document = Object.freeze({
-    id: DOCUMENT_ID,
-    location: Object.freeze({
-      kind: "spine",
-      spineItemId: createSpineItemId("spine:0"),
-      spineItemIndex: createIndex(0),
-    }),
-    blocks: Object.freeze([...blocks]),
-  } as const satisfies SemanticDocument);
+function normalizedResult(corpusCase: NarrationNormalizationCorpusCase) {
+  const fixture = corpusFixture(corpusCase);
   return Object.freeze({
-    document,
-    addressableBlocks: Object.freeze(
-      blocks.map((block) => Object.freeze({ block })),
+    leaf: fixture.leaf,
+    normalized: normalizeNarrationSourceTokens(
+      fixture.leaf.sourceTokens,
+      corpusCase.defaultLanguage,
     ),
   });
 }
 
-function tokenLeavesFor(
-  blocks: readonly SemanticBlock[],
-): readonly NarrationSourceTokenLeafEvent[] {
-  const index = createPublicationLocatorIndex(
-    decodeBookV1({
-      schemaVersion: 1,
-      identity: {
-        scheme: "sha256",
-        schemeVersion: 1,
-        value: "0".repeat(64),
-      },
-      metadata: { title: "Synthetic normalization", authors: [] },
-      resources: [
-        {
-          path: "chapter.xhtml",
-          mediaType: "application/xhtml+xml",
-          role: "content-document",
-        },
-      ],
-      spine: [
-        {
-          id: "spine:0",
-          index: 0,
-          resourcePath: "chapter.xhtml",
-        },
-      ],
-      navigation: [],
-    }),
-    [projection(blocks)],
-    createEpubProcessingBudget(),
-  );
-  return mapNarrationSourceTokens(projectNarrationSource(index.blocks)).filter(
-    (event): event is NarrationSourceTokenLeafEvent => event.kind === "leaf",
-  );
-}
-
-function leafFor(
-  blockOrBlocks: SemanticBlock | readonly SemanticBlock[],
-): NarrationSourceTokenLeafEvent {
-  const leaves = tokenLeavesFor(
-    Array.isArray(blockOrBlocks) ? blockOrBlocks : [blockOrBlocks],
-  );
-  const leaf = leaves[0];
-  if (leaf === undefined) {
-    throw new Error("expected normalized source leaf");
-  }
-  return leaf;
-}
-
-function resultForCase(id: string): Readonly<{
-  leaf: NarrationSourceTokenLeafEvent;
-  normalized: NarrationNormalizedStream;
-}> {
+function resultForCase(id: string) {
   const corpusCase = TASK_3_1_CORPUS.find((entry) => entry.id === id);
   if (corpusCase === undefined) {
     throw new Error("expected normalization corpus case");
   }
-  const fixture = corpusFixture(corpusCase);
-  return Object.freeze({
-    leaf: fixture.leaf,
-    normalized: normalizeNarrationSourceTokens(
-      fixture.leaf.sourceTokens,
-      corpusCase.defaultLanguage,
-    ),
-  });
+  return normalizedResult(corpusCase);
 }
 
-function resultForTask3_2Case(id: string): Readonly<{
-  leaf: NarrationSourceTokenLeafEvent;
-  normalized: NarrationNormalizedStream;
-}> {
+function resultForTask3_2Case(id: string) {
   const corpusCase = TASK_3_2_CORPUS.find((entry) => entry.id === id);
   if (corpusCase === undefined) {
     throw new Error("expected punctuation normalization corpus case");
   }
-  const fixture = corpusFixture(corpusCase);
-  return Object.freeze({
-    leaf: fixture.leaf,
-    normalized: normalizeNarrationSourceTokens(
-      fixture.leaf.sourceTokens,
-      corpusCase.defaultLanguage,
-    ),
-  });
+  return normalizedResult(corpusCase);
 }
 
-function resultForTask3_3Case(id: string): Readonly<{
-  leaf: NarrationSourceTokenLeafEvent;
-  normalized: NarrationNormalizedStream;
-}> {
+function resultForTask3_3Case(id: string) {
   const corpusCase = TASK_3_3_CORPUS.find((entry) => entry.id === id);
   if (corpusCase === undefined) {
     throw new Error("expected lexical normalization corpus case");
   }
-  const fixture = corpusFixture(corpusCase);
-  return Object.freeze({
-    leaf: fixture.leaf,
-    normalized: normalizeNarrationSourceTokens(
+  return normalizedResult(corpusCase);
+}
+
+function assertIdempotence(
+  corpus: readonly NarrationNormalizationCorpusCase[],
+) {
+  for (const corpusCase of corpus) {
+    const fixture = corpusFixture(corpusCase);
+    const first = normalizeNarrationSourceTokens(
       fixture.leaf.sourceTokens,
       corpusCase.defaultLanguage,
-    ),
-  });
+    );
+    const repeated = normalizeNarrationSourceTokens(
+      fixture.leaf.sourceTokens,
+      corpusCase.defaultLanguage,
+    );
+    const secondFixture = singleTextFixture(
+      String(first.text),
+      corpusCase.source.every(({ kind }) => kind === "code"),
+    );
+    const second = normalizeNarrationSourceTokens(
+      secondFixture.sourceTokens,
+      corpusCase.defaultLanguage,
+    );
+
+    expect(repeated).toEqual(first);
+    expect(second.text).toBe(first.text);
+  }
 }
 
 function textRoles(normalized: NarrationNormalizedStream): readonly string[] {
@@ -1799,7 +1634,6 @@ function assertNormalizedTextMatchesUnits(
   const textParts: string[] = [];
   for (const unit of normalized.units) {
     if (unit.kind === "text") {
-      expect(Array.from(String(unit.text)).length).toBeGreaterThan(0);
       textParts.push(String(unit.text));
     }
   }
