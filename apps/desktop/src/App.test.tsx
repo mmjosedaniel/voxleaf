@@ -29,7 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 import { readLocalEpubFile } from "./file-ingress/local-epub-file";
-import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
+import { clearMocks } from "@tauri-apps/api/mocks";
 import type {
   ReaderPositionRepository,
   ReaderPositionReadResult,
@@ -72,8 +72,6 @@ import type {
 } from "./tts/product-narration-coordinator";
 import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "./tts/operational-recovery";
 import { TtsProcessClient } from "./tts/transport/process-client";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "./tts/transport/optional-chatterbox-client";
 import {
   type HardwareCompatibilitySnapshotV1,
   HardwareProfileCompatibilityCoordinator,
@@ -254,7 +252,7 @@ function narrationSnapshot(
 ): ProductNarrationSnapshot {
   return Object.freeze({
     availability: "available",
-    profileId: "qwen3-tts-12hz-1-7b-customvoice-serena-cuda-bf16-v1",
+    profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
     selection: Object.freeze({ kind: "quick" }),
     startPreferenceStatus: "ready",
@@ -907,406 +905,6 @@ describe("App preference connection characterization", () => {
     },
   );
 
-  it.each(["success", "failure", "no-owner"] as const)(
-    "R8-05 holds replacement admission across pending removal: %s",
-    async (outcome) => {
-      const settings = observeSettings();
-      const removal =
-        deferred<ReturnType<OptionalChatterboxClient["observe"]>>();
-      const optional = new OptionalChatterboxClient();
-      vi.spyOn(OptionalChatterboxClient.prototype, "observe").mockReturnValue({
-        ...optional.observe(),
-        removalSupported: true,
-      });
-      const remove = vi
-        .spyOn(OptionalChatterboxClient.prototype, "remove")
-        .mockReturnValue(removal.promise);
-      const first = new ControlledNarrationCoordinator();
-      const replacement = new ControlledNarrationCoordinator();
-      const play = vi.spyOn(replacement, "startAtVisibleLocator");
-      const oldRefresh = vi.spyOn(first, "refreshSelectedProfile");
-      const factory = vi
-        .fn()
-        .mockReturnValueOnce(outcome === "no-owner" ? replacement : first)
-        .mockReturnValue(replacement);
-      const view = render(
-        <App
-          openFlow={createTestFlow(async () => ({
-            status: "ready",
-            publication: createTestPublication(),
-          }))}
-          readerPositionRepository={createTestReaderPositionRepository()}
-          createNarrationCoordinator={factory}
-        />,
-      );
-      let operation: Promise<void> | undefined;
-      try {
-        if (outcome !== "no-owner") {
-          selectEpub("A.epub");
-          await waitFor(() => expect(factory).toHaveBeenCalledTimes(1));
-        }
-        act(() => {
-          operation = settings.current().onRemoveChatterbox();
-          void operation.catch(() => undefined);
-        });
-        await waitFor(() => expect(remove).toHaveBeenCalledOnce());
-        selectEpub("B.epub");
-        await screen.findByRole("heading", { name: "Synthetic Reader Book" });
-        await act(async () => {
-          await Promise.resolve();
-        });
-        expect(factory).toHaveBeenCalledTimes(outcome === "no-owner" ? 0 : 1);
-        expect(screen.queryByRole("button", { name: /^Play$/ })).toBeNull();
-        expect(play).not.toHaveBeenCalled();
-        await act(async () => {
-          if (outcome === "failure")
-            removal.reject(new Error("synthetic removal failure"));
-          else removal.resolve(optional.observe());
-          await operation?.catch(() => undefined);
-        });
-        await waitFor(() =>
-          expect(factory).toHaveBeenCalledTimes(outcome === "no-owner" ? 1 : 2),
-        );
-        expect(play).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole("button", { name: /^Play$/ }));
-        expect(play).toHaveBeenCalledOnce();
-        expect(oldRefresh).toHaveBeenCalledTimes(outcome === "success" ? 1 : 0);
-      } finally {
-        removal.resolve(optional.observe());
-        await act(async () => {
-          await operation?.catch(() => undefined);
-        });
-        view.unmount();
-      }
-    },
-  );
-
-  it("five-pass 2.2 a busy removal without a narrator does not block the next book", async () => {
-    const settings = observeSettings();
-    const installed = {
-      ...new OptionalChatterboxClient().observe(),
-      state: "installed" as const,
-      removalSupported: true,
-    };
-    vi.spyOn(OptionalChatterboxClient.prototype, "observe").mockReturnValue(
-      installed,
-    );
-    vi.spyOn(
-      OptionalChatterboxClient.prototype,
-      "downloadPending",
-      "get",
-    ).mockReturnValue(true);
-    const removal = deferred<typeof installed>();
-    const entered = deferred<"native-remove">();
-    const remove = vi
-      .spyOn(OptionalChatterboxClient.prototype, "remove")
-      .mockImplementation(() => {
-        entered.resolve("native-remove");
-        return removal.promise;
-      });
-    const replacement = new ControlledNarrationCoordinator();
-    const factory = vi.fn(
-      () => replacement as unknown as ProductNarrationCoordinator,
-    );
-    const shutdown = vi.spyOn(TtsProcessClient.prototype, "shutdown");
-    render(
-      <App
-        openFlow={createTestFlow(async () => ({
-          status: "ready",
-          publication: createTestPublication(),
-        }))}
-        readerPositionRepository={createTestReaderPositionRepository()}
-        createNarrationCoordinator={factory}
-      />,
-    );
-    let outcome: Promise<unknown>;
-    await act(async () => {
-      outcome = settings
-        .current()
-        .onRemoveChatterbox()
-        .catch((error: unknown) => error);
-      const first = await Promise.race([outcome, entered.promise]);
-      expect.soft(first).toEqual(new Error("Chatterbox is busy."));
-    });
-    try {
-      expect.soft(remove).not.toHaveBeenCalled();
-      expect(shutdown).not.toHaveBeenCalled();
-      selectEpub("B.epub");
-      await screen.findByRole("heading", { name: "Synthetic Reader Book" });
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect.soft(factory).toHaveBeenCalledOnce();
-      expect
-        .soft(screen.queryByRole("button", { name: /^Play$/ }))
-        .toBeEnabled();
-      expect(replacement.configurationEvents).toEqual([]);
-    } finally {
-      await act(async () => {
-        removal.resolve(installed);
-        await outcome;
-      });
-    }
-  });
-
-  it("CAF-R3.1 refreshes selected Chatterbox once after same-book reinstall without starting playback", async () => {
-    const base = new OptionalChatterboxClient().observe();
-    let snapshot = { ...base, state: "absent" as typeof base.state };
-    const listeners = new Set<
-      Parameters<OptionalChatterboxClient["subscribe"]>[0]
-    >();
-    vi.spyOn(OptionalChatterboxClient.prototype, "observe").mockImplementation(
-      () => snapshot,
-    );
-    vi.spyOn(
-      OptionalChatterboxClient.prototype,
-      "subscribe",
-    ).mockImplementation((listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    });
-    const coordinator = new ControlledNarrationCoordinator();
-    const selectChatterbox = (owner: ControlledNarrationCoordinator) => {
-      const observe = owner.observe.bind(owner);
-      const snapshots = new WeakMap<
-        ProductNarrationSnapshot,
-        ProductNarrationSnapshot
-      >();
-      vi.spyOn(owner, "observe").mockImplementation(() => {
-        const source = observe();
-        let selected = snapshots.get(source);
-        if (selected === undefined) {
-          selected = {
-            ...source,
-            profileId: CHATTERBOX_BILINGUAL_PROFILE_ID,
-            availability: "unavailable",
-          };
-          snapshots.set(source, selected);
-        }
-        return selected;
-      });
-    };
-    selectChatterbox(coordinator);
-    const refresh = vi.spyOn(coordinator, "refreshSelectedProfile");
-    const start = vi.spyOn(coordinator, "start");
-    const replacement = new ControlledNarrationCoordinator();
-    const replacementRefresh = vi.spyOn(replacement, "refreshSelectedProfile");
-    selectChatterbox(replacement);
-    const factory = vi
-      .fn()
-      .mockReturnValueOnce(coordinator)
-      .mockReturnValue(replacement);
-    const view = render(
-      <App
-        openFlow={createTestFlow(async () => ({
-          status: "ready",
-          publication: createTestPublication(),
-        }))}
-        readerPositionRepository={createTestReaderPositionRepository()}
-        createNarrationCoordinator={factory}
-      />,
-    );
-    selectEpub();
-    await waitFor(() => expect(factory).toHaveBeenCalledOnce());
-    for (const state of ["verifying", "installed", "installed"] as const) {
-      await act(async () => {
-        snapshot = { ...snapshot, state };
-        listeners.forEach((listener) =>
-          listener({
-            phase: state === "verifying" ? "started" : "completed",
-            generation: 1,
-          }),
-        );
-      });
-    }
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(start).not.toHaveBeenCalled();
-    await act(async () => {
-      snapshot = { ...snapshot, state: "verifying" };
-      listeners.forEach((listener) =>
-        listener({ phase: "started", generation: 2 }),
-      );
-    });
-    selectEpub();
-    await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      snapshot = { ...snapshot, state: "installed" };
-      listeners.forEach((listener) =>
-        listener({ phase: "completed", generation: 2 }),
-      );
-    });
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(replacementRefresh).not.toHaveBeenCalled();
-    view.unmount();
-    snapshot = { ...snapshot, state: "installed" };
-    listeners.forEach((listener) => listener());
-    expect(refresh).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    "check",
-    "failed-poll",
-    "cancel-first",
-    "download-first",
-    "other-book",
-    "other-language",
-    "other-profile",
-    "healthy",
-  ] as const)(
-    "VF-0046 explicit installation success respects the unavailable narrator owner (%s)",
-    async (scenario) => {
-      const settings = observeSettings();
-      const base = new OptionalChatterboxClient().observe();
-      let native = {
-        ...base,
-        state: "failed" as typeof base.state,
-        failure: "installed-package-invalid" as typeof base.failure,
-      };
-      const pending = deferred<typeof native>();
-      const cancelResult = deferred<typeof native>();
-      const lateCancel =
-        scenario === "cancel-first" || scenario === "download-first";
-      let confirmed = false;
-      mockIPC(async (command, args) => {
-        if (command === "cancel_optional_chatterbox")
-          return (await cancelResult.promise) as never;
-        if (
-          command === "download_optional_chatterbox" ||
-          (command === "optional_chatterbox_snapshot" &&
-            (args as Record<string, unknown> | undefined)?.retryCleanup)
-        )
-          return (await pending.promise) as never;
-        if (command === "optional_chatterbox_snapshot") {
-          if (!confirmed && (lateCancel || scenario === "failed-poll")) {
-            confirmed = true;
-            return {
-              ...native,
-              state: "confirming",
-              confirmationId: "1",
-              failure: null,
-            } as never;
-          }
-          return native as never;
-        }
-        throw new Error("synthetic-unused-command");
-      });
-      const coordinator = new ControlledNarrationCoordinator();
-      let current = {
-        ...coordinator.observe(),
-        profileId: CHATTERBOX_BILINGUAL_PROFILE_ID as string,
-        availability: "unavailable" as ProductNarrationSnapshot["availability"],
-      };
-      if (scenario === "healthy")
-        current = { ...current, availability: "available" };
-      vi.spyOn(coordinator, "observe").mockImplementation(() => current);
-      const refresh = vi.spyOn(coordinator, "refreshSelectedProfile");
-      if (lateCancel) {
-        refresh.mockImplementation(async () => {
-          current = { ...current, availability: "available" };
-          await coordinator.stop();
-        });
-      }
-      const start = vi.spyOn(coordinator, "start");
-      const play = vi.spyOn(coordinator, "startAtVisibleLocator");
-      const replacement = new ControlledNarrationCoordinator();
-      const replacementRefresh = vi.spyOn(
-        replacement,
-        "refreshSelectedProfile",
-      );
-      const factory = vi
-        .fn()
-        .mockReturnValueOnce(coordinator)
-        .mockReturnValue(replacement);
-      render(
-        <App
-          openFlow={createTestFlow(async () => ({
-            status: "ready",
-            publication: createTestPublication(),
-          }))}
-          readerPositionRepository={createTestReaderPositionRepository()}
-          createNarrationCoordinator={factory}
-        />,
-      );
-      selectEpub();
-      await waitFor(() => expect(factory).toHaveBeenCalledOnce());
-      const client = settings.current().optionalChatterbox;
-      await act(async () => {
-        await client.refresh();
-      });
-      let operation!: Promise<unknown>;
-      act(() => {
-        operation =
-          scenario === "failed-poll" || lateCancel
-            ? client.download()
-            : client.retryCleanup();
-      });
-      if (lateCancel) {
-        let cancellation!: Promise<unknown>;
-        act(() => {
-          cancellation = client.cancel();
-        });
-        await act(async () => {
-          native = { ...native, state: "installed", failure: undefined };
-          if (scenario === "cancel-first") {
-            cancelResult.resolve(native);
-            await vi.waitFor(() =>
-              expect(client.observe().state).toBe("installed"),
-            );
-            expect(refresh).not.toHaveBeenCalled();
-            pending.resolve(native);
-          } else {
-            pending.resolve(native);
-            await operation;
-            expect(refresh).not.toHaveBeenCalled();
-            cancelResult.resolve(native);
-          }
-          await operation;
-          await cancellation;
-        });
-        expect(refresh).toHaveBeenCalledOnce();
-        expect(start).not.toHaveBeenCalled();
-        expect(play).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole("button", { name: /^Play$/ }));
-        expect(play).toHaveBeenCalledOnce();
-        return;
-      }
-      if (scenario === "failed-poll")
-        await act(async () => {
-          await client.refresh();
-        });
-      if (scenario === "other-book") {
-        selectEpub();
-        await waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
-      }
-      if (scenario === "other-language")
-        current = { ...current, language: "en" };
-      if (scenario === "other-profile")
-        current = {
-          ...current,
-          profileId: "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
-        };
-      await act(async () => {
-        native = { ...native, state: "installed", failure: undefined };
-        pending.resolve(native);
-        await operation;
-      });
-      expect(refresh).toHaveBeenCalledTimes(
-        scenario === "check" || scenario === "failed-poll" ? 1 : 0,
-      );
-      expect(replacementRefresh).not.toHaveBeenCalled();
-      expect(start).not.toHaveBeenCalled();
-      await act(async () => {
-        await client.refresh();
-        await client.refresh();
-      });
-      expect(refresh).toHaveBeenCalledTimes(
-        scenario === "check" || scenario === "failed-poll" ? 1 : 0,
-      );
-    },
-  );
-
   const savedReaderPreferences = Object.freeze({
     ...DEFAULT_READER_PREFERENCES,
     textScale: "large" as const,
@@ -1597,7 +1195,6 @@ describe("App preference connection characterization", () => {
             throw new Error("synthetic offline host");
           },
         },
-        developmentGate: { exactDemoAvailability: async () => "unavailable" },
       });
       await hardware.ensureChecked();
       const position = deferred<ReaderPositionReadResult>();
@@ -1704,93 +1301,6 @@ describe("App preference connection characterization", () => {
     },
   );
 
-  it("NSL-02 packaged absent-owner activation cannot mutate a newly attached narrator", async () => {
-    vi.stubEnv("DEV", false);
-    vi.resetModules();
-    const { App: PackagedApp } = await import("./App");
-    const optionalModule =
-      await import("./tts/transport/optional-chatterbox-client");
-    const dialogModule = await import("./settings/ReaderSettingsDialog");
-    const OriginalDialog = dialogModule.ReaderSettingsDialog;
-    const settings = vi
-      .spyOn(dialogModule, "ReaderSettingsDialog")
-      .mockImplementation((props) => <OriginalDialog {...props} />);
-    const selection =
-      deferred<ReturnType<OptionalChatterboxClient["observe"]>>();
-    const installed = {
-      ...new optionalModule.OptionalChatterboxClient().observe(),
-      state: "installed" as const,
-    };
-    const select = vi
-      .spyOn(optionalModule.OptionalChatterboxClient.prototype, "select")
-      .mockReturnValueOnce(selection.promise)
-      .mockResolvedValue(installed);
-    const position = deferred<ReaderPositionReadResult>();
-    const repository = createTestReaderPositionRepository();
-    vi.mocked(repository.readPosition).mockReturnValue(position.promise);
-    const hardware = {
-      ensureChecked: vi.fn(async () => undefined),
-      check: vi.fn(async () => undefined),
-      selectProfile: vi.fn(async () => true),
-      close: vi.fn(),
-    } as unknown as HardwareProfileCompatibilityCoordinator;
-    const owner = new ControlledNarrationCoordinator();
-    const factory = vi.fn(
-      () => owner as unknown as ProductNarrationCoordinator,
-    );
-    const recovery = vi.spyOn(owner, "resetRecoveryEpisode");
-    const view = render(
-      <PackagedApp
-        openFlow={createTestFlow(async () => ({
-          status: "ready",
-          publication: createTestPublication(),
-        }))}
-        readerPositionRepository={repository}
-        hardwareCompatibilityCoordinator={hardware}
-        createNarrationCoordinator={factory}
-        ReadyPublicationContent={() => <article>Synthetic reader</article>}
-      />,
-    );
-    try {
-      selectEpub();
-      await screen.findByRole("heading", { name: "Synthetic Reader Book" });
-      expect(factory).not.toHaveBeenCalled();
-      let pending!: Promise<boolean>;
-      act(() => {
-        pending = settings.mock.calls
-          .at(-1)![0]
-          .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
-      });
-      await waitFor(() => expect(select).toHaveBeenCalledOnce());
-      await act(async () => position.resolve({ status: "missing" }));
-      await waitFor(() => expect(factory).toHaveBeenCalledOnce());
-      act(() => owner.start());
-      await act(async () => {
-        selection.resolve(installed);
-        expect(await pending).toBe(false);
-      });
-      expect(hardware.selectProfile).not.toHaveBeenCalled();
-      expect(owner.configurationEvents).toEqual([]);
-      expect(recovery).not.toHaveBeenCalled();
-      expect(owner.observe().navigation.playIntent).toBe("playing");
-      await act(async () =>
-        expect(
-          await settings.mock.calls
-            .at(-1)![0]
-            .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID),
-        ).toBe(true),
-      );
-      expect(hardware.selectProfile).toHaveBeenCalledOnce();
-      expect(owner.configurationEvents).toEqual(["stop", "refresh"]);
-    } finally {
-      selection.resolve(installed);
-      position.resolve({ status: "missing" });
-      view.unmount();
-      vi.unstubAllEnvs();
-      vi.resetModules();
-    }
-  });
-
   it.each(["replacement", "failed-replacement", "unmount"] as const)(
     "SAF-09 discards A's pending selection after %s",
     async (transition) => {
@@ -1798,7 +1308,7 @@ describe("App preference connection characterization", () => {
       const hardware = {
         ensureChecked: vi.fn(async () => undefined),
         check: vi.fn(async () => undefined),
-        selectProfile: vi.fn(async () => true),
+        selectLanguage: vi.fn(async () => true),
         close: vi.fn(),
       } as unknown as HardwareProfileCompatibilityCoordinator;
       const owners: ControlledNarrationCoordinator[] = [];
@@ -1833,9 +1343,7 @@ describe("App preference connection characterization", () => {
       );
       let pending!: Promise<boolean>;
       act(() => {
-        pending = settings
-          .current()
-          .onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
+        pending = settings.current().onSelectLanguage("es");
       });
       if (transition === "unmount") view.unmount();
       else {
@@ -1849,7 +1357,7 @@ describe("App preference connection characterization", () => {
         selection.resolve("contained");
         expect(await pending).toBe(false);
       });
-      expect(hardware.selectProfile).not.toHaveBeenCalled();
+      expect(hardware.selectLanguage).not.toHaveBeenCalled();
       expect(first.configurationEvents).toEqual([]);
       if (transition === "replacement") {
         expect(owners[1]!.configurationEvents).toEqual([]);
@@ -4242,10 +3750,6 @@ describe("desktop reader lifecycle surface", () => {
       reason: undefined,
       profiles: Object.freeze([]),
       activeProfileId: undefined,
-      selectionSource: undefined,
-      preferenceStatus: "missing",
-      fallbackAvailable: false,
-      canPersistSelection: true,
       language: "es",
       languagePreferenceStatus: "ready",
       canPersistLanguage: true,

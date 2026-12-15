@@ -1,22 +1,23 @@
 # Development setup
 
-[Build the Windows installer](#build-the-windows-package) ·
-[Run the desktop app from source](#run-the-reader-from-source) ·
-[Try the reader in a browser](../portfolio/try-voxleaf.md)
+| Goal | Start here | Piper voices |
+| --- | --- | --- |
+| Try reading in a browser | [Run the preview](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample) with Node.js and pnpm. | The preview has no speech. |
+| Use an existing Windows installer | [Verify and install it](../user/windows-release.md#verify-a-release-artifact). No build tools are needed. | Both included. |
+| Run the Windows app from source | [Start the desktop app](#run-the-reader-from-source). | [Configure the languages](#optional-local-speech-profiles) you want to hear. Skip this for reading only. |
+| Build the installer | [Prepare the workspace](#prepare-the-workspace) with the [Windows tools](#prerequisite-version-matrix). | [Download both voices](#download-the-piper-voices), then [build and check the installer](#create-and-check-the-installer). |
 
 ## Build the Windows package
 
 Build `VoxLeaf_0.1.0_x64-setup.exe` with English and Spanish Piper voices.
 The installer is unsigned and intended for controlled local evaluation.
-Already have the installer and its `.sha256` file? Follow the
-[Windows installation guide](../user/windows-release.md#install).
+See [what the installer includes](../architecture/system-diagram.md#installation).
 
 Use **PowerShell on Windows x64** with internet access for the first build.
 You can start from PowerShell 7. The packaging command calls Windows
 PowerShell 5.1 and checks its own Authenticode module before compiling
 the desktop app. Leave the system module paths unchanged. You can skip
-the browser preview, development voice settings, test drivers and
-Chatterbox. Piper runs on the CPU.
+the browser preview, development voice settings and test drivers. Piper runs on the CPU.
 
 ### Prerequisite version matrix
 
@@ -26,11 +27,17 @@ PowerShell window so it can find them.
 | Tool | What to install |
 | --- | --- |
 | Windows build tools | [Visual Studio Build Tools 2022](https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history) with **Desktop development with C++** and the Windows SDK |
-| Desktop runtime | [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
+| Desktop runtime | Use the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) already on Windows. Install it if missing before running from source. |
 | Node.js and pnpm | [Node.js 24.18.0](https://nodejs.org/en/blog/release/v24.18.0) and [pnpm 11.15.1 via Corepack](#select-the-pinned-tools) |
 | Python | [CPython 3.12.10](https://www.python.org/downloads/release/python-31210/), Windows installer (64-bit) |
 | uv | Extract `uv.exe` from the [uv 0.11.29 Windows x64 archive](https://github.com/astral-sh/uv/releases/tag/0.11.29) into a folder on your `PATH`. For dependency audits, extract `uvx.exe` from the same archive to that folder too. |
 | Rust | [rustup](https://rustup.rs/) with the MSVC toolchain. The [project configuration](../../rust-toolchain.toml) selects Rust 1.97.1, Cargo, rustfmt and Clippy. |
+
+**WebView2 on the target PC.** The [Tauri release configuration](../../apps/desktop/src-tauri/tauri.release.conf.json)
+embeds Microsoft's small setup program (`embedBootstrapper`). If the runtime
+is missing, setup needs Internet access to download it. On an offline PC
+that lacks WebView2, run Microsoft's [Evergreen Standalone Installer for x64](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution#offline-deployment)
+first. The packaged app includes its own Python runtime and both voices.
 
 ### Prepare the workspace
 
@@ -79,9 +86,10 @@ The voice files are separate from the repository. Open the
 [Spanish voice (davefx)](https://huggingface.co/rhasspy/piper-voices/tree/0d907f158acc877ddeebcbf827659ee13bea8bcd/es/es_ES/davefx/medium)
 folders on Hugging Face. Use the linked versions even if newer ones are available.
 
-Create the two folders below inside the repository. Download each voice's
-three files into its own folder. Keep the two `MODEL_CARD` files separate
-and save each one without a `.txt` extension.
+For the installer, download both voices. For
+[development](#piper-on-cpu), download just the languages you plan to use.
+Create the corresponding folders below inside the repository. Save each
+voice's three files together, including `MODEL_CARD` without a `.txt` extension.
 
 ```text
 models/tts/
@@ -106,8 +114,8 @@ models/tts/
 
    Wait for `windows-release:built`. The lines starting with `installer=`
    and `checksum=` show where the build saved your files. The build also
-   updates the [Windows build record](../../apps/desktop/src-tauri/release/windows-package-evidence-v3.json)
-   tracked by Git.
+   writes `apps/desktop/src-tauri/release/windows-package-evidence-v4.json`.
+   Preserve older receipts as historical evidence.
 
 2. Check the Windows package configuration and the bundled Piper manifest.
 
@@ -115,8 +123,9 @@ models/tts/
    pnpm.cmd package:windows:check
    ```
 
-   A successful check prints `windows-release:current`. You still need to
-   verify the installer file before running it.
+   A successful check prints `windows-release:current`. This checks the
+   inputs. If you change the [bundled guide](../user/windows-release.md)
+   or another packaged resource, rebuild the installer to include the edit.
 
 3. Open `apps/desktop/src-tauri/target/release/bundle/nsis/`. Keep
    `VoxLeaf_0.1.0_x64-setup.exe` and `VoxLeaf_0.1.0_x64-setup.exe.sha256`
@@ -190,8 +199,8 @@ Keep Windows and WSL checkouts, build outputs and Python environments separate.
 
 1. [Prepare the workspace](#prepare-the-workspace) once with the
    [Windows tools](#prerequisite-version-matrix). Skip the installer steps.
-2. To try the bilingual book, run `pnpm.cmd demo:sample`. You can skip this
-   if you have a supported EPUB.
+2. To [generate the bilingual sample](../portfolio/try-voxleaf.md#generate-only-the-sample-epub),
+   run `pnpm.cmd demo:sample`. Skip this step if you have a supported EPUB.
 3. To listen, [configure a voice](#optional-local-speech-profiles) **before
    launching**, in this same PowerShell window. For visual reading, skip
    voice setup.
@@ -211,8 +220,8 @@ Keep Windows and WSL checkouts, build outputs and Python environments separate.
 
 ### Development build storage
 
-No user books, weights, installed voices, build cache or native installer
-are in this checkout. Cargo and uv recreate their own local build outputs.
+A fresh checkout contains no user books, voice models, build caches or
+native installer. Cargo and uv recreate their own local build outputs.
 For a smaller development build, a PowerShell session may set
 `$env:CARGO_INCREMENTAL = "0"` and `$env:CARGO_PROFILE_DEV_DEBUG = "0"`.
 These reduce disk use at the expense of incremental speed and debug symbols.
@@ -220,22 +229,16 @@ These reduce disk use at the expense of incremental speed and debug symbols.
 ## Optional local speech profiles
 
 Use these settings for development builds and hardware tests. Installed
-releases use private interpreters and ignore these variables. The browser
+releases use a private interpreter and ignore these variables. The browser
 demo needs none of them.
 
-Choose the [profile and language](../architecture/tts-support-matrix-v2.md)
-to exercise. Prepare its verified model files, locked interpreter and
-outbound firewall block for that interpreter. Set only the relevant
-groups below in the PowerShell session that launches the desktop.
-Each profile needs all three values. When ready, [launch Tauri](#run-the-reader-from-source).
-The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
-checks interpreter paths and locks separately from hardware eligibility.
-
-Workspace setup installs the Python service tools. The speech engines
-use [separate environments](dependencies.md#where-to-check-versions).
-The Piper instructions below prepare one interpreter for both languages.
-The Qwen and Chatterbox commands assume that the matching development
-environment and model files already exist.
+Both languages share one Python interpreter. Each has its own model folder
+and three environment variables. Configure them in the PowerShell session
+that will [launch Tauri](#run-the-reader-from-source). Keep the development
+interpreter's outbound firewall block in place. The
+[native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+checks the interpreter and lock separately from the
+[device requirements](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
 
 ### Piper on CPU
 
@@ -266,40 +269,31 @@ $env:VOXLEAF_TTS_PIPER_EN_PYTHON = $piperPython
 $env:VOXLEAF_TTS_PIPER_EN_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-en_US-joe-medium-0d907f1").Path
 ```
 
-### Chatterbox on GPU
-
-The bilingual development profile uses its own candidate environment.
-The [optional distribution](#check-the-optional-chatterbox-package) has
-a separate runtime.
-
-```powershell
-$env:VOXLEAF_TTS_CHATTERBOX_ENABLED = "1"
-$env:VOXLEAF_TTS_CHATTERBOX_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/.venv/Scripts/python.exe").Path
-$env:VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT = (Resolve-Path "models/chatterbox_multilingual_v3_v2").Path
-```
-
-### Qwen for development only
-
-Serena and Aiden share this environment. The selected language and profile
-determine the voice. For the historical model evaluations see the
-[TTS archive](../../benchmarks/tts/README.md).
-
-```powershell
-$env:VOXLEAF_TTS_DEV_ENABLED = "1"
-$env:VOXLEAF_TTS_DEV_PYTHON = (Resolve-Path "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/.venv/Scripts/python.exe").Path
-$env:VOXLEAF_TTS_DEV_MODEL_ROOT = (Resolve-Path "models/qwen3_1_7b_customvoice_cuda").Path
-```
+In **Settings → Narration**, select a language you configured. English
+is the first-use default. If you configured only davefx, select Spanish
+before pressing **Play**. See [voice troubleshooting](troubleshooting.md#narration-controls-are-unavailable)
+if the voice is unavailable.
 
 ## Packaging for maintainers
 
 ### Check the installer lifecycle
 
-Review changes to the Windows build record separately from source edits.
+Use an authorized, isolated Windows environment with recovery available
+and no existing VoxLeaf installation for the test user.
 
-`pnpm.cmd package:windows:lifecycle` performs a real installation, repair
-and uninstall. Use an authorized, isolated Windows environment with recovery
-available. Keep the verified lifecycle receipt and check the matching
-installer and optional-engine journey before any release.
+1. [Verify the installer](../user/windows-release.md#verify-a-release-artifact).
+   Keep the build output, checksum and `.build-authority.json` file together.
+2. Run `pnpm.cmd package:windows:lifecycle`. It installs the app, checks
+   startup, runs the same installer for repair and exercises uninstall
+   options. It writes `tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json`.
+3. Run `pnpm.cmd package:windows:evidence` in the original build checkout
+   with that receipt at the path above. Review the generated
+   [Windows record](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+   separately from source edits.
+
+Running the same installer again only tests repair. Record listening
+checks and upgrades separately. See [what the Alpha verified](../plans/completed/EXP-0024-piper-only-narration.md#approved-alpha-scope)
+and the [offline and clean Windows checks for distribution](release-security-and-distribution.md#minimum-distributable-mvp).
 
 ### Build the Piper core payload
 
@@ -350,21 +344,3 @@ Each backup sits beside its output. For example, the backup of
 After a successful build, run `pnpm.cmd package:piper-core:check`.
 The [recovery cases](../plans/completed/EXP-0009-tts-package-recovery.md#follow-up-in-pr-28--piper-output-types)
 document which conflicts the builder detects.
-
-### Check the optional Chatterbox package
-
-From the repository root, check the v9 build recipe first, then the
-acquisition manifest and publication records.
-
-```powershell
-pnpm.cmd package:chatterbox-optional:v9:check-source
-pnpm.cmd package:chatterbox-optional:v9:check-acquisition
-```
-
-Expect `chatterbox-optional-source:current` followed by
-`chatterbox-v9-acquisition:current`. These results cover the
-[frozen sources](tts-service-organization.md#distribution-inclusion-policies)
-and records in the checkout. The checks skip the runtime download.
-See the [release assessment](release-security-and-distribution.md#current-assessment)
-for verified downloads and playback. If an older command fails, check the
-[supported package versions](tts-service-organization.md#chatterbox-package-commands).

@@ -10,7 +10,6 @@ import {
   assertNativeSmokeInvariants,
 } from "../native-smoke-invariants.mjs";
 import { PORTFOLIO_PLAYBACK_RATE_PERCENTS } from "../tts-host/profiles.mjs";
-import { selectAdaptiveTtsAlternateProfile } from "../adaptive-tts-profile-selection.mjs";
 import { externalResourceCountScript } from "./resource-observation.mjs";
 import {
   installNarrationLifecycleScript,
@@ -34,19 +33,14 @@ export function createNativeTtsScenarios({
   injectNativeFile,
   ADAPTIVE_TTS_LANGUAGE,
   ADAPTIVE_TTS_PROFILE_ID,
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
   EXERCISE_PLAYBACK_SPEEDS,
   EXERCISE_READER_CORRECTIONS,
   KEYBOARD_PLACEMENT_ONLY,
-  EXPECTED_UNAVAILABLE_PROFILE_REASON,
   INTERACTION_TIMEOUT_MS,
-  OPTIONAL_PROFILE_SELECTION_TIMEOUT_MS,
-  OPTIONAL_PROFILE_VERIFICATION_TIMEOUT_MS,
   STARTUP_TIMEOUT_MS,
   WEBDRIVER_SPACE,
   generatedAudioFileCount,
   inspectPerformanceLogs,
-  nvidiaSnapshot,
   percentile95,
   processWorkingSetBytes,
   rounded,
@@ -102,7 +96,6 @@ export function createNativeTtsScenarios({
     percentile95,
     delay,
     processWorkingSetBytes,
-    nvidiaSnapshot,
   });
 
   async function runAdaptiveTtsExactHostMatrix(
@@ -129,19 +122,11 @@ export function createNativeTtsScenarios({
     }
     const setup = await prepareAdaptiveReader(driver, setStage, fixturePath);
     const baselineWorkingSetBytes = await processWorkingSetBytes(rootProcessId);
-    const baselineGpu = await nvidiaSnapshot();
     const resourceSampler = startAdaptiveResourceSampler(rootProcessId);
     let results;
     let resourceSamples;
     try {
-      const startup =
-        ADAPTIVE_TTS_PROFILE_ID === CHATTERBOX_BILINGUAL_PROFILE_ID
-          ? await cancelAdaptiveStartup(driver, setStage)
-          : {
-              startupCancellationMs: null,
-              startupNativePhase: null,
-              startupShutdownMs: null,
-            };
+      const startup = await cancelAdaptiveStartup(driver, setStage);
       const quick = await exerciseQuickStart(driver, setStage);
       const leafReplacementMs = await replaceActiveLeaf(driver, setStage);
       const pauseResumeObservation = await exerciseKeyboardPauseResume(
@@ -169,15 +154,16 @@ export function createNativeTtsScenarios({
         setStage,
         rootProcessId,
       );
-      const terminalSceneProof = ADAPTIVE_TTS_PROFILE_ID.startsWith("piper-")
-        ? await exerciseTerminalScene(driver, setStage, terminalFixturePath)
-        : null;
+      const terminalSceneProof = await exerciseTerminalScene(
+        driver,
+        setStage,
+        terminalFixturePath,
+      );
       const cleanup = await verifyPlaybackCleanup(
         driver,
         setStage,
         rootProcessId,
         baselineWorkingSetBytes,
-        baselineGpu,
       );
       const generatedAudioFiles = await verifyPrivacyAndNetwork(
         driver,
@@ -220,16 +206,13 @@ export function createNativeTtsScenarios({
       ADAPTIVE_TTS_LANGUAGE,
       setup,
       baselineWorkingSetBytes,
-      baselineGpu,
       resourceSamples,
       results,
     });
   }
 
   async function cancelAdaptiveStartup(driver, setStage) {
-    setStage(
-      "adaptive exact-host Cancel start during native model preparation",
-    );
+    setStage("adaptive exact-host Cancel start before playback");
     const before = await driver.execute(
       `return globalThis.__TAURI_INTERNALS__.invoke("tts_service_lifecycle_observation");`,
     );
@@ -244,7 +227,7 @@ export function createNativeTtsScenarios({
     await waitForCondition(
       driver,
       `return globalThis.__TAURI_INTERNALS__.invoke("tts_service_lifecycle_observation").then((state) => {
-        const matched = state.schemaVersion === 1 && typeof state.serviceInstanceId === "string" && ["loading", "warming"].includes(state.state);
+        const matched = state.schemaVersion === 1 && typeof state.serviceInstanceId === "string" && ["loading", "warming", "ready", "generating"].includes(state.state);
         if (matched) globalThis.__voxleafNarrationLifecycle.startupState = state;
         return matched;
       });`,
@@ -253,7 +236,7 @@ export function createNativeTtsScenarios({
     const stillPreparing = await driver.execute(
       `return globalThis.__TAURI_INTERNALS__.invoke("tts_service_lifecycle_observation").then((state) =>
         state.serviceInstanceId === globalThis.__voxleafNarrationLifecycle.startupState.serviceInstanceId &&
-        ["loading", "warming"].includes(state.state) &&
+        ["loading", "warming", "ready", "generating"].includes(state.state) &&
         document.querySelector('[data-narration-action="stop"]')?.textContent === "Cancel start");`,
     );
     assert(
@@ -1296,7 +1279,6 @@ export function createNativeTtsScenarios({
       "Native synchronized narration proof failed.",
     );
     const preparedWorkingSetBytes = await processWorkingSetBytes(rootProcessId);
-    const preparedGpu = await nvidiaSnapshot();
 
     setStage("adaptive exact-host prepared playback final stop");
     const finalStopStartedAtMs = now();
@@ -1329,7 +1311,6 @@ export function createNativeTtsScenarios({
       preparedObservation,
       leafStartObservation,
       preparedWorkingSetBytes,
-      preparedGpu,
       finalStopMs,
     };
   }
@@ -1413,7 +1394,6 @@ export function createNativeTtsScenarios({
     setStage,
     rootProcessId,
     baselineWorkingSetBytes,
-    baselineGpu,
   ) {
     const finalDetailToggle = await driver.findElement(
       '[data-narration-action="details-toggle"]',
@@ -1494,17 +1474,14 @@ export function createNativeTtsScenarios({
     const cleanupResources = await waitForAdaptiveResourceCleanup(
       rootProcessId,
       baselineWorkingSetBytes,
-      baselineGpu,
     );
     const cleanupWorkingSetBytes = cleanupResources.workingSetBytes;
-    const cleanupGpu = cleanupResources.gpu;
     const cleanupResourceReleaseMs = cleanupResources.releaseMs;
     return {
       cleanupObservation,
       cleanupReaderExperience,
       audioContextLifecycle,
       cleanupWorkingSetBytes,
-      cleanupGpu,
       cleanupResourceReleaseMs,
     };
   }
@@ -1513,7 +1490,7 @@ export function createNativeTtsScenarios({
     setStage("adaptive exact-host privacy and network assertions");
     const bodyIsContentSafe = await driver.execute(
       `return !document.body.textContent?.includes(
-         "VOXLEAF_TTS_DEV_MODEL_ROOT",
+         "VOXLEAF_TTS_",
        ) && !document.body.textContent?.includes("\\\\Users\\\\");`,
     );
     assert(
@@ -1549,149 +1526,6 @@ export function createNativeTtsScenarios({
     return generatedAudioFiles;
   }
 
-  async function selectAdaptiveTtsProfile(
-    driver,
-    profileId,
-    exerciseSwitch = false,
-  ) {
-    const serializedProfileId = JSON.stringify(profileId);
-    if (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID) {
-      await waitForCondition(
-        driver,
-        `const state = document.querySelector(".optional-chatterbox-controls")
-         ?.getAttribute("data-optional-profile-state");
-       return state === "installed" || state === "failed";`,
-        OPTIONAL_PROFILE_VERIFICATION_TIMEOUT_MS,
-      );
-      const optionalState = await driver.execute(
-        `return document.querySelector(".optional-chatterbox-controls")
-         ?.getAttribute("data-optional-profile-state") ?? "missing";`,
-      );
-      console.log(
-        `ADAPTIVE_TTS_OPTIONAL_PROFILE ${JSON.stringify({
-          profileId,
-          state: optionalState,
-          failure: await driver.execute(
-            `return globalThis.__TAURI_INTERNALS__.invoke("optional_chatterbox_snapshot").then((snapshot) => snapshot.failure ?? null);`,
-          ),
-        })}`,
-      );
-      assert(
-        optionalState === "installed",
-        "Native synchronized narration proof failed.",
-      );
-    }
-    await waitForCondition(
-      driver,
-      `const owner = document.querySelector(".hardware-compatibility");
-     return owner?.getAttribute("data-compatibility-status") !== "checking";`,
-    );
-    const hostCapacity = await driver.execute(
-      `return globalThis.__TAURI_INTERNALS__.invoke(
-       "detect_host_profile_compatibility",
-     ).then((report) => ({
-       availableDedicatedMemoryMiB:
-         report?.providers?.cuda?.availableDedicatedMemoryMiB?.value ?? null,
-       dedicatedMemoryMiB:
-         report?.providers?.cuda?.dedicatedMemoryMiB?.value ?? null,
-       probeStatus: report?.probeStatus ?? null,
-     }));`,
-    );
-    const observation = await driver.execute(
-      `const profileId = ${serializedProfileId};
-     const inputs = Array.from(
-       document.querySelectorAll('input[name="hardware-profile"]'),
-     );
-     const input = inputs.find((candidate) => candidate.value === profileId);
-     const profileEntry = Array.from(
-       document.querySelectorAll(
-         '[aria-label="Measured narration profiles"] li',
-       ),
-     ).find((candidate) => candidate.dataset.profileId === profileId);
-     const owner = document.querySelector(".hardware-compatibility");
-     return {
-       activeProfileId:
-         owner?.getAttribute("data-compatibility-profile") ?? null,
-       requestedProfileSelectable: input instanceof HTMLInputElement,
-       requestedProfileReason: profileEntry?.dataset.profileReason ?? null,
-       requestedProfileState: profileEntry?.dataset.profileState ?? null,
-       profileSummaries: Array.from(
-         document.querySelectorAll(
-           '[aria-label="Measured narration profiles"] li',
-         ),
-         (item) => item.textContent?.trim() ?? "",
-       ),
-       selectableProfileIds: inputs.map((candidate) => candidate.value),
-       status:
-         owner?.getAttribute("data-compatibility-status") ?? "missing",
-     };`,
-    );
-    console.log(
-      `ADAPTIVE_TTS_PROFILE_SELECTION ${JSON.stringify({
-        ...observation,
-        hostCapacity,
-      })}`,
-    );
-    if (
-      observation?.requestedProfileSelectable !== true &&
-      EXPECTED_UNAVAILABLE_PROFILE_REASON !== undefined
-    ) {
-      assert(
-        observation?.requestedProfileState === "incompatible" &&
-          observation?.requestedProfileReason ===
-            EXPECTED_UNAVAILABLE_PROFILE_REASON,
-        "Native synchronized narration proof failed.",
-      );
-      return false;
-    }
-    assert(
-      observation?.requestedProfileSelectable === true,
-      "Native synchronized narration proof failed.",
-    );
-    if (exerciseSwitch) {
-      await selectAdaptiveTtsAlternateProfile({
-        driver,
-        profileId,
-        waitForCondition,
-        assert,
-        timeoutMs: STARTUP_TIMEOUT_MS,
-      });
-    }
-    await waitForCondition(
-      driver,
-      `const profileId = ${serializedProfileId};
-     const input = Array.from(
-       document.querySelectorAll('input[name="hardware-profile"]'),
-     ).find((candidate) => candidate.value === profileId);
-     return input instanceof HTMLInputElement && !input.matches(":disabled");`,
-      OPTIONAL_PROFILE_SELECTION_TIMEOUT_MS,
-    );
-    const selected = await driver.execute(
-      `const profileId = ${serializedProfileId};
-     const input = Array.from(
-       document.querySelectorAll('input[name="hardware-profile"]'),
-     ).find((candidate) => candidate.value === profileId);
-     if (!(input instanceof HTMLInputElement)) {
-       return false;
-     }
-     if (!input.checked) {
-       input.click();
-     }
-     return true;`,
-    );
-    assert(selected === true, "Native synchronized narration proof failed.");
-    await waitForCondition(
-      driver,
-      `return document.querySelector(".hardware-compatibility")
-       ?.getAttribute("data-compatibility-profile") ===
-       ${serializedProfileId};`,
-      profileId === CHATTERBOX_BILINGUAL_PROFILE_ID
-        ? OPTIONAL_PROFILE_SELECTION_TIMEOUT_MS
-        : STARTUP_TIMEOUT_MS,
-    );
-    return true;
-  }
-
   async function selectNarrationLanguage(driver, language) {
     const serializedLanguage = JSON.stringify(language);
     await waitForCondition(
@@ -1702,21 +1536,16 @@ export function createNativeTtsScenarios({
      ).find((candidate) => candidate.value === ${serializedLanguage});
      return owner?.getAttribute("data-compatibility-status") !== "checking" &&
        input instanceof HTMLInputElement &&
-       input.disabled === false;`,
+       !input.matches(":disabled");`,
     );
     const selected = await driver.execute(
       `const input = document.querySelector(
        'input[name="narration-language"][value="${language}"]',
      );
-     const setter = Object.getOwnPropertyDescriptor(
-       HTMLInputElement.prototype,
-       "checked",
-     )?.set;
-     if (!(input instanceof HTMLInputElement) || setter === undefined) {
+     if (!(input instanceof HTMLInputElement) || input.matches(":disabled")) {
        return false;
      }
-     setter.call(input, true);
-     input.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+     input.click();
      return true;`,
     );
     assert(selected === true, "Native narration language proof failed.");
@@ -1725,6 +1554,7 @@ export function createNativeTtsScenarios({
       `const owner = document.querySelector(".hardware-compatibility");
      return owner?.getAttribute("data-narration-language") ===
          ${serializedLanguage} &&
+       document.querySelector('input[name="narration-language"]:checked')?.value === ${serializedLanguage} &&
        owner?.getAttribute("data-compatibility-status") !== "checking";`,
       INTERACTION_TIMEOUT_MS,
     );
@@ -1939,7 +1769,6 @@ export function createNativeTtsScenarios({
     observeAdaptiveRefill,
     exerciseAdaptivePlaybackSpeedMatrix,
     runAdaptiveTtsExactHostMatrix,
-    selectAdaptiveTtsProfile,
     exerciseNarrationLanguagePreference,
     exerciseNativeTtsProtocolProbe,
     exerciseNativeTtsServiceLifecycle,

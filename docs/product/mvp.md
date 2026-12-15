@@ -18,8 +18,7 @@ VoxLeaf is in **Alpha** for Windows x64.
 | Area | Available today | Limits |
 | --- | --- | --- |
 | Reading | Reflowable EPUB 3 with XHTML navigation and a [bounded EPUB 2 profile](../architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md) with OPF 2.0 and NCX | No general EPUB conformance, DRM or fixed-layout support |
-| Windows narration | Bundled Piper CPU voices, joe for English and davefx for Spanish | Qwen remains [development-only](../architecture/decisions/ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md) |
-| Optional narration | A verified Chatterbox v9 installation supports both languages on [compatible devices](../architecture/tts-support-matrix-v2.md#chatterbox-admission) | [Download in Settings](../user/windows-release.md#optional-chatterbox-download) after reviewing the requirements and licences. |
+| Windows narration | Bundled Piper CPU voices, joe for English and davefx for Spanish | [Piper only](../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md) in development and packaged builds |
 | Distribution | Unsigned installer for controlled local evaluation | Public Windows distribution requires signing and approval. |
 
 The [release assessment](../development/release-security-and-distribution.md#current-assessment)
@@ -33,8 +32,8 @@ criteria below describe required behavior.
 2. Read, navigate the table of contents or change appearance. **Settings**
    appears once the publication is ready. Opening a different book replaces
    the current one. Exiting VoxLeaf closes it.
-3. In the Windows app, open **Settings → Narration** and choose a language,
-   voice and startup mode. Close Settings. Press **Play** for the visible
+3. In the Windows app, open **Settings → Narration** and choose a language
+   and startup mode. Close Settings. Press **Play** for the visible
    passage or select the leaf next to a specific paragraph.
 4. Follow the highlighted segment or scroll away to inspect another passage.
    **Pause** keeps the listening target for **Resume**. After **Stop**, the
@@ -79,9 +78,7 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
   path, publication prose, generated speech or raw device reports. Reopening
   a book requires user selection.
 - Keep book text, derived narration text and audio out of logs, diagnostics,
-  analytics, snapshots and benchmark reports. Optional download diagnostics
-  hold only the latest bounded technical error in memory until exit. Export
-  requires an explicit local action.
+  analytics, snapshots and benchmark reports.
 
 ### Playback
 
@@ -144,9 +141,8 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
 
 - Check device compatibility locally on startup and again before starting
   the selected service. Only one model process may run at a time. Distinguish
-  [continuing a healthy session](../architecture/tts-support-matrix-v2.md#chatterbox-admission)
-  from starting a new one. Explain unavailable profiles and allow explicit
-  selection of an eligible alternative. Never silently switch engines.
+  continuing a healthy session from starting a new one. Explain why the voice
+  is unavailable and allow a fresh check without interrupting reading.
 - A failed load preserves progress. On a recoverable failure, stop obsolete
   work and verify that the service and player have released it before offering
   at most one explicit restart. Use the latest heard checkpoint, or the
@@ -163,16 +159,8 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
   in the Windows core. Exclude Chatterbox, Qwen, development tools, benchmark
   assets, model caches, private files and generated audio. The installed
   app must work independently of a developer environment.
-- Use the [v9 acquisition manifest](../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
-  for Chatterbox. It pins three runtime parts and, separately, six voice
-  files from one official model revision. Require consent and a fresh native
-  check before transfer. Verify sizes and hashes before use. Reject arbitrary
-  sources, Hub code, missing or corrupt files and unsafe installations. Older packages
-  are for removal only. Follow the [distribution decision](../architecture/decisions/ADR-0079-chatterbox-v9-distribution.md)
-  and [download and removal rules](reader-settings-and-playback-controls.md#optional-chatterbox).
-- Verify decline, cancellation, retry, installation, activation, offline use,
-  restart and removal on a compatible computer. An unavailable or failed
-  optional download must leave Piper usable. Verify normal-user installation,
+- Verify both voices offline. Preserve older voice data without loading it.
+  Verify normal-user installation,
   repair, manual replacement and [uninstall choices](../user/windows-release.md#uninstall)
   without deleting books or unrelated data.
 - Inventory exact shipped components, sources, licences and hashes. Fulfil
@@ -189,7 +177,7 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
 - Complete audiobook generation or export, cloud sync and online TTS.
 - DRM circumvention, fixed layouts, universal ebook support and mobile apps.
 - Automatic voice casting, personal voice cloning, automatic engine failover
-  and guaranteed real-time playback on constrained development profiles.
+  and guaranteed real-time playback on constrained hardware.
 - Plugins, automatic updates, non-Windows installers, enterprise process
   sandboxing, external penetration certification and formal reproducible-build
   guarantees.

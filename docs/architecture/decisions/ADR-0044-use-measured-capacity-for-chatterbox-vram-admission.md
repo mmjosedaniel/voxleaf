@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted on 2026-08-01. This decision supersedes only the current Chatterbox
-product-admission floors in ADR-0031; its historical v12 evaluation inputs and
-results remain unchanged.
+Accepted on 2026-08-01 for [archived Chatterbox clients](../../archive/multi-engine-narration.md#requirements-for-archived-clients).
+This decision replaced only the VRAM thresholds in
+[ADR-0031](ADR-0031-admit-chatterbox-bilingual-and-qwen-language-profiles.md).
+The v12 evaluation inputs and results remain unchanged.
 
 ## Context
 

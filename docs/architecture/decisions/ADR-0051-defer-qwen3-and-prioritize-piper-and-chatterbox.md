@@ -4,7 +4,9 @@
 
 Accepted on 2026-10-06 by explicit maintainer direction.
 [ADR-0082](ADR-0082-retire-standalone-tts-evaluations.md) later retired
-the separate evaluation runners. Development runtime coverage remains.
+the separate evaluation runners.
+[ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+retires Chatterbox and the Qwen3 development integration.
 
 ## Context
 

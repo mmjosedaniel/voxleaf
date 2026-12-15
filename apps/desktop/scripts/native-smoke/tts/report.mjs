@@ -4,30 +4,10 @@ import { PORTFOLIO_PLAYBACK_RATE_PERCENTS } from "../../tts-host/profiles.mjs";
 function resourcePeaks(
   resourceSamples,
   baselineWorkingSetBytes,
-  baselineGpu,
-  { quickGpu, quickResourceWorkingSetBytes },
-  { preparedGpu, preparedWorkingSetBytes },
-  { cleanupGpu, cleanupWorkingSetBytes },
+  { quickResourceWorkingSetBytes },
+  { preparedWorkingSetBytes },
+  { cleanupWorkingSetBytes },
 ) {
-  const peakGpu = resourceSamples
-    .map((sample) => sample.gpu)
-    .concat([baselineGpu, quickGpu, preparedGpu, cleanupGpu])
-    .reduce((peak, observation) => ({
-      dedicatedMemoryMiB: Math.max(
-        peak.dedicatedMemoryMiB,
-        observation.dedicatedMemoryMiB,
-      ),
-      temperatureCelsius: Math.max(
-        peak.temperatureCelsius,
-        observation.temperatureCelsius,
-      ),
-      powerWatts: Math.max(peak.powerWatts, observation.powerWatts),
-      powerState: observation.powerState,
-      utilizationPercent: Math.max(
-        peak.utilizationPercent,
-        observation.utilizationPercent,
-      ),
-    }));
   const peakWorkingSetBytes = Math.max(
     ...resourceSamples.map((sample) => sample.workingSetBytes),
     baselineWorkingSetBytes,
@@ -36,7 +16,7 @@ function resourcePeaks(
     cleanupWorkingSetBytes,
   );
 
-  return { peakGpu, peakWorkingSetBytes };
+  return peakWorkingSetBytes;
 }
 
 function quickStartReport(
@@ -77,7 +57,6 @@ export function reportAdaptiveMatrix({
     expandedReaderExperience,
   },
   baselineWorkingSetBytes,
-  baselineGpu,
   resourceSamples,
   results: {
     startup: { startupCancellationMs, startupNativePhase, startupShutdownMs },
@@ -97,10 +76,9 @@ export function reportAdaptiveMatrix({
     synchronizationObservation,
   },
 }) {
-  const { peakGpu, peakWorkingSetBytes } = resourcePeaks(
+  const peakWorkingSetBytes = resourcePeaks(
     resourceSamples,
     baselineWorkingSetBytes,
-    baselineGpu,
     buffering,
     prepared,
     cleanup,
@@ -116,7 +94,6 @@ export function reportAdaptiveMatrix({
     cleanupReaderExperience,
     audioContextLifecycle,
     cleanupWorkingSetBytes,
-    cleanupGpu,
     cleanupResourceReleaseMs,
   } = cleanup;
   const warmPreparedRtf = rounded(
@@ -147,7 +124,6 @@ export function reportAdaptiveMatrix({
         peak: peakWorkingSetBytes,
         cleanup: cleanupWorkingSetBytes,
       },
-      gpu: { baseline: baselineGpu, peak: peakGpu, cleanup: cleanupGpu },
       synchronization: {
         segmentTransitions: synchronizationObservation.transitionCount,
         followLatencyP95Ms: rounded(

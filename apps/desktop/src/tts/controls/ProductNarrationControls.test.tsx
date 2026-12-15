@@ -21,7 +21,7 @@ afterEach(() => {
 function snapshot(): ProductNarrationSnapshot {
   return Object.freeze({
     availability: "available",
-    profileId: "qwen3-tts-12hz-1-7b-customvoice-serena-cuda-bf16-v1",
+    profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
     selection: Object.freeze({ kind: "quick" }),
     startPreferenceStatus: "ready",
@@ -148,7 +148,7 @@ describe("product narration controls", () => {
   it("PSC-01 disables Resume until paused navigation settles", () => {
     let current: ProductNarrationSnapshot = {
       ...snapshot(),
-      profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
+      profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
       availability: "checking",
       serviceState: "ready",
       navigation: {
@@ -209,7 +209,6 @@ describe("product narration controls", () => {
     };
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
-    expect(screen.queryByText(/Chatterbox may take/)).toBeNull();
     expect(resume).toBeDisabled();
     fireEvent.click(resume);
     expect(coordinator.resume).not.toHaveBeenCalled();
@@ -695,36 +694,6 @@ describe("product narration controls", () => {
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByText("Narration complete.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
-  });
-
-  it("discloses variable Chatterbox load cost before first audible playback", () => {
-    const current: ProductNarrationSnapshot = Object.freeze({
-      ...snapshot(),
-      profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-    });
-    const coordinator = {
-      subscribe: vi.fn(() => () => undefined),
-      observe: vi.fn(() => current),
-      checkAvailability: vi.fn(async () => undefined),
-      setSelection: vi.fn(),
-      start: vi.fn(),
-      pause: vi.fn(),
-      resume: vi.fn(),
-      stop: vi.fn(async () => undefined),
-      setVolumePercent: vi.fn(),
-      setPlaybackRatePercent: vi.fn(async () => true),
-      goToPreviousBoundary: vi.fn(),
-      goToNextBoundary: vi.fn(),
-      startAtVisibleLocator: vi.fn(),
-    } as unknown as ProductNarrationCoordinator;
-
-    render(<ProductNarrationControls coordinator={coordinator} />);
-
-    expect(
-      screen.getByText(/Chatterbox may take more than one minute to load/),
-    ).toHaveTextContent(
-      "visual reading remains available. Cancel start stops this work without keeping stale audio.",
-    );
   });
 
   it("reports preparation failure without calling it active cleanup", () => {

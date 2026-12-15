@@ -4,7 +4,7 @@
 
 Accepted on 2026-10-27. Measurements below apply to v7. See the
 [support matrix](../tts-support-matrix-v2.md#current-matrix) for current
-admission and [ADR-0079](ADR-0079-chatterbox-v9-distribution.md) for the selected package.
+admission and [ADR-0079](ADR-0079-chatterbox-v9-distribution.md) for the archived Chatterbox v9 package.
 
 ## Decision
 

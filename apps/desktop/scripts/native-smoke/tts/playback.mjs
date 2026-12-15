@@ -23,7 +23,6 @@ export function createPlaybackChecks({
   percentile95,
   delay,
   processWorkingSetBytes,
-  nvidiaSnapshot,
 }) {
   async function adaptivePlaybackRateObservation(driver) {
     return driver.execute(
@@ -405,14 +404,12 @@ export function createPlaybackChecks({
     if (depletionObservation.kind === "depleted") {
       setStage("adaptive exact-host refill");
     }
-    const [refillMs, quickResourceWorkingSetBytes, quickGpu] =
-      await Promise.all([
-        depletionObservation.kind === "depleted"
-          ? observeAdaptiveRefill(driver, depletionObservation.observation)
-          : null,
-        processWorkingSetBytes(rootProcessId),
-        nvidiaSnapshot(),
-      ]);
+    const [refillMs, quickResourceWorkingSetBytes] = await Promise.all([
+      depletionObservation.kind === "depleted"
+        ? observeAdaptiveRefill(driver, depletionObservation.observation)
+        : null,
+      processWorkingSetBytes(rootProcessId),
+    ]);
     if (depletionObservation.kind === "depleted") {
       assert(
         depletionObservation.observation.intentionalWaitMs >= 0 &&
@@ -461,7 +458,6 @@ export function createPlaybackChecks({
       depletionObservation,
       refillMs,
       quickResourceWorkingSetBytes,
-      quickGpu,
       quickMetrics,
     };
   }

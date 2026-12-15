@@ -7,7 +7,7 @@ diagnostics.
 
 The repair below applies to v2 only. [ADR-0052](ADR-0052-admit-security-refreshed-chatterbox-v3.md)
 replaced that runtime. See [ADR-0079](ADR-0079-chatterbox-v9-distribution.md)
-for current admission and rollback.
+for admission and rollback in the archived v9 client.
 
 ## Context
 

@@ -1,6 +1,7 @@
+#[cfg(any(not(feature = "release-locked-runtime"), all(test, windows)))]
+use std::fs;
 use std::{
     collections::HashMap,
-    fs,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
@@ -23,9 +24,6 @@ use std::os::windows::process::CommandExt;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 use crate::{
-    tts_optional_chatterbox::{
-        InstalledChatterboxRuntime, OptionalProfileError, discover_installed_chatterbox_runtime,
-    },
     tts_protocol_contract::{
         MAX_IDENTIFIER_CODE_POINTS, MAX_IDENTIFIER_UTF8_BYTES, MAX_NARRATION_CODE_POINTS,
         MAX_NARRATION_UTF8_BYTES, valid_identifier,
@@ -33,49 +31,29 @@ use crate::{
     tts_release_core::{PackagedCoreError, discover_packaged_piper_runtime},
     tts_service_fake_child::NORMAL_SCENARIO,
     tts_service_protocol::{
-        ChildControl, Frame, FrameKind, TtsChildProtocol, TtsNativeFailure, control_kind,
-        decode_child_control, encode_child_control, read_child_frame, validate_audio,
-        write_child_frame,
+        Frame, FrameKind, TtsNativeFailure, control_kind, decode_control, encode_control,
+        read_frame, validate_audio, write_frame,
     },
 };
 
 mod host_diagnostics;
 
-pub(crate) use host_diagnostics::verify_exact_capabilities;
-pub use host_diagnostics::{run_bilingual_profile_host, run_exact_host, run_host, run_piper_host};
+pub use host_diagnostics::{run_bilingual_profile_host, run_host, run_piper_host};
 
 pub const HOST_ARGUMENT: &str = "--voxleaf-tts-service-supervisor-host";
-pub const EXACT_HOST_ARGUMENT: &str = "--voxleaf-tts-exact-service-host";
 pub const PIPER_HOST_ARGUMENT: &str = "--voxleaf-tts-piper-service-host";
 pub const BILINGUAL_PROFILE_HOST_ARGUMENT: &str = "--voxleaf-tts-bilingual-profile-service-host";
 
-const QWEN_SERENA_PROFILE_ID: &str = "qwen3-tts-1-7b-customvoice-cuda-bf16-serena-es-v8";
-const QWEN_AIDEN_PROFILE_ID: &str = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
 const PIPER_SPANISH_PROFILE_ID: &str = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
 const PIPER_ENGLISH_PROFILE_ID: &str = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
-const CHATTERBOX_PROFILE_ID: &str = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
-const DEV_ENABLED_KEY: &str = "VOXLEAF_TTS_DEV_ENABLED";
-const DEV_PYTHON_KEY: &str = "VOXLEAF_TTS_DEV_PYTHON";
-const DEV_MODEL_ROOT_KEY: &str = "VOXLEAF_TTS_DEV_MODEL_ROOT";
 const PIPER_ENABLED_KEY: &str = "VOXLEAF_TTS_PIPER_ENABLED";
 const PIPER_PYTHON_KEY: &str = "VOXLEAF_TTS_PIPER_PYTHON";
 const PIPER_MODEL_ROOT_KEY: &str = "VOXLEAF_TTS_PIPER_MODEL_ROOT";
 const PIPER_EN_ENABLED_KEY: &str = "VOXLEAF_TTS_PIPER_EN_ENABLED";
 const PIPER_EN_PYTHON_KEY: &str = "VOXLEAF_TTS_PIPER_EN_PYTHON";
 const PIPER_EN_MODEL_ROOT_KEY: &str = "VOXLEAF_TTS_PIPER_EN_MODEL_ROOT";
-const CHATTERBOX_ENABLED_KEY: &str = "VOXLEAF_TTS_CHATTERBOX_ENABLED";
-const CHATTERBOX_PYTHON_KEY: &str = "VOXLEAF_TTS_CHATTERBOX_PYTHON";
-const CHATTERBOX_MODEL_ROOT_KEY: &str = "VOXLEAF_TTS_CHATTERBOX_MODEL_ROOT";
-#[cfg(not(feature = "release-locked-runtime"))]
-const CANDIDATE_LOCK_BYTES: &[u8] = include_bytes!(
-    "../../../../services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda/uv.lock"
-);
 #[cfg(not(feature = "release-locked-runtime"))]
 const PIPER_LOCK_BYTES: &[u8] = include_bytes!("../../../../services/tts/release/core/uv.lock");
-#[cfg(not(feature = "release-locked-runtime"))]
-const CHATTERBOX_LOCK_BYTES: &[u8] = include_bytes!(
-    "../../../../services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4/uv.lock"
-);
 
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -85,8 +63,6 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(2);
 const TERMINATION_TIMEOUT: Duration = Duration::from_secs(2);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
-const CHATTERBOX_CHILD_BOOTSTRAP: &str =
-    include_str!("tts_service_supervisor/chatterbox_child_bootstrap.py");
 
 fn command_timeout(timeout: Duration) -> Duration {
     #[cfg(test)]
@@ -152,8 +128,7 @@ fn configure_supervised_child(_command: &mut Command) {
 
 #[cfg(windows)]
 // Keep canonical/verbatim paths for native containment checks, but hand
-// conventional Windows paths to embedded Python and model libraries. The
-// verified Chatterbox runtime rejects otherwise valid `\\?\` child paths.
+// conventional Windows paths to embedded Python and model libraries.
 fn child_process_path(path: &Path) -> PathBuf {
     use std::{
         ffi::OsString,
@@ -202,10 +177,7 @@ struct ExactRuntime {
     model_root: PathBuf,
     service_source: PathBuf,
     service_site_packages: PathBuf,
-    service_module: &'static str,
-    runtime_environment: Vec<(&'static str, &'static str)>,
-    numba_cache_root: Option<PathBuf>,
-    protocol: TtsChildProtocol,
+    runtime_voice: &'static str,
 }
 
 #[cfg(not(feature = "release-locked-runtime"))]
@@ -261,42 +233,6 @@ enum LookupPurpose {
 
 impl ExactRuntime {
     #[cfg(not(feature = "release-locked-runtime"))]
-    fn from_environment() -> Result<Self, TtsNativeFailure> {
-        if std::env::var_os(DEV_ENABLED_KEY).as_deref() != Some(std::ffi::OsStr::new("1")) {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
-        let (repository_root, python) = development_python(
-            DEV_PYTHON_KEY,
-            "services/tts/benchmarks/candidates/qwen3_1_7b_customvoice_cuda",
-            CANDIDATE_LOCK_BYTES,
-        )?;
-        let (service_source, service_site_packages) = development_service_paths(&repository_root)?;
-        Ok(Self {
-            python,
-            model_root: absolute_existing_path(DEV_MODEL_ROOT_KEY, true)?,
-            service_source,
-            service_site_packages,
-            service_module: "voxleaf_tts.qwen_service",
-            runtime_environment: vec![("VOXLEAF_TTS_RUNTIME_QWEN_VOICE", "serena-es")],
-            numba_cache_root: None,
-            protocol: TtsChildProtocol::V1,
-        })
-    }
-
-    #[cfg(not(feature = "release-locked-runtime"))]
-    fn qwen_from_environment(profile_id: &str) -> Result<Self, TtsNativeFailure> {
-        let mut runtime = Self::from_environment()?;
-        runtime.runtime_environment = match profile_id {
-            QWEN_SERENA_PROFILE_ID => {
-                vec![("VOXLEAF_TTS_RUNTIME_QWEN_VOICE", "serena-es")]
-            }
-            QWEN_AIDEN_PROFILE_ID => vec![("VOXLEAF_TTS_RUNTIME_QWEN_VOICE", "aiden-en")],
-            _ => return Err(TtsNativeFailure::InvalidInput),
-        };
-        Ok(runtime)
-    }
-
-    #[cfg(not(feature = "release-locked-runtime"))]
     fn piper_from_environment(profile_id: &str) -> Result<Self, TtsNativeFailure> {
         let (enabled_key, python_key, model_root_key, runtime_voice) = match profile_id {
             PIPER_SPANISH_PROFILE_ID => (
@@ -324,10 +260,7 @@ impl ExactRuntime {
             model_root: absolute_existing_path(model_root_key, true)?,
             service_source,
             service_site_packages,
-            service_module: "voxleaf_tts.piper_service",
-            runtime_environment: vec![("VOXLEAF_TTS_RUNTIME_PIPER_VOICE", runtime_voice)],
-            numba_cache_root: None,
-            protocol: TtsChildProtocol::V1,
+            runtime_voice,
         })
     }
 
@@ -344,13 +277,7 @@ impl ExactRuntime {
                 model_root: runtime.model_root,
                 service_source: runtime.site_packages.clone(),
                 service_site_packages: runtime.site_packages,
-                service_module: "voxleaf_tts.piper_service",
-                runtime_environment: vec![(
-                    "VOXLEAF_TTS_RUNTIME_PIPER_VOICE",
-                    runtime.runtime_voice,
-                )],
-                numba_cache_root: None,
-                protocol: TtsChildProtocol::V1,
+                runtime_voice: runtime.runtime_voice,
             }),
             Ok(None) => {
                 if cancellation.is_some_and(|signal| signal.load(Ordering::Acquire)) {
@@ -375,92 +302,6 @@ impl ExactRuntime {
         }
     }
 
-    #[cfg(not(feature = "release-locked-runtime"))]
-    fn chatterbox_from_environment(language: &str) -> Result<Self, TtsNativeFailure> {
-        if !matches!(language, "es" | "en") {
-            return Err(TtsNativeFailure::InvalidInput);
-        }
-        if std::env::var_os(CHATTERBOX_ENABLED_KEY).as_deref() != Some(std::ffi::OsStr::new("1")) {
-            return Err(TtsNativeFailure::ChildUnavailable);
-        }
-        let (repository_root, python) = development_python(
-            CHATTERBOX_PYTHON_KEY,
-            "services/tts/benchmarks/candidates/chatterbox_multilingual_v3_v4",
-            CHATTERBOX_LOCK_BYTES,
-        )?;
-        let (service_source, service_site_packages) = development_service_paths(&repository_root)?;
-        Ok(Self {
-            python,
-            model_root: absolute_existing_path(CHATTERBOX_MODEL_ROOT_KEY, true)?,
-            service_source,
-            service_site_packages,
-            service_module: "voxleaf_tts.chatterbox_service",
-            runtime_environment: vec![(
-                "VOXLEAF_TTS_RUNTIME_CHATTERBOX_LANGUAGE",
-                if language == "es" { "es" } else { "en" },
-            )],
-            numba_cache_root: None,
-            protocol: TtsChildProtocol::V1,
-        })
-    }
-
-    fn chatterbox(
-        language: &str,
-        cancellation: Option<&AtomicBool>,
-        purpose: LookupPurpose,
-    ) -> Result<Self, TtsNativeFailure> {
-        if !matches!(language, "es" | "en") {
-            return Err(TtsNativeFailure::InvalidInput);
-        }
-        match discover_installed_chatterbox_runtime(cancellation) {
-            Err(OptionalProfileError::Cancelled) => Err(TtsNativeFailure::Cancelled),
-            Err(OptionalProfileError::Busy) if purpose == LookupPurpose::TicketedCheck => {
-                Err(TtsNativeFailure::Busy)
-            }
-            Err(
-                OptionalProfileError::Unavailable
-                | OptionalProfileError::CleanupFailed
-                | OptionalProfileError::VerificationIo,
-            ) if purpose == LookupPurpose::TicketedCheck => Err(TtsNativeFailure::InternalFailure),
-            Ok(Some(runtime)) => Ok(Self::installed_chatterbox(
-                runtime,
-                if language == "es" { "es" } else { "en" },
-            )),
-            Ok(None) | Err(_) => {
-                if cancellation.is_some_and(|signal| signal.load(Ordering::Acquire)) {
-                    return Err(TtsNativeFailure::Cancelled);
-                }
-                #[cfg(feature = "release-locked-runtime")]
-                {
-                    Err(TtsNativeFailure::ChildUnavailable)
-                }
-                #[cfg(not(feature = "release-locked-runtime"))]
-                {
-                    // Explicitly gated development sessions may run before the
-                    // installed application's Local App Data root exists.
-                    Self::chatterbox_from_environment(language)
-                }
-            }
-        }
-    }
-
-    fn installed_chatterbox(runtime: InstalledChatterboxRuntime, language: &'static str) -> Self {
-        let service_module = match runtime.protocol {
-            TtsChildProtocol::V1 => "voxleaf_tts.chatterbox_service",
-            TtsChildProtocol::V2 => "voxleaf_tts.chatterbox_service_v2",
-        };
-        Self {
-            python: runtime.python,
-            model_root: runtime.model_root,
-            service_source: runtime.site_packages.clone(),
-            service_site_packages: runtime.site_packages,
-            service_module,
-            runtime_environment: vec![("VOXLEAF_TTS_RUNTIME_CHATTERBOX_LANGUAGE", language)],
-            numba_cache_root: Some(runtime.numba_cache_root),
-            protocol: runtime.protocol,
-        }
-    }
-
     fn for_profile(profile_id: &str, language: Option<&str>) -> Result<Self, TtsNativeFailure> {
         Self::for_profile_cancellable(profile_id, language, None, LookupPurpose::Runtime)
     }
@@ -476,44 +317,17 @@ impl ExactRuntime {
             return runtime;
         }
         match profile_id {
-            QWEN_SERENA_PROFILE_ID if language.is_none_or(|value| value == "es") => {
-                #[cfg(feature = "release-locked-runtime")]
-                {
-                    Err(TtsNativeFailure::ChildUnavailable)
-                }
-                #[cfg(not(feature = "release-locked-runtime"))]
-                {
-                    Self::qwen_from_environment(profile_id)
-                }
-            }
-            QWEN_AIDEN_PROFILE_ID if language.is_none_or(|value| value == "en") => {
-                #[cfg(feature = "release-locked-runtime")]
-                {
-                    Err(TtsNativeFailure::ChildUnavailable)
-                }
-                #[cfg(not(feature = "release-locked-runtime"))]
-                {
-                    Self::qwen_from_environment(profile_id)
-                }
-            }
             PIPER_SPANISH_PROFILE_ID if language.is_none_or(|value| value == "es") => {
                 Self::piper(profile_id, cancellation, purpose)
             }
             PIPER_ENGLISH_PROFILE_ID if language.is_none_or(|value| value == "en") => {
                 Self::piper(profile_id, cancellation, purpose)
             }
-            CHATTERBOX_PROFILE_ID => {
-                Self::chatterbox(language.unwrap_or("es"), cancellation, purpose)
-            }
             _ => Err(TtsNativeFailure::InvalidInput),
         }
     }
 
     fn command(&self) -> Result<Command, TtsNativeFailure> {
-        #[cfg(test)]
-        if let Some(command) = tests::maf_exact_command(self) {
-            return command;
-        }
         let service_source = child_process_path(&self.service_source);
         let service_site_packages = child_process_path(&self.service_site_packages);
         let python_path = if service_source == service_site_packages {
@@ -524,74 +338,27 @@ impl ExactRuntime {
         };
         let mut command = Command::new(child_process_path(&self.python));
         command.arg("-s");
-        if matches!(
-            self.service_module,
-            "voxleaf_tts.chatterbox_service" | "voxleaf_tts.chatterbox_service_v2"
-        ) && self.service_source == self.service_site_packages
-        {
-            command
-                .arg("-c")
-                .arg(CHATTERBOX_CHILD_BOOTSTRAP)
-                .arg(&service_site_packages);
-            if self.protocol == TtsChildProtocol::V2 {
-                command.arg("--chatterbox-protocol-v2");
-            }
-            #[cfg(test)]
-            if let Some((observer, receipt)) = tests::chatterbox_observer_arguments(&self.python) {
-                command
-                    .arg("--diagnostic-observer")
-                    .arg(observer)
-                    .arg(receipt);
-            }
-        } else {
-            command.arg("-m").arg(self.service_module);
-        }
+        command.arg("-m").arg("voxleaf_tts.piper_service");
         command
             .current_dir(child_process_path(&self.model_root))
             .env("PYTHONPATH", python_path)
             .env("PYTHONNOUSERSITE", "1")
             .env("PYTHONDONTWRITEBYTECODE", "1")
             .env("PYTHONUTF8", "1")
+            // Required by PiperCpuTtsEngine before loading either voice.
             .env("HF_HUB_OFFLINE", "1")
-            .env("TRANSFORMERS_OFFLINE", "1")
-            .env("HF_HUB_DISABLE_TELEMETRY", "1")
-            .env_remove("NUMBA_CACHE_DIR")
             .env_remove("PYTHONHOME")
             .env_remove("PYTHONUSERBASE")
             .env_remove("VIRTUAL_ENV")
             .env_remove("CONDA_PREFIX")
             .env_remove("CONDA_DEFAULT_ENV")
-            .env_remove("VOXLEAF_CHATTERBOX_VALIDATION_PACKAGE_ROOT")
-            .env_remove(DEV_ENABLED_KEY)
-            .env_remove(DEV_PYTHON_KEY)
-            .env_remove(DEV_MODEL_ROOT_KEY)
             .env_remove(PIPER_ENABLED_KEY)
             .env_remove(PIPER_PYTHON_KEY)
             .env_remove(PIPER_MODEL_ROOT_KEY)
             .env_remove(PIPER_EN_ENABLED_KEY)
             .env_remove(PIPER_EN_PYTHON_KEY)
-            .env_remove(PIPER_EN_MODEL_ROOT_KEY)
-            .env_remove(CHATTERBOX_ENABLED_KEY)
-            .env_remove(CHATTERBOX_PYTHON_KEY)
-            .env_remove(CHATTERBOX_MODEL_ROOT_KEY);
-        if let Some(cache_root) = &self.numba_cache_root {
-            fs::create_dir_all(cache_root).map_err(|_| TtsNativeFailure::ChildUnavailable)?;
-            command.env("NUMBA_CACHE_DIR", child_process_path(cache_root));
-        }
-        for (key, value) in &self.runtime_environment {
-            command.env(key, value);
-        }
-        #[cfg(feature = "local-chatterbox-v8-candidate")]
-        if self.protocol == TtsChildProtocol::V2
-            && std::env::var("VOXLEAF_V8_DIAGNOSTIC_HIDE_TORCH_CUDA")
-                .ok()
-                .as_deref()
-                == Some("1")
-        {
-            // The opt-in candidate can exercise an independent child failure
-            // without hiding the adapter from the parent Windows probe.
-            command.env("CUDA_VISIBLE_DEVICES", "-1");
-        }
+            .env_remove(PIPER_EN_MODEL_ROOT_KEY);
+        command.env("VOXLEAF_TTS_RUNTIME_PIPER_VOICE", self.runtime_voice);
         Ok(command)
     }
 }
@@ -798,21 +565,6 @@ impl RunningProfileCheck {
     }
 }
 
-#[derive(Debug)]
-pub(crate) struct PrepareMeasurement {
-    pub records: Vec<Value>,
-    pub load_elapsed: Duration,
-    pub warm_elapsed: Duration,
-}
-
-#[derive(Debug)]
-pub(crate) struct SynthesisMeasurement {
-    pub audio: Vec<u8>,
-    pub command_to_first_transport_frame: Duration,
-    pub command_to_complete_unit: Duration,
-    pub native_frame_handoff: Duration,
-}
-
 #[cfg(not(feature = "release-locked-runtime"))]
 fn absolute_existing_path(key: &str, directory: bool) -> Result<PathBuf, TtsNativeFailure> {
     let value = std::env::var_os(key).ok_or(TtsNativeFailure::ChildUnavailable)?;
@@ -846,11 +598,6 @@ impl ServiceChild {
         }
         #[cfg(not(feature = "release-locked-runtime"))]
         {
-            if std::env::var_os(DEV_ENABLED_KEY).as_deref() == Some(std::ffi::OsStr::new("1")) {
-                return ExactRuntime::from_environment()
-                    .map(Self::Exact)
-                    .unwrap_or(Self::Unavailable);
-            }
             if std::env::var_os(PIPER_ENABLED_KEY).as_deref() == Some(std::ffi::OsStr::new("1")) {
                 return ExactRuntime::for_profile(PIPER_SPANISH_PROFILE_ID, None)
                     .map(Self::Exact)
@@ -1147,11 +894,10 @@ struct ControlWriter {
     worker: Mutex<Option<thread::JoinHandle<()>>>,
     busy: Arc<AtomicBool>,
     closed: Arc<AtomicBool>,
-    protocol: TtsChildProtocol,
 }
 
 impl ControlWriter {
-    fn spawn(mut input: ChildStdin, protocol: TtsChildProtocol) -> Self {
+    fn spawn(mut input: ChildStdin) -> Self {
         let (sender, requests) = mpsc::sync_channel::<ControlWriteRequest>(1);
         let busy = Arc::new(AtomicBool::new(false));
         let closed = Arc::new(AtomicBool::new(false));
@@ -1165,7 +911,7 @@ impl ControlWriter {
                 } else if Instant::now() > request.deadline {
                     Err(TtsNativeFailure::TimedOut)
                 } else {
-                    write_child_frame(&mut input, FrameKind::Control, &request.payload, protocol)
+                    write_frame(&mut input, FrameKind::Control, &request.payload)
                         .and_then(|()| {
                             input
                                 .flush()
@@ -1201,7 +947,6 @@ impl ControlWriter {
             worker: Mutex::new(Some(worker)),
             busy,
             closed,
-            protocol,
         }
     }
 
@@ -1212,7 +957,6 @@ impl ControlWriter {
             worker: Mutex::new(None),
             busy: Arc::new(AtomicBool::new(false)),
             closed: Arc::new(AtomicBool::new(true)),
-            protocol: TtsChildProtocol::V1,
         }
     }
 
@@ -1229,7 +973,7 @@ impl ControlWriter {
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .map_err(|_| TtsNativeFailure::Busy)?;
         let result = (|| {
-            let payload = encode_child_control(control, self.protocol)?;
+            let payload = encode_control(control)?;
             let (completion, receiver) = mpsc::sync_channel(1);
             let requests = self
                 .requests
@@ -1299,7 +1043,6 @@ struct ServiceSession {
     input: ControlWriter,
     frames: Mutex<Receiver<Result<Option<Frame>, TtsNativeFailure>>>,
     process: Mutex<Option<ChildProcess>>,
-    protocol: TtsChildProtocol,
 }
 
 impl ServiceSession {
@@ -1316,10 +1059,6 @@ impl ServiceSession {
             *child_may_exist = true;
             return Ok(session);
         }
-        let protocol = match child_configuration {
-            ServiceChild::Exact(runtime) => runtime.protocol,
-            _ => TtsChildProtocol::V1,
-        };
         let mut process = ChildProcess::spawn(child_configuration, child_may_exist)?;
         let (Some(input), Some(output)) = (process.child.stdin.take(), process.child.stdout.take())
         else {
@@ -1333,15 +1072,13 @@ impl ServiceSession {
             loop {
                 let frame = match output.fill_buf() {
                     Ok([]) => Ok(None),
-                    Ok(_) => read_child_frame(&mut output, protocol)
-                        .map(Some)
-                        .map_err(|failure| {
-                            if failure == TtsNativeFailure::ChildUnavailable {
-                                TtsNativeFailure::ProtocolRejected
-                            } else {
-                                failure
-                            }
-                        }),
+                    Ok(_) => read_frame(&mut output).map(Some).map_err(|failure| {
+                        if failure == TtsNativeFailure::ChildUnavailable {
+                            TtsNativeFailure::ProtocolRejected
+                        } else {
+                            failure
+                        }
+                    }),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(_) => Err(TtsNativeFailure::ChildUnavailable),
                 };
@@ -1354,10 +1091,9 @@ impl ServiceSession {
         Ok(Arc::new(Self {
             service_instance_id,
             start_request_id,
-            input: ControlWriter::spawn(input, protocol),
+            input: ControlWriter::spawn(input),
             frames: Mutex::new(frames),
             process: Mutex::new(Some(process)),
-            protocol,
         }))
     }
 
@@ -1455,7 +1191,6 @@ impl ServiceSession {
 enum EngineErrorScope {
     Reject,
     Accept,
-    Load,
 }
 
 pub struct TtsServiceSupervisor {
@@ -1510,29 +1245,6 @@ impl TtsServiceSupervisor {
             }),
             session: Mutex::new(None),
             child_configuration: Mutex::new(child_configuration),
-        }
-    }
-
-    #[cfg(not(feature = "release-locked-runtime"))]
-    pub(crate) fn exact_from_environment() -> Result<Self, TtsNativeFailure> {
-        Ok(Self::with_child(ServiceChild::Exact(
-            ExactRuntime::from_environment()?,
-        )))
-    }
-
-    #[cfg(feature = "release-locked-runtime")]
-    pub(crate) fn exact_from_environment() -> Result<Self, TtsNativeFailure> {
-        Err(TtsNativeFailure::ChildUnavailable)
-    }
-
-    fn exact_demo_available(&self) -> bool {
-        #[cfg(feature = "release-locked-runtime")]
-        {
-            false
-        }
-        #[cfg(not(feature = "release-locked-runtime"))]
-        {
-            ExactRuntime::from_environment().is_ok()
         }
     }
 
@@ -1591,20 +1303,6 @@ impl TtsServiceSupervisor {
         self.admission.try_lock().map_err(supervisor_lock_error)
     }
 
-    pub(crate) fn stop_for_optional_removal(
-        &self,
-    ) -> Result<std::sync::MutexGuard<'_, ()>, TtsNativeFailure> {
-        // Admission precedes operation/session locks. Interruption itself never
-        // acquires admission or operation, so a pending handshake stays cancellable.
-        let admission = self.acquire_admission()?;
-        self.force_stop()?;
-        *self
-            .child_configuration
-            .lock()
-            .map_err(|_| TtsNativeFailure::InternalFailure)? = ServiceChild::Unavailable;
-        Ok(admission)
-    }
-
     fn active_session(&self) -> Result<Arc<ServiceSession>, TtsNativeFailure> {
         self.session
             .lock()
@@ -1646,19 +1344,11 @@ impl TtsServiceSupervisor {
         if frame.kind != FrameKind::Control {
             return Err(TtsNativeFailure::ProtocolRejected);
         }
-        let decoded = decode_child_control(&frame.payload, session.protocol)?;
-        let response_id = match &decoded {
-            ChildControl::Standard(control) if control_kind(control)? == "protocolRejected" => {
-                Some(session.service_instance_id.as_str())
-            }
-            ChildControl::Standard(control) => {
-                control.get("serviceInstanceId").and_then(Value::as_str)
-            }
-            ChildControl::TorchCudaUnavailable {
-                service_instance_id,
-            } => Some(service_instance_id.as_str()),
-        };
-        if response_id != Some(session.service_instance_id.as_str()) {
+        let control = decode_control(&frame.payload)?;
+        if control_kind(&control)? != "protocolRejected"
+            && control.get("serviceInstanceId").and_then(Value::as_str)
+                != Some(session.service_instance_id.as_str())
+        {
             return Err(TtsNativeFailure::ProtocolRejected);
         }
         let current = self
@@ -1671,24 +1361,6 @@ impl TtsServiceSupervisor {
         {
             return Err(TtsNativeFailure::Cancelled);
         }
-        let ChildControl::Standard(control) = decoded else {
-            deadline.check()?;
-            let lifecycle = self
-                .lifecycle
-                .lock()
-                .map_err(|_| TtsNativeFailure::InternalFailure)?;
-            // Load queues state records on success but can return an immediate
-            // error without an preceding loading record.
-            return if error_scope == EngineErrorScope::Load
-                && expected_kind == "state"
-                && lifecycle.active.is_none()
-                && matches!(lifecycle.state.as_str(), "unloaded" | "loading")
-            {
-                Err(TtsNativeFailure::TorchCudaUnavailable)
-            } else {
-                Err(TtsNativeFailure::ProtocolRejected)
-            };
-        };
         let actual_kind = control_kind(&control)?;
         if actual_kind == "error" && error_scope != EngineErrorScope::Reject {
             let lifecycle = self
@@ -1752,12 +1424,12 @@ impl TtsServiceSupervisor {
         deadline: &CommandDeadline,
         expected_state: &str,
     ) -> Result<Value, TtsNativeFailure> {
-        let error_scope = match expected_state {
-            "loading" | "warming" => EngineErrorScope::Load,
-            _ => EngineErrorScope::Accept,
-        };
-        let state =
-            self.receive_control_with_engine_errors(session, deadline, "state", error_scope)?;
+        let state = self.receive_control_with_engine_errors(
+            session,
+            deadline,
+            "state",
+            EngineErrorScope::Accept,
+        )?;
         if state.get("state").and_then(Value::as_str) != Some(expected_state) {
             return Err(TtsNativeFailure::ProtocolRejected);
         }
@@ -1981,25 +1653,18 @@ impl TtsServiceSupervisor {
     }
 
     pub fn prepare(&self) -> Result<Vec<Value>, TtsNativeFailure> {
-        self.prepare_measured()
-            .map(|measurement| measurement.records)
+        self.prepare_for(None)
     }
-
-    pub(crate) fn prepare_measured(&self) -> Result<PrepareMeasurement, TtsNativeFailure> {
-        self.prepare_measured_for(None)
-    }
-
-    fn prepare_measured_for(
+    fn prepare_for(
         &self,
         expected_service_instance_id: Option<&str>,
-    ) -> Result<PrepareMeasurement, TtsNativeFailure> {
+    ) -> Result<Vec<Value>, TtsNativeFailure> {
         let _operation = self.acquire_operation()?;
         let session = self.active_session()?;
         if expected_service_instance_id.is_some_and(|id| id != session.service_instance_id) {
             return Err(TtsNativeFailure::Cancelled);
         }
         let result = (|| {
-            let load_started = Instant::now();
             let load_deadline = CommandDeadline::new(LOAD_TIMEOUT);
             load_deadline.write_control(
                 &session,
@@ -2007,8 +1672,7 @@ impl TtsServiceSupervisor {
             )?;
             let loading = self.receive_engine_state(&session, &load_deadline, "loading")?;
             let warming = self.receive_engine_state(&session, &load_deadline, "warming")?;
-            let load_elapsed = load_started.elapsed();
-            let warm_started = Instant::now();
+
             let warm_deadline = CommandDeadline::new(WARM_TIMEOUT);
             warm_deadline.write_control(
                 &session,
@@ -2016,11 +1680,7 @@ impl TtsServiceSupervisor {
             )?;
             let ready = self.receive_engine_state(&session, &warm_deadline, "ready")?;
             let capabilities = self.receive_control(&session, &warm_deadline, "capabilities")?;
-            Ok(PrepareMeasurement {
-                records: vec![loading, warming, ready, capabilities],
-                load_elapsed,
-                warm_elapsed: warm_started.elapsed(),
-            })
+            Ok(vec![loading, warming, ready, capabilities])
         })();
         result.map_err(|failure| self.fail_session(&session, failure))
     }
@@ -2042,14 +1702,6 @@ impl TtsServiceSupervisor {
     }
 
     pub fn synthesize(&self, segment: Value) -> Result<Vec<u8>, TtsNativeFailure> {
-        self.synthesize_measured(segment)
-            .map(|measurement| measurement.audio)
-    }
-
-    pub(crate) fn synthesize_measured(
-        &self,
-        segment: Value,
-    ) -> Result<SynthesisMeasurement, TtsNativeFailure> {
         let _operation = self.acquire_operation()?;
         let session = self.active_session()?;
         let identity = build_work_identity(&segment)?;
@@ -2071,7 +1723,7 @@ impl TtsServiceSupervisor {
             "requestId": identity.request_id,
             "segment": segment,
         });
-        let command_started = Instant::now();
+
         let deadline = CommandDeadline::new(SYNTHESIS_TIMEOUT);
         let result = (|| {
             deadline.write_control(&session, &synthesize)?;
@@ -2088,15 +1740,15 @@ impl TtsServiceSupervisor {
             {
                 return Err(TtsNativeFailure::ProtocolRejected);
             }
-            let command_to_first_transport_frame = command_started.elapsed();
+
             let audio = deadline.receive(&session)?;
             if audio.kind != FrameKind::Audio {
                 return Err(TtsNativeFailure::ProtocolRejected);
             }
-            let native_handoff_started = Instant::now();
+
             validate_audio(&audio.payload, &metadata)?;
             let payload = audio.payload;
-            let native_frame_handoff = native_handoff_started.elapsed();
+
             let completed = self.receive_control(&session, &deadline, "completed")?;
             if !identity.matches_value(completed.get("workIdentity")) {
                 return Err(TtsNativeFailure::ProtocolRejected);
@@ -2113,12 +1765,7 @@ impl TtsServiceSupervisor {
                 return Err(TtsNativeFailure::Cancelled);
             }
             deadline.check()?;
-            Ok(SynthesisMeasurement {
-                audio: payload,
-                command_to_first_transport_frame,
-                command_to_complete_unit: command_started.elapsed(),
-                native_frame_handoff,
-            })
+            Ok(payload)
         })();
         #[cfg(test)]
         tests::before_synthesis_result();
@@ -2161,7 +1808,8 @@ impl TtsServiceSupervisor {
         })
     }
 
-    pub(crate) fn terminate_child_for_diagnostic(&self) -> Result<(), TtsNativeFailure> {
+    #[cfg(all(test, windows))]
+    fn terminate_child_for_diagnostic(&self) -> Result<(), TtsNativeFailure> {
         self.active_session()?.terminate()
     }
 
@@ -2578,13 +2226,6 @@ async fn blocking<T: Send + 'static>(
         .map_err(TtsNativeFailure::code)
 }
 
-#[tauri::command]
-pub async fn exact_tts_demo_available(
-    supervisor: State<'_, Arc<TtsServiceSupervisor>>,
-) -> Result<bool, &'static str> {
-    Ok(supervisor.exact_demo_available())
-}
-
 /// Content-free artifact identity used by the ordinary-package isolation
 /// harness. This reports the compile-time boundary of the running binary; it
 /// does not inspect the host or expose paths.
@@ -2657,18 +2298,7 @@ pub async fn prepare_tts_service(
     service_instance_id: Option<String>,
 ) -> Result<Vec<Value>, &'static str> {
     let supervisor = Arc::clone(supervisor.inner());
-    blocking(move || {
-        supervisor
-            .prepare_measured_for(service_instance_id.as_deref())
-            .map(|measurement| measurement.records)
-            .map_err(|failure| match (failure, service_instance_id.as_ref()) {
-                // Legacy callers may still prepare, but only an exact owned
-                // Prepare IPC request receives the typed recovery distinction.
-                (TtsNativeFailure::TorchCudaUnavailable, None) => TtsNativeFailure::InternalFailure,
-                _ => failure,
-            })
-    })
-    .await
+    blocking(move || supervisor.prepare_for(service_instance_id.as_deref())).await
 }
 
 #[tauri::command]

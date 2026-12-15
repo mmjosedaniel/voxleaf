@@ -8,21 +8,18 @@ import {
   buildReaderReflowEpubFixture,
   minimalPackageDocument,
 } from "@voxleaf/epub/testing";
-import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
-  PIPER_ENGLISH_CPU_PROFILE_ID,
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-} from "../tts-host/profiles.mjs";
 import { buildOrientedRasterEpubFixture } from "../../tests/fixtures/oriented-raster-epub-fixture.mjs";
 import {
   buildReaderImageLifecycleFixture,
   readerImageLifecycleCheckpoint,
 } from "../../tests/fixtures/reader-image-lifecycle-fixture.mjs";
-import {
-  syntheticNarrationSentences,
-  chatterboxPlaybackSpeedParagraph,
-} from "./narration-fixture.mjs";
 import { assert } from "./diagnostics.mjs";
+
+function syntheticNarrationSentences(language) {
+  return language === "en"
+    ? "This synthetic narration describes a quiet library and private local reading. Each sentence validates natural transitions, bounded memory, and order."
+    : "Esta narraci&#243;n sint&#233;tica describe una biblioteca tranquila y una lectura local privada. Cada frase valida transiciones naturales, memoria limitada y orden.";
+}
 
 async function createSizedDisposableFile(filePath, byteLength) {
   const handle = await open(filePath, "wx");
@@ -36,7 +33,7 @@ async function createSizedDisposableFile(filePath, byteLength) {
 export async function prepareNativeFixtures({
   temporaryDirectory,
   mode,
-  tts: { ADAPTIVE_TTS_LANGUAGE, ADAPTIVE_TTS_PROFILE_ID },
+  tts: { ADAPTIVE_TTS_LANGUAGE },
   MAX_LOCAL_EPUB_FILE_BYTES,
 }) {
   const profileDirectory = path.join(temporaryDirectory, "webview-profile");
@@ -131,20 +128,13 @@ export async function prepareNativeFixtures({
     const piperExpansionRegressionSentence = isEnglishFixture
       ? "Series 2026 2027 2028 2029, CPU GPU TTS, XIV XVI XVIII, $10.50 and 25%."
       : "Serie 2026 2027 2028 2029, CPU GPU TTS, XIV XVI XVIII, $10.50 y 25%.";
-    const syntheticParagraph = [
-      PIPER_CPU_FALLBACK_PROFILE_ID,
-      PIPER_ENGLISH_CPU_PROFILE_ID,
-    ].includes(ADAPTIVE_TTS_PROFILE_ID)
-      ? `${piperExpansionRegressionSentence} ${Array.from(
-          { length: 3 },
-          (_, index) =>
-            `${boundedSyntheticSentence} ${
-              isEnglishFixture ? "Part" : "Parte"
-            } ${String(index + 1)}.`,
-        ).join(" ")}`
-      : ADAPTIVE_TTS_PROFILE_ID === CHATTERBOX_BILINGUAL_PROFILE_ID
-        ? chatterboxPlaybackSpeedParagraph(fixtureLanguage)
-        : boundedSyntheticSentence;
+    const syntheticParagraph = `${piperExpansionRegressionSentence} ${Array.from(
+      { length: 3 },
+      (_, index) =>
+        `${boundedSyntheticSentence} ${
+          isEnglishFixture ? "Part" : "Parte"
+        } ${String(index + 1)}.`,
+    ).join(" ")}`;
     const chapterParagraphs = (chapter) =>
       Array.from(
         { length: 96 },
@@ -179,18 +169,16 @@ export async function prepareNativeFixtures({
       ],
     });
     await writeFile(fixturePath, adaptiveFixture, { flag: "wx" });
-    if (ADAPTIVE_TTS_PROFILE_ID.startsWith("piper-")) {
-      const terminalFixture = await buildMinimalEpubFixture({
-        packageDocument: minimalPackageDocument().replace(
-          "<dc:language>en</dc:language>",
-          `<dc:language>${fixtureLanguage}</dc:language>`,
-        ),
-        chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${fixtureLanguage}"><head><title>Terminal scene</title></head><body><p>${isEnglishFixture ? "The final scene begins." : "La escena final empieza."}</p><p>—</p><p>***</p><p>${isEnglishFixture ? "The story ends here." : "La historia termina aquí."}</p></body></html>`,
-      });
-      await writeFile(terminalFixturePath, terminalFixture, {
-        flag: "wx",
-      });
-    }
+    const terminalFixture = await buildMinimalEpubFixture({
+      packageDocument: minimalPackageDocument().replace(
+        "<dc:language>en</dc:language>",
+        `<dc:language>${fixtureLanguage}</dc:language>`,
+      ),
+      chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${fixtureLanguage}"><head><title>Terminal scene</title></head><body><p>${isEnglishFixture ? "The final scene begins." : "La escena final empieza."}</p><p>—</p><p>***</p><p>${isEnglishFixture ? "The story ends here." : "La historia termina aquí."}</p></body></html>`,
+    });
+    await writeFile(terminalFixturePath, terminalFixture, {
+      flag: "wx",
+    });
   } else {
     const [primaryFixture, replacementFixture] = await Promise.all([
       buildEpubVersionEquivalenceFixture("2.0"),

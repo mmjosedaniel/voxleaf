@@ -12,8 +12,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from voxleaf_tts.packaging.chatterbox_integrity import repository_root
-from voxleaf_tts.release_core import _copy_site_packages
+from voxleaf_tts.release_core import _copy_site_packages, repository_root
 
 
 @pytest.mark.parametrize(
@@ -21,8 +20,6 @@ from voxleaf_tts.release_core import _copy_site_packages
     [
         ("service", "fake", ["piper", "chatterbox", "qwen"]),
         ("piper_service", "piper", ["chatterbox", "qwen"]),
-        ("chatterbox_service", "chatterbox", ["piper", "qwen"]),
-        ("qwen_service", "qwen", ["piper", "chatterbox"]),
     ],
 )
 def test_copied_entrypoints_are_lazy_and_resolve_only_the_copied_package(

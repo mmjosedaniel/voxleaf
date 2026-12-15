@@ -1,19 +1,8 @@
 import type { NarrationStartPreferenceRepository } from "../persistence/narration-start-preference";
 import type { NarrationPlaybackPreferenceRepository } from "../persistence/narration-playback-preference";
-import {
-  canSelectNarrationProfile,
-  type HardwareCompatibilitySnapshotV1,
-  type HardwareProfileCompatibilityCoordinator,
-} from "../tts/hardware-profile-compatibility";
+import type { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
-import { profileSupportsNarrationLanguageV1 } from "../tts/narration-profile-language-registry";
-import type { OptionalChatterboxClient } from "../tts/transport/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
-import {
-  CHATTERBOX_BILINGUAL_PROFILE_ID,
-  PIPER_CPU_FALLBACK_PROFILE_ID,
-  PIPER_ENGLISH_CPU_PROFILE_ID,
-} from "../tts/hardware-profile-registry";
 
 /** Reserve the operation before it can start, even when Settings closes. */
 export function runPendingSettingsAction<T>(
@@ -42,24 +31,7 @@ type NarrationSettings = Pick<
   | "resetPlaybackPreference"
 > & {
   beginConfigurationChange?(): () => void;
-  isHealthyLoadedProfile?(profileId: string): boolean;
 };
-
-export function isSavedHealthyPiperSelection(
-  profileId: string,
-  snapshot: HardwareCompatibilitySnapshotV1 | undefined,
-  coordinator: Pick<NarrationSettings, "isHealthyLoadedProfile"> | undefined,
-): boolean {
-  return (
-    (profileId === PIPER_CPU_FALLBACK_PROFILE_ID ||
-      profileId === PIPER_ENGLISH_CPU_PROFILE_ID) &&
-    snapshot?.selectionSource === "preference" &&
-    snapshot.preferenceStatus === "used" &&
-    snapshot.activeProfileId === profileId &&
-    profileSupportsNarrationLanguageV1(profileId, snapshot.language) &&
-    coordinator?.isHealthyLoadedProfile?.(profileId) === true
-  );
-}
 
 async function stopForConfigurationChange(
   coordinator: NarrationSettings | undefined,
@@ -69,91 +41,8 @@ async function stopForConfigurationChange(
     throw new Error("Narration cleanup did not complete.");
 }
 
-export function createNarrationSettingsActions(development: boolean) {
+export function createNarrationSettingsActions() {
   return {
-    async selectProfile(
-      profileId: string,
-      hardware: Pick<HardwareProfileCompatibilityCoordinator, "selectProfile"> &
-        Partial<Pick<HardwareProfileCompatibilityCoordinator, "observe">>,
-      coordinator: NarrationSettings | undefined,
-      optional: Pick<OptionalChatterboxClient, "select">,
-      isCurrent?: () => boolean,
-    ): Promise<boolean> {
-      if (isCurrent?.() === false) return false;
-      if (
-        isSavedHealthyPiperSelection(
-          profileId,
-          hardware.observe?.(),
-          coordinator,
-        )
-      )
-        return true;
-      if (
-        profileId === CHATTERBOX_BILINGUAL_PROFILE_ID &&
-        coordinator?.isHealthyLoadedProfile?.(profileId)
-      )
-        return true;
-      const eligible = (): boolean => {
-        const snapshot = hardware.observe?.();
-        return (
-          snapshot === undefined ||
-          canSelectNarrationProfile(snapshot, profileId)
-        );
-      };
-      if (!eligible()) return false;
-      const release = coordinator?.beginConfigurationChange?.();
-      try {
-        // Packaged selection uses the native-owned optional package lifecycle;
-        // the exact developer environment retains its explicit separate path.
-        if (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID && !development) {
-          const snapshot = await optional.select();
-          if (isCurrent?.() === false || snapshot.state !== "installed") {
-            return false;
-          }
-        }
-        if (isCurrent?.() === false || !eligible()) return false;
-        await stopForConfigurationChange(coordinator);
-        if (isCurrent?.() === false) return false;
-        const selected = await (isCurrent === undefined
-          ? hardware.selectProfile(profileId)
-          : hardware.selectProfile(profileId, isCurrent));
-        if (isCurrent?.() === false) return false;
-        if (selected) {
-          await coordinator?.refreshSelectedProfile();
-        }
-        return selected && isCurrent?.() !== false;
-      } finally {
-        release?.();
-      }
-    },
-    async removeChatterbox(
-      coordinator: NarrationSettings | undefined,
-      optional: Pick<
-        OptionalChatterboxClient,
-        "remove" | "observe" | "downloadPending"
-      >,
-      onAdmitted?: () => void,
-    ): Promise<void> {
-      const snapshot = optional.observe();
-      if (snapshot.removalSupported !== true) return;
-      if (
-        optional.downloadPending ||
-        ["confirming", "downloading", "verifying", "removing"].includes(
-          snapshot.state,
-        )
-      ) {
-        throw new Error("Chatterbox is busy.");
-      }
-      onAdmitted?.();
-      const release = coordinator?.beginConfigurationChange?.();
-      try {
-        await stopForConfigurationChange(coordinator);
-        await optional.remove();
-        await coordinator?.refreshSelectedProfile();
-      } finally {
-        release?.();
-      }
-    },
     async selectLanguage(
       language: NarrationLanguageV1,
       hardware: Pick<

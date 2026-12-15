@@ -80,7 +80,7 @@ Trace two entry points independently. The [coordinator](../../../apps/desktop/sr
 checks configuration before there is a service start ID. Later the
 [supervisor](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
 calls `ExactRuntime::for_profile_cancellable`. The existing pre-spawn check
-protects launch. Trace work remaining inside [installed discovery](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
+protects launch. Trace work remaining inside [installed discovery](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
 and shutdown through the [process client](../../../apps/desktop/src/tts/transport/process-client.ts).
 Check whether invalidating the preflight in the renderer leaves native
 work occupying the installation lock after Stop.
@@ -110,7 +110,7 @@ in `optional_cuda_bf16_profile_admitted`. Hold a synthetic probe open.
 Overlap the UI compatibility command with optional selection and download
 admission in both orders. Count actual detections across entry points,
 including failure and retry. Trace [host errors](../../../apps/desktop/src/tts/transport/host-profile-client.ts)
-and [download confirmation](../../../apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
+and [download confirmation](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
 through the rendered state. Exercise contention during healthy playback.
 If overlap is confirmed, assess moving the existing guard to the shared
 detection boundary. A boolean admission result cannot distinguish a busy

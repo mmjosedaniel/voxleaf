@@ -4,6 +4,8 @@
 
 Accepted on 2026-10-26. The 2026-11-09 device rule replaces enumeration
 of all CUDA ordinals. The language rules below include the November corrections.
+The CUDA rule applies only to archived clients.
+The [Celsius rules](#celsius-normalization) still apply to Piper.
 
 ## Default CUDA device
 
@@ -16,7 +18,7 @@ GPU or invalidate a valid default. DirectML ranking and thresholds are unchanged
 Synthetic tests of device order do not establish physical multi-GPU behavior.
 
 See [host report and admission](ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
-and the [support matrix](../tts-support-matrix-v2.md#current-matrix).
+and the [archived GPU requirements](../../archive/multi-engine-narration.md#requirements-for-archived-clients).
 
 ## Celsius normalization
 

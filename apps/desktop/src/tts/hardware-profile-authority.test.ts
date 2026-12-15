@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  calculateProfileAvailableDedicatedVramRequirementMiB,
   calculateProfileCapacityRequirementMiB,
   HARDWARE_PROFILE_AUTHORITY_V1,
   RECOVERY_FAILURE_AUTHORITY_V1,
@@ -14,7 +13,6 @@ import {
 
 const SUPPORT_STATES: readonly HardwareProfileSupportStateV1[] = Object.freeze([
   "supported",
-  "development-only",
   "unsupported",
   "unknown",
 ]);
@@ -69,11 +67,9 @@ describe("hardware profile and recovery authority v1", () => {
     ).toBe(true);
   });
 
-  it("uses fixed result-blind RAM, VRAM, and storage margins", () => {
+  it("uses fixed result-blind RAM and storage margins", () => {
     expect(calculateProfileCapacityRequirementMiB("ram", 4_096)).toBe(6_144);
     expect(calculateProfileCapacityRequirementMiB("ram", 16_384)).toBe(20_480);
-    expect(calculateProfileCapacityRequirementMiB("vram", 4_096)).toBe(5_120);
-    expect(calculateProfileCapacityRequirementMiB("vram", 10_240)).toBe(12_288);
     expect(calculateProfileCapacityRequirementMiB("storage", 10_240)).toBe(
       12_288,
     );
@@ -93,54 +89,9 @@ describe("hardware profile and recovery authority v1", () => {
     }
   });
 
-  it("uses a separate bounded available-VRAM reserve only for development entries", () => {
-    expect(HARDWARE_PROFILE_AUTHORITY_V1.developmentOnlyAdmission).toEqual({
-      availableDedicatedVramReserveMiB: 512,
-      role: "development-demo",
-      supportState: "development-only",
-    });
-    expect(
-      calculateProfileAvailableDedicatedVramRequirementMiB(
-        "development-demo",
-        "development-only",
-        5_996,
-      ),
-    ).toBe(6_508);
-    expect(
-      calculateProfileAvailableDedicatedVramRequirementMiB(
-        "standard",
-        "supported",
-        5_996,
-      ),
-    ).toBe(7_196);
-    expect(
-      calculateProfileAvailableDedicatedVramRequirementMiB(
-        "cpu-fallback",
-        "supported",
-        5_996,
-      ),
-    ).toBe(7_196);
-  });
-
-  it("admits only passing supported profiles for automatic recommendation", () => {
-    expect(
-      HARDWARE_PROFILE_AUTHORITY_V1.matching.automaticRecommendationStates,
-    ).toEqual(["supported"]);
-    expect(
-      HARDWARE_PROFILE_AUTHORITY_V1.matching.developmentOnlyActivation,
-    ).toBe("explicit-native-development-gate");
-    expect(HARDWARE_PROFILE_AUTHORITY_V1.matching.equalTopMatch).toBe(
-      "no-recommendation",
-    );
+  it("disallows overriding hardware requirements", () => {
     expect(HARDWARE_PROFILE_AUTHORITY_V1.matching.hardRequirementOverride).toBe(
       "prohibited",
-    );
-    expect(HARDWARE_PROFILE_AUTHORITY_V1.preference.storedFields).toEqual([
-      "schemaVersion",
-      "profileId",
-    ]);
-    expect(HARDWARE_PROFILE_AUTHORITY_V1.preference.reuse).toBe(
-      "reprobe-and-revalidate-before-use",
     );
   });
 

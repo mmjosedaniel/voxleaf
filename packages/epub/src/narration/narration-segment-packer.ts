@@ -23,7 +23,6 @@ import {
   piperSpeechExpansionCodePointUnits,
 } from "./narration-piper-policy.js";
 import type { NarrationSourceSpan } from "./narration-source.js";
-import { NARRATION_CHATTERBOX_V1_SEGMENT_POLICY } from "./narration-chatterbox-policy.js";
 import {
   DEFAULT_NARRATION_YIELD_SCHEDULER,
   NarrationWorkController,
@@ -186,7 +185,6 @@ function resolvePackingLimits(
     retainedNarrationUtf8BytesMaximum >
       NARRATION_V1_SEGMENT_POLICY.retainedNarrationUtf8BytesHardMaximum ||
     (segmentPolicy !== NARRATION_V1_SEGMENT_POLICY &&
-      segmentPolicy !== NARRATION_CHATTERBOX_V1_SEGMENT_POLICY &&
       segmentPolicy !== NARRATION_PIPER_V1_SEGMENT_POLICY &&
       segmentPolicy !== NARRATION_PIPER_V2_SEGMENT_POLICY)
   ) {
@@ -997,8 +995,7 @@ async function packNarrationBoundaryScanInternal(
     if (candidate === undefined) {
       const unit = scan.normalized.units[startUnitIndex];
       if (
-        (limits.segmentPolicy === NARRATION_PIPER_V2_SEGMENT_POLICY ||
-          limits.segmentPolicy === NARRATION_CHATTERBOX_V1_SEGMENT_POLICY) &&
+        limits.segmentPolicy === NARRATION_PIPER_V2_SEGMENT_POLICY &&
         isUnprotectedSilentPrefix(unit) &&
         context.safeBoundaries[startUnitIndex + 1] === true
       ) {

@@ -51,7 +51,7 @@ diff, original inputs, results and gaps.
    from [release_core.py](../../../services/tts/src/voxleaf_tts/release_core.py).
    Keep `build_package`, `package_evidence`, atomic promotion and recovery.
    Remove the unused `WindowsFirewallNetworkProbe.rule_name` declaration in
-   [preflight.py](../../../services/tts/benchmarks/preflight.py). Preserve the
+   [preflight.py](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/benchmarks/preflight.py). Preserve the
    effective probe and its behavior on errors. Leave host settings untouched.
 4. **Disabled wait.** Retire `AdaptiveBoundaryWaitCoordinator`, its exclusive
    types and error code in [adaptive-preparation.ts](../../../apps/desktop/src/tts/adaptive-preparation.ts)

@@ -6,6 +6,8 @@ Accepted on 2026-07-30 for the v12 selection. For current eligibility use
 the [support matrix](../tts-support-matrix-v2.md#current-matrix). [ADR-0044](ADR-0044-use-measured-capacity-for-chatterbox-vram-admission.md)
 replaced the original VRAM floors. [ADR-0065](ADR-0065-validated-runtime-and-narration-boundaries.md) and [ADR-0068](ADR-0068-align-chatterbox-effective-ram-admission.md) refine CUDA and RAM
 checks. [ADR-0051](ADR-0051-defer-qwen3-and-prioritize-piper-and-chatterbox.md) keeps Qwen development-only.
+[ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+supersedes these selections for both development and packaged builds.
 
 ## Context
 

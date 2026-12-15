@@ -67,7 +67,7 @@ still the manifest floor. [ADR-0068](decisions/ADR-0068-align-chatterbox-effecti
 requires 7,042 MiB of available system RAM for a download or a fresh start.
 [Dedicated VRAM](decisions/ADR-0044-use-measured-capacity-for-chatterbox-vram-admission.md)
 has a separate threshold of 5,632 MiB total and 4,668 MiB available. See the
-[support matrix](tts-support-matrix-v2.md#chatterbox-admission) for measured
+[support matrix](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/architecture/tts-support-matrix-v2.md#chatterbox-admission) for measured
 peaks, reserves and the other hardware requirements.
 
 ## Decisions for the evaluated artifacts

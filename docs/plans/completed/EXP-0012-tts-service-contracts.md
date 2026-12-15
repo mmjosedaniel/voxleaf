@@ -71,8 +71,8 @@ compatibility names. Avoid renaming or dropping public names for style.
 ## Stage 3 — Share only equivalent adapter behavior (R3)
 
 Compare [Piper](../../../services/tts/src/voxleaf_tts/adapters/piper.py),
-[Qwen](../../../services/tts/src/voxleaf_tts/adapters/qwen.py) and
-[Chatterbox](../../../services/tts/src/voxleaf_tts/adapters/chatterbox.py).
+[Qwen](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/adapters/qwen.py) and
+[Chatterbox](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/adapters/chatterbox.py).
 Inspect the active operation, identity construction, settlement, cancellation,
 version reads, artifact resolution and hashing. Use the existing
 [engine contract](../../../services/tts/src/voxleaf_tts/engine.py) for genuinely

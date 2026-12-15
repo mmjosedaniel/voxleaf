@@ -56,12 +56,12 @@ separately authorized.
 
 ## Stage 1 — Remove redundant representations and operations
 
-- **R01.** In [optional Chatterbox](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
+- **R01.** In [optional Chatterbox](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs)
   replace `ModelArtifact` and `RuntimePart` with one private artifact type.
   Remove `DownloadIdentity`, both implementations and redundant accessors.
   Preserve camelCase deserialization, unknown-field rejection, required
   fields and the distinct collections, validation rules and download sources.
-- **R05.** Call [the transfer owner](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/download_transfer.rs)
+- **R05.** Call [the transfer owner](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/download_transfer.rs)
   directly where `send_download_request` only reorders arguments. Inline
   `sufficient_space` when the inclusive threshold remains clear. Simplify
   `InjectedProbe` in [host tests](../../../apps/desktop/src-tauri/src/host_profile_detection/tests.rs)
@@ -80,7 +80,7 @@ Record any candidate retained for a concrete reason.
 
 ## Stage 2 — Consolidate hashing, downloads and manifest validation
 
-Work inside the existing manager and its [acquisition tests](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs).
+Work inside the existing manager and its [acquisition tests](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox/tests.rs).
 
 1. **R02.** Consolidate `sha256_file`, `sha256_file_cancelled` and
    `verification_hash` into one bounded read loop with optional cancellation.
@@ -171,7 +171,7 @@ Use `tts_service_supervisor`, `host_profile_detection` and the affected
 protocol suites for their respective stages. Use `pnpm.cmd test:rust` for
 combined coverage when warranted. Check `local-chatterbox-v8-candidate` on
 Windows where its code changes, respecting the [candidate build](../../../scripts/build-windows-release.ps1)
-and its [separate application ID](../../../apps/desktop/src-tauri/tauri.local-chatterbox-v8.conf.json).
+and its [separate application ID](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/tauri.local-chatterbox-v8.conf.json).
 Use the debug, unbundled configuration. Keep its results separate from v9.
 Verify affected formatting and lint. Reuse matching evidence across stages.
 A pre-existing failure blocks the affected comparison until diagnosed.

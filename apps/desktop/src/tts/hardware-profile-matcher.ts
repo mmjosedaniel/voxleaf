@@ -5,12 +5,10 @@ import type {
 
 import {
   HARDWARE_PROFILE_AUTHORITY_V1,
-  calculateProfileAvailableDedicatedVramRequirementMiB,
   calculateProfileCapacityRequirementMiB,
   type HardwareProfileEvidenceGateStateV1,
   type HardwareProfileRegistryEntryV1,
 } from "./hardware-profile-authority";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
 
 export type HardwareProfileRejectionReasonV1 =
   | "contract-version"
@@ -26,31 +24,20 @@ export type HardwareProfileRejectionReasonV1 =
   | "application-volume-storage"
   | "provider"
   | "precision"
-  | "device-class"
-  | "dedicated-vram"
-  | "available-dedicated-vram";
+  | "device-class";
 
 export type HardwareProfileMatchStateV1 =
   "compatible" | "incompatible" | "unknown";
 
 export interface HardwareProfileMatchV1 {
   readonly profileId: string;
-  readonly role: HardwareProfileRegistryEntryV1["role"];
   readonly supportState: HardwareProfileRegistryEntryV1["supportState"];
   readonly state: HardwareProfileMatchStateV1;
   readonly reason: HardwareProfileRejectionReasonV1 | undefined;
 }
 
-export type HardwareProfilePreferenceMatchStateV1 =
-  "missing" | "stale" | "used";
-
 export interface HardwareProfileMatchResultV1 {
   readonly profiles: readonly HardwareProfileMatchV1[];
-  readonly compatibleProfileIds: readonly string[];
-  readonly selectedProfileId: string | undefined;
-  readonly recommendedProfileId: string | undefined;
-  readonly preferenceState: HardwareProfilePreferenceMatchStateV1;
-  readonly fallbackAvailable: boolean;
 }
 
 export interface MatchHardwareProfilesInputV1 {
@@ -58,8 +45,6 @@ export interface MatchHardwareProfilesInputV1 {
   readonly continuingProfileId?: string;
   readonly report: HostProfileCompatibilityReportV1;
   readonly registry: readonly HardwareProfileRegistryEntryV1[];
-  readonly nativeDevelopmentGate: boolean;
-  readonly preferredProfileId?: string;
 }
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
@@ -124,15 +109,6 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
   ];
   const validOperatingSystems = new Set(["windows", "linux", "macos", "other"]);
   const validArchitectures = new Set(["x86_64", "aarch64", "other"]);
-  const validProviders = new Set(["cpu", "cuda", "directml", "rocm", "metal"]);
-  const validPrecisions = new Set(["float32", "float16", "bfloat16", "int8"]);
-  const validDeviceClasses = new Set([
-    "cpu",
-    "discrete-gpu",
-    "integrated-gpu",
-    "software",
-  ]);
-  const validRoles = new Set(["standard", "development-demo", "cpu-fallback"]);
   const validSupportStates = new Set(
     HARDWARE_PROFILE_AUTHORITY_V1.registry.supportStates,
   );
@@ -140,8 +116,6 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
   const optionalRequirements = [
     requirements.minimumTotalRamMiB,
     requirements.minimumAvailableRamMiB,
-    requirements.minimumTotalDedicatedVramMiB,
-    requirements.minimumAvailableDedicatedVramMiB,
     requirements.minimumAvailableStorageMiB,
   ];
 
@@ -149,7 +123,6 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
     entry.registryVersion !== HARDWARE_PROFILE_AUTHORITY_V1.registry.version ||
     !identifiers.every(isBoundedIdentifier) ||
     !SHA256_PATTERN.test(identity.generationConfigurationSha256) ||
-    !validRoles.has(entry.role) ||
     !validSupportStates.has(entry.supportState) ||
     requirements.operatingSystems.length === 0 ||
     !hasUniqueValues(requirements.operatingSystems) ||
@@ -166,15 +139,11 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
     requirements.minimumLogicalProcessors >
       HARDWARE_PROFILE_AUTHORITY_V1.compatibilityContract
         .maximumLogicalProcessors ||
-    !validProviders.has(requirements.provider) ||
-    !validPrecisions.has(requirements.precision) ||
-    requirements.deviceClasses.length === 0 ||
-    !hasUniqueValues(requirements.deviceClasses) ||
-    !requirements.deviceClasses.every((value) =>
-      validDeviceClasses.has(value),
-    ) ||
+    requirements.provider !== "cpu" ||
+    requirements.precision !== "float32" ||
+    requirements.deviceClasses.length !== 1 ||
+    requirements.deviceClasses[0] !== "cpu" ||
     !isQuantity(requirements.measuredPeakRamMiB) ||
-    !isQuantity(requirements.measuredPeakDedicatedVramMiB) ||
     !isQuantity(requirements.measuredArtifactFootprintMiB) ||
     !optionalRequirements.every(
       (value) => value === undefined || (isQuantity(value) && value > 0),
@@ -203,17 +172,6 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
       "storage",
       requirements.measuredArtifactFootprintMiB,
     );
-    if (requirements.measuredPeakDedicatedVramMiB > 0) {
-      calculateProfileCapacityRequirementMiB(
-        "vram",
-        requirements.measuredPeakDedicatedVramMiB,
-      );
-      calculateProfileAvailableDedicatedVramRequirementMiB(
-        entry.role,
-        entry.supportState,
-        requirements.measuredPeakDedicatedVramMiB,
-      );
-    }
     return (
       availableRam +
         HARDWARE_PROFILE_AUTHORITY_V1.safetyMargins.ram
@@ -243,12 +201,6 @@ function evidenceSemanticsAreValid(
   switch (entry.supportState) {
     case "supported":
       return states.every((state) => state === "pass");
-    case "development-only":
-      return (
-        entry.role === "development-demo" &&
-        states.some((state) => state === "fail") &&
-        !states.includes("unavailable")
-      );
     case "unsupported":
       return states.some((state) => state === "fail");
     case "unknown":
@@ -263,7 +215,6 @@ function match(
 ): HardwareProfileMatchV1 {
   return Object.freeze({
     profileId: entry.identity.profileId,
-    role: entry.role,
     supportState: entry.supportState,
     state,
     reason,
@@ -292,7 +243,6 @@ function insufficientQuantity(
 function providerFailure(
   provider: HostProviderCapabilityV1,
   entry: HardwareProfileRegistryEntryV1,
-  continuing: boolean,
 ): HardwareProfileMatchV1 | undefined {
   if (provider.availability !== "available") {
     return match(
@@ -322,47 +272,12 @@ function providerFailure(
     );
   }
 
-  // CPU profiles have exact zero dedicated memory. The dedicated-memory
-  // margin applies only when the measured profile consumed dedicated VRAM.
-  if (entry.requirements.measuredPeakDedicatedVramMiB === 0) {
-    return undefined;
-  }
-
-  const requiredTotalVram = Math.max(
-    calculateProfileCapacityRequirementMiB(
-      "vram",
-      entry.requirements.measuredPeakDedicatedVramMiB,
-    ),
-    entry.requirements.minimumTotalDedicatedVramMiB ?? 0,
-  );
-  const requiredAvailableVram = Math.max(
-    calculateProfileAvailableDedicatedVramRequirementMiB(
-      entry.role,
-      entry.supportState,
-      entry.requirements.measuredPeakDedicatedVramMiB,
-    ),
-    entry.requirements.minimumAvailableDedicatedVramMiB ?? 0,
-  );
-  return (
-    insufficientQuantity(
-      provider.dedicatedMemoryMiB,
-      requiredTotalVram,
-      entry,
-      "dedicated-vram",
-    ) ??
-    insufficientQuantity(
-      provider.availableDedicatedMemoryMiB,
-      continuing ? 1 : requiredAvailableVram,
-      entry,
-      "available-dedicated-vram",
-    )
-  );
+  return undefined;
 }
 
 function matchEntry(
   report: HostProfileCompatibilityReportV1,
   entry: HardwareProfileRegistryEntryV1,
-  nativeDevelopmentGate: boolean,
   registryValid: boolean,
   continuing: boolean,
 ): HardwareProfileMatchV1 {
@@ -375,11 +290,7 @@ function matchEntry(
   if (!registryValid || !hasValidEntryShape(entry)) {
     return match("unknown", entry, "registry-entry-invalid");
   }
-  if (
-    entry.supportState === "unsupported" ||
-    entry.supportState === "unknown" ||
-    (entry.supportState === "development-only" && !nativeDevelopmentGate)
-  ) {
+  if (entry.supportState !== "supported") {
     return match("incompatible", entry, "support-state-not-admitted");
   }
   if (!evidenceSemanticsAreValid(entry)) {
@@ -469,24 +380,14 @@ function matchEntry(
   }
 
   const provider = report.providers[entry.requirements.provider];
-  if (entry.identity.profileId === CHATTERBOX_BILINGUAL_PROFILE_ID) {
-    const capability = report.cudaComputeCapability;
-    if (capability?.status !== "known")
-      return match("unknown", entry, "provider");
-    if (capability.major !== 12 || capability.minor !== 0)
-      return match("incompatible", entry, "provider");
-  }
   return (
-    providerFailure(provider, entry, continuing) ??
-    match("compatible", entry, undefined)
+    providerFailure(provider, entry) ?? match("compatible", entry, undefined)
   );
 }
 
 export function matchHardwareProfilesV1({
   report,
   registry,
-  nativeDevelopmentGate,
-  preferredProfileId,
   continuingProfileId,
 }: MatchHardwareProfilesInputV1): HardwareProfileMatchResultV1 {
   const registryValid =
@@ -501,53 +402,10 @@ export function matchHardwareProfilesV1({
       matchEntry(
         report,
         entry,
-        nativeDevelopmentGate,
         registryValid,
         continuingProfileId === entry.identity.profileId,
       ),
     ),
   );
-  const compatibleProfileIds = Object.freeze(
-    profiles
-      .filter((profile) => profile.state === "compatible")
-      .map((profile) => profile.profileId),
-  );
-  const preferredMatch =
-    preferredProfileId === undefined
-      ? undefined
-      : profiles.find((profile) => profile.profileId === preferredProfileId);
-  const preferenceState =
-    preferredProfileId === undefined
-      ? "missing"
-      : preferredMatch?.state === "compatible"
-        ? "used"
-        : "stale";
-  const supportedMatches = profiles.filter(
-    (profile) =>
-      profile.state === "compatible" && profile.supportState === "supported",
-  );
-  const recommendedProfileId =
-    preferredMatch?.state === "compatible"
-      ? undefined
-      : supportedMatches.length === 1
-        ? supportedMatches[0]!.profileId
-        : undefined;
-  const fallbackAvailable = profiles.some(
-    (profile) =>
-      profile.state === "compatible" &&
-      profile.supportState === "supported" &&
-      profile.role === "cpu-fallback",
-  );
-
-  return Object.freeze({
-    profiles,
-    compatibleProfileIds,
-    selectedProfileId:
-      preferredMatch?.state === "compatible"
-        ? preferredMatch.profileId
-        : undefined,
-    recommendedProfileId,
-    preferenceState,
-    fallbackAvailable,
-  });
+  return Object.freeze({ profiles });
 }

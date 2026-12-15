@@ -1,7 +1,6 @@
-import { useState, type ReactElement } from "react";
+import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 
 import {
-  admittedForLanguage,
   type HardwareCompatibilitySnapshotV1,
   type HardwareProfileCompatibilityCoordinator,
 } from "../hardware-profile-compatibility";
@@ -9,7 +8,6 @@ import type {
   HardwareProfileMatchV1,
   HardwareProfileRejectionReasonV1,
 } from "../hardware-profile-matcher";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../hardware-profile-registry";
 import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
@@ -20,8 +18,6 @@ export interface HardwareCompatibilityControlsProps {
   readonly coordinator: HardwareProfileCompatibilityCoordinator;
   readonly presentation: "device" | "narration";
   readonly onRecoveryEpisodeReset?: () => void;
-  readonly onSelectProfile?: (profileId: string) => Promise<boolean>;
-  readonly isProfileSelectionNoop?: (profileId: string) => boolean;
   readonly onSelectLanguage?: (
     language: NarrationLanguageV1,
   ) => Promise<boolean>;
@@ -49,9 +45,6 @@ const REASON_MESSAGES: Readonly<
   provider: "The required local acceleration provider is not available.",
   precision: "The required local numeric precision is not available.",
   "device-class": "The available device class is not compatible.",
-  "dedicated-vram": "The required dedicated graphics memory is not available.",
-  "available-dedicated-vram":
-    "The current free dedicated graphics-memory budget is below this profile's safety reserve.",
 });
 
 function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
@@ -62,8 +55,6 @@ function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
       return "Another compatibility check is in progress. Try again when it finishes.";
     case "compatible":
       return "Local narration is compatible on this device.";
-    case "development-only":
-      return "A development-only local narration profile is available.";
     case "unavailable":
       return "Local narration is unavailable on this device.";
     case "unknown":
@@ -75,20 +66,10 @@ function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
 
 function profileLabel(profile: HardwareProfileMatchV1): string {
   switch (profile.profileId) {
-    case "qwen3-tts-1-7b-customvoice-cuda-bf16-serena-es-v8":
-      return "Qwen and Serena Spanish quality profile (Development)";
-    case "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8":
-      return "Qwen and Aiden English quality profile (Development)";
     case "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1":
       return "Piper and davefx Spanish fast CPU profile";
     case "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1":
       return "Piper and joe English fast CPU profile";
-    case CHATTERBOX_BILINGUAL_PROFILE_ID:
-      return "Chatterbox bilingual natural voice profile";
-    case "qwen3-tts-0-6b-customvoice-cuda-bf16-v1":
-      return "Historical Qwen 0.6B evaluated profile";
-    case "supertonic-3-onnx-cpu-f1-es-v1":
-      return "Supertonic and F1 evaluated profile";
     default:
       return "Measured local narration profile";
   }
@@ -96,9 +77,7 @@ function profileLabel(profile: HardwareProfileMatchV1): string {
 
 function profileState(profile: HardwareProfileMatchV1): string {
   if (profile.state === "compatible") {
-    return profile.supportState === "development-only"
-      ? "Development-only and compatible"
-      : "Compatible";
+    return "Compatible";
   }
   if (profile.state === "unknown") {
     return "Compatibility not established";
@@ -110,8 +89,6 @@ export function HardwareCompatibilityControls({
   coordinator,
   presentation,
   onRecoveryEpisodeReset,
-  onSelectProfile,
-  isProfileSelectionNoop,
   onSelectLanguage,
   onResetNarrationSettings,
   onSelectionPendingChange,
@@ -120,6 +97,14 @@ export function HardwareCompatibilityControls({
   const [selectionPending, setSelectionPending] = useState(false);
   const [selectionError, setSelectionError] = useState<string>();
   const snapshot = useCoordinatorSnapshot(coordinator);
+  const languageFocus = useRef<HTMLInputElement | null>(null);
+  useLayoutEffect(() => {
+    if (selectionPending || disabled || snapshot.status === "checking") return;
+    // Disabling a fieldset can drop keyboard focus. Respect a user who moved on.
+    if (document.activeElement === document.body)
+      languageFocus.current?.focus();
+    languageFocus.current = null;
+  }, [selectionPending, disabled, snapshot.status]);
   const canReset =
     snapshot.canPersistLanguage ||
     (snapshot.languagePreferenceStatus === "unavailable" &&
@@ -130,13 +115,12 @@ export function HardwareCompatibilityControls({
     onSelectionPendingChange?.(pending);
   };
 
-  const selectable = snapshot.profiles.filter((profile) =>
-    admittedForLanguage(profile, snapshot.language),
+  const selected = snapshot.profiles.find(
+    (profile) => profile.profileId === snapshot.activeProfileId,
   );
-
   const runNarrationSettingsChange = async (
     operation: () => Promise<boolean>,
-    action: "profile" | "language" | "reset",
+    action: "language" | "reset",
   ): Promise<void> => {
     const failureMessage =
       action === "reset"
@@ -148,10 +132,7 @@ export function HardwareCompatibilityControls({
       const selected = await operation();
       if (selected) {
         onRecoveryEpisodeReset?.();
-      } else if (
-        action !== "profile" ||
-        coordinator.observe().canPersistSelection
-      ) {
+      } else {
         setSelectionError(failureMessage);
       }
     } catch {
@@ -159,17 +140,6 @@ export function HardwareCompatibilityControls({
     } finally {
       setNarrationSelectionPending(false);
     }
-  };
-
-  const handleSelection = async (profileId: string): Promise<void> => {
-    if (isProfileSelectionNoop?.(profileId)) return;
-    await runNarrationSettingsChange(
-      () =>
-        onSelectProfile === undefined
-          ? coordinator.selectProfile(profileId)
-          : onSelectProfile(profileId),
-      "profile",
-    );
   };
 
   const handleLanguageSelection = async (
@@ -233,7 +203,10 @@ export function HardwareCompatibilityControls({
               name="narration-language"
               value={value}
               checked={snapshot.language === value}
-              onChange={() => void handleLanguageSelection(value)}
+              onChange={(event) => {
+                languageFocus.current = event.currentTarget;
+                void handleLanguageSelection(value);
+              }}
             />
             <span>{label}</span>
           </label>
@@ -260,44 +233,7 @@ export function HardwareCompatibilityControls({
             : "A newer saved language preference is preserved and cannot be changed by this version."}
         </p>
       ) : null}
-      {selectable.length === 0 ? null : (
-        <fieldset
-          disabled={
-            selectionPending ||
-            disabled ||
-            snapshot.status === "checking" ||
-            snapshot.status === "busy" ||
-            !snapshot.canPersistSelection
-          }
-        >
-          <legend>Local narration profile</legend>
-          {selectable.map((profile) => (
-            <label key={profile.profileId}>
-              <input
-                type="radio"
-                name="hardware-profile"
-                value={profile.profileId}
-                checked={snapshot.activeProfileId === profile.profileId}
-                readOnly
-                onClick={() => void handleSelection(profile.profileId)}
-              />
-              <span>{profileLabel(profile)}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {snapshot.preferenceStatus === "unavailable" ? (
-        <p role="status">
-          Profile preference storage is unavailable. Check compatibility again
-          to retry.
-        </p>
-      ) : !snapshot.canPersistSelection ? (
-        <p role="status">
-          {snapshot.preferenceStatus === "over-limit"
-            ? "The saved profile preference is too large to change."
-            : "A newer saved profile preference is preserved and cannot be changed by this version."}
-        </p>
-      ) : null}
+      {selected && <p aria-live="polite">{profileLabel(selected)}</p>}
       <button
         type="button"
         disabled={
@@ -323,13 +259,6 @@ export function HardwareCompatibilityControls({
           {REASON_MESSAGES[snapshot.reason]}
         </p>
       )}
-      {snapshot.status !== "busy" ? (
-        <p>
-          {snapshot.fallbackAvailable
-            ? "A measured CPU fallback is available."
-            : "No measured CPU fallback is available."}
-        </p>
-      ) : null}
       <details className="hardware-compatibility-reasons">
         <summary>Measured profile reasons</summary>
         <ul aria-label="Measured narration profiles">

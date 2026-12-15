@@ -6,10 +6,7 @@ import type {
 } from "@voxleaf/shared";
 
 export type HardwareProfileSupportStateV1 =
-  "supported" | "development-only" | "unsupported" | "unknown";
-
-export type HardwareProfileRoleV1 =
-  "standard" | "development-demo" | "cpu-fallback";
+  "supported" | "unsupported" | "unknown";
 
 export type HardwareProfileEvidenceGateV1 =
   | "startup"
@@ -48,12 +45,9 @@ export interface HardwareProfileRequirementsV1 {
   readonly precision: "float32" | "float16" | "bfloat16" | "int8";
   readonly deviceClasses: readonly Exclude<HostDeviceClassV1, "unknown">[];
   readonly measuredPeakRamMiB: number;
-  readonly measuredPeakDedicatedVramMiB: number;
   readonly measuredArtifactFootprintMiB: number;
   readonly minimumTotalRamMiB?: number;
   readonly minimumAvailableRamMiB?: number;
-  readonly minimumTotalDedicatedVramMiB?: number;
-  readonly minimumAvailableDedicatedVramMiB?: number;
   readonly minimumAvailableStorageMiB?: number;
 }
 
@@ -71,13 +65,12 @@ export interface HardwareProfileEvidenceV1 {
 export interface HardwareProfileRegistryEntryV1 {
   readonly registryVersion: 1;
   readonly identity: HardwareProfileIdentityV1;
-  readonly role: HardwareProfileRoleV1;
   readonly supportState: HardwareProfileSupportStateV1;
   readonly requirements: HardwareProfileRequirementsV1;
   readonly evidence: HardwareProfileEvidenceV1;
 }
 
-export type ProfileResourceKindV1 = "ram" | "vram" | "storage";
+export type ProfileResourceKindV1 = "ram" | "storage";
 
 export type RecoveryFailureCodeV1 =
   | "provider-unavailable"
@@ -170,7 +163,6 @@ export const HARDWARE_PROFILE_AUTHORITY_V1 = Object.freeze({
     commitFormat: "lowercase-git-sha1-hex" as const,
     supportStates: Object.freeze([
       "supported",
-      "development-only",
       "unsupported",
       "unknown",
     ] as const),
@@ -193,21 +185,11 @@ export const HARDWARE_PROFILE_AUTHORITY_V1 = Object.freeze({
       minimumMiB: 2_048,
       totalPhysicalReserveMiB: 4_096,
     }),
-    vram: Object.freeze({
-      percentageNumerator: 20,
-      percentageDenominator: 100,
-      minimumMiB: 1_024,
-    }),
     storage: Object.freeze({
       percentageNumerator: 10,
       percentageDenominator: 100,
       minimumMiB: 2_048,
     }),
-  }),
-  developmentOnlyAdmission: Object.freeze({
-    availableDedicatedVramReserveMiB: 512,
-    role: "development-demo" as const,
-    supportState: "development-only" as const,
   }),
   matching: Object.freeze({
     order: Object.freeze([
@@ -224,28 +206,11 @@ export const HARDWARE_PROFILE_AUTHORITY_V1 = Object.freeze({
       "provider",
       "precision",
       "device-class",
-      "dedicated-vram",
-      "available-dedicated-vram",
-      "validated-user-preference",
-      "unique-recommendation",
+      "language",
     ] as const),
-    automaticRecommendationStates: Object.freeze(["supported"] as const),
-    developmentOnlyActivation: "explicit-native-development-gate" as const,
     unsupportedOrUnknownSelection: "prohibited" as const,
     hardRequirementOverride: "prohibited" as const,
-    equalTopMatch: "no-recommendation" as const,
     displayOrder: "profile-id-code-point-order" as const,
-  }),
-  preference: Object.freeze({
-    storageKey: "voxleaf.tts.profile-preference",
-    schemaVersion: 1,
-    maximumEntries: 1,
-    maximumEnvelopeUtf16CodeUnits: 1_024,
-    maximumProfileIdCodePoints: 128,
-    maximumProfileIdUtf8Bytes: 512,
-    storedFields: Object.freeze(["schemaVersion", "profileId"] as const),
-    reuse: "reprobe-and-revalidate-before-use" as const,
-    futureVersion: "preserve-without-use-or-coercion" as const,
   }),
   recovery: Object.freeze({
     budgets: Object.freeze({
@@ -296,9 +261,7 @@ export const HARDWARE_PROFILE_AUTHORITY_V1 = Object.freeze({
     }),
     messages: Object.freeze([
       "checking-compatibility",
-      "development-profile",
       "profile-unavailable",
-      "fallback-unavailable",
       "provider-unavailable",
       "lead-low",
       "buffering",
@@ -477,30 +440,6 @@ export function calculateProfileCapacityRequirementMiB(
   const requirement =
     measuredMiB + Math.max(policy.minimumMiB, percentageMargin);
   if (requirement > maximum) {
-    throw new RangeError("Profile resource requirement exceeds authority.");
-  }
-  return requirement;
-}
-
-export function calculateProfileAvailableDedicatedVramRequirementMiB(
-  role: HardwareProfileRoleV1,
-  supportState: HardwareProfileSupportStateV1,
-  measuredMiB: number,
-): number {
-  const genericRequirement = calculateProfileCapacityRequirementMiB(
-    "vram",
-    measuredMiB,
-  );
-  const policy = HARDWARE_PROFILE_AUTHORITY_V1.developmentOnlyAdmission;
-  if (role !== policy.role || supportState !== policy.supportState) {
-    return genericRequirement;
-  }
-
-  const requirement = measuredMiB + policy.availableDedicatedVramReserveMiB;
-  if (
-    requirement >
-    HARDWARE_PROFILE_AUTHORITY_V1.compatibilityContract.maximumQuantityMiB
-  ) {
     throw new RangeError("Profile resource requirement exceeds authority.");
   }
   return requirement;

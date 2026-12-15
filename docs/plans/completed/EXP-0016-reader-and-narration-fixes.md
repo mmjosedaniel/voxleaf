@@ -83,8 +83,8 @@ Recheck ownership and eligibility after asynchronous work.
 
 ## F04 — First Settings read
 
-Delay the first native response to the [optional client](../../../apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
-and inspect the [rendered status](../../../apps/desktop/src/tts/controls/OptionalChatterboxControls.tsx).
+Delay the first native response to the [optional client](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src/tts/transport/optional-chatterbox-client.ts)
+and inspect the [rendered status](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src/tts/controls/OptionalChatterboxControls.tsx).
 If an unanswered request displays a release decision, show a neutral
 pending state until the first result. Respect a real `withheld` response,
 an available or installed package, and a failed check with retry. Preserve

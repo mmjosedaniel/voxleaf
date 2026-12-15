@@ -9,7 +9,7 @@ import {
   OperationalRecoveryStateError,
 } from "./operational-recovery";
 
-const PROFILE_ID = "qwen3-tts-1-7b-customvoice-cuda-bf16-v1";
+const PROFILE_ID = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
 
 function contain(
   controller: OperationalRecoveryController,

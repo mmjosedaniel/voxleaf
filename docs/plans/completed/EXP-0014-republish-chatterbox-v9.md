@@ -35,9 +35,9 @@ only public identifiers, verified digests, outcomes and gaps.
 ## 1. Establish the baseline and verify the payload
 
 - Confirm branch, base, local changes and the current
-  [download assessment](../../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary).
+  [download assessment](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary).
   Compare the [manifest](../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json),
-  [native loader](../../../apps/desktop/src-tauri/src/tts_optional_chatterbox.rs),
+  [native loader](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_optional_chatterbox.rs),
   existing client URLs and anonymous access. The manifest already names the
   public destination at the proposed base. Keep those URLs if confirmed.
   Inspect the destination tag, releases and drafts before any write.
@@ -56,7 +56,7 @@ only public identifiers, verified digests, outcomes and gaps.
 
 ## 2. Separate build provenance from the new release
 
-- The [v9 authority](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py)
+- The [v9 authority](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py)
   currently binds `target_commitish` and `runtimeBuildCommitSha` to one
   historical commit. Preserve the original build identity, frozen inputs,
   hashes and receipt history. Bind delivery separately to a reviewed
@@ -69,7 +69,7 @@ only public identifiers, verified digests, outcomes and gaps.
   IDs and time in a subsequent change, avoiding a self-referential commit.
 - Preserve exact HTTPS destinations, redirect limits, order, sizes,
   digests, consent, host checks, containment and rollback. In the
-  [authority tests](../../../services/tts/tests/test_chatterbox_v9_authority.py)
+  [authority tests](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/tests/test_chatterbox_v9_authority.py)
   select only cases for distinct valid identities, wrong target or tag,
   draft, swapped parts, wrong IDs or digests, and rollback without partial
   writes. Exercise native admission only where its inputs or behavior change.
@@ -98,7 +98,7 @@ only public identifiers, verified digests, outcomes and gaps.
   against the reviewed inputs. Cross-check the new release ID, asset IDs
   and publication time with the publication result. Pin only verified
   public metadata. Use the
-  [authorized publication refresh](../../development/dependencies.md#authorized-publication-refresh)
+  [authorized publication refresh](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/dependencies.md#authorized-publication-refresh)
   and owning writers for acquisition, notices and inventory. Check the
   resulting diff against the original payload and recheck acquisition.
 - The [Windows builder](../../../scripts/build-windows-release.ps1) pins
@@ -116,7 +116,7 @@ only public identifiers, verified digests, outcomes and gaps.
 
 ## Acceptance and execution record
 
-Update the [README](../../../README.md), [user guide](../../user/windows-release.md#optional-chatterbox-download),
+Update the [README](../../../README.md), [user guide](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/user/windows-release.md#optional-chatterbox-download),
 [support matrix](../../architecture/tts-support-matrix-v2.md) and affected
 release guidance to match observed availability. Require independent review
 of the final patch and integrated journey. If delivery fails, withhold any
@@ -256,7 +256,7 @@ including EXP-0015 and record the PR and commit when merged.
   build copy instead. Verified the previous installer and lifecycle backup,
   then applied the delivery selection and bundled user guide to the checked
   preparation sources. No repository receipt was replaced at this stage.
-- In that copy the [publication refresh](../../development/dependencies.md#authorized-publication-refresh)
+- In that copy the [publication refresh](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/dependencies.md#authorized-publication-refresh)
   and acquisition check passed. The receipt SHA-256 is
   `bf4caa7d1dfe7966971583288f7adc0211580e57730a60aefd4b3076e9549a68`.
   The runtime evidence SHA-256 is
@@ -388,7 +388,7 @@ including EXP-0015 and record the PR and commit when merged.
   remain pending.
 - The regression controller matched the preserved inputs, installer
   identities and all four Windows authority digests. Reworded the general
-  retry step in [troubleshooting](../../development/troubleshooting.md#chatterbox-download-fails-with-http-404)
+  retry step in [troubleshooting](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/troubleshooting.md#chatterbox-download-fails-with-http-404)
   to avoid implying a continuing outage. The bundled guide is unchanged.
   Independent delivery patch review **APPROVE**. Acquisition, evidence
   retention, privacy, links and whitespace checks passed.

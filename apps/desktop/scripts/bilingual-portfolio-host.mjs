@@ -8,11 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { effectiveFirewallBlockScript } from "./effective-firewall-block.mjs";
-import {
-  PIPER_PAIRS,
-  CHATTERBOX_PAIRS,
-  QWEN_PAIRS,
-} from "./tts-host/profiles.mjs";
+import { PIPER_PAIRS } from "./tts-host/profiles.mjs";
 
 const PROFILE_ARGUMENT = "--profile=";
 const LANGUAGE_ARGUMENT = "--language=";
@@ -24,17 +20,7 @@ const RUNNER_CLEANUP_TIMEOUT_MS = 90_000;
 
 export { PORTFOLIO_PLAYBACK_RATE_PERCENTS } from "./tts-host/profiles.mjs";
 
-export const BILINGUAL_PORTFOLIO_ARMS = Object.freeze([
-  ...PIPER_PAIRS.map((pair) =>
-    Object.freeze({
-      ...pair,
-      exerciseProfileSwitch: false,
-      exercisePlaybackSpeeds: true,
-    }),
-  ),
-  ...CHATTERBOX_PAIRS,
-  ...QWEN_PAIRS,
-]);
+export const BILINGUAL_PORTFOLIO_ARMS = PIPER_PAIRS;
 
 export function selectPortfolioArms(args) {
   const requestedProfile = args
@@ -54,22 +40,13 @@ export function selectPortfolioArms(args) {
   return Object.freeze([...selected]);
 }
 
-function scenarioArguments({
-  profileId,
-  language,
-  exerciseProfileSwitch = true,
-  exercisePlaybackSpeeds = false,
-}) {
-  const arguments_ = [
+function scenarioArguments({ profileId, language }) {
+  return [
     "--adaptive-tts-exact-host",
-    ...(exerciseProfileSwitch ? ["--exercise-profile-switch"] : []),
     `--tts-profile=${profileId}`,
     `--tts-language=${language}`,
+    "--exercise-playback-speeds",
   ];
-  if (exercisePlaybackSpeeds) {
-    arguments_.push("--exercise-playback-speeds");
-  }
-  return arguments_;
 }
 
 export function nativeRunnerArguments(arm) {
@@ -136,11 +113,7 @@ function processIdsForExecutable(executable) {
 }
 
 function assertConfiguration(arms) {
-  if (
-    process.platform !== "win32" ||
-    process.env.HF_HUB_OFFLINE !== "1" ||
-    process.env.TRANSFORMERS_OFFLINE !== "1"
-  ) {
+  if (process.platform !== "win32") {
     throw new Error("Exact bilingual portfolio configuration is unavailable.");
   }
   const checkedInterpreters = new Set();

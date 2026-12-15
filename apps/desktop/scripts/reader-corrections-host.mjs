@@ -1,14 +1,12 @@
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 import { runPortfolioArm } from "./bilingual-portfolio-host.mjs";
-import { PIPER_PAIRS, CHATTERBOX_PAIRS } from "./tts-host/profiles.mjs";
+import { PIPER_PAIRS } from "./tts-host/profiles.mjs";
 
-// Sequential ownership of WebView2, audio and GPU; deliberately no Qwen arm.
-const arms = [...PIPER_PAIRS, ...CHATTERBOX_PAIRS];
 const script = fileURLToPath(
   new URL("./native-startup-smoke.mjs", import.meta.url),
 );
-for (const { profileId: profile, language } of arms) {
+for (const { profileId: profile, language } of PIPER_PAIRS) {
   try {
     await runPortfolioArm({
       runner: script,

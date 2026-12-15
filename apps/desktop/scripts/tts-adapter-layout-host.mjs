@@ -40,7 +40,7 @@ const GENERATION_TIMEOUT_MS = 90_000;
 const CLEANUP_TIMEOUT_MS = 15_000;
 const ARM_TIMEOUT_MS = 30 * 60 * 1_000;
 const SERVICE_PREFIX = "runtime/Lib/site-packages/voxleaf_tts/";
-const COMMON_MODULES = [
+const PIPER_MODULES = [
   "__init__.py",
   "engine.py",
   "protocol.py",
@@ -49,16 +49,8 @@ const COMMON_MODULES = [
   "adapters/fake.py",
   "generated/__init__.py",
   "generated/protocol_schemas.py",
-];
-const PIPER_MODULES = [
-  ...COMMON_MODULES,
   "adapters/piper.py",
   "piper_service.py",
-];
-const CHATTERBOX_MODULES = [
-  ...COMMON_MODULES,
-  "adapters/chatterbox.py",
-  "chatterbox_service.py",
 ];
 
 function fail(code) {
@@ -83,14 +75,7 @@ function absoluteContained(value, root) {
   return path.resolve(value);
 }
 export function parseArguments(args, environment = process.env) {
-  const allowed = new Set([
-    "mode",
-    "piper-root",
-    "chatterbox-root",
-    "chatterbox-model-root",
-    "executable",
-    "receipt",
-  ]);
+  const allowed = new Set(["mode", "piper-root", "executable", "receipt"]);
   const values = {};
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
@@ -105,13 +90,12 @@ export function parseArguments(args, environment = process.env) {
   if (!["preflight", "candidate", "desktop"].includes(mode)) fail("mode");
   if (!environment.LOCALAPPDATA || !path.isAbsolute(environment.LOCALAPPDATA))
     fail("local-app-data");
-  const installedRoot = path.join(
-    environment.LOCALAPPDATA,
-    "com.voxleaf.desktop/tts/cb/3",
-  );
   return Object.freeze({
     mode,
-    installedRoot,
+    applicationDataRoot: path.join(
+      environment.LOCALAPPDATA,
+      "com.voxleaf.desktop",
+    ),
     piperRoot: absoluteContained(
       values["piper-root"] ??
         path.join(
@@ -119,18 +103,6 @@ export function parseArguments(args, environment = process.env) {
           "services/tts/release/core/dist/voxleaf-piper-core-v1",
         ),
       repositoryRoot,
-    ),
-    chatterboxRoot: absoluteContained(
-      values["chatterbox-root"] ??
-        path.join(
-          repositoryRoot,
-          "services/tts/release/optional/chatterbox/dist/v4/voxleaf-chatterbox-v4",
-        ),
-      repositoryRoot,
-    ),
-    chatterboxModelRoot: absoluteContained(
-      values["chatterbox-model-root"] ?? path.join(installedRoot, "models"),
-      path.join(installedRoot, "models"),
     ),
     executable: absoluteContained(
       values.executable ??
@@ -166,28 +138,8 @@ function samePath(left, right) {
     path.win32.normalize(right).toLowerCase()
   );
 }
-export function verifyRootBinding(
-  root,
-  canonical,
-  symbolicLink,
-  environment = process.env,
-) {
-  const virtualized =
-    typeof environment.LOCALAPPDATA === "string" &&
-    path.win32.isAbsolute(environment.LOCALAPPDATA) &&
-    samePath(
-      root,
-      path.win32.join(environment.LOCALAPPDATA, "com.voxleaf.desktop/tts/cb/3"),
-    ) &&
-    samePath(
-      canonical,
-      path.win32.join(
-        environment.LOCALAPPDATA,
-        "Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/com.voxleaf.desktop/tts/cb/3",
-      ),
-    );
-  if (symbolicLink || (!samePath(root, canonical) && !virtualized))
-    fail("artifact-link");
+export function verifyRootBinding(root, canonical, symbolicLink) {
+  if (symbolicLink || !samePath(root, canonical)) fail("artifact-link");
   return canonical;
 }
 async function collectFiles(root, relative = "", canonical = root) {
@@ -222,12 +174,7 @@ function safeRelative(value) {
     fail("artifact-path");
   return value;
 }
-export async function verifyTree(
-  root,
-  manifest,
-  manifestName,
-  extraRecords = [],
-) {
+export async function verifyTree(root, manifest, manifestName) {
   const canonical = verifyRootBinding(
     root,
     await realpath(root),
@@ -240,7 +187,7 @@ export async function verifyTree(
   );
   if (!Array.isArray(manifest.files) || !manifest.files.length)
     fail("manifest");
-  const records = [...manifest.files, ...extraRecords];
+  const records = manifest.files;
   const expected = new Map();
   for (const record of records) {
     const relative = safeRelative(record.path);
@@ -296,10 +243,7 @@ function powershell(script) {
       encoding: "utf8",
       windowsHide: true,
       timeout: CLEANUP_TIMEOUT_MS,
-      env: childEnvironment(
-        process.env,
-        path.join(evidenceRoot, "candidate/cache"),
-      ),
+      env: childEnvironment(process.env),
     },
   );
   if (result.error || result.status !== 0) fail("host-observation");
@@ -444,7 +388,7 @@ export function assertNoNetwork(owned, query = powershell) {
   );
   if (output !== "0") fail("network-observation");
 }
-export function childEnvironment(environment, cacheRoot) {
+export function childEnvironment(environment) {
   const sanitized = modelFreeLifecycleEnvironment(environment);
   for (const key of [
     "PYTHONPATH",
@@ -453,7 +397,6 @@ export function childEnvironment(environment, cacheRoot) {
     "VIRTUAL_ENV",
     "CONDA_PREFIX",
     "CONDA_DEFAULT_ENV",
-    "VOXLEAF_CHATTERBOX_VALIDATION_PACKAGE_ROOT",
   ])
     delete sanitized[key];
   if (process.platform === "win32")
@@ -463,26 +406,23 @@ export function childEnvironment(environment, cacheRoot) {
     );
   return {
     ...sanitized,
-    HF_HUB_OFFLINE: "1",
-    TRANSFORMERS_OFFLINE: "1",
-    HF_HUB_DISABLE_TELEMETRY: "1",
     PYTHONNOUSERSITE: "1",
     PYTHONDONTWRITEBYTECODE: "1",
     PYTHONUTF8: "1",
-    NUMBA_CACHE_DIR: cacheRoot,
+    HF_HUB_OFFLINE: "1",
   };
 }
 
-async function isolatedImports(root, service, adapter, cacheRoot) {
+async function isolatedImports(root) {
   const script = [
     "import importlib,json,sys;from pathlib import Path",
     `root=Path(${JSON.stringify(root)}).resolve()`,
-    `importlib.import_module('voxleaf_tts.${service}')`,
+    `importlib.import_module('voxleaf_tts.piper_service')`,
     "modules={name:str(Path(module.__file__).resolve()) for name,module in sys.modules.items() if name.startswith('voxleaf_tts') and getattr(module,'__file__',None)}",
     "assert all(Path(location).is_relative_to(root) for location in modules.values())",
     "assert Path(sys.executable).resolve()==root/'runtime/python.exe'",
-    `assert 'voxleaf_tts.adapters.${adapter}' in modules`,
-    `assert not any('voxleaf_tts.adapters.'+name in modules for name in ('piper','chatterbox','qwen') if name!=${JSON.stringify(adapter)})`,
+    `assert 'voxleaf_tts.adapters.piper' in modules`,
+    `assert not any('voxleaf_tts.adapters.'+name in modules for name in ('chatterbox','qwen'))`,
     "assert not any(name.split('.')[0] in {'piper','chatterbox','qwen_tts','torch','numpy'} for name in sys.modules)",
     "print(json.dumps({'executable':sys.executable,'modules':modules,'isolated':sys.flags.isolated,'userSiteDisabled':sys.flags.no_user_site}))",
   ].join(";");
@@ -491,7 +431,7 @@ async function isolatedImports(root, service, adapter, cacheRoot) {
     ["-I", "-B", "-c", script],
     {
       cwd: root,
-      env: childEnvironment(process.env, cacheRoot),
+      env: childEnvironment(process.env),
       encoding: "utf8",
       timeout: LOAD_TIMEOUT_MS,
       windowsHide: true,
@@ -506,59 +446,6 @@ async function isolatedImports(root, service, adapter, cacheRoot) {
 
 async function preflight(options) {
   if (process.platform !== "win32") fail("windows-host-required");
-  const installed = options.installedRoot;
-  if (
-    (await realpath(options.chatterboxModelRoot)).toLowerCase() !==
-    (await realpath(path.join(installed, "models"))).toLowerCase()
-  )
-    fail("model-root-binding");
-  const v3Authority = await readJson(
-    path.join(
-      repositoryRoot,
-      "services/tts/release/optional/chatterbox/optional-package-manifest-v3.json",
-    ),
-  );
-  const v3Manifest = await readJson(
-    path.join(installed, "runtime-manifest-v3.json"),
-  );
-  if (
-    (await hashFile(path.join(installed, "runtime-manifest-v3.json"))) !==
-    v3Authority.runtimeArtifact.runtimeManifestSha256
-  )
-    fail("installed-v3-identity");
-  const modelRecords = v3Authority.modelArtifacts.map((item) => ({
-    path: `models/${item.filename}`,
-    sizeBytes: item.downloadBytes,
-    sha256: item.sha256,
-  }));
-  if (modelRecords.length !== 6) fail("model-closure");
-  const installedIdentity = await verifyTree(
-    installed,
-    v3Manifest,
-    "runtime-manifest-v3.json",
-    modelRecords,
-  );
-  const logical = path.join(installed, "runtime/python.exe");
-  const canonical = path.join(
-    installedIdentity.canonicalRoot,
-    "runtime/python.exe",
-  );
-  if (
-    !samePath(await realpath(logical), canonical) ||
-    !samePath(await realpath(canonical), canonical)
-  )
-    fail("installed-interpreter-binding");
-  const logicalIdentity = await fileIdentity(logical);
-  const canonicalIdentity = await fileIdentity(canonical);
-  if (JSON.stringify(logicalIdentity) !== JSON.stringify(canonicalIdentity))
-    fail("installed-interpreter-binding");
-  installedIdentity.interpreter = {
-    logical,
-    canonical,
-    logicalIdentity,
-    canonicalIdentity,
-  };
-  assertFirewall(canonical);
   const piperManifest = await readJson(
     path.join(options.piperRoot, "runtime-manifest-v1.json"),
   );
@@ -580,93 +467,10 @@ async function preflight(options) {
     piperManifest,
     "runtime-manifest-v1.json",
   );
-  const chatterboxManifest = await readJson(
-    path.join(options.chatterboxRoot, "runtime-manifest-v4.json"),
-  );
-  if (
-    chatterboxManifest.packageVersion !== "4" ||
-    chatterboxManifest.packageId !== "voxleaf-chatterbox-v4"
-  )
-    fail("candidate-identity");
-  verifyModuleClosure(chatterboxManifest, CHATTERBOX_MODULES);
-  const chatterbox = await verifyTree(
-    options.chatterboxRoot,
-    chatterboxManifest,
-    "runtime-manifest-v4.json",
-  );
-  const localReceipt = await readJson(
-    path.join(
-      path.dirname(options.chatterboxRoot),
-      "local-build-evidence-v4.json",
-    ),
-  );
-  if (
-    localReceipt.distribution?.published !== false ||
-    localReceipt.distribution?.admitted !== false ||
-    localReceipt.measurements?.runtimeManifestSha256 !==
-      chatterbox.manifestSha256 ||
-    localReceipt.authority?.sourceManifestSha256 !==
-      (await hashFile(
-        path.join(options.chatterboxRoot, "source-manifest-v4.json"),
-      ))
-  )
-    fail("candidate-receipt");
-  if (
-    !Array.isArray(localReceipt.sources) ||
-    localReceipt.sources.length !== CHATTERBOX_MODULES.length
-  )
-    fail("candidate-source-binding");
-  const sourceNames = new Set();
-  for (const record of localReceipt.sources) {
-    const module = safeRelative(record.path);
-    if (!CHATTERBOX_MODULES.includes(module) || sourceNames.has(module))
-      fail("candidate-source-binding");
-    sourceNames.add(module);
-    for (const filename of [
-      path.join(options.chatterboxRoot, SERVICE_PREFIX, module),
-      path.join(repositoryRoot, "services/tts/src/voxleaf_tts", module),
-    ]) {
-      const identity = await fileIdentity(filename);
-      if (
-        identity.sha256 !== record.sha256 ||
-        identity.sizeBytes !== record.sizeBytes
-      )
-        fail("candidate-source-binding");
-    }
-  }
-  if (
-    localReceipt.authority.sourceManifestSha256 !==
-    (await hashFile(
-      path.join(
-        repositoryRoot,
-        "services/tts/release/optional/chatterbox/source-manifest-v4.json",
-      ),
-    ))
-  )
-    fail("candidate-source-binding");
-  for (const root of [options.piperRoot, options.chatterboxRoot, installed])
-    assertFirewall(path.join(root, "runtime/python.exe"));
-  const cacheRoot = path.join(evidenceRoot, "candidate/cache");
-  await mkdir(cacheRoot, { recursive: true });
-  const imports = [
-    await isolatedImports(
-      options.piperRoot,
-      "piper_service",
-      "piper",
-      cacheRoot,
-    ),
-    await isolatedImports(
-      options.chatterboxRoot,
-      "chatterbox_service",
-      "chatterbox",
-      cacheRoot,
-    ),
-  ];
+  assertFirewall(path.join(options.piperRoot, "runtime/python.exe"));
+  const imports = await isolatedImports(options.piperRoot);
   return {
     piper,
-    chatterbox,
-    installedV3: installedIdentity,
-    models: modelRecords,
     imports,
     firewall: "exact-program-outbound-block-active",
     options,
@@ -904,61 +708,25 @@ const AUDIT_KEYS = [
   "writes",
   "networkDenied",
   "processDenied",
-  "optionalProbeDenied",
-  "optionalIpv6ProbeDenied",
   "audioWritesDenied",
   "payloadWritesDenied",
 ];
 // Shared by production bootstrap and real-interpreter tests; no command can execute.
-export function pythonAuditPolicy(
-  root,
-  modelRoot,
-  probe = null,
-  ipv6Probe = null,
-) {
-  return `import atexit,hashlib,json,os,socket,sys
+export function pythonAuditPolicy(root, modelRoot) {
+  return `import atexit,json,os,sys
 from pathlib import Path
 root=Path(${JSON.stringify(root)}).resolve()
 model_root=Path(${JSON.stringify(modelRoot)}).resolve()
-probe=json.loads(${JSON.stringify(JSON.stringify(probe))})
-probe_path=Path(probe['path']).resolve() if probe else None
-probe_verified=bool(probe and hashlib.sha256(probe_path.read_bytes()).hexdigest()==probe['sha256'])
-ipv6_probe=json.loads(${JSON.stringify(JSON.stringify(ipv6Probe))})
-ipv6_path=Path(ipv6_probe['path']).resolve() if ipv6_probe else None
-ipv6_verified=bool(ipv6_probe and hashlib.sha256(ipv6_path.read_bytes()).hexdigest()==ipv6_probe['sha256'])
 counts=dict.fromkeys(${JSON.stringify(AUDIT_KEYS)},0)
 def snapshot(phase):
  sys.stderr.write('\\n${AUDIT_PREFIX}'+json.dumps({'phase':phase,'counts':counts})+'\\n');sys.stderr.flush()
-def optional_probe(event,args):
- if not probe_verified or event!='subprocess.Popen' or len(args)!=4:return False
- executable,argv,cwd,env=args
- exact_argv=argv=='lscpu' if isinstance(argv,str) else isinstance(argv,(list,tuple)) and len(argv)==1 and argv[0]=='lscpu'
- expected_executable=None if os.name=='nt' else 'lscpu'
- if executable!=expected_executable or not exact_argv or cwd is not None or env is not None:return False
- default_context=False
- frame=sys._getframe(1)
- for _ in range(16):
-  if frame is None:return False
-  if frame.f_code.co_name=='__init__' and frame.f_globals.get('__name__')=='subprocess':
-   default_context=frame.f_locals.get('executable') is None and frame.f_locals.get('shell') is False
-  if frame.f_code.co_name=='check_support_sve' and frame.f_globals.get('__name__')=='numpy.testing._private.utils':
-   return default_context and Path(frame.f_code.co_filename).resolve()==probe_path and Path(frame.f_globals.get('__file__','')).resolve()==probe_path
-  frame=frame.f_back
- return False
-def optional_ipv6_probe(event,args):
- if not ipv6_verified or event!='socket.bind' or len(args)!=2:return False
- candidate,address=args
- if not isinstance(candidate,socket.socket) or candidate.family!=socket.AF_INET6 or candidate.type!=socket.SOCK_STREAM or candidate.proto!=0:return False
- if type(address) is not tuple or len(address)!=2 or type(address[0]) is not str or type(address[1]) is not int or address!=('::1',0):return False
- caller=sys._getframe(2)
- return caller.f_code.co_name=='_has_ipv6' and caller.f_globals.get('__name__')=='urllib3.util.connection' and Path(caller.f_code.co_filename).resolve()==ipv6_path and Path(caller.f_globals.get('__file__','')).resolve()==ipv6_path
 def deny(key):
  counts[key]+=1;snapshot('denial');raise PermissionError('layout-policy-denied')
 def audit(event,args):
  if event in ('subprocess.Popen','os.system'):
-  deny('optionalProbeDenied' if optional_probe(event,args) else 'processDenied')
+  deny('processDenied')
  if event in ('socket.connect','socket.bind','socket.getaddrinfo'):
-  deny('optionalIpv6ProbeDenied' if optional_ipv6_probe(event,args) else 'networkDenied')
+  deny('networkDenied')
  if event=='open' and isinstance(args[0],(str,bytes,os.PathLike)):
   mode,flags=args[1:3]
   writing=(isinstance(mode,str) and any(c in mode for c in 'wax+')) or (isinstance(flags,int) and flags & (os.O_WRONLY|os.O_RDWR|os.O_CREAT|os.O_TRUNC))
@@ -972,11 +740,7 @@ snapshot('activation')
 `;
 }
 export class AuditReader {
-  constructor(stream, probeBudget, ipv6Budget = 0) {
-    if (![0, 1].includes(probeBudget) || ![0, 1].includes(ipv6Budget))
-      fail("audit-budget");
-    this.probeBudget = probeBudget;
-    this.ipv6Budget = ipv6Budget;
+  constructor(stream) {
     this.pending = "";
     this.discard = false;
     this.records = 0;
@@ -1055,78 +819,32 @@ export class AuditReader {
       (cleanShutdown && !this.final)
     )
       fail("audit-unavailable");
-    if (
-      this.last.optionalProbeDenied !== this.probeBudget ||
-      this.last.optionalIpv6ProbeDenied !== this.ipv6Budget ||
-      [
-        "networkDenied",
-        "processDenied",
-        "audioWritesDenied",
-        "payloadWritesDenied",
-      ].some((key) => this.last[key] !== 0)
-    )
+    if (AUDIT_KEYS.slice(1).some((key) => this.last[key] !== 0))
       fail("filesystem-network-audit");
     return { ...this.last, orderlyExit: this.final };
   }
 }
-function bootstrap(root, modelRoot, service, probe, ipv6Probe) {
+function bootstrap(root, modelRoot) {
   return (
     `import importlib.util,runpy,sys\nfrom pathlib import Path\n` +
     `assert Path(sys.executable).resolve()==Path(${JSON.stringify(root)}).resolve()/'runtime/python.exe'\n` +
-    `assert Path(importlib.util.find_spec('voxleaf_tts.${service}').origin).resolve().is_relative_to(Path(${JSON.stringify(root)}).resolve())\n` +
-    pythonAuditPolicy(root, modelRoot, probe, ipv6Probe) +
-    `runpy.run_module('voxleaf_tts.${service}',run_name='__main__')\n`
+    `assert Path(importlib.util.find_spec('voxleaf_tts.piper_service').origin).resolve().is_relative_to(Path(${JSON.stringify(root)}).resolve())\n` +
+    pythonAuditPolicy(root, modelRoot) +
+    `runpy.run_module('voxleaf_tts.piper_service',run_name='__main__')\n`
   );
 }
-async function startService(
-  root,
-  modelRoot,
-  service,
-  language,
-  cacheRoot,
-  work,
-) {
+async function startService(root, modelRoot, language, work) {
   const python = path.join(root, "runtime/python.exe");
-  let probe = null;
-  let ipv6Probe = null;
-  if (service === "chatterbox_service") {
-    const manifest = await readJson(
-      path.join(root, "runtime-manifest-v4.json"),
-    );
-    const relative =
-      "runtime/Lib/site-packages/numpy/testing/_private/utils.py";
-    const record = manifest.files.find((item) => item.path === relative);
-    if (
-      !record ||
-      (await hashFile(path.join(root, relative))) !== record.sha256
-    )
-      fail("probe-provenance");
-    probe = { path: path.join(root, relative), sha256: record.sha256 };
-    const ipv6Relative = "runtime/Lib/site-packages/urllib3/util/connection.py";
-    const ipv6Record = manifest.files.find(
-      (item) => item.path === ipv6Relative,
-    );
-    if (
-      !ipv6Record ||
-      (await hashFile(path.join(root, ipv6Relative))) !== ipv6Record.sha256
-    )
-      fail("ipv6-probe-provenance");
-    ipv6Probe = {
-      path: path.join(root, ipv6Relative),
-      sha256: ipv6Record.sha256,
-    };
-  }
-  const env = childEnvironment(process.env, cacheRoot);
-  if (service === "piper_service")
-    env.VOXLEAF_TTS_RUNTIME_PIPER_VOICE =
-      language === "es" ? "davefx-es" : "joe-en";
-  else env.VOXLEAF_TTS_RUNTIME_CHATTERBOX_LANGUAGE = language;
-  const child = spawn(
-    python,
-    ["-I", "-B", "-c", bootstrap(root, modelRoot, service, probe, ipv6Probe)],
-    { cwd: modelRoot, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
-  );
-  const audit = new AuditReader(child.stderr, probe ? 1 : 0, ipv6Probe ? 1 : 0);
+  const env = childEnvironment(process.env);
+  env.VOXLEAF_TTS_RUNTIME_PIPER_VOICE =
+    language === "es" ? "davefx-es" : "joe-en";
+  const child = spawn(python, ["-I", "-B", "-c", bootstrap(root, modelRoot)], {
+    cwd: modelRoot,
+    env,
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const audit = new AuditReader(child.stderr);
   const reader = new FrameReader(child.stdout);
   const exit = new Promise((resolve, reject) => {
     child.once("error", reject);
@@ -1271,24 +989,13 @@ async function completeGeneration(reader, instance, identity) {
     audioSeconds: audio.payload.length / 96_000,
   };
 }
-async function candidateArm(options, root, language, service) {
-  const modelRoot =
-    service === "piper_service"
-      ? path.join(root, "voices", language)
-      : options.chatterboxModelRoot;
-  const cacheRoot = path.join(
-    evidenceRoot,
-    "candidate/cache",
-    service,
-    language,
-  );
-  await mkdir(cacheRoot, { recursive: true });
+async function candidateArm(root, language) {
+  const service = "piper_service";
+  const modelRoot = path.join(root, "voices", language);
   const first = await startService(
     root,
     modelRoot,
-    service,
     language,
-    cacheRoot,
     async ({ child, reader }) => {
       const instance = `service:layout-${service}-${language}-1`;
       const started = Date.now();
@@ -1340,9 +1047,7 @@ async function candidateArm(options, root, language, service) {
   const restart = await startService(
     root,
     modelRoot,
-    service,
     language,
-    cacheRoot,
     async ({ child, reader, exit }) => {
       const instance = `service:layout-${service}-${language}-2`;
       const send = await prepareService(child, reader, instance);
@@ -1367,10 +1072,7 @@ async function malformedInput(root) {
     ["-I", "-B", "-m", "voxleaf_tts.service"],
     {
       cwd: root,
-      env: childEnvironment(
-        process.env,
-        path.join(evidenceRoot, "candidate/cache"),
-      ),
+      env: childEnvironment(process.env),
       windowsHide: true,
     },
   );
@@ -1415,7 +1117,14 @@ async function audioFileSnapshot(roots) {
       }
     }
   }
-  for (const root of roots) await visit(root);
+  for (const root of roots) {
+    const info = await lstat(root).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    if (!info) continue;
+    if (info.isSymbolicLink()) fail("filesystem-link");
+    await visit(root);
+  }
   return {
     count: records.length,
     identity: createHash("sha256")
@@ -1427,8 +1136,6 @@ export function selectAdapterLayoutArms(portfolio) {
   const requiredPairs = [
     ["piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1", "es"],
     ["piper-1-4-2-onnx-cpu-en-us-joe-medium-v1", "en"],
-    ["chatterbox-multilingual-v3-cuda-bf16-default-v4", "es"],
-    ["chatterbox-multilingual-v3-cuda-bf16-default-v4", "en"],
   ];
   return requiredPairs.map(([profileId, language]) => {
     const matches = portfolio.filter(
@@ -1438,11 +1145,11 @@ export function selectAdapterLayoutArms(portfolio) {
     return matches[0];
   });
 }
-async function desktop(options, installed) {
+async function desktop(options) {
   const expected = await readJson(
     path.join(
       repositoryRoot,
-      "apps/desktop/src-tauri/release/windows-package-evidence-v3.json",
+      "apps/desktop/src-tauri/release/windows-package-evidence-v4.json",
     ),
   );
   const binary = await fileIdentity(options.executable);
@@ -1452,10 +1159,7 @@ async function desktop(options, installed) {
   )
     fail("desktop-binary-identity");
   const desktopRoot = path.dirname(options.executable);
-  const observedRoots = [
-    desktopRoot,
-    path.resolve(options.installedRoot, "../../.."),
-  ];
+  const observedRoots = [desktopRoot, options.applicationDataRoot];
   const audioBefore = await audioFileSnapshot(observedRoots);
   const piperRoot = path.join(
     desktopRoot,
@@ -1471,40 +1175,12 @@ async function desktop(options, installed) {
   );
   if (piper.manifestSha256 !== expected.authority.piperRuntimeManifestSha256)
     fail("desktop-piper-identity");
-  const resources = [
-    "optional-package-manifest-v3.json",
-    "runtime-package-evidence-v4.json",
-    "source-manifest-v3.json",
-    "THIRD-PARTY-NOTICES.md",
-  ];
-  for (const name of resources)
-    if (
-      (await hashFile(
-        path.join(desktopRoot, "resources/release/optional/chatterbox", name),
-      )) !==
-      (await hashFile(
-        path.join(
-          repositoryRoot,
-          "services/tts/release/optional/chatterbox",
-          name,
-        ),
-      ))
-    )
-      fail("desktop-v3-authority");
-  const interpreters = [
-    {
-      logical: path.join(piperRoot, "runtime/python.exe"),
-      canonical: path.join(piperRoot, "runtime/python.exe"),
-    },
-    installed.interpreter,
-  ];
-  for (const python of interpreters) assertFirewall(python.canonical);
+  verifyModuleClosure(manifest, PIPER_MODULES);
+  const python = path.join(piperRoot, "runtime/python.exe");
+  assertFirewall(python);
   const arms = selectAdapterLayoutArms(BILINGUAL_PORTFOLIO_ARMS);
   const results = [];
   for (const arm of arms) {
-    const python = arm.profileId.startsWith("piper-")
-      ? interpreters[0].canonical
-      : interpreters[1].canonical;
     const seen = new Map();
     let requestedRuntimeObserved = false;
     let ownership;
@@ -1521,10 +1197,7 @@ async function desktop(options, installed) {
       ],
       {
         cwd: repositoryRoot,
-        env: childEnvironment(
-          process.env,
-          path.join(evidenceRoot, "candidate/cache"),
-        ),
+        env: childEnvironment(process.env),
         stdio: "inherit",
         windowsHide: true,
       },
@@ -1549,22 +1222,12 @@ async function desktop(options, installed) {
         const owned = tree.observe(snapshot);
         for (const item of owned)
           if (/python(?:w)?\.exe$/iu.test(item.ExecutablePath ?? "")) {
-            const runtimeIndex = interpreters.findIndex(
-              (expectedPython) =>
-                samePath(item.ExecutablePath, expectedPython.logical) ||
-                samePath(item.ExecutablePath, expectedPython.canonical),
-            );
             if (
-              runtimeIndex < 0 ||
-              !item.CommandLine?.includes(
-                runtimeIndex === 0
-                  ? "voxleaf_tts.piper_service"
-                  : "voxleaf_tts.chatterbox_service",
-              )
+              !samePath(item.ExecutablePath, python) ||
+              !item.CommandLine?.includes("voxleaf_tts.piper_service")
             )
               fail("desktop-runtime-binding");
-            if (interpreters[runtimeIndex].canonical === python)
-              requestedRuntimeObserved = true;
+            requestedRuntimeObserved = true;
             observedInterpreters.add(item.ExecutablePath);
             if (!seen.has(processKey(item)))
               seen.set(
@@ -1624,25 +1287,9 @@ export async function run(args = process.argv.slice(2)) {
     result.malformed = await malformedInput(options.piperRoot);
     result.arms = [];
     for (const language of ["es", "en"])
-      result.arms.push(
-        await candidateArm(
-          options,
-          options.piperRoot,
-          language,
-          "piper_service",
-        ),
-      );
-    for (const language of ["es", "en"])
-      result.arms.push(
-        await candidateArm(
-          options,
-          options.chatterboxRoot,
-          language,
-          "chatterbox_service",
-        ),
-      );
+      result.arms.push(await candidateArm(options.piperRoot, language));
   } else if (options.mode === "desktop")
-    result.desktop = await desktop(options, before.installedV3);
+    result.desktop = await desktop(options);
   const after = await preflight(options);
   if (JSON.stringify(before) !== JSON.stringify(after)) fail("artifact-drift");
   result.status = "passed";

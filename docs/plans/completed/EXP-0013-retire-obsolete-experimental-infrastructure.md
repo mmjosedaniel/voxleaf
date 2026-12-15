@@ -77,7 +77,7 @@ update a pinned digest just to pass, or assume pre-export Git objects exist.
   any retired corpus. Check the v6 fixture in `conftest.py` and the historical
   normalizer copy only after reviewing their last consumer.
 
-Keep [native handoff](../../../services/tts/benchmarks/service_handoff_cli.py),
+Keep [native handoff](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/benchmarks/service_handoff_cli.py),
 its v1/v2 validators, memory and firewall probes, and the separate
 [packaging validators](../../../services/tts/src/voxleaf_tts/packaging/).
 The handoff still verifies the v3 profile and Qwen lock.
@@ -108,7 +108,7 @@ Follow paths and digests transitively from each retained record. Keep
 dependencies of preserved evidence even when application imports are absent.
 
 Check the [Rust supervisor](../../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
-for embedded Qwen and Chatterbox locks and [native handoff](../../../apps/desktop/src-tauri/src/tts_service_handoff.rs)
+for embedded Qwen and Chatterbox locks and [native handoff](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/apps/desktop/src-tauri/src/tts_service_handoff.rs)
 for its embedded profile. Cross-check the Piper and Qwen adapter tests and
 the [hardware registry](../../../apps/desktop/src/tts/hardware-profile-registry.test.ts),
 including pinned Markdown. Preserve frozen package sources, notices and

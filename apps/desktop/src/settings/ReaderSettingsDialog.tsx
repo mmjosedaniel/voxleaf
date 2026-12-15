@@ -5,7 +5,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
 } from "react";
@@ -17,17 +16,9 @@ import {
 import type { ReaderPreferenceName } from "../reader/reader-preferences";
 import type { AdaptiveBufferStartMode } from "../tts/adaptive-buffer-scheduler";
 import { HardwareCompatibilityControls } from "../tts/controls/HardwareCompatibilityControls";
-import { isSavedHealthyPiperSelection } from "./narration-settings-actions";
-import { OptionalChatterboxControls } from "../tts/controls/OptionalChatterboxControls";
-import {
-  canSelectNarrationProfile,
-  chatterboxAcquisitionPresentation,
-  type HardwareProfileCompatibilityCoordinator,
-} from "../tts/hardware-profile-compatibility";
+import { type HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { NarrationStartPreferenceControls } from "../tts/controls/NarrationStartPreferenceControls";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "../tts/hardware-profile-registry";
-import { OptionalChatterboxClient } from "../tts/transport/optional-chatterbox-client";
 import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
 import { useCoordinatorSnapshot } from "../tts/controls/use-coordinator-snapshot";
 import type {
@@ -62,15 +53,12 @@ export interface ReaderSettingsDialogProps {
   readonly hardwareCompatibility: HardwareProfileCompatibilityCoordinator;
   readonly narrationCoordinator?: ProductNarrationCoordinator;
   readonly fallbackNarrationStart: FallbackNarrationStartState;
-  readonly onSelectProfile: (profileId: string) => Promise<boolean>;
   readonly onSelectLanguage: (
     language: NarrationLanguageV1,
   ) => Promise<boolean>;
   readonly onResetNarrationSettings: () => Promise<boolean>;
   readonly narrationSettingsPending?: boolean;
   readonly onRecoveryEpisodeReset: () => void;
-  readonly optionalChatterbox: OptionalChatterboxClient;
-  readonly onRemoveChatterbox: () => Promise<void>;
   readonly loadApplicationVersion?: () => Promise<string>;
 }
 
@@ -192,62 +180,6 @@ function focusableElements(root: HTMLElement): HTMLElement[] {
   });
 }
 
-function OptionalChatterboxSettings({
-  client,
-  hardwareCompatibility,
-  narrationCoordinator,
-  onActivate,
-  onRemove,
-  onRecoveryEpisodeReset,
-  disabled = false,
-}: Readonly<{
-  client: OptionalChatterboxClient;
-  hardwareCompatibility: HardwareProfileCompatibilityCoordinator;
-  narrationCoordinator?: ProductNarrationCoordinator;
-  onActivate: () => Promise<boolean>;
-  onRemove: () => Promise<void>;
-  onRecoveryEpisodeReset: () => void;
-  disabled?: boolean;
-}>): ReactElement {
-  const compatibility = useCoordinatorSnapshot(hardwareCompatibility);
-  const activeProfileId = useSyncExternalStore(
-    useCallback(
-      (listener: () => void) =>
-        narrationCoordinator?.subscribe(listener) ?? (() => undefined),
-      [narrationCoordinator],
-    ),
-    useCallback(
-      () =>
-        narrationCoordinator?.observe().profileId ??
-        compatibility.activeProfileId,
-      [narrationCoordinator, compatibility.activeProfileId],
-    ),
-  );
-  const acquisition = chatterboxAcquisitionPresentation(compatibility);
-  return (
-    <OptionalChatterboxControls
-      client={client}
-      active={activeProfileId === CHATTERBOX_BILINGUAL_PROFILE_ID}
-      onActivate={onActivate}
-      onRecheck={async () => {
-        await hardwareCompatibility.check("explicit-recheck");
-        const current = hardwareCompatibility.observe();
-        if (current.status === "busy") return false;
-        onRecoveryEpisodeReset();
-        return chatterboxAcquisitionPresentation(current).allowed;
-      }}
-      onRemove={onRemove}
-      disabled={disabled}
-      activationAllowed={canSelectNarrationProfile(
-        compatibility,
-        CHATTERBOX_BILINGUAL_PROFILE_ID,
-      )}
-      acquisitionAllowed={acquisition.allowed}
-      acquisitionBlockMessage={acquisition.message}
-    />
-  );
-}
-
 export function ReaderSettingsDialog({
   open,
   onClose,
@@ -256,13 +188,10 @@ export function ReaderSettingsDialog({
   hardwareCompatibility,
   narrationCoordinator,
   fallbackNarrationStart,
-  onSelectProfile,
   onSelectLanguage,
   onResetNarrationSettings,
   narrationSettingsPending = false,
   onRecoveryEpisodeReset,
-  optionalChatterbox,
-  onRemoveChatterbox,
   loadApplicationVersion = getVersion,
 }: ReaderSettingsDialogProps): ReactElement | null {
   const titleId = useId();
@@ -273,12 +202,9 @@ export function ReaderSettingsDialog({
   const [applicationVersion, setApplicationVersion] = useState<
     string | undefined
   >();
-  const [pendingSelections, setPendingSelections] = useState(0);
-  const setNarrationSelectionPending = useCallback((pending: boolean): void => {
-    setPendingSelections((count) => count + (pending ? 1 : -1));
-  }, []);
+  const [pendingSelection, setNarrationSelectionPending] = useState(false);
   const narrationSelectionPending =
-    narrationSettingsPending || pendingSelections > 0;
+    narrationSettingsPending || pendingSelection;
   const requestClose = useCallback((): void => {
     if (closing.current) return;
     closing.current = true;
@@ -366,14 +292,6 @@ export function ReaderSettingsDialog({
     }
   };
 
-  const handleChatterboxActivation = async (): Promise<boolean> => {
-    const activated = await onSelectProfile(CHATTERBOX_BILINGUAL_PROFILE_ID);
-    if (activated) {
-      onRecoveryEpisodeReset();
-    }
-    return activated;
-  };
-
   return (
     <div
       className="settings-backdrop"
@@ -448,34 +366,10 @@ export function ReaderSettingsDialog({
             <HardwareCompatibilityControls
               coordinator={hardwareCompatibility}
               presentation="narration"
-              onSelectProfile={onSelectProfile}
-              isProfileSelectionNoop={(profileId) =>
-                isSavedHealthyPiperSelection(
-                  profileId,
-                  hardwareCompatibility.observe(),
-                  narrationCoordinator,
-                ) ||
-                (profileId === CHATTERBOX_BILINGUAL_PROFILE_ID &&
-                  hardwareCompatibility.observe().activeProfileId ===
-                    profileId &&
-                  narrationCoordinator?.isHealthyLoadedProfile?.(profileId) ===
-                    true)
-              }
               onSelectLanguage={onSelectLanguage}
               onResetNarrationSettings={onResetNarrationSettings}
               onRecoveryEpisodeReset={onRecoveryEpisodeReset}
               onSelectionPendingChange={setNarrationSelectionPending}
-              disabled={narrationSelectionPending}
-            />
-            <OptionalChatterboxSettings
-              client={optionalChatterbox}
-              {...(narrationCoordinator === undefined
-                ? {}
-                : { narrationCoordinator })}
-              hardwareCompatibility={hardwareCompatibility}
-              onActivate={handleChatterboxActivation}
-              onRemove={onRemoveChatterbox}
-              onRecoveryEpisodeReset={onRecoveryEpisodeReset}
               disabled={narrationSelectionPending}
             />
             <NarrationStartSettings
@@ -511,10 +405,8 @@ export function ReaderSettingsDialog({
               narration is kept in bounded memory and is not saved by default.
             </p>
             <p>
-              To uninstall VoxLeaf and choose whether to remove Chatterbox or
-              reader state, open VoxLeaf in Windows Installed apps. If you keep
-              Chatterbox, reinstall this same VoxLeaf product to manage or
-              remove it later.
+              To uninstall VoxLeaf, open Installed apps in Windows Settings. You
+              can choose whether to remove preferences and reading positions.
             </p>
           </section>
         </div>

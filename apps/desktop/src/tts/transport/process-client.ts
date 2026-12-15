@@ -22,7 +22,6 @@ export type TtsProcessClientErrorCode =
   | "tts-service-invalid-state"
   | "tts-service-protocol-rejected"
   | "tts-service-resource-limit"
-  | "tts-service-torch-cuda-unavailable"
   | "tts-service-timeout"
   | "tts-service-unavailable";
 
@@ -73,10 +72,10 @@ export interface TtsProcessClientObservation {
   readonly retainedAudioUnits: 0 | 1;
 }
 
-export type TtsExactDemoAvailability = "available" | "unavailable";
+export type TtsProfileAvailability = "available" | "unavailable";
 
 export interface TtsProfileCheck {
-  readonly result: Promise<TtsExactDemoAvailability>;
+  readonly result: Promise<TtsProfileAvailability>;
   cancel(): Promise<void>;
 }
 
@@ -136,13 +135,7 @@ function zero(payload: Uint8Array): void {
   payload.fill(0);
 }
 
-function fixedFailure(
-  error: unknown,
-  ownedPrepare = false,
-): TtsProcessClientError {
-  if (ownedPrepare && error === "tts-service-torch-cuda-unavailable") {
-    return new TtsProcessClientError(error);
-  }
+function fixedFailure(error: unknown): TtsProcessClientError {
   if (
     typeof error === "string" &&
     NATIVE_ERROR_CODES.has(error as TtsProcessClientErrorCode)
@@ -292,21 +285,6 @@ export class TtsProcessClient {
     });
   }
 
-  /**
-   * Returns only whether the native owner selected the exact reviewed
-   * development child. Runtime and model paths remain native-private.
-   */
-  public async exactDemoAvailability(): Promise<TtsExactDemoAvailability> {
-    try {
-      return (await this.invokePort<boolean>("exact_tts_demo_available")) ===
-        true
-        ? "available"
-        : "unavailable";
-    } catch {
-      return "unavailable";
-    }
-  }
-
   /** A reservation owns no child. Its retirement is independent of the reply. */
   public beginProfileCheck(profileId: string): TtsProfileCheck {
     let cancelledLocally = false;
@@ -334,7 +312,7 @@ export class TtsProcessClient {
       return id;
     });
     const result = reservation.then(
-      async (checkRequestId): Promise<TtsExactDemoAvailability> => {
+      async (checkRequestId): Promise<TtsProfileAvailability> => {
         if (cancelledLocally)
           throw new TtsProcessClientError("tts-service-cancelled");
         dispatched = true;
@@ -775,11 +753,7 @@ export class TtsProcessClient {
       if (error instanceof TtsProcessClientError) {
         throw error;
       }
-      throw fixedFailure(
-        error,
-        command === "prepare_tts_service" &&
-          typeof args?.serviceInstanceId === "string",
-      );
+      throw fixedFailure(error);
     }
   }
 }

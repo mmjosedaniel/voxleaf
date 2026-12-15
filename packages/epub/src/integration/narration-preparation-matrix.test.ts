@@ -51,8 +51,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       "en",
       `${"a".repeat(156)}#Baker\u200b St. Then turn.`,
       `${"a".repeat(156)}#Baker St. Then turn.`,
-      // Piper's 160-character boundary falls inside Baker; Chatterbox has a
-      // different bound. The join adds a separator only at Piper's hard split.
+      // Piper's 160-character boundary adds a separator inside Baker.
       `${"a".repeat(156)}#Ba ker St. Then turn.`,
     ],
   ])(
@@ -61,10 +60,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       const bytes = await buildMinimalEpubFixture({
         chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" lang="${language}"><head><title>Synthetic</title></head><body><p>${source}</p></body></html>`,
       });
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const opened = await openEpubPublication(bytes);
         if (!opened.ok) throw new Error(opened.detail);
         try {
@@ -85,9 +82,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
           );
           expect(single.segments).toEqual(many.segments);
           expect(single.segments.map((segment) => segment.text).join(" ")).toBe(
-            profile === "narration-piper-v2"
-              ? (piperExpected ?? expected)
-              : expected,
+            piperExpected ?? expected,
           );
           expect(
             single.segments.at(-1)?.sourceRange.end.textOffsetCodePoints,
@@ -154,10 +149,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
           fragment: "mixed",
         }),
       ).toMatchObject({ status: "exact", locator: block.startLocator });
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const single = await collectPreparedSegments(
           auto.publication,
           auto.publication.defaultStartLocator!,
@@ -519,11 +512,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       }
     },
   );
-  it.each([
-    "narration-piper-v2",
-    "narration-bilingual-v2",
-    "narration-chatterbox-v1",
-  ] as const)(
+  it.each(["narration-piper-v2", "narration-bilingual-v2"] as const)(
     "RAF-13 forced public %s splits preserve unsupported decimal punctuation",
     async (profile) => {
       const source =
@@ -585,7 +574,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         for (const profile of [
           "narration-piper-v2",
           "narration-bilingual-v2",
-          "narration-chatterbox-v1",
         ] as const) {
           const all = await collectPreparedSegments(
             publication,
@@ -679,7 +667,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         for (const profile of [
           "narration-piper-v2",
           "narration-bilingual-v2",
-          "narration-chatterbox-v1",
         ] as const) {
           const all = await collectPreparedSegments(
             publication,
@@ -739,7 +726,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         for (const profile of [
           "narration-piper-v2",
           "narration-bilingual-v2",
-          "narration-chatterbox-v1",
         ] as const) {
           const all = await collectPreparedSegments(
             publication,
@@ -787,7 +773,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     ["narration-bilingual-v2", "en", 1],
     ["narration-bilingual-v2", "en", 2],
     ["narration-piper-v2", "en", 1],
-    ["narration-chatterbox-v1", "es", 2],
+    ["narration-piper-v2", "es", 2],
   ] as const)(
     "R7-05 carries quotation context through public batches/windows: %s/%s/quote-%s",
     { timeout: 30_000 },
@@ -1002,7 +988,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         for (const profile of [
           "narration-bilingual-v2",
           "narration-piper-v2",
-          "narration-chatterbox-v1",
         ] as const) {
           const result = await collectPreparedSegments(
             opened.publication,
@@ -1047,10 +1032,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     );
     if (!opened.ok) throw new Error("synthetic-unicode-open-failed");
     try {
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const one = await collectPreparedSegments(
           opened.publication,
           opened.publication.defaultStartLocator!,
@@ -1148,10 +1131,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     const publication = opened.publication;
     const before = JSON.stringify(publication.documents);
     try {
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const single = await collectPreparedSegments(
           publication,
           publication.defaultStartLocator!,
@@ -1304,7 +1285,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         "narration-v1",
         "narration-bilingual-v2",
         "narration-piper-v2",
-        "narration-chatterbox-v1",
       ] as const) {
         const start = publication.defaultStartLocator!;
         const language = profile === "narration-v1" ? "und" : "en";
@@ -1394,10 +1374,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.each([
-    ["narration-piper-v2", 110],
-    ["narration-chatterbox-v1", 192],
-  ] as const)(
+  it.each([["narration-piper-v2", 110]] as const)(
     "VF-0110 matches cold ampersand context for %s",
     async (profile, offset) => {
       const prefix = `${"a".repeat(offset)} Brown `;
@@ -1438,7 +1415,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it("VF-0126 drains a Chatterbox silent prefix at its source limit", async () => {
+  it("VF-0126 drains a Piper silent prefix at its source limit", async () => {
     const opened = await openEpubPublication(
       await buildMinimalEpubFixture({
         chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="prefix">${"\u00a0".repeat(320)}A</p><p>${"\u00a0".repeat(321)}</p><p id="next">Next.</p></body></html>`,
@@ -1451,7 +1428,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         publication,
         publication.defaultStartLocator!,
         1,
-        "narration-chatterbox-v1",
+        "narration-piper-v2",
         "en",
       );
       expect(segments.map(({ text }) => text)).toEqual(["A", "Next."]);
@@ -1469,7 +1446,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     }
   });
 
-  it.each(["narration-piper-v2", "narration-chatterbox-v1"] as const)(
+  it.each(["narration-piper-v2"] as const)(
     "VF-0137 retains a silent scene break across omitted marks for %s",
     async (profile) => {
       for (const mark of ["\u200b", "\u2060", "\u00ad"]) {
@@ -1508,7 +1485,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.each(["narration-piper-v2", "narration-chatterbox-v1"] as const)(
+  it.each(["narration-piper-v2"] as const)(
     "VF-0173 preserves a code ornament on both sides of a source window for %s",
     async (profile) => {
       for (const paddingLength of [0, 4096]) {
@@ -1558,7 +1535,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     },
   );
 
-  it.each(["narration-piper-v2", "narration-chatterbox-v1"] as const)(
+  it.each(["narration-piper-v2"] as const)(
     "VF-0111 preserves a scene break after a padded source window for %s",
     async (profile) => {
       const opened = await openEpubPublication(
@@ -1642,10 +1619,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
         expect(publication.locators[0]?.block).toMatchObject({
           language: "es",
         });
-        for (const profile of [
-          "narration-piper-v2",
-          "narration-chatterbox-v1",
-        ] as const) {
+        {
+          const profile = "narration-piper-v2";
           const { segments } = await collectPreparedSegments(
             publication,
             publication.defaultStartLocator!,
@@ -1675,10 +1650,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     const publication = opened.publication;
     const before = JSON.stringify(publication.documents);
     try {
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const start = publication.defaultStartLocator!;
         const single = await collectPreparedSegments(
           publication,
@@ -1745,7 +1718,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       try {
         for (const profile of [
           "narration-piper-v2",
-          "narration-chatterbox-v1",
           "narration-bilingual-v2",
         ] as const) {
           const prepared = await publication.prepareNarration({
@@ -1780,7 +1752,7 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
   );
 
   it.each(["es", "en"] as const)(
-    "NLC-05 reaches current Piper and Chatterbox %s with exact source locators",
+    "NLC-05 reaches current Piper %s with exact source locators",
     async (language) => {
       const source = language === "es" ? "1,20 °C" : "1.20 °C";
       const opened = await openEpubPublication(
@@ -1795,7 +1767,6 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
       try {
         for (const profile of [
           "narration-piper-v2",
-          "narration-chatterbox-v1",
           "narration-bilingual-v2",
         ] as const) {
           const result = await publication.prepareNarration({
@@ -1849,10 +1820,8 @@ describe("public synthetic EPUB-to-narration integration matrix", () => {
     const publication = opened.publication;
     const before = JSON.stringify(publication.documents);
     try {
-      for (const profile of [
-        "narration-piper-v2",
-        "narration-chatterbox-v1",
-      ] as const) {
+      {
+        const profile = "narration-piper-v2";
         const result = await publication.prepareNarration({
           startLocator: publication.defaultStartLocator!,
           profile,

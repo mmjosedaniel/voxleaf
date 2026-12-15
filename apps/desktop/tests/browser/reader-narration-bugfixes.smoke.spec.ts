@@ -12,19 +12,8 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before Play", async ({
   page,
 }) => {
-  const aiden = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
-  await installSyntheticService(
-    page,
-    true,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false,
-    aiden,
-  );
+  const retired = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
+  await installSyntheticService(page, true, false, false, true, false, retired);
   await page.goto("/");
   const file = {
     name: "caf-placement.epub",
@@ -113,20 +102,22 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     await page.evaluate(() => localStorage.getItem("voxleaf.reader.positions")),
   ).toBe(stored);
   const settings = await openSettings(page);
-  const englishProfile = page.getByRole("radio", {
-    name: "Qwen and Aiden English quality profile (Development)",
-  });
+  const englishProfile = settings.getByText(
+    "Piper and joe English fast CPU profile",
+    { exact: true },
+  );
   const english = page.getByRole("radio", { name: "English", exact: true });
   const spanish = page.getByRole("radio", { name: "Spanish", exact: true });
-  await expect(englishProfile).toBeChecked();
+  await expect(english).toBeChecked();
+  await expect(englishProfile).toBeVisible();
   await spanish.check();
   await expect(
-    page.getByRole("radio", {
-      name: "Piper and davefx Spanish fast CPU profile",
+    settings.getByText("Piper and davefx Spanish fast CPU profile", {
+      exact: true,
     }),
-  ).toBeChecked();
+  ).toBeVisible();
   await english.check();
-  await expect(englishProfile).toBeChecked();
+  await expect(englishProfile).toBeVisible();
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
@@ -137,7 +128,7 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").startedProfile),
     )
-    .toBe(aiden);
+    .toBe("piper-1-4-2-onnx-cpu-en-us-joe-medium-v1");
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").prepared[0]?.offset),
@@ -145,14 +136,15 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     .toBe(0);
   await page.locator('[data-narration-action="stop"]').click();
   const reopened = await openSettings(page);
-  const piperEnglish = page.getByRole("radio", {
-    name: "Piper and joe English fast CPU profile",
-  });
-  await piperEnglish.click();
-  await expect(piperEnglish).toBeChecked();
+  await expect(english).toBeChecked();
   await spanish.check();
   await english.check();
-  await expect(piperEnglish).toBeChecked();
+  await expect(englishProfile).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("voxleaf.tts.profile-preference"),
+    ),
+  ).toBe(JSON.stringify({ schemaVersion: 1, profileId: retired }));
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(1);
@@ -172,145 +164,6 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(1);
-});
-
-test("CAF-2 removal failure retries and same-book reinstall refreshes without autoplay", async ({
-  page,
-}) => {
-  await installSyntheticService(
-    page,
-    false,
-    false,
-    false,
-    true,
-    false,
-    true,
-    true,
-  );
-  await page.goto("/");
-  await page.evaluate(() => {
-    const native = Reflect.get(window, "__TAURI_INTERNALS__");
-    const invoke = native.invoke;
-    const acquisition = {
-      state: "installed",
-      available: true,
-      checks: 0,
-      failRemoval: true,
-      pending: false,
-      release: () => {},
-    };
-    Reflect.set(globalThis, "__cafAcquisition", acquisition);
-    native.invoke = async (command: string, args: unknown) => {
-      const snapshot = async () => ({
-        ...(await invoke("optional_chatterbox_snapshot")),
-        state: acquisition.state,
-        ...(acquisition.state === "confirming" ? { confirmationId: "1" } : {}),
-      });
-      if (command === "optional_chatterbox_snapshot") return snapshot();
-      if (command === "tts_profile_configuration_available") {
-        acquisition.checks += 1;
-        return acquisition.available;
-      }
-      if (command === "remove_optional_chatterbox") {
-        acquisition.state = "absent";
-        acquisition.available = false;
-        return snapshot();
-      }
-      if (command === "shutdown_tts_service" && acquisition.failRemoval) {
-        acquisition.failRemoval = false;
-        throw "tts-service-internal-failure";
-      }
-      if (command === "select_optional_chatterbox") {
-        acquisition.state = "confirming";
-        return snapshot();
-      }
-      if (command === "download_optional_chatterbox") {
-        acquisition.state = "verifying";
-        acquisition.pending = true;
-        await new Promise<void>((resolve) => {
-          acquisition.release = resolve;
-        });
-        acquisition.pending = false;
-        acquisition.state = "installed";
-        acquisition.available = true;
-        return snapshot();
-      }
-      return invoke(command, args);
-    };
-  });
-  const file = {
-    name: "caf-reinstall.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (
-        await fixtures()
-      ).buildMinimalEpubFixture({
-        chapterDocument:
-          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>Synthetic reinstall passage.</p></body></html>',
-      }),
-    ),
-  };
-  await page.getByLabel("Open a book").setInputFiles(file);
-  await page.locator('[data-narration-action="play"]').click();
-  await expect(page.locator(".product-narration")).toHaveAttribute(
-    "data-narration-phase",
-    "playing",
-  );
-  const settings = await openSettings(page);
-  const remove = settings.getByRole("button", {
-    name: "Remove Chatterbox",
-    exact: true,
-  });
-  await remove.click();
-  await expect(
-    settings.getByText(/Chatterbox could not be removed/),
-  ).toBeVisible();
-  await remove.click();
-  await expect(
-    settings.getByRole("button", { name: "Review Chatterbox download" }),
-  ).toBeVisible();
-  // A successful cleanup retry does not clear the terminal recovery episode.
-  // Use the existing explicit Reset before testing same-book acquisition.
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
-  await expect(page.locator(".product-narration")).toHaveAttribute(
-    "data-narration-recovery-phase",
-    "operational",
-  );
-  await settings
-    .getByRole("button", { name: "Review Chatterbox download" })
-    .click();
-  await settings
-    .getByRole("button", { name: "Download Chatterbox", exact: true })
-    .click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => Reflect.get(globalThis, "__cafAcquisition").pending),
-    )
-    .toBe(true);
-  const before = await page.evaluate(() => ({
-    checks: Reflect.get(globalThis, "__cafAcquisition").checks,
-    starts: Reflect.get(globalThis, "__rnb").service,
-  }));
-  await page.evaluate(() =>
-    Reflect.get(globalThis, "__cafAcquisition").release(),
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(() => Reflect.get(globalThis, "__cafAcquisition").checks),
-    )
-    .toBe(before.checks + 1);
-  await closeSettings(page, settings);
-  await expect(page.locator('[data-narration-action="play"]')).toBeEnabled();
-  expect(
-    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-  ).toBe(before.starts);
-  await page.getByLabel("Open a book").setInputFiles(file);
-  await expect(page.locator('[data-narration-action="play"]')).toBeEnabled();
-  expect(
-    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-  ).toBe(before.starts);
 });
 
 test("CAF-3 over-limit Reset and appearance write rejection preserve bytes and feedback", async ({
@@ -372,53 +225,20 @@ function fixtures() {
   return import("@voxleaf/epub/testing");
 }
 
-test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurrent Reset", async ({
+test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true, false, true);
+  await installSyntheticService(page, false, false, false, true);
   await page.goto("/");
-  await page.evaluate(() => {
-    const native = Reflect.get(window, "__TAURI_INTERNALS__");
-    const invoke = native.invoke;
-    const download = { state: "confirming", calls: 0, release: () => {} };
-    Reflect.set(globalThis, "__rafDownload", download);
-    native.invoke = async (command: string, args: unknown) => {
-      if (command === "optional_chatterbox_snapshot")
-        return {
-          ...(await invoke(command, args)),
-          state: download.state,
-          ...(download.state === "confirming" ? { confirmationId: "1" } : {}),
-        };
-      if (command === "download_optional_chatterbox") {
-        download.calls += 1;
-        await new Promise<void>((resolve) => {
-          download.release = resolve;
-        });
-        return {
-          ...(await invoke("optional_chatterbox_snapshot")),
-          state: download.state,
-        };
-      }
-      if (command === "cancel_optional_chatterbox") {
-        download.state = "absent";
-        download.release();
-        return {
-          ...(await invoke("optional_chatterbox_snapshot")),
-          state: "absent",
-        };
-      }
-      return invoke(command, args);
-    };
-  });
   await page.getByLabel("Open a book").setInputFiles({
-    name: "raf-download.epub",
+    name: "raf-settings.epub",
     mimeType: "application/epub+zip",
     buffer: Buffer.from(
       await (
         await fixtures()
       ).buildMinimalEpubFixture({
         chapterDocument:
-          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>Synthetic download observation.</p></body></html>',
+          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>Synthetic settings observation.</p></body></html>',
       }),
     ),
   });
@@ -428,27 +248,8 @@ test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurre
     "playing",
   );
   let settings = await openSettings(page);
-  await settings
-    .getByRole("button", { name: "Download Chatterbox", exact: true })
-    .click();
-  await expect(
-    settings.getByText("Starting the Chatterbox download."),
-  ).toBeVisible();
   await closeSettings(page, settings);
   settings = await openSettings(page);
-  await expect(
-    settings.getByRole("button", { name: "Download Chatterbox", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    settings.getByRole("button", { name: "Cancel", exact: true }),
-  ).toBeEnabled();
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rafDownload").state = "downloading";
-  });
-  await expect(settings.getByText(/Downloading Chatterbox:/)).toBeVisible();
-  await closeSettings(page, settings);
-  settings = await openSettings(page);
-  await expect(settings.getByText(/Downloading Chatterbox:/)).toBeVisible();
   const preferences = await page.evaluate(() =>
     Object.entries(localStorage).filter(([key]) => key.includes("preference")),
   );
@@ -468,15 +269,6 @@ test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurre
   await expect(
     settings.getByRole("radio", { name: /Prepared playback/ }),
   ).toBeDisabled();
-  await expect(
-    settings.getByRole("button", { name: "Cancel download", exact: true }),
-  ).toBeEnabled();
-  await settings
-    .getByRole("button", { name: "Cancel download", exact: true })
-    .click();
-  await expect(
-    settings.getByRole("button", { name: "Review Chatterbox download" }),
-  ).toBeVisible();
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.deferShutdown = false;
@@ -492,9 +284,6 @@ test("RAF-02 RCF-05/18 Settings remount and cancellation survive failed concurre
       ),
     ),
   ).toEqual(preferences);
-  expect(
-    await page.evaluate(() => Reflect.get(globalThis, "__rafDownload").calls),
-  ).toBe(1);
   await closeSettings(page, settings);
 });
 
@@ -590,17 +379,7 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
   page,
 }) => {
   test.setTimeout(45_000);
-  await installSyntheticService(
-    page,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-  );
+  await installSyntheticService(page, true, false, false, false, true);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-mpa.epub",
@@ -885,17 +664,7 @@ test(
 test("RCF-19 future idle worklet failure keeps direct audio and recovers the next rate", async ({
   page,
 }) => {
-  await installSyntheticService(
-    page,
-    true,
-    true,
-    false,
-    true,
-    false,
-    false,
-    false,
-    true,
-  );
+  await installSyntheticService(page, true, true, false, true, true);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").naturalAudioFrames = 240_000;
@@ -971,17 +740,7 @@ test("RCF-19 future idle worklet failure keeps direct audio and recovers the nex
 test("MPA-02 injected native processorerror reaches explicit product recovery", async ({
   page,
 }) => {
-  await installSyntheticService(
-    page,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-  );
+  await installSyntheticService(page, true, false, false, false, true);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-mpa-error.epub",
@@ -1128,7 +887,7 @@ test("N02 Busy at Play and book replacement keeps Piper until a successful reche
 test("EFC-07 successful Settings recheck clears obsolete native preflight failure", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true, true);
+  await installSyntheticService(page, false, false, false, true);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-efc-recheck.epub",
@@ -1142,120 +901,32 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
       }),
     ),
   });
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").failProbe = true;
+  });
   const settings = await openSettings(page);
   const recheck = settings.getByRole("button", {
-    name: "Recheck device compatibility",
-    exact: true,
-  });
-  await expect(recheck).toBeVisible();
-  await page.evaluate(() => {
-    const state = Reflect.get(globalThis, "__rnb");
-    state.hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 9216;
-    state.optionalRecovered = true;
+    name: "Check compatibility again",
   });
   await recheck.click();
   await expect(
-    settings.getByRole("button", { name: "Review Chatterbox download" }),
-  ).toBeEnabled();
-  await expect(recheck).toHaveCount(0);
-  expect(
-    await page.evaluate(
-      () => Reflect.get(globalThis, "__rnb").optionalMutations,
-    ),
-  ).toEqual([]);
-  await closeSettings(page, settings);
-});
-
-test("CFR-16 preserves download confirmation after native admission changes (N02)", async ({
-  page,
-}) => {
-  await installSyntheticService(page, false, false, false, true, true);
-  await page.goto("/");
+    settings.getByText("The local narration compatibility check failed."),
+  ).toBeVisible();
   await page.evaluate(() => {
-    const state = Reflect.get(globalThis, "__rnb");
-    const native = Reflect.get(globalThis, "__TAURI_INTERNALS__");
-    const invoke = native.invoke;
-    let confirming = false;
-    let reviewBusy = true;
-    state.hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 9216;
-    state.optionalRecovered = true;
-    native.invoke = async (command: string, args?: unknown) => {
-      if (command === "select_optional_chatterbox") {
-        if (reviewBusy) {
-          reviewBusy = false;
-          throw "tts-optional-profile-busy";
-        }
-        confirming = true;
-      }
-      if (command === "download_optional_chatterbox") {
-        state.optionalMutations.push(
-          (args as { confirmationId: string }).confirmationId,
-        );
-        if (state.optionalMutations.length === 1)
-          throw "tts-optional-profile-busy";
-        throw "tts-optional-profile-incompatible-host";
-      }
-      if (
-        command === "select_optional_chatterbox" ||
-        command === "optional_chatterbox_snapshot"
-      ) {
-        const snapshot = await invoke("optional_chatterbox_snapshot");
-        return confirming
-          ? {
-              ...snapshot,
-              state: "confirming",
-              confirmationId: "1",
-              downloadBytes: 900,
-              installedBytes: 1200,
-              temporaryBytes: 200,
-              minimumFreeBytes: 1400,
-              coldStartSeconds: 3,
-            }
-          : snapshot;
-      }
-      return invoke(command, args);
-    };
+    Reflect.get(globalThis, "__rnb").failProbe = false;
   });
-  await openAuditPassages(page, 1, true);
-  const settings = await openSettings(page);
-  const review = settings.getByRole("button", {
-    name: "Review Chatterbox download",
-  });
-  const recheck = settings.getByRole("button", {
-    name: "Recheck device compatibility",
-    exact: true,
-  });
-  if (await recheck.isVisible()) await recheck.click();
-  await review.click();
-  const busy = settings
-    .getByRole("status")
-    .filter({ hasText: /another check or operation/i });
-  await expect(busy).toBeVisible();
-  await expect(review).toBeEnabled();
-  await review.click();
-  const download = settings.getByRole("button", {
-    name: "Download Chatterbox",
-    exact: true,
-  });
-  await expect(download).toBeEnabled();
-  await download.click();
-  await expect(busy).toBeVisible();
-  const cancel = settings.getByRole("button", { name: "Cancel", exact: true });
-  await expect(download).toBeEnabled();
-  await expect(cancel).toBeEnabled();
-  await download.click();
-  await expect(download).toBeDisabled();
-  await expect(cancel).toBeEnabled();
   await recheck.click();
-  await expect(download).toBeEnabled();
-  await expect(recheck).toHaveCount(0);
-  expect(
-    await page.evaluate(
-      () => Reflect.get(globalThis, "__rnb").optionalMutations,
-    ),
-  ).toEqual(["1", "1"]);
+  await expect(
+    settings.getByText("Local narration is compatible on this device."),
+  ).toBeVisible();
+  await closeSettings(page, settings);
+  await page.locator('[data-narration-action="play"]').click();
+  await expect(page.locator(".product-narration")).toHaveAttribute(
+    "data-narration-phase",
+    "playing",
+  );
+  await page.locator('[data-narration-action="stop"]').click();
 });
-
 test("SFA-EPUB renders and narrates separate table cells and definition entries in order", async ({
   page,
 }) => {
@@ -1317,86 +988,6 @@ test("SFA-EPUB renders and narrates separate table cells and definition entries 
     .toBe(0);
 });
 
-for (const replaceBook of [false, true])
-  test(`MAF-04 / R8-05 blocks Play during removal across replacement=${replaceBook}`, async ({
-    page,
-  }) => {
-    await installSyntheticService(page, false, false, false, true, false, true);
-    await page.goto("/");
-    await page.getByLabel("Open a book").setInputFiles({
-      name: "synthetic-maf-removal.epub",
-      mimeType: "application/epub+zip",
-      buffer: Buffer.from(
-        await (
-          await fixtures()
-        ).buildMinimalEpubFixture({
-          chapterDocument:
-            '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body><p>Synthetic removal passage.</p></body></html>',
-        }),
-      ),
-    });
-    await page.evaluate(() => {
-      Reflect.get(globalThis, "__rnb").deferRemoval = true;
-    });
-    const settings = await openSettings(page);
-    await settings.getByRole("button", { name: "Remove Chatterbox" }).click();
-    await expect
-      .poll(() =>
-        page.evaluate(() => Reflect.get(globalThis, "__rnb").removalPending),
-      )
-      .toBe(true);
-    try {
-      await closeSettings(page, settings);
-      if (replaceBook) {
-        await page.getByLabel("Open a book").setInputFiles({
-          name: "synthetic-r8-b.epub",
-          mimeType: "application/epub+zip",
-          buffer: Buffer.from(
-            await (
-              await fixtures()
-            ).buildMinimalEpubFixture({
-              chapterDocument:
-                '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>B</title></head><body><p>Replacement book passage.</p></body></html>',
-            }),
-          ),
-        });
-        await expect(page.locator(".semantic-document")).toContainText(
-          "Replacement book passage.",
-        );
-        await expect(
-          page.locator('[data-narration-action="play"]'),
-        ).toHaveCount(0);
-      }
-      const play = page.locator('[data-narration-action="play"]');
-      if (!replaceBook) {
-        await expect(play).toBeDisabled();
-        await play.evaluate((button: HTMLButtonElement) => button.click());
-      }
-      expect(
-        await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-      ).toBe(0);
-    } finally {
-      await page.evaluate(() =>
-        Reflect.get(globalThis, "__rnb").releaseRemoval(),
-      );
-    }
-    await expect(page.locator('[data-narration-action="play"]')).toBeEnabled();
-    expect(
-      await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-    ).toBe(0);
-    if (replaceBook) {
-      await page.locator('[data-narration-action="play"]').click();
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () => Reflect.get(globalThis, "__rnb").prepared[0]?.text,
-          ),
-        )
-        .toBe("Replacement book passage.");
-      await page.locator('[data-narration-action="stop"]').click();
-    }
-  });
-
 test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
   page,
 }) => {
@@ -1408,10 +999,8 @@ test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
   await openAuditPassages(page, 8);
   const settings = await openSettings(page);
   await settings.getByRole("radio", { name: "Spanish", exact: true }).check();
-  const label = settings
-    .locator("label")
-    .filter({ hasText: "Piper and davefx Spanish fast CPU profile" });
-  const radio = label.getByRole("radio");
+  const radio = settings.getByRole("radio", { name: "Spanish", exact: true });
+  const label = radio.locator("..");
   await label.click();
   await expect(radio).toBeChecked();
   await closeSettings(page, settings);
@@ -1436,106 +1025,6 @@ test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
   expect(await owner()).toEqual(before);
   await closeSettings(page, reopened);
   await page.locator('[data-narration-action="stop"]').click();
-});
-
-test("VF-0049 MAF-10 selecting the checked healthy Chatterbox radio preserves its admitted owner and metrics", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.name));
-  await installSyntheticService(
-    page,
-    false,
-    false,
-    false,
-    true,
-    false,
-    true,
-    true,
-  );
-  await page.goto("/");
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
-  });
-  await page.getByLabel("Open a book").setInputFiles({
-    name: "synthetic-maf-reselection.epub",
-    mimeType: "application/epub+zip",
-    buffer: Buffer.from(
-      await (
-        await fixtures()
-      ).buildMinimalEpubFixture({
-        chapterDocument:
-          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body>' +
-          "<p>Synthetic healthy loaded narration passage.</p>".repeat(60) +
-          "</body></html>",
-      }),
-    ),
-  });
-  const narration = page.locator(".product-narration");
-  await page.locator('[data-narration-action="play"]').click();
-  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-  await expect(narration).toHaveAttribute(
-    "data-narration-profile",
-    "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-  );
-  const owner = () =>
-    page.evaluate(() => {
-      const state = Reflect.get(globalThis, "__rnb");
-      return {
-        service: state.service,
-        generation: state.lastGeneration,
-        shutdowns: state.shutdownCalls,
-        mutations: state.optionalMutations,
-      };
-    });
-  const before = await owner();
-  await expect
-    .poll(async () =>
-      Number(await narration.getAttribute("data-narration-playback-ms")),
-    )
-    .toBeGreaterThan(500);
-  const playedBefore = Number(
-    await narration.getAttribute("data-narration-playback-ms"),
-  );
-  await page.evaluate(() => {
-    Reflect.get(
-      globalThis,
-      "__rnb",
-    ).hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 0;
-  });
-  try {
-    const settings = await openSettings(page);
-    const radio = settings.getByRole("radio", { name: /Chatterbox/ });
-    await expect(radio).toBeChecked();
-    await radio.click();
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-    expect
-      .soft(Number(await narration.getAttribute("data-narration-playback-ms")))
-      .toBeGreaterThanOrEqual(playedBefore);
-    await expect(radio).toBeEnabled();
-    expect(await owner()).toEqual(before);
-    await closeSettings(page, settings);
-    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    expect(errors).toEqual([]);
-  } finally {
-    await page.evaluate(() =>
-      Reflect.get(globalThis, "__rnb").releaseOptionalSelection(),
-    );
-    await page.locator('[data-narration-action="stop"]').click();
-  }
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const state = Reflect.get(globalThis, "__rnb");
-        return state.created - state.closed;
-      }),
-    )
-    .toBe(0);
 });
 
 test("SPM-01/02 Settings reset completes contained recovery and reports partial writes", async ({
@@ -1813,83 +1302,6 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
   ).toBe(0);
 });
 
-test("NSL-01/02 absent-owner activation rejects after narrator attachment and permits explicit retry", async ({
-  page,
-}) => {
-  await installSyntheticService(page, false, false, false, true, false, true);
-  await page.goto("/");
-  await openNslBook(page, "A");
-  await page.locator('[data-narration-action="play"]').click();
-  await expect(page.locator(".product-narration")).toHaveAttribute(
-    "data-narration-phase",
-    "playing",
-  );
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").deferShutdown = true;
-  });
-  await openNslBook(page, "B");
-  await expect
-    .poll(() =>
-      page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownPending),
-    )
-    .toBe(true);
-  await expect(page.locator(".product-narration")).toHaveCount(0);
-  const settings = await openSettings(page);
-  await settings.getByRole("button", { name: "Activate Chatterbox" }).click();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => Reflect.get(globalThis, "__rnb").optionalSelectionPending,
-      ),
-    )
-    .toBe(true);
-  await page.evaluate(() => {
-    const s = Reflect.get(globalThis, "__rnb");
-    s.deferShutdown = false;
-    s.releaseShutdown();
-  });
-  await expect(page.locator(".product-narration")).toHaveCount(1);
-  const before = await page.evaluate(() => ({
-    shutdowns: Reflect.get(globalThis, "__rnb").shutdownCalls,
-    preference: localStorage.getItem("voxleaf.tts.profile-preference"),
-  }));
-  await page.evaluate(() =>
-    Reflect.get(globalThis, "__rnb").releaseOptionalSelection(),
-  );
-  const message = settings.getByText(
-    "Chatterbox could not be activated. Review the current narration settings and try again.",
-  );
-  await expect(message).toBeVisible();
-  expect(
-    await page.evaluate(() => ({
-      shutdowns: Reflect.get(globalThis, "__rnb").shutdownCalls,
-      preference: localStorage.getItem("voxleaf.tts.profile-preference"),
-    })),
-  ).toEqual(before);
-  await settings.getByRole("button", { name: "Activate Chatterbox" }).click();
-  await expect(message).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => Reflect.get(globalThis, "__rnb").optionalSelectionPending,
-      ),
-    )
-    .toBe(true);
-  await page.evaluate(() =>
-    Reflect.get(globalThis, "__rnb").releaseOptionalSelection(),
-  );
-  await expect(settings.getByText("Chatterbox is active.")).toBeVisible();
-  expect(
-    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
-  ).toBe(1);
-  expect(
-    await page.evaluate(() => {
-      const s = Reflect.get(globalThis, "__rnb");
-      return s.created - s.closed;
-    }),
-  ).toBe(0);
-});
-
 test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly", async ({
   page,
 }) => {
@@ -1960,85 +1372,6 @@ test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly
     cleanupSettings.getByRole("radio", { name: /Prepared playback/ }),
   ).toBeChecked();
   await closeSettings(page, cleanupSettings);
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const state = Reflect.get(globalThis, "__rnb");
-        return state.created - state.closed;
-      }),
-    )
-    .toBe(0);
-});
-
-test("SAF-09 an obsolete Chatterbox selection cannot replace B's playing Piper owner", async ({
-  page,
-}) => {
-  await installSyntheticService(page, false, false, false, true, false, true);
-  await page.goto("/");
-  await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
-  });
-  const open = async (book: string) =>
-    page.getByLabel("Open a book").setInputFiles({
-      name: `synthetic-saf-${book}.epub`,
-      mimeType: "application/epub+zip",
-      buffer: Buffer.from(
-        await (
-          await fixtures()
-        ).buildMinimalEpubFixture({
-          chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic ${book}</title></head><body>${`<p>Synthetic book ${book} passage with quiet paths and ordinary details.</p>`.repeat(60)}</body></html>`,
-        }),
-      ),
-    });
-  await open("A");
-  const settings = await openSettings(page);
-  await settings.getByRole("radio", { name: /Chatterbox/ }).click();
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => Reflect.get(globalThis, "__rnb").optionalSelectionPending,
-      ),
-    )
-    .toBe(true);
-  await closeSettings(page, settings);
-  await open("B");
-  await expect(page.locator(".semantic-document p").first()).toContainText(
-    "book B",
-  );
-  await page.locator('[data-narration-action="play"]').click();
-  const narration = page.locator(".product-narration");
-  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-  const piper = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
-  await expect(narration).toHaveAttribute("data-narration-profile", piper);
-  const owner = () =>
-    page.evaluate(() => {
-      const state = Reflect.get(globalThis, "__rnb");
-      return {
-        service: state.service,
-        generation: state.lastGeneration,
-        shutdowns: state.shutdownCalls,
-        preference: localStorage.getItem("voxleaf.tts.profile-preference"),
-      };
-    });
-  const before = await owner();
-  expect(before.generation).not.toBe("");
-  await page.evaluate(async () => {
-    Reflect.get(globalThis, "__rnb").releaseOptionalSelection();
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  });
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => Reflect.get(globalThis, "__rnb").optionalSelectionPending,
-      ),
-    )
-    .toBe(false);
-  expect(await owner()).toEqual(before);
-  await expect(narration).toHaveAttribute("data-narration-profile", piper);
-  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-  await page.locator('[data-narration-action="stop"]').click();
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -3443,10 +2776,10 @@ test("CHAT-AUDIT shared fallback, hidden root, unknown language and loaded-sessi
   await expect(narration).toHaveAttribute("data-narration-phase", "idle");
 });
 
-test("VAF optional recheck reconciles the loaded profile and traps keyboard focus while pending (N02)", async ({
+test("VAF device recheck reconciles the loaded profile and traps keyboard focus while pending (N02)", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true, true);
+  await installSyntheticService(page, false, false, false, true);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
@@ -3471,10 +2804,8 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").busyProbe = true;
   });
-  for (const name of [
-    "Check compatibility again",
-    "Recheck device compatibility",
-  ]) {
+  {
+    const name = "Check compatibility again";
     const retry = settings.getByRole("button", { name, exact: true });
     await retry.click();
     await expect(retry).toBeEnabled();
@@ -3483,9 +2814,6 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
       /another compatibility check is in progress/i,
     );
     await expect(message).toHaveAttribute("aria-live", "polite");
-    await expect(
-      settings.getByText(/does not currently meet the Chatterbox requirements/),
-    ).toHaveCount(0);
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
   }
   expect(
@@ -3494,16 +2822,14 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").busyProbe = false;
   });
-  for (const changed of [false, true]) {
-    await page.evaluate((changed) => {
+  {
+    await page.evaluate(() => {
       const state = Reflect.get(globalThis, "__rnb");
       state.deferProbe = true;
-      if (changed)
-        state.hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 9216;
-    }, changed);
+    });
     await settings
       .getByRole("button", {
-        name: "Recheck device compatibility",
+        name: "Check compatibility again",
         exact: true,
       })
       .click();
@@ -3527,27 +2853,13 @@ test("VAF optional recheck reconciles the loaded profile and traps keyboard focu
     ).toBeEnabled();
     await expect(
       settings.locator(".hardware-compatibility").first(),
-    ).toHaveAttribute(
-      "data-compatibility-profile",
-      changed ? /chatterbox/ : /piper/,
-    );
-    await expect(narration).toHaveAttribute(
-      "data-narration-phase",
-      changed ? "idle" : "playing",
-    );
-    await expect(narration).toHaveAttribute(
-      "data-narration-profile",
-      changed ? /chatterbox/ : /piper/,
-    );
+    ).toHaveAttribute("data-compatibility-profile", /piper/);
+    await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+    await expect(narration).toHaveAttribute("data-narration-profile", /piper/);
     expect(
       await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
     ).toBe(1);
   }
-  expect(
-    await page.evaluate(
-      () => Reflect.get(globalThis, "__rnb").optionalMutations,
-    ),
-  ).toEqual([]);
   await closeSettings(page, settings);
 });
 
@@ -4553,17 +3865,7 @@ async function exerciseConfirmedRendering(
   page: Page,
   rate: 100 | 75,
 ): Promise<void> {
-  await installSyntheticService(
-    page,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-  );
+  await installSyntheticService(page, true, false, false, false, true);
   await page.addInitScript(() => {
     const Original = globalThis.AudioContext;
     const gate = {
@@ -4744,11 +4046,8 @@ async function installSyntheticService(
   holdFinalCompletion = false,
   auditWorkletFIFO = false,
   quickStart = false,
-  optionalRecheck = false,
-  optionalSelection = false,
-  selectedChatterbox = false,
   mpaPlayback = false,
-  syntheticDevelopmentProfile?: string,
+  savedProfileId?: string,
   preparedTargetMs = 600_000,
 ): Promise<void> {
   await page.addInitScript(
@@ -4758,51 +4057,21 @@ async function installSyntheticService(
       holdCompletionAt,
       auditWorkletFIFO,
       quickStart,
-      optionalRecheck,
-      optionalSelection,
-      selectedChatterbox,
       mpaPlayback,
-      syntheticDevelopmentProfile,
+      savedProfileId,
       preparedTargetMs,
     }) => {
       if (!naturalCompletion || !sessionStorage.getItem("nlc-initialized"))
         localStorage.clear();
       sessionStorage.setItem("nlc-initialized", "true");
-      if (syntheticDevelopmentProfile !== undefined) {
+      if (savedProfileId !== undefined) {
         localStorage.setItem(
           "voxleaf.tts.profile-preference",
           JSON.stringify({
             schemaVersion: 1,
-            profileId: syntheticDevelopmentProfile,
+            profileId: savedProfileId,
           }),
         );
-      }
-      if (optionalSelection) {
-        Object.assign(hostReport, {
-          cudaComputeCapability: { status: "known", major: 12, minor: 0 },
-        });
-        localStorage.setItem(
-          "voxleaf.tts.profile-preference",
-          JSON.stringify({
-            schemaVersion: 1,
-            profileId: selectedChatterbox
-              ? "chatterbox-multilingual-v3-cuda-bf16-default-v4"
-              : "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
-          }),
-        );
-      }
-      if (optionalRecheck) {
-        Object.assign(hostReport, {
-          cudaComputeCapability: { status: "known", major: 12, minor: 0 },
-        });
-        localStorage.setItem(
-          "voxleaf.tts.profile-preference",
-          JSON.stringify({
-            schemaVersion: 1,
-            profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-          }),
-        );
-        hostReport.providers.cuda.availableDedicatedMemoryMiB.value = 0;
       }
       if (!naturalCompletion && !quickStart)
         localStorage.setItem(
@@ -4824,13 +4093,6 @@ async function installSyntheticService(
         configurationPending: false,
         startedProfile: undefined as string | undefined,
         releaseConfiguration: () => {},
-        optionalMutations: [] as string[],
-        optionalRecovered: false,
-        optionalSelectionPending: false,
-        releaseOptionalSelection: () => {},
-        deferRemoval: false,
-        removalPending: false,
-        releaseRemoval: () => {},
         lastGeneration: "",
         audioFrames: 24_000,
         naturalAudioFrames: undefined as number | undefined,
@@ -5080,25 +4342,6 @@ async function installSyntheticService(
         cancellationContainment:
           "identity-invalidation-then-worker-termination",
       });
-      const installedOptional = () => ({
-        profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-        state: "installed",
-        failure: null,
-        downloadedBytes: 0,
-        downloadBytes: 1_073_741_824,
-        installedBytes: 2_147_483_648,
-        temporaryBytes: 3_221_225_472,
-        minimumFreeBytes: 4_294_967_296,
-        coldStartSeconds: 31,
-        minimumLogicalProcessors: 8,
-        minimumTotalRamMiB: 24_576,
-        minimumAvailableRamMiB: 4_096,
-        measuredPeakDedicatedVramMiB: 3_644,
-        minimumTotalDedicatedVramMiB: 5_632,
-        minimumAvailableDedicatedVramMiB: 4_668,
-        recommendedTotalDedicatedVramMiB: 7_680,
-        licenseSummary: "Synthetic fixture",
-      });
       let checkSequence = 0;
       Object.assign(window, {
         __TAURI_INTERNALS__: {
@@ -5119,60 +4362,6 @@ async function installSyntheticService(
                     };
                   });
                 return observations.hostReport;
-              case "optional_chatterbox_snapshot":
-                if (observations.optionalRecovered)
-                  return { ...installedOptional(), state: "absent" };
-                if (optionalSelection) return installedOptional();
-                if (!optionalRecheck) throw "tts-service-unavailable";
-                return {
-                  profileId: "chatterbox-multilingual-v3-cuda-bf16-default-v4",
-                  state: "failed",
-                  failure: "tts-optional-profile-incompatible-host",
-                  downloadedBytes: 0,
-                  downloadBytes: null,
-                  installedBytes: null,
-                  temporaryBytes: null,
-                  minimumFreeBytes: null,
-                  coldStartSeconds: null,
-                  minimumLogicalProcessors: 8,
-                  minimumTotalRamMiB: 24_576,
-                  minimumAvailableRamMiB: 4_096,
-                  measuredPeakDedicatedVramMiB: 3_644,
-                  minimumTotalDedicatedVramMiB: 5_632,
-                  minimumAvailableDedicatedVramMiB: 4_668,
-                  recommendedTotalDedicatedVramMiB: 7_680,
-                  licenseSummary: "Synthetic fixture",
-                };
-              case "select_optional_chatterbox":
-                if (optionalSelection) {
-                  observations.optionalMutations.push(command);
-                  if (
-                    observations.hostReport.providers.cuda
-                      .availableDedicatedMemoryMiB.value === 0
-                  )
-                    throw "tts-optional-profile-incompatible-host";
-                  observations.optionalSelectionPending = true;
-                  await new Promise<void>((resolve) => {
-                    observations.releaseOptionalSelection = resolve;
-                  });
-                  observations.optionalSelectionPending = false;
-                  return installedOptional();
-                }
-                observations.optionalMutations.push(command);
-                throw "tts-service-unavailable";
-              case "remove_optional_chatterbox":
-                if (observations.deferRemoval) {
-                  observations.removalPending = true;
-                  await new Promise<void>((resolve) => {
-                    observations.releaseRemoval = resolve;
-                  });
-                  observations.removalPending = false;
-                }
-                observations.optionalMutations.push(command);
-                throw "tts-optional-profile-cleanup-failed";
-              case "download_optional_chatterbox":
-                observations.optionalMutations.push(command);
-                throw "tts-service-unavailable";
               case "reserve_tts_profile_check":
                 return `check:${(++checkSequence).toString(16).padStart(16, "0")}`;
               case "cancel_tts_profile_check":
@@ -5189,8 +4378,6 @@ async function installSyntheticService(
                   });
                 }
                 return true;
-              case "exact_tts_demo_available":
-                return syntheticDevelopmentProfile !== undefined;
               case "start_tts_service":
                 observations.startedProfile = args?.profileId;
                 observations.service += 1;
@@ -5280,11 +4467,8 @@ async function installSyntheticService(
         : undefined,
       auditWorkletFIFO,
       quickStart,
-      optionalRecheck,
-      optionalSelection,
-      selectedChatterbox,
       mpaPlayback,
-      syntheticDevelopmentProfile,
+      savedProfileId,
       preparedTargetMs,
     },
   );
@@ -5923,17 +5107,7 @@ for (const moveAgain of [false, true]) {
   test(`five-pass 4.1 cancelled recovery preserves the manual visible passage (move again=${moveAgain})`, async ({
     page,
   }) => {
-    await installSyntheticService(
-      page,
-      true,
-      false,
-      false,
-      true,
-      false,
-      false,
-      false,
-      true,
-    );
+    await installSyntheticService(page, true, false, false, true, true);
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto("/");
     await page.evaluate(() => {
@@ -6012,9 +5186,6 @@ test("five-pass 3.2 rechecks Prepared lead before first source allocation", asyn
 }) => {
   await installSyntheticService(
     page,
-    false,
-    false,
-    false,
     false,
     false,
     false,

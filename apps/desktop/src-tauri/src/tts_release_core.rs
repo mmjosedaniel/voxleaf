@@ -353,5 +353,7 @@ fn sha256_file(path: &Path, cancelled: &impl Fn() -> bool) -> Result<String, Pac
 
 #[cfg(test)]
 mod tests;
+#[cfg(all(test, windows))]
+pub(crate) use tests::deny_piper_voice_read;
 #[cfg(test)]
 pub(crate) use tests::with_piper_verification_fixture;

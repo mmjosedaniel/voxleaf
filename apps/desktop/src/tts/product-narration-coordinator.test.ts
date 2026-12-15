@@ -52,8 +52,6 @@ import { ReaderPositionSaveCoordinator } from "../persistence/reader-position-sa
 import { ReaderPositionRestoreCoordinator } from "../persistence/reader-position-restore-coordinator";
 import { createWebStorageReaderPositionRepository } from "../persistence/reader-position-repository";
 import { createNarrationSettingsActions } from "../settings/narration-settings-actions";
-import { CHATTERBOX_BILINGUAL_PROFILE_ID } from "./hardware-profile-registry";
-import { OptionalChatterboxClient } from "./transport/optional-chatterbox-client";
 
 import type { AdaptiveBufferScheduler } from "./adaptive-buffer-scheduler";
 import { loadedAudioStatusText } from "./controls/adaptive-preparation-presentation";
@@ -214,7 +212,6 @@ class ManualTransitionTimers {
 }
 
 class FakeServiceClient implements ProductNarrationServiceClient {
-  public availability: "available" | "unavailable" = "available";
   public configurationAvailability: "available" | "unavailable" = "available";
   public state: TtsServiceStateV1 = "stopped";
   public readonly synthesized: NarrationSegmentV1[] = [];
@@ -237,10 +234,6 @@ class FakeServiceClient implements ProductNarrationServiceClient {
 
   public constructor(clock: ManualClock) {
     this.#clock = clock;
-  }
-
-  public async exactDemoAvailability() {
-    return this.availability;
   }
 
   public beginProfileCheck(profileId: string): TtsProfileCheck {
@@ -613,7 +606,7 @@ it("RCF-05 real containment failure prevents settings persistence", async () => 
   const selectLanguage = vi.fn(async () => true);
   try {
     await expect(
-      createNarrationSettingsActions(true).selectLanguage(
+      createNarrationSettingsActions().selectLanguage(
         "es",
         { selectLanguage, check: vi.fn() },
         coordinator,
@@ -870,9 +863,8 @@ function createHarness(
 ) {
   const clock = new ManualClock();
   const client = new FakeServiceClient(clock);
-  client.availability = options.availability ?? "available";
   client.configurationAvailability =
-    options.configurationAvailability ?? "available";
+    options.configurationAvailability ?? options.availability ?? "available";
   client.blockSynthesis = options.blockSynthesis ?? false;
   const backend = new FakePlaybackBackend();
   const transitionTimers = new ManualTransitionTimers();
@@ -2284,7 +2276,10 @@ describe("product narration coordinator", () => {
         await settleUntil(
           () => coordinator.observe().state?.phase === "playing",
         );
-        vi.spyOn(client, "exactDemoAvailability").mockImplementationOnce(
+        vi.spyOn(
+          client,
+          "profileConfigurationAvailability",
+        ).mockImplementationOnce(
           () =>
             new Promise((resolve) => {
               release = resolve;
@@ -2307,9 +2302,9 @@ describe("product narration coordinator", () => {
         expect(
           await repository.readPosition(START_LOCATOR.bookIdentity),
         ).toMatchObject({ status: "ready", state: { locator: END_LOCATOR } });
-        client.availability =
+        client.configurationAvailability =
           outcome === "unavailable" ? "unavailable" : "available";
-        release(client.availability);
+        release(client.configurationAvailability);
         await checking;
         expect(prepareNarration).toHaveBeenCalledTimes(1);
         expect(coordinator.observe().navigation.playIntent).toBe("inactive");
@@ -2320,7 +2315,7 @@ describe("product narration coordinator", () => {
           coordinator.startAtVisibleLocator();
           expect(coordinator.observe().navigation.playIntent).toBe("inactive");
           expect(prepareNarration).toHaveBeenCalledTimes(1);
-          client.availability = "available";
+          client.configurationAvailability = "available";
           await coordinator.refreshSelectedProfile();
         }
         expect(coordinator.observe().availability).toBe("available");
@@ -2380,7 +2375,10 @@ describe("product narration coordinator", () => {
       await coordinator.beginExternalNavigation("chapter-navigation");
       coordinator.settleExternalNavigation(END_LOCATOR);
       await settleUntil(() => !coordinator.observe().navigation.settling);
-      vi.spyOn(client, "exactDemoAvailability").mockImplementationOnce(
+      vi.spyOn(
+        client,
+        "profileConfigurationAvailability",
+      ).mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             release = resolve;
@@ -3168,7 +3166,7 @@ describe("product narration coordinator", () => {
       const { coordinator, client, backend, prepareNarration } = createHarness({
         profileCompatibility: {
           activeProfileId: () => selected,
-          activeLanguage: () => "en",
+          activeLanguage: () => (selected?.includes("es-es") ? "es" : "en"),
           isProfileCurrentlyAllowed: () => true,
           isProfileStartAllowed: async () => true,
         },
@@ -3200,7 +3198,7 @@ describe("product narration coordinator", () => {
               ? original
               : scenario === "unavailable-paused"
                 ? undefined
-                : "chatterbox-multilingual-v3-cuda-bf16-default-v4";
+                : "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
           return {} as HardwareCompatibilitySnapshotV1;
         }),
       };
@@ -3546,7 +3544,7 @@ describe("product narration coordinator", () => {
       const { coordinator, client, prepareNarration, backend } = createHarness({
         profileCompatibility: {
           activeProfileId: () => selected,
-          activeLanguage: () => "en",
+          activeLanguage: () => (selected?.includes("es-es") ? "es" : "en"),
           isProfileCurrentlyAllowed: () => true,
           isProfileStartAllowed: async () => true,
         },
@@ -3571,7 +3569,7 @@ describe("product narration coordinator", () => {
           ? original
           : unavailable
             ? undefined
-            : "chatterbox-multilingual-v3-cuda-bf16-default-v4";
+            : "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
       coordinator.resetRecoveryEpisode();
       if (scenario === "unchanged") {
         await settleUntil(
@@ -3736,7 +3734,7 @@ describe("product narration coordinator", () => {
       const { coordinator, client } = createHarness({
         profileCompatibility: {
           activeProfileId: () => selected,
-          activeLanguage: () => "en",
+          activeLanguage: () => (selected?.includes("es-es") ? "es" : "en"),
           isProfileCurrentlyAllowed: () => true,
           isProfileStartAllowed: async () => true,
         },
@@ -3755,7 +3753,7 @@ describe("product narration coordinator", () => {
           return "available";
         });
       if (changeProfile)
-        selected = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
+        selected = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
       const recheck = coordinator.refreshSelectedProfile();
       await settleUntil(() => availability.mock.calls.length === 1);
       await coordinator.stop();
@@ -3822,7 +3820,7 @@ describe("product narration coordinator", () => {
     const { coordinator, client } = createHarness({
       profileCompatibility: {
         activeProfileId: () => selected,
-        activeLanguage: () => "en",
+        activeLanguage: () => (selected?.includes("es-es") ? "es" : "en"),
         isProfileCurrentlyAllowed: () => true,
         isProfileStartAllowed: async () => true,
       },
@@ -3840,7 +3838,7 @@ describe("product narration coordinator", () => {
         return "available";
       },
     );
-    selected = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
+    selected = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
     coordinator.resetRecoveryEpisode();
     await settleUntil(
       () =>
@@ -4229,11 +4227,7 @@ describe("product narration coordinator", () => {
       const invoke = vi.fn(async (command: string): Promise<unknown> => {
         if (command === "reserve_tts_profile_check")
           return "check:0000000000000001";
-        if (
-          command === "tts_profile_configuration_available" ||
-          command === "exact_tts_demo_available"
-        )
-          return true;
+        if (command === "tts_profile_configuration_available") return true;
         if (command === "start_tts_service") {
           starts += 1;
           return serviceControls(serviceInstanceId).start();
@@ -4704,7 +4698,9 @@ describe("product narration coordinator", () => {
 
   it("rechecks compatibility before service start and starts no child after a failed preflight", async () => {
     const profileCompatibility: ProductNarrationProfileCompatibility = {
-      activeProfileId: vi.fn(() => "qwen3-tts-1-7b-customvoice-cuda-bf16-v1"),
+      activeProfileId: vi.fn(
+        () => "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
+      ),
       activeLanguage: vi.fn(() => "es" as const),
       isProfileCurrentlyAllowed: vi.fn(() => true),
       isProfileStartAllowed: vi.fn(async () => false),
@@ -4721,7 +4717,7 @@ describe("product narration coordinator", () => {
     );
 
     expect(profileCompatibility.isProfileStartAllowed).toHaveBeenCalledWith(
-      "qwen3-tts-1-7b-customvoice-cuda-bf16-v1",
+      "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
       "before-profile-start",
       "es",
     );
@@ -4856,8 +4852,8 @@ describe("product narration coordinator", () => {
     await coordinator.close();
   });
 
-  it("prepares English through the engine-neutral bilingual profile", async () => {
-    const profileId = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
+  it("prepares English through the Piper bilingual profile", async () => {
+    const profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
     const profileCompatibility: ProductNarrationProfileCompatibility = {
       activeProfileId: vi.fn(() => profileId),
       activeLanguage: vi.fn(() => "en" as const),
@@ -4878,7 +4874,7 @@ describe("product narration coordinator", () => {
     });
     expect(prepareNarration).toHaveBeenCalledWith(
       expect.objectContaining({
-        profile: "narration-bilingual-v2",
+        profile: "narration-piper-v2",
         defaultLanguage: "en",
       }),
     );
@@ -4888,31 +4884,6 @@ describe("product narration coordinator", () => {
       "en",
     );
     expect(client.startedLanguages).toEqual(["en"]);
-    await coordinator.close();
-  });
-
-  it("prepares Chatterbox through its bounded bilingual waveform profile", async () => {
-    const profileId = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
-    const profileCompatibility: ProductNarrationProfileCompatibility = {
-      activeProfileId: vi.fn(() => profileId),
-      activeLanguage: vi.fn(() => "en" as const),
-      isProfileCurrentlyAllowed: vi.fn(() => true),
-      isProfileStartAllowed: vi.fn(async () => true),
-    };
-    const { coordinator, prepareNarration } = createHarness({
-      profileCompatibility,
-    });
-
-    await coordinator.checkAvailability();
-    coordinator.start();
-    await settleUntil(() => coordinator.observe().state?.phase === "playing");
-
-    expect(prepareNarration).toHaveBeenCalledWith(
-      expect.objectContaining({
-        profile: "narration-chatterbox-v1",
-        defaultLanguage: "en",
-      }),
-    );
     await coordinator.close();
   });
 
@@ -4960,7 +4931,7 @@ describe("product narration coordinator", () => {
     await settleUntil(() => client.state === "generating");
 
     await coordinator.stopForConfigurationChange();
-    profileId = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
+    profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
     language = "en";
     await coordinator.refreshSelectedProfile();
 
@@ -4979,13 +4950,13 @@ describe("product narration coordinator", () => {
     await settleUntil(() => coordinator.observe().state?.phase === "playing");
     expect(client.startedProfiles).toEqual([
       "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1",
-      "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8",
+      "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     ]);
     expect(prepareNarration).toHaveBeenCalledTimes(2);
     expect(prepareNarration.mock.calls[1]?.[0]).toEqual(
       expect.objectContaining({
         startLocator: START_LOCATOR,
-        profile: "narration-bilingual-v2",
+        profile: "narration-piper-v2",
         defaultLanguage: "en",
       }),
     );
@@ -4999,7 +4970,7 @@ describe("product narration coordinator", () => {
     let profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
     const profileCompatibility: ProductNarrationProfileCompatibility = {
       activeProfileId: vi.fn(() => profileId),
-      activeLanguage: vi.fn(() => "en" as const),
+      activeLanguage: () => (profileId.includes("es-es") ? "es" : "en"),
       isProfileCurrentlyAllowed: vi.fn(() => true),
       isProfileStartAllowed: vi.fn(async () => true),
     };
@@ -5028,7 +4999,7 @@ describe("product narration coordinator", () => {
     const stop = coordinator.stopForConfigurationChange();
     releaseContainment();
     await stop;
-    profileId = "chatterbox-multilingual-v3-cuda-bf16-default-v1";
+    profileId = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
     await coordinator.refreshSelectedProfile();
     coordinator.resetRecoveryEpisode();
     await settleUntil(() => coordinator.observe().availability === "available");
@@ -5242,7 +5213,7 @@ describe("product narration coordinator", () => {
     expect(prepareNarration).toHaveBeenCalledWith(
       expect.objectContaining({
         startLocator: START_LOCATOR,
-        profile: "narration-bilingual-v2",
+        profile: "narration-piper-v2",
         defaultLanguage: "en",
         maximumSegments: 8,
         signal: expect.any(AbortSignal),
@@ -5516,47 +5487,19 @@ describe("product narration coordinator", () => {
 
   it("B03 discards incompatible overlapping boundaries after profile replacement", async () => {
     let profileId = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
-    const opened = await openEpubPublication(
-      await buildMinimalEpubFixture({
-        chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>${"The quiet reader follows the path through the garden and remembers each ordinary detail. ".repeat(12)}</p></body></html>`,
-      }),
-    );
-    if (!opened.ok) throw new Error("synthetic publication failed");
-    const ranges = async (
-      profile: "narration-piper-v2" | "narration-chatterbox-v1",
-    ) => {
-      const prepared = await opened.publication.prepareNarration({
-        startLocator: opened.publication.locators[0]!.startLocator,
-        profile,
-        defaultLanguage: "en",
-        maximumSegments: 16,
-      });
-      if (prepared.status !== "batch" && prepared.status !== "complete")
-        throw new Error("synthetic preparation failed");
-      return prepared.segments.map(({ sourceRange: range }) =>
-        sourceRange(
-          range.start.textOffsetCodePoints,
-          range.end.textOffsetCodePoints,
-        ),
-      );
-    };
-    const oldRanges = await ranges("narration-piper-v2");
-    const newRanges = await ranges("narration-chatterbox-v1");
-    await opened.publication.close();
-    expect(oldRanges[0]!.end.textOffsetCodePoints).toBeLessThan(
-      newRanges[0]!.end.textOffsetCodePoints,
-    );
+    const oldRanges = [sourceRange(0, 8), sourceRange(8, 24)];
+    const newRanges = [sourceRange(0, 16), sourceRange(16, 24)];
     const { coordinator } = createHarness({
       profileCompatibility: {
         activeProfileId: () => profileId,
-        activeLanguage: () => "en",
+        activeLanguage: () => (profileId.includes("es-es") ? "es" : "en"),
         isProfileCurrentlyAllowed: () => true,
         isProfileStartAllowed: async () => true,
       },
       prepareNarration: async () =>
         completeSegments(
-          (profileId.startsWith("piper-") ? oldRanges : newRanges).map(
-            (range) => preparedSegment("Synthetic ordinary prose.", range),
+          (profileId.includes("en-us") ? oldRanges : newRanges).map((range) =>
+            preparedSegment("Synthetic ordinary prose.", range),
           ),
         ),
     });
@@ -5569,7 +5512,7 @@ describe("product narration coordinator", () => {
       coordinator.start();
       await settleUntil(() => coordinator.observe().state?.phase === "playing");
       await coordinator.stopForConfigurationChange();
-      profileId = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
+      profileId = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
       await coordinator.refreshSelectedProfile();
       coordinator.start();
       await settleUntil(() => coordinator.observe().state?.phase === "playing");
@@ -6420,104 +6363,6 @@ describe("product narration coordinator", () => {
     },
   );
 
-  it.each(["start", "visible", "locator"] as const)(
-    "MAF-04 contains %s throughout pending optional removal and releases after failure",
-    async (start) => {
-      const { coordinator, client } = createHarness();
-      await coordinator.checkAvailability();
-      let release!: () => void;
-      const removal = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const optional = {
-        observe: () => ({
-          ...new OptionalChatterboxClient().observe(),
-          removalSupported: true,
-        }),
-        downloadPending: false,
-        remove: vi.fn(async () => {
-          await removal;
-          throw new Error("synthetic removal failure");
-        }),
-      };
-      const pending = createNarrationSettingsActions(false).removeChatterbox(
-        coordinator,
-        optional,
-      );
-      const rejected = expect(pending).rejects.toThrow(
-        "synthetic removal failure",
-      );
-      try {
-        await settleUntil(() => optional.remove.mock.calls.length === 1);
-        if (start === "start") coordinator.start();
-        else if (start === "visible") coordinator.startAtVisibleLocator();
-        else coordinator.startAtLocator(START_LOCATOR);
-        await Promise.resolve();
-        expect(coordinator.observe().availability).not.toBe("available");
-        expect(client.startedProfiles).toHaveLength(0);
-      } finally {
-        release();
-        await rejected;
-        await coordinator.close();
-      }
-    },
-  );
-
-  it.each(["healthy", "absent", "failed", "language-changed"] as const)(
-    "MAF-10 reselection admits only an existing healthy same-profile owner: %s",
-    async (owner) => {
-      let freeCapacity = true;
-      let language: "en" | "es" = "en";
-      const compatibility = {
-        activeProfileId: () => CHATTERBOX_BILINGUAL_PROFILE_ID,
-        activeLanguage: () => language,
-        isProfileCurrentlyAllowed: () => freeCapacity,
-        isProfileContinuationAllowed: () => true,
-        isProfileStartAllowed: vi.fn(async () => freeCapacity),
-      };
-      const { coordinator, client } = createHarness({
-        profileCompatibility: compatibility,
-      });
-      const hardware = { selectProfile: vi.fn(async () => true) };
-      const optional = {
-        select: vi.fn(async () => ({
-          ...new OptionalChatterboxClient().observe(),
-          state: "failed" as const,
-        })),
-      };
-      try {
-        await coordinator.checkAvailability();
-        if (owner !== "absent") {
-          coordinator.start();
-          await settleUntil(
-            () => coordinator.observe().state?.phase === "playing",
-          );
-        }
-        if (owner === "failed") client.state = "failed";
-        if (owner === "language-changed") language = "es";
-        freeCapacity = false;
-        const before = client.observe();
-        const selected = await createNarrationSettingsActions(
-          false,
-        ).selectProfile(
-          CHATTERBOX_BILINGUAL_PROFILE_ID,
-          hardware,
-          coordinator,
-          optional,
-        );
-        expect(selected).toBe(owner === "healthy");
-        expect(optional.select).toHaveBeenCalledTimes(
-          owner === "healthy" ? 0 : 1,
-        );
-        expect(hardware.selectProfile).not.toHaveBeenCalled();
-        expect(client.shutdownCount).toBe(0);
-        expect(client.observe()).toEqual(before);
-      } finally {
-        await coordinator.close();
-      }
-    },
-  );
-
   it.each(["contained", "cleanup-failed", "complete"] as const)(
     "SPM-01 keeps saved and visible start choices coherent after %s",
     async (scenario) => {
@@ -6558,7 +6403,7 @@ describe("product narration coordinator", () => {
           const check = vi.fn(async () =>
             new HardwareProfileCompatibilityCoordinator().observe(),
           );
-          const resetting = createNarrationSettingsActions(false).reset({
+          const resetting = createNarrationSettingsActions().reset({
             hardware: { resetLanguage: async () => true, check },
             coordinator,
             startPreference: repository,
@@ -7224,97 +7069,6 @@ describe("product narration coordinator", () => {
     }
   });
 
-  it.each([true, false])(
-    "VF-0114 uses successor Torch evidence only after verified containment (%s)",
-    async (contained) => {
-      const profile = CHATTERBOX_BILINGUAL_PROFILE_ID;
-      const confirmProviderUnavailable = vi.fn(async () => false);
-      const { client, coordinator } = createHarness({
-        profileCompatibility: {
-          activeProfileId: () => profile,
-          activeLanguage: () => "en",
-          isProfileCurrentlyAllowed: () => true,
-          isProfileStartAllowed: async () => true,
-          confirmProviderUnavailable,
-        },
-      });
-      const prepare = vi
-        .spyOn(client, "prepare")
-        .mockRejectedValueOnce(
-          new TtsProcessClientError("tts-service-torch-cuda-unavailable"),
-        );
-      const shutdown = vi.spyOn(client, "shutdown");
-      if (!contained) shutdown.mockRejectedValue(new Error("fixture"));
-      try {
-        await coordinator.checkAvailability();
-        coordinator.start();
-        await settleUntil(
-          () =>
-            coordinator.observe().recovery.failureCode ===
-            (contained ? "provider-unavailable" : "cleanup-failed"),
-        );
-        expect(coordinator.observe().recovery).toMatchObject(
-          contained
-            ? { action: "select-compatible-profile", canRecover: true }
-            : { canRecover: false },
-        );
-        expect(confirmProviderUnavailable).not.toHaveBeenCalled();
-        expect(prepare).toHaveBeenCalledTimes(1);
-        coordinator.recover();
-        if (contained) {
-          coordinator.resetRecoveryEpisode();
-          await settleUntil(
-            () => coordinator.observe().recovery.phase === "operational",
-          );
-        }
-        expect(client.startedProfiles).toEqual([profile]);
-      } finally {
-        shutdown.mockRestore();
-        await coordinator.close();
-      }
-    },
-  );
-
-  it.each([true, false])(
-    "VF-0114 uses a contained Chatterbox provider observation (%s)",
-    async (unavailable) => {
-      const profile = "chatterbox-multilingual-v3-cuda-bf16-default-v4";
-      const confirmProviderUnavailable = vi.fn<
-        (profileId: string, language: string) => Promise<boolean>
-      >(async () => unavailable);
-      const compatibility = {
-        activeProfileId: () => profile,
-        activeLanguage: () => "en" as const,
-        isProfileCurrentlyAllowed: () => true,
-        isProfileStartAllowed: async () => true,
-        confirmProviderUnavailable,
-      };
-      const { client, coordinator } = createHarness({
-        profileCompatibility: compatibility,
-      });
-      const prepare = vi
-        .spyOn(client, "prepare")
-        .mockRejectedValueOnce(
-          new TtsProcessClientError("tts-service-internal-failure"),
-        );
-      confirmProviderUnavailable.mockImplementation(async () => {
-        expect(client.observe().state).toBe("stopped");
-        return unavailable;
-      });
-      await coordinator.checkAvailability();
-      coordinator.start();
-      await settleUntil(
-        () => coordinator.observe().recovery.phase === "recovery-available",
-      );
-      expect(confirmProviderUnavailable).toHaveBeenCalledWith(profile, "en");
-      expect(coordinator.observe().recovery.action).toBe(
-        unavailable ? "select-compatible-profile" : "explicit-service-restart",
-      );
-      expect(prepare).toHaveBeenCalledTimes(1);
-      await coordinator.close();
-    },
-  );
-
   it.each(["tts-service-internal-failure", "tts-service-timeout"] as const)(
     "CLB-03 contains %s before exposing one explicit identity-safe restart",
     async (code) => {
@@ -7395,11 +7149,7 @@ describe("product narration coordinator", () => {
       ): Promise<unknown> => {
         if (command === "reserve_tts_profile_check")
           return "check:0000000000000001";
-        if (
-          command === "tts_profile_configuration_available" ||
-          command === "exact_tts_demo_available"
-        )
-          return true;
+        if (command === "tts_profile_configuration_available") return true;
         if (command === "start_tts_service") {
           serviceInstanceId = `service:contained-${++starts}`;
           containedId = undefined;

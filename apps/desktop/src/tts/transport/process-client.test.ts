@@ -13,19 +13,19 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const mockedInvoke = vi.mocked(invoke);
 
-it("VF-0114 preserves provider loss only for an owned Prepare response", async () => {
+it("VF-0114 rejects unknown prepare and health errors without leaking details", async () => {
   mockedInvoke.mockReset();
   mockedInvoke.mockResolvedValueOnce(startControls());
   const client = new TtsProcessClient();
-  await client.start("chatterbox-multilingual-v3-cuda-bf16-default-v4", "en");
-  mockedInvoke.mockRejectedValueOnce("tts-service-torch-cuda-unavailable");
+  await client.start("piper-1-4-2-onnx-cpu-en-us-joe-medium-v1", "en");
+  mockedInvoke.mockRejectedValueOnce("private-path-error");
   await expect(client.prepare()).rejects.toMatchObject({
-    code: "tts-service-torch-cuda-unavailable",
+    code: "tts-service-unavailable",
   });
   expect(mockedInvoke).toHaveBeenLastCalledWith("prepare_tts_service", {
     serviceInstanceId: SERVICE_INSTANCE_ID,
   });
-  mockedInvoke.mockRejectedValueOnce("tts-service-torch-cuda-unavailable");
+  mockedInvoke.mockRejectedValueOnce("private-path-error");
   await expect(client.health()).rejects.toMatchObject({
     code: "tts-service-unavailable",
   });
@@ -38,7 +38,7 @@ it("VF-0114 suppresses a late typed Prepare failure after shutdown", async () =>
   mockedInvoke.mockReset();
   mockedInvoke.mockResolvedValueOnce(startControls());
   const client = new TtsProcessClient();
-  await client.start("chatterbox-multilingual-v3-cuda-bf16-default-v4", "es");
+  await client.start("piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1", "es");
   let rejectPrepare!: (error: unknown) => void;
   mockedInvoke.mockImplementationOnce(
     () =>
@@ -51,7 +51,7 @@ it("VF-0114 suppresses a late typed Prepare failure after shutdown", async () =>
   });
   mockedInvoke.mockResolvedValueOnce(shutdownControls());
   await client.shutdown();
-  rejectPrepare("tts-service-torch-cuda-unavailable");
+  rejectPrepare("tts-service-internal-failure");
   await pending;
   expect(client.observe().state).toBe("stopped");
 });
@@ -373,17 +373,6 @@ async function readyClient(): Promise<TtsProcessClient> {
 describe("typed native TTS process client", () => {
   beforeEach(() => {
     mockedInvoke.mockReset();
-  });
-
-  it("reports only the content-free exact-demo availability flag", async () => {
-    mockedInvoke.mockResolvedValueOnce(true).mockRejectedValueOnce({
-      privatePath: "must-not-escape",
-    });
-    const client = new TtsProcessClient();
-
-    await expect(client.exactDemoAvailability()).resolves.toBe("available");
-    await expect(client.exactDemoAvailability()).resolves.toBe("unavailable");
-    expect(mockedInvoke).toHaveBeenNthCalledWith(1, "exact_tts_demo_available");
   });
 
   it("N01 distinguishes profile configuration flags, typed failures and malformed reservations", async () => {

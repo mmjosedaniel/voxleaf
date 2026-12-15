@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The [release assessment](../../development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
+Accepted. The [release assessment](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
 records the new delivery and the checks on the installed client.
 
 ## Context
@@ -23,13 +23,13 @@ Use `publication-v9.json` and `runtime-package-evidence-v9.json` from
 separately reviewed successor under [ADR-0079](ADR-0079-chatterbox-v9-distribution.md).
 
 The new tag must resolve to the reviewed preparation commit in the public
-history. Before publication the [v9 authority](../../../services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py)
+history. Before publication the [v9 authority](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/services/tts/src/voxleaf_tts/packaging/chatterbox_v9_authority.py)
 still checks the complete historical receipt. Only that identity predates
 independent tag evidence. After authorized publication, compare the public
 release with the publication result and resolve the tag separately.
 Record the reviewed delivery commit, release ID, timestamp and three asset
 IDs in part order in a subsequent change. Require both the API target and
-resolved tag to match that commit. The [refresh](../../development/dependencies.md#authorized-publication-refresh)
+resolved tag to match that commit. The [refresh](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/dependencies.md#authorized-publication-refresh)
 records the resolved commit for offline verification and leaves
 `runtimeBuildCommitSha` and its review unchanged.
 
