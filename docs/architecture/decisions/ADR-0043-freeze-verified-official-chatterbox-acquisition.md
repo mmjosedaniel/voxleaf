@@ -4,8 +4,10 @@
 
 Accepted on 2026-08-01 for the separation of model data and runtime
 acquisition. The v2 release and its withheld state are historical.
-[ADR-0050](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md) enables ordinary acquisition. [ADR-0079](ADR-0079-chatterbox-v9-distribution.md) defines the active runtime,
-the bundled dependency assets and rollback.
+[ADR-0050](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md)
+enabled downloads in earlier clients. [ADR-0079](ADR-0079-chatterbox-v9-distribution.md)
+defines the v9 runtime and rollback. [ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+retired downloads from the app.
 
 ## Context
 
@@ -31,7 +33,7 @@ redirects, staging paths and complete installed identity.
 
 The [original acquisition design](../chatterbox-official-acquisition-authority-v2.md)
 used a withheld v2 manifest. Follow the
-[current acquisition boundary](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
+[archived acquisition boundary](https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/development/release-security-and-distribution.md#optional-chatterbox-acquisition-boundary)
 for live checks, consent, verification and activation. Piper remains
 independently releasable.
 

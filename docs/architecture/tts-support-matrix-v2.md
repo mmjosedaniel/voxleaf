@@ -36,13 +36,17 @@ their scores and performance do not validate the refreshed executable bytes.
 Both voices work on Windows x64 without a dedicated GPU. Check the row for
 the language you want. A computer can qualify for one voice but not the other.
 
-| Voice | Logical processors | Total RAM | Available RAM | Free space on the voice data drive |
+| Voice | Logical processors | Total RAM | Available RAM | Free space on the app data drive |
 | --- | ---: | ---: | ---: | ---: |
 | English (joe) | 4 | 8,192 MiB | 2,460 MiB | 2,215 MiB |
 | Spanish (davefx) | 1 | 6,537 MiB | 2,441 MiB | 2,214 MiB |
 
-These are the minimums for a new narration session. Keep the listed space
-free even after installation. The [profile registry](../../apps/desktop/src/tts/hardware-profile-registry.ts)
+These are the minimums for a new narration session. The [Windows host](../../apps/desktop/src-tauri/src/main.rs)
+supplies VoxLeaf's local application data folder to the [storage check](../../apps/desktop/src-tauri/src/host_profile_detection/windows_probe.rs).
+Keep the listed space free on that drive (`%LOCALAPPDATA%`) even when
+the book or development voice files are on another drive.
+
+The [profile registry](../../apps/desktop/src/tts/hardware-profile-registry.ts)
 and [memory and storage margins](../../apps/desktop/src/tts/hardware-profile-authority.ts)
 supply the values used by the [compatibility check](../../apps/desktop/src/tts/hardware-profile-matcher.ts).
 In **Settings → Device compatibility**, select **Check compatibility again**

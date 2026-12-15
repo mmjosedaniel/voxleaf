@@ -2,18 +2,20 @@
 
 ## Status
 
-Direction accepted on 2026-12-15. Implemented in the Alpha source. Installed validation remains separate. The
-[support matrix](../tts-support-matrix-v2.md) describes today's Alpha.
+Accepted on 2026-12-15 and implemented in the Windows Alpha.
+[EXP-0024](../../plans/completed/EXP-0024-piper-only-narration.md#approved-alpha-scope)
+records the installed checks and their limits. See the
+[support matrix](../tts-support-matrix-v2.md) for current requirements.
 The [recovery guide](../../archive/multi-engine-narration.md) identifies
 both archived source versions and the separate Chatterbox v9 download.
 
 ## Context
 
-The Windows installer already includes two CPU voices. A reader can
-listen in Spanish or English without a GPU or a model download.
-Chatterbox adds a hardware check, downloads, activation, recovery and
-removal. Those paths also affect startup and installer verification.
-Qwen3 remains a development integration with an unresolved Spanish
+The previous Windows installer already included two Piper voices for
+Spanish and English. Both ran on the CPU without a separate model download.
+Chatterbox added hardware checks, downloads, activation, recovery and
+removal. Those paths also affected startup and installer verification.
+Qwen3 was a development integration with an unresolved Spanish
 playback failure. Supporting all three paths would spread the first
 release effort across several hardware and installation configurations.
 
@@ -49,9 +51,9 @@ Build flags still require maintaining multiple configurations. A plugin
 system would introduce an interface before a second engine is needed.
 Source tags preserve the work at the cost of a deliberate reintegration.
 
-The first release will lose the optional GPU voice. Validate both Piper
-languages in the installed app and measure playback on representative
-hardware before claiming readiness. Reconsider another engine when a
+The Alpha no longer offers a GPU voice. Before [public distribution](../../development/release-security-and-distribution.md#minimum-distributable-mvp),
+validate both Piper languages in the installed app and measure playback
+on representative hardware. Reconsider another engine when a
 specific reader need justifies the quality, hardware, download and
 maintenance costs. A new decision should cover licensing, privacy,
 resource limits and fresh end-to-end evidence for the proposed version.

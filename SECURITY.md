@@ -40,10 +40,12 @@ and network permissions. Development firewall rules and offline settings
 add local controls. They do not establish OS sandboxing or prove the behavior
 of an installer.
 
-The core includes Piper voices. Optional Chatterbox acquisition requires
-explicit consent, live compatibility checks, verified HTTPS origins, integrity
-checks, bounded staging and safe removal. Runtime v9 is the active selection.
-A local recipe or historical lifecycle result cannot prove a fresh v9
-download and install. Review the [release requirements](docs/development/release-security-and-distribution.md),
-[Windows guide](docs/user/windows-release.md) and
-[v9 distribution decision](docs/architecture/decisions/ADR-0079-chatterbox-v9-distribution.md).
+The [current Windows package](docs/architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+bundles Piper and both voices. VoxLeaf verifies the packaged runtime before
+starting speech. It does not download voices or load older voice packages.
+Setup may need Internet access to install WebView2 if it is missing.
+
+See [how to verify the installer](docs/user/windows-release.md#verify-a-release-artifact)
+and [what the Alpha checks cover](docs/development/release-security-and-distribution.md#current-assessment).
+For a report about Chatterbox v9 or Qwen3, identify the affected
+[archived build](docs/archive/multi-engine-narration.md#choose-a-snapshot).

@@ -3,10 +3,12 @@
 ## Status
 
 Accepted. Hardware reports, matching and explicit recovery are implemented.
-See the [support matrix](../tts-support-matrix-v2.md#current-matrix) for
-current profiles and thresholds. [ADR-0022](ADR-0022-qwen-development-vram-admission.md) covers the Qwen development
-reserve. [CUDA probing](ADR-0063-default-cuda-and-celsius-boundaries.md#default-cuda-device), [continuation](ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission)
-and [available RAM](ADR-0068-align-chatterbox-effective-ram-admission.md) refine admission.
+See the [Piper requirements](../tts-support-matrix-v2.md#piper-on-cpu)
+and [session continuation rules](ADR-0065-validated-runtime-and-narration-boundaries.md#host-report-and-device-admission).
+The [Qwen reserve](ADR-0022-qwen-development-vram-admission.md),
+[CUDA probe](ADR-0063-default-cuda-and-celsius-boundaries.md#default-cuda-device)
+and [Chatterbox RAM threshold](ADR-0068-align-chatterbox-effective-ram-admission.md)
+apply to [archived clients](../../archive/multi-engine-narration.md#requirements-for-archived-clients).
 
 ## Context
 

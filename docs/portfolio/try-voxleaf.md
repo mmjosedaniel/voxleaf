@@ -6,6 +6,7 @@ Choose the route you want to try. The same bilingual book works in both readers.
 | --- | --- |
 | [Watch the demo (1:32)](https://www.youtube.com/watch?v=4PdvfbRYiBI) | A browser. Watch a change of theme and text size, then hear the highlighted passages in English and Spanish. |
 | [Run the reader locally](#run-the-reader-locally-and-generate-the-sample) | The repository, Node.js and pnpm. Try reading, navigation and restoring your place. |
+| [Generate just the sample EPUB](#generate-only-the-sample-epub) | The repository, Node.js and pnpm. Use the book in the Windows app without starting a browser server. |
 | [Listen on Windows](#desktop-narration-walkthrough) | The [installed app](../user/windows-release.md#install) on a compatible Windows x64 PC and a supported EPUB. |
 
 There is no hosted interactive demo or trusted public installer. You can
@@ -60,38 +61,54 @@ If the reader opens at a saved passage instead of the beginning, that is
 expected. To test restoration, keep the same browser profile, address and
 site data. [See the browser preview](#browser-preview).
 
+## Generate only the sample EPUB
+
+If you already ran `pnpm.cmd demo`, you have the sample. Otherwise,
+[check Node.js and pnpm](../development/setup.md#select-the-pinned-tools)
+and run these commands in PowerShell from the repository root. Skip the
+first command if the workspace dependencies are already installed.
+
+```powershell
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd demo:sample
+```
+
+Open `tmp/portfolio/voxleaf-sample.epub` in the Windows app and follow
+the [narration walkthrough](#desktop-narration-walkthrough).
+
 ## Desktop narration walkthrough
 
-With the [Windows app installed](../user/windows-release.md#install), use
-a reflowable EPUB without DRM. If you have your own book, skip all the
-browser setup. Both Piper voices come with the installer.
-
-To generate just the book, [install the dependencies](#run-the-reader-locally-and-generate-the-sample)
-and run `pnpm.cmd demo:sample` from the repository root. Open
-`tmp/portfolio/voxleaf-sample.epub` in VoxLeaf.
+Use your own reflowable EPUB without DRM or [generate the sample](#generate-only-the-sample-epub).
+The [Windows installer](../user/windows-release.md#install) includes both
+Piper voices. If you [run from source](../development/setup.md#run-the-reader-from-source),
+try the passages for the languages you configured.
 
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
 2. Open **Settings** → **Narration**. Set **Narration language** to match
    the passage. English selects joe and Spanish selects davefx.
 3. Choose **Quick start**, close Settings and press **Play**. Follow the
-   highlighted passage as you listen. Try **Pause**, then **Resume**.
+   highlighted passage as you listen. Press **Pause**, scroll away and
+   press **Resume**. You should hear the passage where you paused.
 4. Press **Stop**. For the sample, choose **Show table of contents** →
    **Una mañana tranquila**. In Settings, select Spanish. Close Settings,
    press **Play** and listen for the Spanish passage.
+5. Press **Stop**, close VoxLeaf and reopen the same EPUB. Check that you
+   return to your saved passage. Press **Play** to listen again.
 
-If a profile is unavailable or Play stays disabled, check **Device
-compatibility** in Settings and **Show narration details** in the reader.
+If Play stays disabled, check **Device compatibility** in Settings and
+**Show narration details** in the reader. See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
 When switching chapters, change the narration language yourself if needed.
 
 Quick start targets about 15 seconds of *playable audio*. The time you wait
-depends on the device and whether the model is already loaded. Piper is enough
-for this walkthrough.
+depends on the device and whether the model is already loaded.
 
 ## Which downloads are the application?
 
-The Windows installer ends in `-setup.exe`. GitHub releases named
-`chatterbox-runtime-vN` are historical voice files for older clients.
+The Windows installer ends in `-setup.exe`. Keep the matching `.sha256` file
+and [verify the installer](../user/windows-release.md#verify-a-release-artifact).
+The [Chatterbox v9 files on GitHub](../archive/multi-engine-narration.md#choose-a-snapshot)
+belong to earlier clients. You can skip them when building or using VoxLeaf.
 
 ## Browser preview
 

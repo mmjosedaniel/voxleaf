@@ -8,7 +8,7 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 
 | Problem | Start here |
 | --- | --- |
-| Installation or build failed | [Build messages](setup.md#if-the-build-stops) or [installer verification](../user/windows-release.md#verify-a-release-artifact) |
+| Installation or build failed | [Build messages](setup.md#if-the-build-stops), [installer verification](../user/windows-release.md#verify-a-release-artifact) or [WebView2 setup](../user/windows-release.md#install) |
 | Vite reports a port conflict | [Choose a free port for the browser or desktop app](#port-5173-is-already-in-use) |
 | The desktop window closes or the book never opens | [Development startup](#native-development-loop) |
 | Play is disabled or the wrong voice is selected | [Check the launch mode, profile and device](#narration-controls-are-unavailable) |
@@ -104,15 +104,15 @@ keep restoration enabled.
 
 ### Narration controls are unavailable
 
-Check the launch mode first. The [support matrix](../architecture/tts-support-matrix-v2.md#current-matrix)
-lists eligible engines, languages and hardware. A compatible host can still
-lack the selected runtime.
+Check the launch mode first. In **Settings → Narration**, English selects
+joe and Spanish selects davefx. Check the [requirements for that voice](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
+A PC can qualify for one voice but lack the resources for the other.
 
 | Where the problem occurs | What to check | Smallest useful confirmation |
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
 | Development desktop | Verify the [three variables for the selected profile](setup.md#optional-local-speech-profiles) in the launching PowerShell session. Check the interpreter, model root, lock and outbound firewall rule. | Relaunch from that session, select the matching language and check whether Play becomes available. |
-| Installed package | Verify the packaged Piper core. | Check both languages with the sample. |
+| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check [Device compatibility](../user/windows-release.md#troubleshooting) for each language. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
@@ -140,9 +140,11 @@ Open a book, then open **Settings → Device compatibility**.
 - **Failed** means the check itself failed.
 - **Unavailable** means no eligible profile matched.
 
-Close other applications using substantial memory, then choose **Check
-compatibility again**. Compare the result with the requirements for
-[Piper](../architecture/tts-support-matrix-v2.md#piper-on-cpu). The desktop rechecks the host
+Compare the result with the [requirements for the selected voice](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
+If available RAM is low, close other memory-intensive applications.
+For a storage warning, check the drive containing `%LOCALAPPDATA%`.
+Moving the EPUB to another drive may leave the warning unchanged.
+Select **Check compatibility again**. The desktop rechecks the host
 and runtime before starting the child. Never edit stored preferences or
 bypass those checks. Changing the narration language can select a matching
 Piper voice. Check the active profile before pressing **Play**.

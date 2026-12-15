@@ -1,109 +1,83 @@
 # Canonical system diagram
 
-Use the [component map](#component-and-trust-boundary-map) for process
-ownership, the [WebView map](#inside-the-desktop-webview) for reader state,
-the [playback flow](#epub-to-audio-flow) for timing and the
-[installation map](#installation) for network access.
-The [compact view](system-diagram-compact.md) is suitable for an introduction.
-The [architecture overview](overview.md#component-boundaries) links each
-responsibility to its implementation.
+Start with the [compact view](system-diagram-compact.md) for the reader's
+experience. The [architecture overview](overview.md#component-boundaries)
+links each responsibility to its implementation.
+
+[Processes](#component-and-trust-boundary-map) · [Reader state](#inside-the-desktop-webview) ·
+[Playback](#epub-to-audio-flow) · [Navigation](#navigation-during-narration) ·
+[Installation](#installation) · [Evidence](#evidence-and-decision-authority)
 
 ## Component and trust-boundary map
 
-Green nodes run inside the desktop WebView. Purple nodes run in native
-code or a supervised child process. Blue nodes are data sources, devices
-or external prerequisites. A dashed edge marks a development-only path or
-a prerequisite still pending for public release.
+Tauri uses WebView2 to display the reader on Windows. The reader opens
+the EPUB and sends prepared passages to the local speech service through
+Rust. Rust checks the device and manages the Python process. Audio
+returns to WebView2 for playback.
 
 ```mermaid
 flowchart TB
     classDef local fill:#d9f2e6,stroke:#247a52,color:#102a20
     classDef native fill:#e8e0f7,stroke:#6f4aa8,color:#241735
     classDef external fill:#dcecff,stroke:#356aa0,color:#13253a
+    classDef service fill:#ffedcd,stroke:#96611d,color:#402600
 
-    BOOK["User-selected EPUB"]:::external
-    HOST["Windows device facts<br/>CPU, RAM and available storage"]:::external
-    AUDIO["OS audio device"]:::external
-
-    subgraph WEB["Desktop WebView"]
-        EPUB["Reader and EPUB engine<br/>Validation and preparation"]:::local
-        COORD["Narration coordinator<br/>Scheduling and recovery"]:::local
-        CLIENT["Typed Tauri clients"]:::local
-        PLAYER["Web Audio player<br/>In-memory FIFO and WSOLA"]:::local
-    end
-
-    subgraph NATIVE["Tauri host"]
-        DETECT["Device checks"]:::native
-        CHECK["Profile checks<br/>One ticket per check"]:::native
-        RUST["Rust supervisor<br/>One active service"]:::native
-    end
-
-    subgraph SERVICE["Local Python service"]
-        PROTOCOL["Framed control and audio<br/>One selected adapter"]:::native
-        PIPER["Piper CPU<br/>joe and davefx"]:::native
-    end
-
-    BOOK -->|"bounded byte read"| EPUB
-    EPUB -->|"text and locators"| COORD
-    COORD -->|"admitted audio"| PLAYER
-    PLAYER --> AUDIO
-    COORD <-->|"requests and results"| CLIENT
-    CLIENT <-->|"commands and audio"| RUST
-    CLIENT <-->|"checks and cancellation"| CHECK
-    CLIENT <-->|"query and device report"| DETECT
-    HOST --> DETECT
-    RUST <-->|"framed stdin and stdout"| PROTOCOL
-    PROTOCOL --> PIPER
+    BOOK(["Local EPUB"]):::external --> READER["WebView2 reader<br/>Validate and prepare text"]:::local
+    READER -->|"Text and locations"| COORD["Narration coordinator"]:::local
+    COORD <-->|"Audio and progress"| PLAYER["Web Audio player"]:::local
+    PLAYER --> AUDIO(["Audio device"]):::external
+    COORD <-->|"Requests and results"| CLIENT["Typed Tauri clients"]:::local
+    CLIENT <-->|"Tauri IPC"| HOST["Rust command handlers"]:::native
+    HOST <-->|"Device report"| DETECT["Check CPU, RAM<br/>and free space"]:::native
+    HOST <-->|"Check or cancel"| CHECK["Verify the selected<br/>voice and runtime"]:::native
+    HOST <-->|"Service commands"| RUST["Rust supervisor<br/>One active service"]:::native
+    RUST <-->|"Framed stdin and stdout"| SERVICE["Python service<br/>Protocol v1"]:::service
+    SERVICE <-->|"Text and PCM audio"| PIPER["Piper on CPU<br/>joe or davefx"]:::service
 ```
 
-The arrows show logical transfers. The [shared schemas](../../packages/shared/schemas/)
-define data exchanged by the owners. The [service protocol](tts-service-protocol-v1.md)
-uses framed standard streams. No speech server listens on a network port.
-Native code supplies the executable, environment and model paths. The
-renderer receives typed results and bounded binary audio.
-
-The [profile check](overview.md#profile-and-process-ownership) uses a
-one-use ticket. The client can cancel an obsolete check and wait for
-confirmation that the host has released its resources.
-
-The supervisor starts a single Piper service over protocol v1. See the
-[support matrix](tts-support-matrix-v2.md#piper-on-cpu) for CPU and memory requirements.
+| Process | Responsibility |
+| --- | --- |
+| WebView2 | Validate the book, prepare text, schedule work and play bounded audio. [Shared schemas](../../packages/shared/schemas/) define the data exchanged with Rust. |
+| [Rust host](../../apps/desktop/src-tauri/src/main.rs) | Report [device resources](tts-support-matrix-v2.md#piper-on-cpu) and control the executable, environment and model paths. A single-use [ticket](overview.md#profile-and-process-ownership) lets the client cancel an obsolete profile check and await cleanup. |
+| [Python service](../development/tts-service-organization.md#runtime-and-maintainer-tooling) | Synthesize one unit at a time. The supervisor exchanges control messages and audio over [standard streams](tts-service-protocol-v1.md). No speech server listens on a network port. |
 
 ## Inside the desktop WebView
 
-[App connects the reader and narration](overview.md#opening-and-replacing-a-book)
-for each opening. The reader restores the saved location. During playback,
-the coordinator supplies the audible range for highlighting. The controls
-display the current state and send user actions to the coordinator.
+When you open a book, [App.tsx](overview.md#opening-and-replacing-a-book)
+connects the reader to a new narration session. The reader restores the
+saved location. During playback, the coordinator supplies the text range
+to highlight. The controls display the current state and send user actions
+to the coordinator.
 
 ```mermaid
 flowchart TB
     classDef local fill:#d9f2e6,stroke:#247a52,color:#102a20
+    classDef storage fill:#dcecff,stroke:#356aa0,color:#13253a
 
-    APP["App.tsx<br/>Book and resource lifetimes"]:::local
-    READER["React reader<br/>Reflow and navigation"]:::local
-    CONTROLS["Narration controls"]:::local
-    SETTINGS["Settings<br/>Profile selection"]:::local
+    APP["App.tsx<br/>Book session"]:::local
+    READER["React reader"]:::local
+    CONTROLS["Playback controls"]:::local
+    SETTINGS["Settings"]:::local
     COORD["Narration coordinator"]:::local
-    CLIENT["Typed process client"]:::local
+    CLIENT["Tauri client"]:::local
     PLAYER["Web Audio player"]:::local
-    BRIDGE["Audible progress bridge"]:::local
+    BRIDGE["Progress bridge"]:::local
     SAVE["Position saver"]:::local
-    STORE["Local storage"]:::local
+    STORE[("Local storage")]:::storage
 
     APP --> READER
     APP --> CONTROLS
     APP --> SETTINGS
-    READER -->|"explicit navigation"| COORD
-    CONTROLS <-->|"actions and status"| COORD
-    SETTINGS -->|"eligible voice"| COORD
-    COORD <-->|"requests and audio"| CLIENT
-    COORD <-->|"audio and progress"| PLAYER
-    COORD -->|"audible events"| BRIDGE
-    BRIDGE -->|"segment boundaries"| SAVE
-    READER -->|"visible position"| SAVE
-    SAVE -->|"checkpoint"| STORE
-    SETTINGS -->|"preferences"| STORE
+    READER <-->|"Navigation and highlight"| COORD
+    CONTROLS <-->|"Actions and status"| COORD
+    SETTINGS -->|"Language and startup"| COORD
+    COORD <-->|"Requests and audio"| CLIENT
+    COORD <-->|"Audio and progress"| PLAYER
+    COORD -->|"Heard events"| BRIDGE
+    BRIDGE -->|"Segment boundaries"| SAVE
+    READER -->|"Visible passage"| SAVE
+    SAVE -->|"Position"| STORE
+    SETTINGS -->|"Preferences"| STORE
 ```
 
 The [position saver](overview.md#reading-state-persistence-boundary) receives
@@ -113,77 +87,85 @@ leaves that checkpoint intact.
 
 ## EPUB-to-audio flow
 
-The reader can display a different passage while narration continues.
-The active generation connects each queued audio unit to its source range.
-Only an audible unit can move the heard checkpoint.
+After the reader restores a passage, **Play** checks the Piper voice for
+the selected language. An unavailable voice leaves the book open for
+reading. Preparation and playback may overlap once speech starts.
 
 ```mermaid
-flowchart TD
-    FILE["Read and validate the selected EPUB"]
-    SAFE["Immutable content and logical locators"]
-    VISUAL["Restore or display the visible passage"]
-    START["Select a start, language and compatible profile"]
-    PREP["Prepare source-mapped text"]
-    BUFFER["Reserve capacity and schedule one request"]
-    INFER["Synthesize a complete unit locally"]
-    QUEUE["Validate identity and append to the FIFO"]
-    PLAYER["Apply the selected speed at a unit boundary"]
-    DEVICE["Play through the audio device"]
-    AUDIBLE["Track audible source frames"]
-    FOLLOW["Highlight the segment and follow without stealing focus"]
-    HEARD["Save the heard segment boundary"]
-    SEEK["Invalidate old work, cancel and settle placement"]
+flowchart TB
+    classDef reader fill:#d9f2e6,stroke:#247a52,color:#102a20
+    classDef speech fill:#e8e0f7,stroke:#6f4aa8,color:#241735
+    classDef device fill:#dcecff,stroke:#356aa0,color:#13253a
 
-    FILE --> SAFE --> VISUAL
-    VISUAL -->|"Play"| START
-    SAFE --> PREP
-    START --> PREP --> BUFFER --> INFER --> QUEUE
-    QUEUE -->|"capacity available and more text needed"| BUFFER
-    QUEUE -->|"playable target, complete tail or explicit capacity escape"| PLAYER
-    PLAYER --> DEVICE
-    PLAYER --> AUDIBLE
-    AUDIBLE --> FOLLOW
-    AUDIBLE --> HEARD
-    FOLLOW --> VISUAL
-    VISUAL -->|"passive inspection only"| VISUAL
-    VISUAL -->|"explicit navigation during narration"| SEEK
-    SEEK -->|"paragraph leaf or start at visible passage"| START
-    SEEK -->|"Previous, Next or chapter change while playing"| START
-    SEEK -->|"Previous, Next or chapter change while paused"| PAUSED["Wait for Resume"]
-    SEEK -->|"Stop before playback resumes"| STOPPED["Cancel the pending restart"]
-    PAUSED -->|"Resume"| START
-    STOPPED -->|"Once cleanup and any placement finish"| VISUAL
+    START(["Play from a passage"]):::reader --> PREP["Prepare text with locations<br/>Reserve buffer space"]:::reader
+    PREP --> SYNTH["Piper synthesizes one unit"]:::speech
+    SYNTH --> QUEUE["Check the active request<br/>Queue matching audio"]:::reader
+    QUEUE -->|"Refill as needed"| PREP
+    QUEUE -->|"Ready to play"| PLAYER["Web Audio player<br/>Apply speed at unit boundaries"]:::reader
+    PLAYER --> DEVICE(["Audio output"]):::device
+    PLAYER -->|"Audible frames"| PROGRESS["Locate the heard segment"]:::reader
+    PROGRESS --> FOLLOW["Highlight and follow"]:::reader
+    PROGRESS --> SAVE[("Save listening position")]:::device
 ```
 
+- **Ready to play** means the selected lead is buffered or the shorter
+  remaining audio is complete. **Quick start** targets about 15 seconds.
+  **Prepared playback** targets 1, 2, 5 or 10 minutes. When capacity alone
+  blocks the target, the listener can choose [Play available audio](decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape).
 - The [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts)
-  counts effective listening time for startup and refill. It reserves space
-  in source frames and bytes. [Play available audio](decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape)
-  is available only when capacity blocks progress below target.
+  reserves space in source frames and bytes and counts effective
+  listening time for startup and refill.
 - [Speed changes](decisions/ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md)
   preserve queued source audio. [Semantic pauses](playback-transition-pause-policy-v1.md)
   between ready units contribute zero playable frames.
 - [Heard progress](overview.md#reading-state-persistence-boundary) advances
   at matching segment start and completion. Reflow and passive scrolling
   cannot seek, restart or cancel speech.
-- [Stop during navigation](overview.md#cancellation-and-recovery) cancels
-  the restart even if the reader finishes displaying the new passage.
+
+### Navigation during narration
+
+An explicit move invalidates obsolete work before cancellation. The
+[coordinator](overview.md#cancellation-and-recovery) checks the new location
+before restarting. See the [reader controls](../product/reader-settings-and-playback-controls.md#navigation-and-recovery)
+for recovery after a failed move.
+
+| Action | While playing | While paused |
+| --- | --- | --- |
+| Scroll or resize | Continue the current passage. | Keep the Resume target. |
+| Previous or next passage, or change chapter | Restart at the new passage once ready. | Move the target and wait for Resume. |
+| Select a paragraph leaf or **Start narration at visible passage** | Start at the selected location. | Start there once ready, without pressing Resume. |
+| **Stop** during a move | Cancel the pending restart. The reader may finish moving. | Clear the Resume target and remain silent. |
 
 ## Installation
 
+The installer includes both Piper voices and a small Microsoft setup
+program for WebView2. If the PC already has the WebView2 Runtime, Tauri
+uses that copy. Otherwise, setup downloads the runtime from Microsoft.
+
 ```mermaid
-flowchart LR
-    BUILD["Windows build"] --> SETUP["Per-user NSIS installer"]
-    SETUP --> APP["VoxLeaf"]
-    SETUP --> CORE["Private Python runtime and two Piper voices"]
-    SETUP --> DOCS["User guide, notices and source materials"]
-    SETUP -.->|"if missing"| WEB["WebView2 prerequisite"]
-    APP --> VERIFY["Check manifest, paths and file hashes"]
+flowchart TB
+    classDef bundle fill:#d9f2e6,stroke:#247a52,color:#102a20
+    classDef host fill:#e8e0f7,stroke:#6f4aa8,color:#241735
+    classDef system fill:#dcecff,stroke:#356aa0,color:#13253a
+
+    SETUP["Windows x64 installer<br/>Per-user NSIS package"]:::host
+    SETUP --> BOOT["WebView2 bootstrapper"]:::bundle
+    SETUP --> APP["VoxLeaf app<br/>Guide and notices"]:::bundle
+    SETUP --> CORE["Python, Piper, both voices<br/>and source materials"]:::bundle
+    BOOT -.->|"Download only if missing"| WEB["WebView2 Runtime<br/>on this PC"]:::system
+    APP -->|"Uses"| WEB
+    APP --> VERIFY["Verify the Piper manifest,<br/>paths and file hashes"]:::host
     CORE --> VERIFY
-    VERIFY -->|"eligible voice"| CHILD["Local Piper child"]
+    VERIFY -->|"Eligible voice"| CHILD["Start the local Piper service"]:::host
 ```
 
-The installer leaves older voice data untouched. See the
-[upgrade and uninstall guide](../user/windows-release.md#uninstall).
+The [Windows build](../development/setup.md#build-the-windows-package)
+uses [Tauri's `embedBootstrapper` mode](https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options)
+in the [release configuration](../../apps/desktop/src-tauri/tauri.release.conf.json).
+At playback, the [narration language](../product/reader-settings-and-playback-controls.md#language-and-profile-selection)
+selects the bundled voice. See the Windows guide for
+[repair](../user/windows-release.md#repair-or-replace-a-version) and
+[uninstall options](../user/windows-release.md#uninstall).
 
 ## Privacy, persistence, cancellation, and bounds
 
@@ -207,5 +189,6 @@ distinguishes local package checks from installed behavior and publication.
 | --- | --- |
 | [TTS experiments](../../benchmarks/tts/README.md#find-an-experiment) and [playback comparison](../../benchmarks/playback/boundary-deferred-v3-result.json) | Historical workloads and measured builds |
 | [Component inventory](../../services/tts/release/component-inventory-v1.json) and [Piper evidence](../../services/tts/release/core/core-package-evidence-v1.json) | Dependencies and the recorded core build |
+| [Windows installer record v4](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json) and [Alpha listening checks](../plans/completed/EXP-0024-piper-only-narration.md#local-installation-follow-up) | Installation, repair, uninstall and playback with connectivity available |
 | [Earlier Windows builds](../archive/multi-engine-narration.md) | Historical installation and optional delivery evidence |
 | [Source provenance](decisions/ADR-0080-standalone-source-provenance.md) | Frozen inputs and limits on historical re-derivation |

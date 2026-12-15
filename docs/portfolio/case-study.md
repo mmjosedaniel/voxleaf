@@ -46,6 +46,11 @@ generation before the next passage can play.
 4. [Listen to both passages on Windows](try-voxleaf.md#desktop-narration-walkthrough).
    Scroll back while listening and check that the voice keeps its place.
 
-The browser demonstrates reading and navigation. Speech needs the native
-Windows app, whose unsigned installer is for controlled evaluation. Use
-the bundled Piper voices for the walkthrough.
+## What the Windows Alpha demonstrated
+
+In the [installed app](../plans/completed/EXP-0024-piper-only-narration.md#local-installation-follow-up),
+a listener heard both languages. After Stop, reopening a synthetic EPUB
+restored the saved passage. These checks ran with network connectivity available.
+Separately, [Piper generated audio in both languages](../plans/completed/EXP-0024-piper-only-narration.md#evidence-for-offline-use)
+with Python socket access blocked. The unsigned installer is for
+[controlled evaluation](../development/release-security-and-distribution.md#current-assessment).

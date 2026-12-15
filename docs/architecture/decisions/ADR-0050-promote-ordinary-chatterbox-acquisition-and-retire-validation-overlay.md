@@ -33,8 +33,9 @@ The ordinary release may acquire Chatterbox only after both live gates pass.
 It must accept only the packaged Piper core or a verified installed Chatterbox
 profile. A failed gate must reject before confirmation or network activity.
 
-Runtime evidence v3 recorded the transition. See [ADR-0079](ADR-0079-chatterbox-v9-distribution.md) for the current
-distribution and the [support matrix](../tts-support-matrix-v2.md) for host requirements.
+Runtime evidence v3 recorded the transition. See [ADR-0079](ADR-0079-chatterbox-v9-distribution.md)
+for the later v9 distribution and the [archived matrix](../../archive/multi-engine-narration.md#requirements-for-archived-clients)
+for its host requirements.
 The ordinary Windows package evidence remains unsigned-local, with
 `publicPublicationAllowed: false`; this decision grants neither a signature nor
 general public publication authority.

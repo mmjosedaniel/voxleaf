@@ -7,10 +7,13 @@ This supersedes preservation of historical generators in
 [ADR-0062](ADR-0062-admit-filelock-setuptools-chatterbox-v6.md) and
 [ADR-0064](ADR-0064-admit-msgpack-chatterbox-v7.md) only for retired tooling.
 Publication identities and historical evidence remain immutable.
+[ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+later retired the remaining Chatterbox tooling. The commands below
+describe the [archived source](../../archive/multi-engine-narration.md#choose-a-snapshot).
 
 ## Context
 
-The ordinary release uses [v9](ADR-0079-chatterbox-v9-distribution.md).
+The ordinary release at the time used [v9](ADR-0079-chatterbox-v9-distribution.md).
 Before this change, unversioned package commands selected v2 and the smoke
 probe defaulted to v5. Both defaults could exercise the wrong dependency
 graph. The maintainer wheel exposed the historical builders, even though

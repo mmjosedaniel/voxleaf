@@ -4,6 +4,9 @@
 
 Accepted for the separately published Windows x64 runtime and its native
 admission. This supersedes the ordinary v7 selection in [ADR-0064](ADR-0064-admit-msgpack-chatterbox-v7.md).
+The [published v9 files](../../archive/multi-engine-narration.md#choose-a-snapshot)
+remain available to older clients. [ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md)
+retired Chatterbox from the current app.
 
 ## Context
 

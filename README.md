@@ -17,7 +17,7 @@ audio stays in memory.
 > **Alpha · Windows x64**
 >
 > The installer is unsigned and intended for controlled local evaluation.
-> There is no public installer yet.
+> There is no public installer yet. [See what was verified on Windows](docs/development/release-security-and-distribution.md#current-assessment).
 
 ## Features
 
@@ -29,8 +29,10 @@ audio stays in memory.
 
 ## Requirements
 
-- **Windows app** — Windows x64 and WebView2. Both [Piper voices](docs/architecture/tts-support-matrix-v2.md#piper-on-cpu)
-  run on the CPU without a separate graphics card.
+- **Windows app** — Windows x64. [Setup](docs/architecture/system-diagram.md#installation)
+  uses the WebView2 Runtime already on your PC or downloads it from Microsoft
+  if missing. Both [Piper voices](docs/architecture/tts-support-matrix-v2.md#piper-on-cpu)
+  are included and run on the CPU without a separate graphics card.
 - **Browser preview** — Node.js `24.18.0` and pnpm `11.15.1` to run the reader
   locally. You can try reading and navigation. Speech requires the Windows app.
 
@@ -70,7 +72,8 @@ pnpm.cmd dev:desktop
 
 1. Use an evaluation package or [build the installer](#build-the-windows-installer).
    [Verify and install VoxLeaf](docs/user/windows-release.md#install).
-2. Choose **Open a book** and select your own EPUB or the sample above.
+2. Choose **Open a book** and select your own EPUB or the
+   [bilingual sample](docs/portfolio/try-voxleaf.md#generate-only-the-sample-epub).
 3. In **Settings → Narration**, choose the passage language. Piper uses
    **joe** for English and **davefx** for Spanish.
 4. Close Settings and press **Play**. The highlight follows the voice.

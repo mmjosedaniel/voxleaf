@@ -19,6 +19,19 @@ weights. The v9 download also needs six separate model files from the
 revision in the [acquisition manifest][manifest]. The [original runtime
 build and its later delivery][provenance] have distinct source identities.
 
+## Requirements for archived clients
+
+Use the [multi-engine support matrix][matrix] for Qwen3 development
+profiles and the [Chatterbox v9 requirements][admission] for GPU memory,
+system RAM and storage. Those checks belonged to the archived client.
+The [current Piper voices](../architecture/tts-support-matrix-v2.md#piper-on-cpu)
+run on the CPU.
+
+The earlier multi-engine installer and the [Piper-only installer](../development/release-security-and-distribution.md#current-assessment)
+both report `0.1.0`. Identify a build by the SHA-256 in its Windows
+package record. The source tags and the Chatterbox runtime have separate
+identities.
+
 ## Recover a source tree
 
 Run PowerShell in a short, writable parent folder outside your working
@@ -103,6 +116,8 @@ new version and independent verification.
 
 [verified]: https://github.com/mmjosedaniel/voxleaf/tree/f11e200de5793d8a0e1984913ec656714051a27f
 [final]: https://github.com/mmjosedaniel/voxleaf/tree/aa2e33da278b129ac767cd02af357b455016a743
+[matrix]: https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/architecture/tts-support-matrix-v2.md#current-matrix
+[admission]: https://github.com/mmjosedaniel/voxleaf/blob/aa2e33da278b129ac767cd02af357b455016a743/docs/user/windows-release.md#before-downloading
 [runtime]: https://github.com/mmjosedaniel/voxleaf/releases/tag/chatterbox-runtime-v9
 [delivery]: https://github.com/mmjosedaniel/voxleaf/commit/0193d32fc0643fe3045db4fe9d3ac5fb6f1efd30
 [manifest]: https://github.com/mmjosedaniel/voxleaf/blob/f11e200de5793d8a0e1984913ec656714051a27f/services/tts/release/optional/chatterbox/optional-package-manifest-v9.json

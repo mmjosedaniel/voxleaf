@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted on 2026-10-30. The [support matrix](../tts-support-matrix-v2.md#current-matrix)
-combines this rule with the other admission requirements.
+Accepted on 2026-10-30. The [archived support matrix](../../archive/multi-engine-narration.md#requirements-for-archived-clients)
+lists the Chatterbox RAM and VRAM thresholds separately. The current
+[Piper voices](../tts-support-matrix-v2.md#piper-on-cpu) have their own CPU and RAM requirements.
 
 ## Context
 
@@ -26,7 +27,7 @@ registry and capacity function. Cross-layer tests bind the native peak/reserve
 inputs to that renderer authority. The native calculation remains local to the
 optional-profile owner; no new policy service or shared configuration is added.
 
-The historical v7 and [current v9 manifests](../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
+The v7 and [v9 manifests](../../../services/tts/release/optional/chatterbox/optional-package-manifest-v9.json)
 declare a 4,096 MiB floor. The application applies the higher requirement above.
 Total RAM remains 24,576 MiB. CPU, default CUDA 12.0, BF16 capability, VRAM,
 storage, exact package identities and explicit consent gates remain unchanged.

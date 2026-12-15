@@ -28,17 +28,18 @@ compiled `@voxleaf/shared` output. The reader consumes both packages.
 | Reader and native test tooling (no WebView2 session) | `pnpm.cmd --filter @voxleaf/desktop test` |
 | Original demo EPUB | `pnpm.cmd test:portfolio-sample` |
 | Windows process ownership and both runtime configurations | `pnpm.cmd test:rust` |
-| Local speech, packaging, handoff and archived TTS records | `pnpm.cmd test:python` |
-| Frozen runtime identities | `uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py` |
+| Local speech, packaging and archived TTS records | `pnpm.cmd test:python` |
+| Piper runtime files included in the Windows core | `uv run --project services/tts --locked pytest services/tts/tests/test_release_core.py::test_core_copy_excludes_the_whole_maintainer_tree_and_keeps_runtime_siblings` |
+| [Archived Chatterbox source identities](../archive/multi-engine-narration.md#choose-a-snapshot) | `uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py` |
 | Evidence hygiene | `pnpm.cmd check:evidence` and `pnpm.cmd test:evidence` |
 | Production dependency graphs | `pnpm.cmd audit:release` with network access, [uvx](setup.md#prerequisite-version-matrix) and [cargo-audit 0.22.2](../../services/tts/release/audit-policy.json) on `PATH` |
 
-For one change, you can run a single file. For example, check the hardware
-registry or the Chatterbox sources with the corresponding command.
+For a change to voice eligibility or the Piper adapter, choose the
+corresponding test file.
 
 ```powershell
 pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/hardware-profile-registry.test.ts
-uv run --project services/tts --locked pytest services/tts/tests/test_chatterbox_sources.py
+uv run --project services/tts --locked pytest services/tts/tests/test_piper_adapter.py
 ```
 
 ### Synthetic EPUBs and package boundaries
@@ -85,8 +86,9 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/narration-playback-ra
 | Installer and installed app | Use the [Windows build guide](setup.md#build-the-windows-package) and an authorized, isolated host for lifecycle tests. | [Verify the installer](../user/windows-release.md#verify-a-release-artifact) and check the [installer lifecycle](setup.md#check-the-installer-lifecycle) separately. |
 
 A browser pass establishes browser behavior. The WebView2 check runs the
-executable from the build directory. Neither check verifies installation,
-a working voice or GPU performance.
+executable from the build directory. Check installation and
+[listening in the installed app](../portfolio/try-voxleaf.md#desktop-narration-walkthrough)
+separately.
 
 For cancellation before a service starts, the startup smoke cannot show
 when a blocked file read releases the installation lock. The
@@ -112,6 +114,9 @@ See [which modules ship](tts-service-organization.md#distribution-inclusion-poli
 before applying these results to a package.
 
 - Verify the [Piper core](setup.md#build-the-piper-core-payload) and both languages on the target host.
+  During the build, the [packager](../../services/tts/src/voxleaf_tts/release_core.py)
+  checks both voices with Python socket access blocked. Record the host's
+  network state separately when checking [offline playback](../plans/completed/EXP-0024-piper-only-narration.md#evidence-for-offline-use).
 - For [reader measurements](../architecture/performance-budget.md#measuring-the-reader)
   and authorized speech host checks, identify the engine, artifact, host,
   task and measurement window. The [TTS archive](../../benchmarks/tts/README.md)
