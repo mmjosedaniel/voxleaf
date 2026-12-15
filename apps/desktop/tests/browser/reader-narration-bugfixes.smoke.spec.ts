@@ -926,7 +926,7 @@ test("RCF-19 future idle worklet failure keeps direct audio and recovers the nex
     .toBe(1);
   await page.evaluate(() =>
     Reflect.get(globalThis, "__rnb").workletNodes[0].dispatchEvent(
-      new ErrorEvent("error"),
+      new ErrorEvent("processorerror"),
     ),
   );
   await expect(
@@ -1005,10 +1005,9 @@ test("MPA-02 injected native processorerror reaches explicit product recovery", 
   const injection = await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     const node = state.workletNodes[0];
-    // Pinned Chromium dispatches ErrorEvent('error') through onprocessorerror.
     const handlerBefore = typeof node.onprocessorerror;
-    node.dispatchEvent(new ErrorEvent("error"));
-    node.dispatchEvent(new ErrorEvent("error"));
+    node.dispatchEvent(new ErrorEvent("processorerror"));
+    node.dispatchEvent(new ErrorEvent("processorerror"));
     return {
       handlerBefore,
       handlerAfter: typeof node.onprocessorerror,
@@ -1039,7 +1038,7 @@ test("MPA-02 injected native processorerror reaches explicit product recovery", 
   await expect(narration).toHaveAttribute("data-narration-phase", "playing");
   await page.evaluate(() =>
     Reflect.get(globalThis, "__rnb").workletNodes[0].dispatchEvent(
-      new ErrorEvent("error"),
+      new ErrorEvent("processorerror"),
     ),
   );
   await expect(narration).toHaveAttribute(
@@ -5963,7 +5962,7 @@ for (const moveAgain of [false, true]) {
     await sampleAuditPassage(page, 25);
     await page.evaluate(() =>
       Reflect.get(globalThis, "__rnb").workletNodes[0].dispatchEvent(
-        new ErrorEvent("error"),
+        new ErrorEvent("processorerror"),
       ),
     );
     await expect(narration).toHaveAttribute(
