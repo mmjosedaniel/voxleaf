@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { HardwareProfileEvidenceV1 } from "./hardware-profile-authority";
 import {
   HARDWARE_PROFILE_REGISTRY_V1,
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "./hardware-profile-registry";
 
@@ -81,7 +81,7 @@ describe("hardware profile registry v1", () => {
         entry.supportState,
       ]),
     ).toEqual([
-      [PIPER_CPU_FALLBACK_PROFILE_ID, "supported"],
+      [PIPER_SPANISH_CPU_PROFILE_ID, "supported"],
       [PIPER_ENGLISH_CPU_PROFILE_ID, "supported"],
     ]);
     expect(
@@ -158,14 +158,14 @@ describe("hardware profile registry v1", () => {
       expect(() =>
         verifyProvenance(PIPER_ENGLISH_CPU_PROFILE_ID, {
           ...evidence,
-          [key]: archived.get(PIPER_CPU_FALLBACK_PROFILE_ID)![
+          [key]: archived.get(PIPER_SPANISH_CPU_PROFILE_ID)![
             key as keyof Provenance
           ],
         }),
       ).toThrow();
     }
     expect(() =>
-      verifyProvenance(PIPER_CPU_FALLBACK_PROFILE_ID, evidence),
+      verifyProvenance(PIPER_SPANISH_CPU_PROFILE_ID, evidence),
     ).toThrow();
   });
 
@@ -180,11 +180,9 @@ describe("hardware profile registry v1", () => {
       measuredPeakRamMiB: 412,
       measuredArtifactFootprintMiB: 167,
     });
-    expect(byId.get(PIPER_CPU_FALLBACK_PROFILE_ID)?.requirements).toMatchObject(
-      {
-        measuredPeakRamMiB: 393,
-        measuredArtifactFootprintMiB: 166,
-      },
-    );
+    expect(byId.get(PIPER_SPANISH_CPU_PROFILE_ID)?.requirements).toMatchObject({
+      measuredPeakRamMiB: 393,
+      measuredArtifactFootprintMiB: 166,
+    });
   });
 });

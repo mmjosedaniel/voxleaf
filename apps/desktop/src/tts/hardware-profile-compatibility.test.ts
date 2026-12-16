@@ -8,7 +8,7 @@ import {
   type HardwareProfileDetectionPort,
 } from "./hardware-profile-compatibility";
 import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "./hardware-profile-registry";
 
@@ -155,7 +155,7 @@ describe("hardware profile compatibility coordinator", () => {
     for (const profileId of [
       undefined,
       PIPER_ENGLISH_CPU_PROFILE_ID,
-      PIPER_CPU_FALLBACK_PROFILE_ID,
+      PIPER_SPANISH_CPU_PROFILE_ID,
       "chatterbox-multilingual-v3-cuda-bf16-default-v4",
       "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8",
     ]) {
@@ -320,13 +320,13 @@ describe("hardware profile compatibility coordinator", () => {
 
     await expect(
       subject.isProfileStartAllowed(
-        PIPER_CPU_FALLBACK_PROFILE_ID,
+        PIPER_SPANISH_CPU_PROFILE_ID,
         "application-start",
       ),
     ).resolves.toBe(true);
     await expect(
       subject.isProfileStartAllowed(
-        PIPER_CPU_FALLBACK_PROFILE_ID,
+        PIPER_SPANISH_CPU_PROFILE_ID,
         "before-profile-start",
       ),
     ).resolves.toBe(false);
@@ -379,7 +379,7 @@ describe("hardware profile compatibility coordinator", () => {
         const expected = scenario === "attach" ? "es" : "en";
         const activeProfileId =
           scenario === "attach"
-            ? PIPER_CPU_FALLBACK_PROFILE_ID
+            ? PIPER_SPANISH_CPU_PROFILE_ID
             : PIPER_ENGLISH_CPU_PROFILE_ID;
         expect(await language.read()).toEqual({
           status: "ready",
@@ -439,7 +439,7 @@ describe("hardware profile compatibility coordinator", () => {
         status: "compatible",
         activeProfileId:
           expectedLanguage === "es"
-            ? PIPER_CPU_FALLBACK_PROFILE_ID
+            ? PIPER_SPANISH_CPU_PROFILE_ID
             : PIPER_ENGLISH_CPU_PROFILE_ID,
       });
       expect(await language.read()).toMatchObject({
@@ -454,7 +454,7 @@ describe("hardware profile compatibility coordinator", () => {
     const subject = new HardwareProfileCompatibilityCoordinator(
       dependencies({ detector: new HostProfileDetectionClient(invoke) }),
     );
-    const profile = PIPER_CPU_FALLBACK_PROFILE_ID;
+    const profile = PIPER_SPANISH_CPU_PROFILE_ID;
     await subject.ensureChecked();
     expect(subject.activeProfileId()).toBe(profile);
     invoke.mockRejectedValueOnce("host-profile-probe-busy");
@@ -522,7 +522,7 @@ describe("hardware profile compatibility coordinator", () => {
     });
     await expect(
       subject.isProfileStartAllowed(
-        PIPER_CPU_FALLBACK_PROFILE_ID,
+        PIPER_SPANISH_CPU_PROFILE_ID,
         "application-start",
         "en",
       ),

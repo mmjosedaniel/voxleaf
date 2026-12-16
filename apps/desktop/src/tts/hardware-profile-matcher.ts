@@ -113,11 +113,7 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
     HARDWARE_PROFILE_AUTHORITY_V1.registry.supportStates,
   );
   const gateKeys = Object.keys(evidence.gates);
-  const optionalRequirements = [
-    requirements.minimumTotalRamMiB,
-    requirements.minimumAvailableRamMiB,
-    requirements.minimumAvailableStorageMiB,
-  ];
+  const { minimumTotalRamMiB } = requirements;
 
   if (
     entry.registryVersion !== HARDWARE_PROFILE_AUTHORITY_V1.registry.version ||
@@ -145,9 +141,8 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
     requirements.deviceClasses[0] !== "cpu" ||
     !isQuantity(requirements.measuredPeakRamMiB) ||
     !isQuantity(requirements.measuredArtifactFootprintMiB) ||
-    !optionalRequirements.every(
-      (value) => value === undefined || (isQuantity(value) && value > 0),
-    ) ||
+    (minimumTotalRamMiB !== undefined &&
+      (!isQuantity(minimumTotalRamMiB) || minimumTotalRamMiB === 0)) ||
     !GIT_SHA1_PATTERN.test(evidence.authorityCommitSha) ||
     !GIT_SHA1_PATTERN.test(evidence.resultCommitSha) ||
     evidence.authorityCommitSha === evidence.resultCommitSha ||
@@ -342,10 +337,6 @@ function matchEntry(
     calculatedTotalRamRequirement,
     entry.requirements.minimumTotalRamMiB ?? 0,
   );
-  const exactAvailableRamRequirement = Math.max(
-    availableRamRequirement,
-    entry.requirements.minimumAvailableRamMiB ?? 0,
-  );
   const memoryFailure =
     insufficientQuantity(
       report.memory.totalPhysicalMiB,
@@ -355,7 +346,7 @@ function matchEntry(
     ) ??
     insufficientQuantity(
       report.memory.availablePhysicalMiB,
-      continuing ? 1 : exactAvailableRamRequirement,
+      continuing ? 1 : availableRamRequirement,
       entry,
       "available-ram",
     );
@@ -365,12 +356,9 @@ function matchEntry(
 
   const storageFailure = insufficientQuantity(
     report.storage.applicationVolumeAvailableMiB,
-    Math.max(
-      calculateProfileCapacityRequirementMiB(
-        "storage",
-        entry.requirements.measuredArtifactFootprintMiB,
-      ),
-      entry.requirements.minimumAvailableStorageMiB ?? 0,
+    calculateProfileCapacityRequirementMiB(
+      "storage",
+      entry.requirements.measuredArtifactFootprintMiB,
     ),
     entry,
     "application-volume-storage",

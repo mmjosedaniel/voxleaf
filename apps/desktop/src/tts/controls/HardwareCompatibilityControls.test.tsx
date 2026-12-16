@@ -13,7 +13,7 @@ import type { NarrationLanguagePreferenceRepository } from "../../persistence/na
 import { HardwareCompatibilityControls } from "./HardwareCompatibilityControls";
 import { HardwareProfileCompatibilityCoordinator } from "../hardware-profile-compatibility";
 import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
 
@@ -343,7 +343,7 @@ describe("hardware compatibility controls", () => {
     });
     expect(diagnostics.children).toHaveLength(2);
     for (const id of [
-      PIPER_CPU_FALLBACK_PROFILE_ID,
+      PIPER_SPANISH_CPU_PROFILE_ID,
       PIPER_ENGLISH_CPU_PROFILE_ID,
     ]) {
       expect(

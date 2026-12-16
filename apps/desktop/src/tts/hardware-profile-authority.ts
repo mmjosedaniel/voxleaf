@@ -47,8 +47,6 @@ export interface HardwareProfileRequirementsV1 {
   readonly measuredPeakRamMiB: number;
   readonly measuredArtifactFootprintMiB: number;
   readonly minimumTotalRamMiB?: number;
-  readonly minimumAvailableRamMiB?: number;
-  readonly minimumAvailableStorageMiB?: number;
 }
 
 export interface HardwareProfileEvidenceV1 {

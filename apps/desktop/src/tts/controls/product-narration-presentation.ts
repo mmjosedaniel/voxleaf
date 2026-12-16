@@ -1,5 +1,5 @@
 import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
 import type { ProductNarrationSnapshot } from "../product-narration-coordinator";
@@ -11,7 +11,7 @@ export function productNarrationAvailabilityMessage(
   switch (availability) {
     case "available":
       if (
-        profileId === PIPER_CPU_FALLBACK_PROFILE_ID ||
+        profileId === PIPER_SPANISH_CPU_PROFILE_ID ||
         profileId === PIPER_ENGLISH_CPU_PROFILE_ID
       ) {
         return "The selected local Piper CPU narration profile is available.";
