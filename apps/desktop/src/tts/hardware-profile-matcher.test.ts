@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   HARDWARE_PROFILE_AUTHORITY_V1,
-  calculateProfileCapacityRequirementMiB,
   type HardwareProfileRegistryEntryV1,
 } from "./hardware-profile-authority";
 import {
@@ -15,7 +14,8 @@ import {
 } from "./hardware-profile-matcher";
 import {
   HARDWARE_PROFILE_REGISTRY_V1,
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
+  PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "./hardware-profile-registry";
 
 function unknownQuantity() {
@@ -113,7 +113,7 @@ function supportedProfile(
   profileId = "synthetic-supported-profile",
 ): HardwareProfileRegistryEntryV1 {
   const source = HARDWARE_PROFILE_REGISTRY_V1.find(
-    (entry) => entry.identity.profileId === PIPER_CPU_FALLBACK_PROFILE_ID,
+    (entry) => entry.identity.profileId === PIPER_SPANISH_CPU_PROFILE_ID,
   )!;
   return {
     ...source,
@@ -267,71 +267,59 @@ describe("hardware profile matcher v1", () => {
     expect(firstReason(host, supportedProfile())).toBe(reason);
   });
 
-  it("passes exact capacity boundaries and rejects one MiB below each boundary", () => {
-    const profile = supportedProfile();
-    const availableRam = calculateProfileCapacityRequirementMiB(
-      "ram",
-      profile.requirements.measuredPeakRamMiB,
-    );
-    const totalRam =
-      availableRam +
-      HARDWARE_PROFILE_AUTHORITY_V1.safetyMargins.ram.totalPhysicalReserveMiB;
-    const storage = calculateProfileCapacityRequirementMiB(
-      "storage",
-      profile.requirements.measuredArtifactFootprintMiB,
-    );
-    const exact = report((value) => ({
-      ...value,
-      memory: {
-        totalPhysicalMiB: knownQuantity(totalRam),
-        availablePhysicalMiB: knownQuantity(availableRam),
-      },
-      storage: {
-        applicationVolumeAvailableMiB: knownQuantity(storage),
-      },
-    }));
-    expect(firstReason(exact, profile)).toBeUndefined();
-
-    const cases: Array<
-      readonly [
-        HardwareProfileRejectionReasonV1,
-        (value: ReturnType<typeof reportValue>) => unknown,
-      ]
-    > = [
-      [
-        "total-ram",
-        (value) => ({
+  it.each([
+    {
+      profileId: PIPER_SPANISH_CPU_PROFILE_ID,
+      processors: 1,
+      total: 6_537,
+      available: 2_441,
+      storage: 2_214,
+    },
+    {
+      profileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+      processors: 4,
+      total: 8_192,
+      available: 2_460,
+      storage: 2_215,
+    },
+  ])(
+    "passes exact capacity boundaries and rejects one MiB below each for $profileId",
+    ({ profileId, processors, total, available, storage }) => {
+      const profile = HARDWARE_PROFILE_REGISTRY_V1.find(
+        (entry) => entry.identity.profileId === profileId,
+      )!;
+      const host = (
+        totalRam: number,
+        availableRam: number,
+        freeSpace: number,
+      ) =>
+        report((value) => ({
           ...value,
-          memory: {
-            totalPhysicalMiB: knownQuantity(totalRam - 1),
-            availablePhysicalMiB: knownQuantity(availableRam),
-          },
-        }),
-      ],
-      [
-        "available-ram",
-        (value) => ({
-          ...value,
+          processor: { logicalProcessorCount: knownQuantity(processors) },
           memory: {
             totalPhysicalMiB: knownQuantity(totalRam),
-            availablePhysicalMiB: knownQuantity(availableRam - 1),
+            availablePhysicalMiB: knownQuantity(availableRam),
           },
-        }),
-      ],
-      [
+          storage: { applicationVolumeAvailableMiB: knownQuantity(freeSpace) },
+        }));
+
+      expect(
+        matchHardwareProfilesV1({
+          report: host(total, available, storage),
+          registry: [profile],
+        }).profiles[0],
+      ).toMatchObject({ profileId, state: "compatible" });
+      expect(firstReason(host(total - 1, available, storage), profile)).toBe(
+        "total-ram",
+      );
+      expect(firstReason(host(total, available - 1, storage), profile)).toBe(
+        "available-ram",
+      );
+      expect(firstReason(host(total, available, storage - 1), profile)).toBe(
         "application-volume-storage",
-        (value) => ({
-          ...value,
-          storage: {
-            applicationVolumeAvailableMiB: knownQuantity(storage - 1),
-          },
-        }),
-      ],
-    ];
-    for (const [reason, update] of cases) {
-      expect(firstReason(report(update), profile)).toBe(reason);
-    }
-  });
+      );
+    },
+  );
 
   it("fails closed on unknown facts and over-limit registry requirements", () => {
     expect(

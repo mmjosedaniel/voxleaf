@@ -1,8 +1,6 @@
 import type {
   HostArchitectureV1,
-  HostDeviceClassV1,
   HostOperatingSystemV1,
-  HostProviderNameV1,
 } from "@voxleaf/shared";
 
 export type HardwareProfileSupportStateV1 =
@@ -41,14 +39,12 @@ export interface HardwareProfileRequirementsV1 {
   >[];
   readonly architectures: readonly Exclude<HostArchitectureV1, "unknown">[];
   readonly minimumLogicalProcessors: number;
-  readonly provider: HostProviderNameV1;
-  readonly precision: "float32" | "float16" | "bfloat16" | "int8";
-  readonly deviceClasses: readonly Exclude<HostDeviceClassV1, "unknown">[];
+  readonly provider: "cpu";
+  readonly precision: "float32";
+  readonly deviceClasses: readonly ["cpu"];
   readonly measuredPeakRamMiB: number;
   readonly measuredArtifactFootprintMiB: number;
   readonly minimumTotalRamMiB?: number;
-  readonly minimumAvailableRamMiB?: number;
-  readonly minimumAvailableStorageMiB?: number;
 }
 
 export interface HardwareProfileEvidenceV1 {

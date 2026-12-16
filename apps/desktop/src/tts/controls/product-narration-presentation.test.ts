@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
 import {
@@ -20,7 +20,7 @@ function expectPhaseMessage(
   expect(
     productNarrationPhaseMessage({
       availability: "unavailable",
-      profileId: PIPER_CPU_FALLBACK_PROFILE_ID,
+      profileId: PIPER_SPANISH_CPU_PROFILE_ID,
       failure: undefined,
       hasConfirmedRendering: true,
       state: { phase: "preparing" },
@@ -36,7 +36,7 @@ const availablePiper =
 
 describe("product narration presentation", () => {
   it.each([
-    [PIPER_CPU_FALLBACK_PROFILE_ID, availablePiper],
+    [PIPER_SPANISH_CPU_PROFILE_ID, availablePiper],
     [PIPER_ENGLISH_CPU_PROFILE_ID, availablePiper],
     [
       "other-local-profile",

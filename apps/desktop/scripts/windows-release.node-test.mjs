@@ -18,6 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import {
   APP_VERSION,
@@ -58,6 +59,28 @@ test("FSF-VF-0079 language records ignore member order but retain exact membersh
   );
 });
 
+async function removeLayoutFixture(fixture, primaryError) {
+  // Recursive rm applies maxRetries at every level. Retry the fixture as a
+  // whole so a locked Cargo cache cannot multiply the wait by directory depth.
+  for (let retry = 0; ; retry++) {
+    try {
+      await rm(fixture, { recursive: true, force: true });
+      return;
+    } catch (cleanupError) {
+      if (cleanupError.code === "EBUSY" && retry < 5) {
+        await delay(100 * (retry + 1));
+        continue;
+      }
+      if (primaryError === undefined) throw cleanupError;
+      throw new AggregateError(
+        [primaryError, cleanupError],
+        "Release layout check and fixture cleanup both failed",
+        { cause: cleanupError },
+      );
+    }
+  }
+}
+
 for (const scenario of [
   "environment directory",
   "configured directory",
@@ -79,6 +102,7 @@ for (const scenario of [
     { skip: process.platform !== "win32" },
     async () => {
       const fixture = await mkdtemp(path.join(os.tmpdir(), "voxleaf-layout-"));
+      let primaryError;
       try {
         const legacyLifecycle =
           scenario === "five-pass 1.8 legacy lifecycle argument";
@@ -157,6 +181,7 @@ for (const scenario of [
           );
         const overridden = new Set([
           "CARGO_HOME",
+          "CARGO_ENCODED_RUSTFLAGS",
           "CARGO_TARGET_DIR",
           "CARGO_BUILD_TARGET_DIR",
           "CARGO_BUILD_TARGET",
@@ -258,6 +283,10 @@ if ($env:CCF_LAYOUT_LIFECYCLE) {
                 ),
               ),
               CARGO_HOME: cargoHome,
+              // Keep real Cargo layout checks, but avoid compiling a flags
+              // probe for the synthetic build. The real compile test below
+              // covers discovery of Cargo-configured rustflags.
+              CARGO_ENCODED_RUSTFLAGS: "--cfg=layout_fixture",
               CARGO_TARGET_DIR:
                 scenario === "environment directory"
                   ? "alternate-target"
@@ -289,6 +318,7 @@ if ($env:CCF_LAYOUT_LIFECYCLE) {
             },
           },
         );
+        if (result.error) throw result.error;
         if (legacyLifecycle) {
           assert.equal(result.status, 1, result.stderr || result.stdout);
           assert.equal(await readFile(trace, "utf8"), "");
@@ -327,8 +357,11 @@ if ($env:CCF_LAYOUT_LIFECYCLE) {
         }
         assert.equal(await readFile(binary, "utf8"), "synthetic binary");
         assert.equal(await readFile(installer, "utf8"), "synthetic installer");
+      } catch (error) {
+        primaryError = error;
+        throw error;
       } finally {
-        await rm(fixture, { recursive: true, force: true });
+        await removeLayoutFixture(fixture, primaryError);
       }
     },
   );

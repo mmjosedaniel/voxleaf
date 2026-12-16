@@ -159,8 +159,8 @@ export class OperationalRecoveryController {
   }
 
   /**
-   * An explicit profile selection or compatibility recheck starts a new
-   * failure episode. It never starts narration or performs recovery itself.
+   * A language change, settings reset or device recheck starts a new failure
+   * episode. Resetting the episode never starts narration or recovery.
    */
   public resetEpisode(): void {
     if (

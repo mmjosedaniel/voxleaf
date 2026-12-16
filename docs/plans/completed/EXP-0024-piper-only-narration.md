@@ -1,7 +1,9 @@
 # ExecPlan EXP-0024 — Make Piper the only active narration engine
 
 **Completed for Alpha on 2026-12-15.** [PR #48](https://github.com/mmjosedaniel/voxleaf/pull/48)
-on `codex/exp-0024-piper-only-narration` targets `main`. The product baseline is
+merged `codex/exp-0024-piper-only-narration` into `main` as
+[`fcabd8f`](https://github.com/mmjosedaniel/voxleaf/commit/fcabd8fb0397863afd6cefdf3d91bd3fd3258b16).
+The product baseline is
 [`aa2e33d`](https://github.com/mmjosedaniel/voxleaf/commit/aa2e33da278b129ac767cd02af357b455016a743).
 The preparation commit `fd98540` added documentation only. The last
 implementation and evidence checkpoint before this documentation update

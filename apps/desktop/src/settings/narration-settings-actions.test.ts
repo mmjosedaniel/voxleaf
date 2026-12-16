@@ -5,7 +5,7 @@ import { createWebStorageNarrationLanguagePreferenceRepository } from "../persis
 import { createNarrationSettingsActions } from "./narration-settings-actions";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import {
-  PIPER_CPU_FALLBACK_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../tts/hardware-profile-registry";
 
@@ -190,7 +190,7 @@ describe("narration settings actions", () => {
       expect(f.events).toEqual(["stop", "save", "refresh"]);
       expect(hardware.observe()).toMatchObject({
         language: "es",
-        activeProfileId: PIPER_CPU_FALLBACK_PROFILE_ID,
+        activeProfileId: PIPER_SPANISH_CPU_PROFILE_ID,
       });
 
       // A failure first discovered by the writer cannot prevent the prior stop.

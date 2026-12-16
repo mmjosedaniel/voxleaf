@@ -1,6 +1,6 @@
 import type { HardwareProfileRegistryEntryV1 } from "./hardware-profile-authority";
 
-export const PIPER_CPU_FALLBACK_PROFILE_ID =
+export const PIPER_SPANISH_CPU_PROFILE_ID =
   "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
 export const PIPER_ENGLISH_CPU_PROFILE_ID =
   "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
@@ -15,7 +15,7 @@ function profileEntry(
       ...entry.requirements,
       operatingSystems: Object.freeze([...entry.requirements.operatingSystems]),
       architectures: Object.freeze([...entry.requirements.architectures]),
-      deviceClasses: Object.freeze([...entry.requirements.deviceClasses]),
+      deviceClasses: Object.freeze(entry.requirements.deviceClasses),
     }),
     evidence: Object.freeze({
       ...entry.evidence,
@@ -35,7 +35,7 @@ export const HARDWARE_PROFILE_REGISTRY_V1 = Object.freeze([
   profileEntry({
     registryVersion: 1,
     identity: {
-      profileId: PIPER_CPU_FALLBACK_PROFILE_ID,
+      profileId: PIPER_SPANISH_CPU_PROFILE_ID,
       engineId: "piper-tts",
       engineVersion: "1.4.2",
       modelId: "rhasspy/piper-voices",

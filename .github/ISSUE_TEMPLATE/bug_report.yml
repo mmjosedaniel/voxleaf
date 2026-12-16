@@ -32,7 +32,9 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: OS, CPU, GPU, RAM, application commit or version, and model configuration.
+      description: >-
+        Include your VoxLeaf version, Windows version, CPU and RAM.
+        For narration issues, include the language or Piper voice you used.
     validations:
       required: true
   - type: dropdown
