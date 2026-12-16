@@ -1,6 +1,6 @@
 # EXP-0027 — Reduce redundant Piper checks and reader work
 
-**Planned.** Schedule separately after [EXP-0026](EXP-0026-reader-narration-stability.md)
+**Planned.** Schedule separately after [EXP-0026](completed/EXP-0026-reader-narration-stability.md)
 is integrated. The original observations came from [f3c7e41](https://github.com/mmjosedaniel/voxleaf/commit/f3c7e41887d1fdd443d1e54753e0fb4779726e1f).
 Recheck them against the actual implementation base.
 

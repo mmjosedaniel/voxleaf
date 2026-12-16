@@ -448,6 +448,7 @@ export function App({
   ]);
 
   // Start the saver for this restoration before binding audible progress.
+  const [failedSaveSequence, setFailedSaveSequence] = useState<number>();
   const positionSaveCoordinator = useMemo(() => {
     if (readyPublication === undefined || readyRestorationResult === undefined)
       return undefined;
@@ -459,6 +460,17 @@ export function App({
           ? {}
           : { environment: readerPositionSaveEnvironment }),
         initialLocator: readyRestorationResult.position.locator,
+        onWriteResult: (saved) => {
+          const current = readerLifecycle.state;
+          if (
+            current.status === "ready" &&
+            current.publicationSequence === readyPublicationSequence
+          ) {
+            setFailedSaveSequence(
+              saved ? undefined : current.publicationSequence,
+            );
+          }
+        },
         persistInitialLocatorOnFlush: false,
         requireIntentBeforePassiveSave:
           readyRestorationResult.position.mode === "book-start",
@@ -467,7 +479,9 @@ export function App({
   }, [
     readerPositionRepository,
     readerPositionSaveEnvironment,
+    readerLifecycle,
     readyPublication,
+    readyPublicationSequence,
     readyRestorationResult,
   ]);
   const closeActivePositionSaveCoordinator = useStrictModeSafeResourceCleanup(
@@ -806,6 +820,9 @@ export function App({
             onFailure={handleRenderingFailure}
           >
             <ReadyPublicationSection
+              positionSaveFailed={
+                failedSaveSequence === viewState.publicationSequence
+              }
               summary={viewState.summary}
               restoration={restorationPresentation}
               reader={reader}

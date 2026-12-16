@@ -5720,13 +5720,26 @@ describe("product narration coordinator", () => {
         const preparationsBefore = preparation.mock.calls.length;
         const writesBefore = writes.mock.calls.length;
         rejectPlacement = geometry === "rejected";
+        const useButtons = geometry === "stopped";
+        const starts = vi.spyOn(backend, "start");
+        if (useButtons)
+          fireEvent.click(
+            screen.getByRole("button", { name: "Show narration details" }),
+          );
         await act(async () => {
           if (paused) coordinator.pause();
-          coordinator.goToNextBoundary();
+          if (useButtons)
+            fireEvent.click(
+              screen.getByRole("button", { name: "Next narration passage" }),
+            );
+          else coordinator.goToNextBoundary();
           await settleUntil(() => requests.length === 1);
         });
         expect(requests[0]!.locator.textOffsetCodePoints).toBeGreaterThan(0);
-        if (geometry.startsWith("stopped"))
+        if (useButtons) {
+          expect(coordinator.observe().navigation.settling).toBe(true);
+          fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+        } else if (geometry.startsWith("stopped"))
           await act(async () => {
             await coordinator.stop();
           });
@@ -5739,6 +5752,7 @@ describe("product narration coordinator", () => {
         if (!success) {
           expect(coordinator.observe().navigation.playIntent).toBe("inactive");
           expect(preparation).toHaveBeenCalledTimes(preparationsBefore);
+          expect(starts).not.toHaveBeenCalled();
           expect(
             writes.mock.calls
               .slice(writesBefore)
@@ -5758,7 +5772,9 @@ describe("product narration coordinator", () => {
           ).toEqual(checkpointBefore);
           if (geometry === "stopped" || geometry === "stopped-fallback") {
             await act(async () => {
-              coordinator.start();
+              if (useButtons)
+                fireEvent.click(screen.getByRole("button", { name: "Play" }));
+              else coordinator.start();
               await settleUntil(
                 () => preparation.mock.calls.length > preparationsBefore,
               );
@@ -6173,6 +6189,7 @@ describe("product narration coordinator", () => {
         await settleUntil(() => stop.mock.calls.length === 1);
         const chapter =
           coordinator.beginExternalNavigation("chapter-navigation");
+        expect(coordinator.observe().navigation.canCancelRestart).toBe(!paused);
         expect(requests).not.toHaveBeenCalled();
         expect(prepareNarration).toHaveBeenCalledTimes(1);
         const closing = replaced ? coordinator.close() : undefined;
