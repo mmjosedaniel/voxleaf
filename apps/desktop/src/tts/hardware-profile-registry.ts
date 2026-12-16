@@ -15,7 +15,7 @@ function profileEntry(
       ...entry.requirements,
       operatingSystems: Object.freeze([...entry.requirements.operatingSystems]),
       architectures: Object.freeze([...entry.requirements.architectures]),
-      deviceClasses: Object.freeze([...entry.requirements.deviceClasses]),
+      deviceClasses: Object.freeze(entry.requirements.deviceClasses),
     }),
     evidence: Object.freeze({
       ...entry.evidence,

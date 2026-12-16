@@ -214,3 +214,51 @@ node --test --test-name-pattern="CCF-C16 release layout handles canonical identi
   Checked both plans’ links, the diff and evidence hygiene. No hosted CI
   result exists for these local edits. Implementation commits, push, PR
   and merge are outside this authorization.
+
+## Follow-up completed locally on 2026-12-16
+
+The original five stages were published in [draft PR #49](https://github.com/mmjosedaniel/voxleaf/pull/49).
+The four [foundation jobs](https://github.com/mmjosedaniel/voxleaf/actions/runs/49836162027)
+and the [dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/49836161925)
+passed on [`7c285ab`](https://github.com/mmjosedaniel/voxleaf/commit/7c285ab8b2fc99d845ac0960276f8f625bce7f42).
+That revision is the clean baseline for this local follow-up.
+
+- [x] Reuse the registry IDs for both labels and narrow desktop profile
+  requirements to the values already enforced by the matcher. Preserve
+  runtime validation and the shared host report.
+- [x] Update the bug report environment prompt and keep both privacy warnings.
+- [x] Remove only verified local orphan bytecode and pytest entries for
+  missing test files. Preserve valid entries, ambiguous paths and all
+  distribution inputs.
+- [x] Compare focused checks and obtain independent review before closure.
+
+### Follow-up evidence
+
+- The [settings control](../../../apps/desktop/src/tts/controls/HardwareCompatibilityControls.tsx)
+  uses the two registry constants. The stored values, both voice labels
+  and the generic label are unchanged. The desktop registry now requires
+  `cpu`, `float32` and a single CPU device class. The matcher still checks
+  all three at runtime before comparing the reported class. Regression
+  review identified that checking length and index alone would also admit
+  array-like objects. The matcher now requires an array first. The host
+  contract, admission thresholds and continuation rules are unchanged.
+- On Windows with Node 24.18.0 and pnpm 11.15.1, six existing Vitest cases
+  passed before the edit. The expanded selection passed 13 cases across
+  hardware controls, registry, matcher and compatibility. It covered both
+  voices, invalid inputs, exact capacity boundaries, continuation, retired
+  preferences and a wrong-language start. Desktop type checking passed.
+  Parsing the [bug form](../../../.github/ISSUE_TEMPLATE/bug_report.yml)
+  confirmed only the environment description changed.
+- Local cache cleanup verified Git history, absent sources, ignore and
+  index status, resolved paths, regular single-link files and stable
+  identities. Removed 139 bytecode files for 121 absent modules from the
+  benchmark, adapter and test caches. Preserved all 28 source-backed files.
+  Of 744 pytest IDs, 593 referenced 45 absent test files, including 137
+  IDs from EXP-0024. The remaining 151 IDs kept their original order and
+  the failure cache was unchanged. These ignored files are outside the diff.
+- After the array guard changed, desktop type checking and four affected
+  matcher cases passed again. The same regression reviewer confirmed the
+  malformed object rejection by inspection. Independent plan, patch and
+  final reviews approved the local scope. The diff and 23 internal links
+  passed inspection. The hosted results above cover only `7c285ab`.
+  This follow-up remains unstaged and unpublished.

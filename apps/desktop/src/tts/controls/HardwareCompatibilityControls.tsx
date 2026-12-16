@@ -9,6 +9,10 @@ import type {
   HardwareProfileRejectionReasonV1,
 } from "../hardware-profile-matcher";
 import {
+  PIPER_ENGLISH_CPU_PROFILE_ID,
+  PIPER_SPANISH_CPU_PROFILE_ID,
+} from "../hardware-profile-registry";
+import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "../narration-language";
@@ -66,9 +70,9 @@ function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
 
 function profileLabel(profile: HardwareProfileMatchV1): string {
   switch (profile.profileId) {
-    case "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1":
+    case PIPER_SPANISH_CPU_PROFILE_ID:
       return "Piper and davefx Spanish fast CPU profile";
-    case "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1":
+    case PIPER_ENGLISH_CPU_PROFILE_ID:
       return "Piper and joe English fast CPU profile";
     default:
       return "Measured local narration profile";

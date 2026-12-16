@@ -137,6 +137,7 @@ function hasValidEntryShape(entry: HardwareProfileRegistryEntryV1): boolean {
         .maximumLogicalProcessors ||
     requirements.provider !== "cpu" ||
     requirements.precision !== "float32" ||
+    !Array.isArray(requirements.deviceClasses) ||
     requirements.deviceClasses.length !== 1 ||
     requirements.deviceClasses[0] !== "cpu" ||
     !isQuantity(requirements.measuredPeakRamMiB) ||
@@ -256,10 +257,7 @@ function providerFailure(
     );
   }
 
-  if (
-    provider.deviceClass === "unknown" ||
-    !entry.requirements.deviceClasses.includes(provider.deviceClass)
-  ) {
+  if (provider.deviceClass !== entry.requirements.deviceClasses[0]) {
     return match(
       provider.deviceClass === "unknown" ? "unknown" : "incompatible",
       entry,
