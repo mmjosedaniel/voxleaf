@@ -25,6 +25,7 @@ export interface ReaderPositionSaveEnvironment {
 }
 
 export interface ReaderPositionSaveCoordinatorOptions {
+  readonly onWriteResult?: (saved: boolean) => void;
   readonly environment?: ReaderPositionSaveEnvironment;
   readonly initialLocator?: ReadingLocatorV1;
   readonly persistInitialLocatorOnFlush?: boolean;
@@ -103,6 +104,7 @@ export class ReaderPositionSaveCoordinator {
   readonly #publication: OpenedPublication;
   readonly #repository: ReaderPositionRepository;
   readonly #environment: ReaderPositionSaveEnvironment;
+  readonly #onWriteResult: ReaderPositionSaveCoordinatorOptions["onWriteResult"];
   #latestLocator: ReadingLocatorV1;
   #lastRequestedLocator: ReadingLocatorV1 | undefined;
   #lastSavedLocator: ReadingLocatorV1 | undefined;
@@ -138,6 +140,7 @@ export class ReaderPositionSaveCoordinator {
 
     this.#publication = publication;
     this.#repository = repository;
+    this.#onWriteResult = options.onWriteResult;
     this.#environment =
       options.environment ?? BROWSER_READER_POSITION_SAVE_ENVIRONMENT;
     this.#latestLocator = initialLocator;
@@ -296,8 +299,9 @@ export class ReaderPositionSaveCoordinator {
     this.#unsubscribeLifecycle?.();
     this.#unsubscribeLifecycle = undefined;
     this.#cancelPendingSchedules();
-    this.#queueLatestPosition();
+    // Retire the observer even if the final write throws synchronously.
     this.#closed = true;
+    this.#queueLatestPosition();
     this.#closePromise = this.#currentDrain();
     return this.#closePromise;
   }
@@ -419,17 +423,26 @@ export class ReaderPositionSaveCoordinator {
       const locator = this.#queuedLocator;
       this.#queuedLocator = undefined;
       this.#writingLocator = locator;
+      let saved = false;
       try {
         const result = await this.#repository.writePosition(
           createPersistedState(locator),
         );
         if (result.status === "saved") {
           this.#lastSavedLocator = locator;
+          saved = true;
         }
       } catch {
         // Storage cannot change or block the active in-memory reader state.
       } finally {
         this.#writingLocator = undefined;
+      }
+      if (!this.#closed) {
+        try {
+          this.#onWriteResult?.(saved);
+        } catch {
+          // A presentation failure must not interrupt the next queued write.
+        }
       }
     }
     this.#positionDrain = undefined;

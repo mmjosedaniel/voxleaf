@@ -67,6 +67,12 @@ narration unchanged.
 - On first open, the initial passage becomes eligible for saving after display.
   An unavailable chapter preserves previous progress and blocks Play until
   readable placement returns. Restoring availability never starts narration.
+- When a section uses automatic text direction, wait for the requested block
+  to appear. Later blocks can still be loading. If preparation fails, finish
+  the pending move or restoration and let the reader choose another chapter.
+- A failed position write shows a notice for this opening of the book.
+  Reading and narration remain available. The notice clears on the next
+  successful position write, independently of appearance and recovery notices.
 - Real manual scrolling takes precedence over pending passive resize
   alignment. A gesture alone cannot establish a location. Explicit restoration
   and appearance changes still wait for placement to settle.
@@ -205,7 +211,8 @@ newly opened book starts at 100%.
 - If chapter navigation cannot restart under the current compatibility rules,
   release playback intent so manual reading can save progress. Preserve any
   cleanup failure. A later check must not start playback.
-- **Stop** cancels pending narration checks and any automatic restart.
+- **Stop** stays available while a passage or chapter change is waiting to
+  restart narration. It cancels pending narration checks and any automatic restart.
   If the reader has already started moving, it can finish displaying the
   passage without playing it. Wait for the view to settle, then press
   **Play** to listen there.

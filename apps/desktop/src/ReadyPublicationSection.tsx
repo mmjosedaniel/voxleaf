@@ -10,6 +10,7 @@ import type { ReaderPublicationSummary } from "./publication/reader-lifecycle";
 interface ReadyPublicationSectionProps {
   readonly summary: ReaderPublicationSummary;
   readonly restoration: RestorationPresentation | undefined;
+  readonly positionSaveFailed: boolean;
   readonly reader: ReactElement | null;
   readonly narrationControls: ReactNode;
 }
@@ -17,6 +18,7 @@ interface ReadyPublicationSectionProps {
 export function ReadyPublicationSection({
   summary,
   restoration,
+  positionSaveFailed,
   reader,
   narrationControls,
 }: ReadyPublicationSectionProps) {
@@ -39,6 +41,11 @@ export function ReadyPublicationSection({
             dismissed={dismissed}
             onDismiss={() => setDismissed(true)}
           />
+          {positionSaveFailed ? (
+            <p role="status" className="reader-restoration-notice">
+              Your reading position could not be saved. You can keep reading.
+            </p>
+          ) : null}
           {narrationControls}
           {reader}
         </>

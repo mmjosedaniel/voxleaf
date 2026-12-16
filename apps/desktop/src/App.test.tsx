@@ -424,6 +424,16 @@ class ControlledNarrationCoordinator {
   }
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
 describe("App preference connection characterization", () => {
   it("RIA-01 late narrator receives oversized placement through the real mounted reader", async () => {
     const closing = deferred<"contained" | "failed">();
@@ -914,16 +924,6 @@ describe("App preference connection characterization", () => {
     kind: "prepared" as const,
     targetMs: 120_000 as const,
   });
-
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (reason: unknown) => void;
-    const promise = new Promise<T>((yes, no) => {
-      resolve = yes;
-      reject = no;
-    });
-    return { promise, resolve, reject };
-  }
 
   function observeSettings() {
     const OriginalDialog = settingsDialog.ReaderSettingsDialog;
@@ -3501,6 +3501,69 @@ describe("desktop reader lifecycle surface", () => {
       });
     },
   );
+
+  it("reports position write failures only for the current opening until a successful save", async () => {
+    const values = new Map<string, string>();
+    const repository = createWebStorageReaderPositionRepository({
+      storage: () => ({
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => void values.set(key, value),
+      }),
+    });
+    const writes = vi.spyOn(repository, "writePosition");
+    let reader!: ReadyPublicationContentProps;
+    function ControlledReader(props: ReadyPublicationContentProps) {
+      reader = props;
+      return <article>Synthetic reader</article>;
+    }
+    render(
+      <App
+        openFlow={createTestFlow(async () => ({
+          status: "ready",
+          publication: createTestPublication(),
+        }))}
+        readerPositionRepository={repository}
+        ReadyPublicationContent={ControlledReader}
+      />,
+    );
+    const save = (offset: number) =>
+      act(async () => {
+        reader.onSettledLocatorChange?.(
+          testLocatorAt(offset),
+          "chapter-navigation",
+        );
+        window.dispatchEvent(new Event("pagehide"));
+      });
+    const notice =
+      "Your reading position could not be saved. You can keep reading.";
+    await act(async () => selectEpub());
+    await save(1);
+    const first = values.get(READER_POSITIONS_STORAGE_KEY);
+    expect(first).toBeDefined();
+    writes.mockResolvedValueOnce({ status: "unavailable" });
+    await save(2);
+    expect(screen.getByText(notice)).toHaveAttribute("role", "status");
+    expect(values.get(READER_POSITIONS_STORAGE_KEY)).toBe(first);
+    await save(3);
+    expect(screen.queryByText(notice)).toBeNull();
+    writes.mockRejectedValueOnce(new Error("synthetic-write-error"));
+    await save(4);
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("synthetic-write-error");
+    await save(5);
+    expect(screen.queryByText(notice)).toBeNull();
+
+    const late = deferred<{ status: "unavailable" }>();
+    writes.mockReturnValueOnce(late.promise);
+    await save(6);
+    expect(writes).toHaveBeenCalledTimes(6);
+    const previous = reader.publication;
+    await act(async () => selectEpub());
+    expect(reader.publication).not.toBe(previous);
+    expect(reader.initialLocator).toEqual(testLocatorAt(5));
+    await act(async () => late.resolve({ status: "unavailable" }));
+    expect(screen.queryByText(notice)).toBeNull();
+  });
 
   it("flushes validated position state before replacement", async () => {
     const first = createTestPublication("First position book");

@@ -7,7 +7,13 @@ import type {
   SemanticTextContext,
   SemanticTextDirection,
 } from "@voxleaf/epub";
-import { memo, useCallback, useMemo, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import type {
   MouseEventHandler,
   ReactElement,
@@ -592,6 +598,7 @@ function SemanticBlockElement({
 
 export interface SemanticDocumentContentProps {
   readonly createAutoDirectionProbe?: () => AutoDirectionProbe;
+  readonly onPreparationFailed?: () => void;
   readonly document: SemanticDocument;
   readonly targetAvailability?: (
     target: SemanticDocumentTarget,
@@ -629,6 +636,7 @@ function AcceptedSemanticDocumentContent({
   semanticBlockCount,
   projectedDomNodeCount,
   createAutoDirectionProbe,
+  onPreparationFailed,
 }: AcceptedSemanticDocumentContentProps): ReactElement {
   const autoResolver = useMemo(
     () =>
@@ -650,6 +658,9 @@ function AcceptedSemanticDocumentContent({
     autoResolver.getSnapshot,
     autoResolver.getSnapshot,
   );
+  useLayoutEffect(() => {
+    if (autoDirection.status === "failed") onPreparationFailed?.();
+  }, [autoDirection.status, onPreparationFailed]);
   const plan = useMemo(() => buildDocumentRenderPlan(document), [document]);
   if (plan.semanticBlockCount !== semanticBlockCount) {
     throw new Error("Semantic reader capacity changed.");

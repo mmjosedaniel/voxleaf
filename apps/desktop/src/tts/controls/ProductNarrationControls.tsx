@@ -51,7 +51,9 @@ export function ProductNarrationControls({
     !profileReady ||
     snapshot.navigation.canStart === false ||
     snapshot.navigation.settling;
-  const showStart = state === undefined && operational;
+  const canCancelRestart =
+    operational && snapshot.navigation.canCancelRestart === true;
+  const showStart = state === undefined && operational && !canCancelRestart;
   const showPause = state?.canPause === true;
   const showResume = state?.canResume === true;
   const resumeBlockedByProfile =
@@ -64,12 +66,13 @@ export function ProductNarrationControls({
     (state.phase === "preparing" ||
       state.phase === "buffering" ||
       state.phase === "playing");
-  const showStop =
+  const canStopPlayer =
     (operational || recoveringStartup) &&
     state !== undefined &&
     (state.canStop || state.phase === "complete" || state.phase === "failed");
   const startupCanBeCancelled =
-    showStop &&
+    canStopPlayer &&
+    !canCancelRestart &&
     snapshot.navigation.resumeRequiresStart !== true &&
     (snapshot.failure === undefined || recoveringStartup) &&
     !snapshot.hasConfirmedRendering &&
@@ -321,7 +324,7 @@ export function ProductNarrationControls({
               Play available audio
             </button>
           ) : null}
-          {showStop ? (
+          {canStopPlayer || canCancelRestart ? (
             <button
               type="button"
               data-narration-action="stop"

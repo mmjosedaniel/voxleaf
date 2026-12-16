@@ -1367,6 +1367,143 @@ describe("navigable publication reader", () => {
     },
   );
 
+  function heldAutoChapter() {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
+      frames.push(callback),
+    );
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    let fail = false;
+    const matches = HTMLSpanElement.prototype.matches;
+    vi.spyOn(HTMLSpanElement.prototype, "matches").mockImplementation(function (
+      this: HTMLSpanElement,
+      selector,
+    ) {
+      if (!selector.startsWith(":dir(")) return matches.call(this, selector);
+      if (fail) throw new Error("Synthetic direction failure");
+      return selector === ":dir(ltr)";
+    });
+    const publication = createPublication({
+      continuationDocument: {
+        ...CONTINUATION_DOCUMENT,
+        autoDirectionScopeCount: 1,
+        blocks: [
+          CONTINUATION_HEADING,
+          {
+            kind: "paragraph",
+            children: [
+              { ...text("Auto"), direction: "auto", autoDirectionScope: 1 },
+            ],
+          },
+          ...Array.from({ length: 250 }, () => ({ ...CONTINUATION_PARAGRAPH })),
+        ],
+      },
+    });
+    return {
+      publication,
+      frame(failProbe = false) {
+        fail = failProbe;
+        act(() => {
+          for (const callback of frames.splice(0)) callback(performance.now());
+        });
+      },
+    };
+  }
+
+  it("Auto placement waits on late attachment only until the requested block mounts", () => {
+    const { publication, frame } = heldAutoChapter();
+    const source = new ManualReaderNarrationSource();
+    const locator = CONTINUATION_LOCATED_BLOCK.startLocator;
+    const props = { publication, initialLocator: locator };
+    const reader = render(<ReaderPublicationContent {...props} />);
+    reader.rerender(
+      <ReaderPublicationContent {...props} narrationSource={source} />,
+    );
+    expect(source.beginReaderPlacement).toHaveBeenCalled();
+    expect(source.settleReaderPlacement).not.toHaveBeenCalled();
+    frame();
+    expect(
+      screen.getByRole("heading", { name: "Continuation" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("article")).toHaveAttribute("aria-busy", "true");
+    expect(source.settleReaderPlacement).toHaveBeenCalledExactlyOnceWith({
+      status: "settled",
+      locator,
+    });
+  });
+
+  it("Auto placement fails restoration and navigation once and ignores superseded scans", async () => {
+    const { publication, frame } = heldAutoChapter();
+    const source = new ManualReaderNarrationSource();
+    const restored = vi.fn();
+    const saved = vi.fn();
+    const intent = vi.fn<() => void | Promise<void>>();
+    const locator = CONTINUATION_LOCATED_BLOCK.startLocator;
+    const { container } = render(
+      <ReaderPublicationContent
+        publication={publication}
+        initialLocator={locator}
+        restoreInitialLocator
+        onNavigationIntent={intent}
+        onInitialRestorationSettled={restored}
+        onSettledLocatorChange={saved}
+        narrationSource={source}
+      />,
+    );
+    frame(true);
+    expect(
+      screen.getByText("This reading section could not be displayed."),
+    ).toBeInTheDocument();
+    expect(restored).toHaveBeenCalledExactlyOnceWith({
+      status: "unavailable",
+      locator,
+    });
+    expect(container.querySelector(".semantic-reader")).not.toHaveAttribute(
+      "aria-busy",
+    );
+    const unavailable = { status: "unavailable", reason: "placement" };
+    expect(source.settleReaderPlacement).toHaveBeenCalledExactlyOnceWith(
+      unavailable,
+    );
+    expect(saved).not.toHaveBeenCalled();
+    const chapter = (name: string) =>
+      fireEvent.click(screen.getByRole("button", { name }));
+    chapter("Previous chapter");
+    expect(saved).toHaveBeenCalledExactlyOnceWith(
+      OPENING_LOCATED_BLOCK.startLocator,
+      "chapter-navigation",
+    );
+    chapter("Next chapter");
+    frame(true);
+    expect(source.settleReaderPlacement).toHaveBeenLastCalledWith({
+      ...unavailable,
+      request: source.beginReaderPlacement.mock.calls.at(-1)![0],
+    });
+    expect(saved).toHaveBeenCalledTimes(1);
+    chapter("Previous chapter");
+    chapter("Next chapter");
+    // The old chapter is still mounted while its replacement awaits containment.
+    let release!: () => void;
+    intent.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    chapter("Previous chapter");
+    source.settleReaderPlacement.mockClear();
+    frame(true);
+    expect(source.settleReaderPlacement).not.toHaveBeenCalled();
+    await act(async () => release());
+    expect(source.settleReaderPlacement).toHaveBeenCalledExactlyOnceWith({
+      status: "settled",
+      locator: OPENING_LOCATED_BLOCK.startLocator,
+      request: source.beginReaderPlacement.mock.calls.at(-1)![0],
+    });
+    expect(
+      screen.getByRole("heading", { name: "Opening" }),
+    ).toBeInTheDocument();
+  });
+
   it("RCF-09 late narration attachment joins the initial restoration barrier", () => {
     const publication = createPublication();
     const environment = new ManualReaderReflowEnvironment();

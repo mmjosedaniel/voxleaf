@@ -157,6 +157,7 @@ export type ProductNarrationAudibleProgressObservation =
 export type ProductNarrationPlayIntent = "inactive" | "paused" | "playing";
 
 export interface ProductNarrationNavigationSnapshot {
+  readonly canCancelRestart?: boolean;
   readonly canStart?: boolean;
   /** Paused navigation without a live player needs fresh admission on Resume. */
   readonly resumeRequiresStart?: boolean;
@@ -1881,6 +1882,7 @@ export class ProductNarrationCoordinator {
         target: undefined,
       };
       this.#pendingNavigation = pending;
+      if (pending.restart !== existing.restart) this.#publish();
       return pending;
     }
     if (this.#playIntent === "inactive" && !forceRestart) {
@@ -2854,6 +2856,7 @@ export class ProductNarrationCoordinator {
         discardedAudioUnitCount: scheduler?.discardedAudioUnitCount ?? 0,
       }),
       navigation: Object.freeze({
+        canCancelRestart: this.#pendingNavigation?.restart === true,
         canStart:
           this.#readerPlacementAvailable &&
           !this.#readerPlacementPending &&

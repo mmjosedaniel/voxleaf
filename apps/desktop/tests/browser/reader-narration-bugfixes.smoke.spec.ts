@@ -4558,10 +4558,40 @@ async function expectAuditLeafAt(page: Page, index: number) {
     .toBeLessThan(1);
 }
 
+function holdPassageFrames(button?: Element) {
+  const raf = window.requestAnimationFrame;
+  const cancel = window.cancelAnimationFrame;
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextId = -1;
+  window.requestAnimationFrame = (callback) => {
+    if (
+      !button &&
+      !document.querySelector("article.semantic-document > p[role=status]")
+    )
+      return raf.call(window, callback);
+    const id = nextId--;
+    frames.set(id, callback);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    if (id < 0) frames.delete(id);
+    else cancel.call(window, id);
+  };
+  Reflect.set(globalThis, "__pnPendingFrames", frames);
+  Reflect.set(globalThis, "__pnReleaseFrames", () => {
+    window.requestAnimationFrame = raf;
+    window.cancelAnimationFrame = cancel;
+    for (const callback of frames.values()) raf.call(window, callback);
+    frames.clear();
+  });
+  if (button instanceof HTMLButtonElement) button.click();
+}
+
 for (const geometry of [
   "exact",
   "controlled-missing-range",
   "stopped-exact",
+  "stopped-playing",
   "stopped-manual-recovery",
   "stopped-keyboard-recovery",
   "stopped-shift-space-recovery",
@@ -4583,6 +4613,8 @@ for (const geometry of [
     await installSyntheticService(page, false, false, false, true);
     await page.setViewportSize({ width: 640, height: 480 });
     await page.goto("/");
+    const playing = geometry === "stopped-playing";
+    if (playing) await page.evaluate(holdPassageFrames, undefined);
     await page.getByLabel("Open a book").setInputFiles({
       name: "synthetic-passage.epub",
       mimeType: "application/epub+zip",
@@ -4590,25 +4622,44 @@ for (const geometry of [
         await (
           await fixtures()
         ).buildMinimalEpubFixture({
-          chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p>${"Synthetic passage with quiet paths and ordinary details. ".repeat(140)}</p></body></html>`,
+          chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body><p${playing ? ' dir="auto"' : ""}>${"Synthetic passage with quiet paths and ordinary details. ".repeat(140)}</p></body></html>`,
         }),
       ),
     });
     const narration = page.locator(".product-narration");
+    if (playing) {
+      await expect(narration).toHaveAttribute(
+        "data-narration-availability",
+        "available",
+      );
+      await expect(
+        page.getByText("Preparing this reading section."),
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-narration-action="play"]'),
+      ).toBeDisabled();
+      await page.evaluate(() => Reflect.get(globalThis, "__pnReleaseFrames")());
+    }
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    await page.locator('[data-narration-action="pause"]').click();
+    if (!playing) await page.locator('[data-narration-action="pause"]').click();
     await page.locator('[data-narration-action="details-toggle"]').click();
     const next = page.locator('[data-narration-action="next-passage"]');
     await expect(next).toBeEnabled();
     const before = await page.evaluate(() => {
       const state = Reflect.get(globalThis, "__rnb");
       return {
+        start: state.prepared[0].sourceRange.start,
         target: state.prepared[1].sourceRange.start,
         service: state.service,
         checkpoint: localStorage.getItem("voxleaf.reader.positions"),
       };
     });
+    if (playing)
+      expect(before.start).toMatchObject({
+        anchor: { anchorIndex: 0 },
+        textOffsetCodePoints: 0,
+      });
     expect(before.target.textOffsetCodePoints).toBeGreaterThan(0);
     const manualRecovery =
       geometry === "stopped-manual-recovery" ||
@@ -4643,29 +4694,7 @@ for (const geometry of [
         }
       }, manualRecovery);
     if (geometry.startsWith("stopped")) {
-      await next.evaluate((button: HTMLButtonElement) => {
-        const raf = window.requestAnimationFrame;
-        const cancel = window.cancelAnimationFrame;
-        const frames = new Map<number, FrameRequestCallback>();
-        let nextId = -1;
-        window.requestAnimationFrame = (callback) => {
-          const id = nextId--;
-          frames.set(id, callback);
-          return id;
-        };
-        window.cancelAnimationFrame = (id) => {
-          if (id < 0) frames.delete(id);
-          else cancel.call(window, id);
-        };
-        Reflect.set(globalThis, "__pnPendingFrames", frames);
-        Reflect.set(globalThis, "__pnReleaseFrames", () => {
-          window.requestAnimationFrame = raf;
-          window.cancelAnimationFrame = cancel;
-          for (const callback of frames.values()) raf.call(window, callback);
-          frames.clear();
-        });
-        button.click();
-      });
+      await next.evaluate(holdPassageFrames);
       await expect(narration).toHaveAttribute(
         "data-narration-navigation-settling",
         "true",
@@ -4688,7 +4717,7 @@ for (const geometry of [
       "data-narration-navigation-settling",
       "false",
     );
-    if (geometry === "exact" || geometry === "stopped-exact") {
+    if (geometry === "exact" || geometry === "stopped-exact" || playing) {
       await expect(narration).toHaveAttribute(
         "data-narration-play-intent",
         geometry === "exact" ? "paused" : "inactive",

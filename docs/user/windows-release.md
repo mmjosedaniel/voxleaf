@@ -108,7 +108,8 @@ Data** folder (`%LOCALAPPDATA%`).
 | --- | --- |
 | Setup cannot install WebView2 | Check your Internet connection and run setup again. If the PC must stay offline, run Microsoft's WebView2 Evergreen Standalone Installer for x64 first. |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
-| **Play** is unavailable | Check that you are in the Windows app. Select **Show narration details** and review **Settings → Device compatibility**. Check the language and voice. Free resources if needed, then select **Check compatibility again**. |
+| **Play** is unavailable | Wait for the requested passage to appear. If the section cannot be displayed, choose another chapter. If the passage is visible, check that you are in the Windows app. Select **Show narration details** and review **Settings → Device compatibility**. Check the language and voice. Free resources if needed, then select **Check compatibility again**. |
+| “Your reading position could not be saved” | You can keep reading or listening. If you reopen the book, you may return to an earlier passage. The notice clears when VoxLeaf saves a position successfully. |
 | A narration check failed, timed out or was cancelled | If another check is running, wait for it to finish. Open **Settings → Device compatibility**, select **Check compatibility again**, then press **Play** when available. |
 | A previous narration check did not confirm cleanup in time | You can keep reading or open another book. The warning clears when the old check finishes. Starting the same voice again may take longer while VoxLeaf finishes reading its files. |
 | “Narration could not be stopped” | Restart VoxLeaf before playing another book. |
