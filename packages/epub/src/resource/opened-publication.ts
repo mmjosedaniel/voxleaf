@@ -298,11 +298,7 @@ class OpenedPublicationHandle implements OpenedPublication {
         this.#defaultStartBlock ?? null,
       );
       if (result.status !== "batch" && result.status !== "complete") {
-        delete this.#narrationCheckpoint.englishTitleContext;
-        delete this.#narrationCheckpoint.ampersandLanguage;
-        delete this.#narrationCheckpoint.continuation;
-        delete this.#narrationCheckpoint.source.leaf;
-        delete this.#narrationCheckpoint.source.structural;
+        this.clearNarrationCheckpoint();
       }
       if (
         (this.#closed || linkedSignal.signal.aborted) &&
@@ -313,11 +309,7 @@ class OpenedPublicationHandle implements OpenedPublication {
       return result;
     } finally {
       if (this.#closed || linkedSignal.signal.aborted) {
-        delete this.#narrationCheckpoint.englishTitleContext;
-        delete this.#narrationCheckpoint.ampersandLanguage;
-        delete this.#narrationCheckpoint.continuation;
-        delete this.#narrationCheckpoint.source.leaf;
-        delete this.#narrationCheckpoint.source.structural;
+        this.clearNarrationCheckpoint();
       }
       disposeLinkedAbortSignal(linkedSignal);
       if (this.#activeNarrationPreparation === active) {
@@ -334,11 +326,7 @@ class OpenedPublicationHandle implements OpenedPublication {
 
     this.#closed = true;
     this.#closeController.abort();
-    delete this.#narrationCheckpoint.englishTitleContext;
-    delete this.#narrationCheckpoint.ampersandLanguage;
-    delete this.#narrationCheckpoint.continuation;
-    delete this.#narrationCheckpoint.source.leaf;
-    delete this.#narrationCheckpoint.source.structural;
+    this.clearNarrationCheckpoint();
     const activeNarrationPreparation = this.#activeNarrationPreparation;
     const activeRead = this.#activeRead;
     this.#closePromise = (async () => {
@@ -350,6 +338,14 @@ class OpenedPublicationHandle implements OpenedPublication {
       }
     })();
     return this.#closePromise;
+  }
+
+  private clearNarrationCheckpoint(): void {
+    delete this.#narrationCheckpoint.englishTitleContext;
+    delete this.#narrationCheckpoint.ampersandLanguage;
+    delete this.#narrationCheckpoint.continuation;
+    delete this.#narrationCheckpoint.source.leaf;
+    delete this.#narrationCheckpoint.source.structural;
   }
 
   private async readBoundResource(

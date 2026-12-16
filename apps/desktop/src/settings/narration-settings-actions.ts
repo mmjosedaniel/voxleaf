@@ -66,7 +66,10 @@ export function createNarrationSettingsActions() {
         if (!selected || isCurrent?.() === false) return false;
         await hardware.check("explicit-recheck");
         if (isCurrent?.() === false) return false;
-        await coordinator?.refreshSelectedProfile();
+        await coordinator?.refreshSelectedProfile({
+          resetRecovery: true,
+          isCurrent,
+        });
         return isCurrent?.() !== false;
       } finally {
         release?.();
@@ -105,7 +108,9 @@ export function createNarrationSettingsActions() {
         }
         if (languageReset) {
           await hardware.check("explicit-recheck");
-          await coordinator?.refreshSelectedProfile();
+          await coordinator?.refreshSelectedProfile({
+            resetRecovery: startReset && playbackReset,
+          });
         }
         return languageReset && startReset && playbackReset;
       } finally {

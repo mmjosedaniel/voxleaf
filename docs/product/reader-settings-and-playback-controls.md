@@ -134,7 +134,10 @@ The reader never detects or translates the passage language.
 
 A language change invalidates previous work and waits for safe cleanup.
 A late check cannot overwrite the new choice. Earlier voice IDs are ignored.
-Check CPU, memory, storage and the runtime for the chosen language.
+After checking CPU, memory and storage, check runtime availability once
+for an eligible voice on each completed language change or full reset.
+**Check compatibility again** requests its own check. A new **Play** checks
+the voice again and the native service verifies the package at launch.
 If the voice is unavailable, continue reading and use **Check compatibility
 again** after correcting the cause. A healthy loaded voice may continue
 during an inconclusive recheck. Starting a new session needs a successful
@@ -166,7 +169,9 @@ and failure details out of preferences.
 - Reset uses the same safe stop as a language change. After verified cleanup
   it can restore Quick start even if recovery still needs explicit attention.
   Keep successfully reset fields, explain partial failures and show the
-  actual values. A successful speed reset clears obsolete fallback feedback.
+  actual values. If only part of the reset succeeds, refresh a restored
+  language without granting another recovery attempt. A successful speed
+  reset clears obsolete fallback feedback.
   Reset never starts playback.
 
 ## Narration controls

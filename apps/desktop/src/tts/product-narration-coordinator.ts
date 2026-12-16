@@ -779,14 +779,28 @@ export class ProductNarrationCoordinator {
     this.#publish();
   }
 
-  public async refreshSelectedProfile(): Promise<void> {
+  public async refreshSelectedProfile(settings?: {
+    readonly resetRecovery: boolean;
+    readonly isCurrent?: (() => boolean) | undefined;
+  }): Promise<void> {
     if (this.#closed) {
       return;
     }
     this.#availability = "checking";
+    const runToken = this.#runToken;
     const checking = this.checkAvailability();
+    const revision = this.#availabilityRevision;
     this.#publish();
     await checking;
+    // An interrupted settings change cannot renew the recovery budget.
+    if (
+      settings?.resetRecovery &&
+      revision === this.#availabilityRevision &&
+      runToken === this.#runToken &&
+      settings.isCurrent?.() !== false
+    ) {
+      this.#resetRecoveryEpisode("profile-refreshed");
+    }
   }
 
   public async setSelection(
@@ -1323,6 +1337,10 @@ export class ProductNarrationCoordinator {
    * never starts narration and joins containment before resetting the episode.
    */
   public resetRecoveryEpisode(): void {
+    this.#resetRecoveryEpisode("device-recheck");
+  }
+
+  #resetRecoveryEpisode(source: "device-recheck" | "profile-refreshed"): void {
     if (this.#closed || this.#recoveryResetPending) {
       return;
     }
@@ -1370,8 +1388,10 @@ export class ProductNarrationCoordinator {
         this.#terminalState?.phase !== "paused"
       )
         this.#terminalState = undefined;
-      this.#availability = "checking";
-      void this.checkAvailability();
+      if (source === "device-recheck") {
+        this.#availability = "checking";
+        void this.checkAvailability();
+      }
       this.#publish();
     } catch {
       // Compatibility UI cannot bypass active cleanup or recovery.

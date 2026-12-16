@@ -6,7 +6,7 @@ Implementation branch `codex/exp-0026-reader-narration-stability`.
 Readers must be able to cancel a pending restart, play from an available
 passage and know when their position could not be saved. The review found
 possible failure paths through static inspection. Reproduce each before
-changing behavior. Leave the performance work in [EXP-0027](../EXP-0027-piper-and-reader-efficiency.md).
+changing behavior. Leave the performance work in [EXP-0027](EXP-0027-piper-and-reader-efficiency.md).
 
 ## Working agreements
 
@@ -117,7 +117,7 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/product-narration-coo
 - [x] Record the baseline, reproductions, changes, checks, review verdicts
   and remaining limitations here. After acceptance move this plan to
   `completed/`, fix links in both plans and record the PR and commit once
-  merged. Leave EXP-0027 pending.
+  merged. Leave EXP-0027 for separate execution.
 
 ## Execution record
 
@@ -194,6 +194,6 @@ integrated journeys and evidence. No findings remain open.
 
 The reviewed source, tests and two guides retained the same identity
 through final review. Targeted ESLint, Prettier, local links and
-`git diff --check` passed. The implementation remains unstaged.
-Record the PR and merge commit after integration. [EXP-0027](../EXP-0027-piper-and-reader-efficiency.md)
-remains pending.
+`git diff --check` passed. [PR #50](https://github.com/mmjosedaniel/voxleaf/pull/50) merged into
+`main` as [a2991d8](https://github.com/mmjosedaniel/voxleaf/commit/a2991d8052323e5d35a29a3479f3dbe5b98a1d1c).
+The performance follow-up is [EXP-0027](EXP-0027-piper-and-reader-efficiency.md).

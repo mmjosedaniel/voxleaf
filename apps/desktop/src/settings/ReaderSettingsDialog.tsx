@@ -368,7 +368,6 @@ export function ReaderSettingsDialog({
               presentation="narration"
               onSelectLanguage={onSelectLanguage}
               onResetNarrationSettings={onResetNarrationSettings}
-              onRecoveryEpisodeReset={onRecoveryEpisodeReset}
               onSelectionPendingChange={setNarrationSelectionPending}
               disabled={narrationSelectionPending}
             />
