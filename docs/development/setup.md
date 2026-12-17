@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Try reading in a browser | [Run the preview](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample) with Node.js and pnpm. | The preview has no speech. |
 | Use an existing Windows installer | [Verify and install it](../user/windows-release.md#verify-a-release-artifact). No build tools are needed. | Both included. |
-| Run the Windows app from source | [Start the desktop app](#run-the-reader-from-source). | [Configure the languages](#optional-local-speech-profiles) you want to hear. Skip this for reading only. |
+| Run the Windows app from source | [Start the desktop app](#run-the-reader-from-source). | [Prepare one or both voices](#piper-on-cpu) once. Skip this for reading only. |
 | Build the installer | [Prepare the workspace](#prepare-the-workspace) with the [Windows tools](#prerequisite-version-matrix). | [Download both voices](#download-the-piper-voices), then [build and check the installer](#create-and-check-the-installer). |
 
 ## Build the Windows package
@@ -197,26 +197,33 @@ Open the printed URL and choose **Open a book**. Press Ctrl+C to stop.
 For the **Windows desktop app**, use PowerShell at the repository root.
 Keep Windows and WSL checkouts, build outputs and Python environments separate.
 
+### One-time setup
+
 1. [Prepare the workspace](#prepare-the-workspace) once with the
    [Windows tools](#prerequisite-version-matrix). Skip the installer steps.
 2. To [generate the bilingual sample](../portfolio/try-voxleaf.md#generate-only-the-sample-epub),
    run `pnpm.cmd demo:sample`. Skip this step if you have a supported EPUB.
-3. To listen, [configure a voice](#optional-local-speech-profiles) **before
-   launching**, in this same PowerShell window. For visual reading, skip
-   voice setup.
-4. Stop any browser preview you started with Ctrl+C. Tauri starts its own
-   Vite server. If another project uses port 5173, [choose a free port for
-   both Vite and Tauri](troubleshooting.md#port-5173-is-already-in-use).
-   Otherwise, run the following command and wait for the VoxLeaf window.
+3. To listen, [prepare Piper](#piper-on-cpu) and the voices you want.
+   You can read with neither voice installed.
 
-   ```powershell
-   pnpm.cmd dev:desktop
-   ```
+### Daily launch
 
-5. Choose **Open a book** and select `tmp/portfolio/voxleaf-sample.epub` or
-   your own EPUB. For speech, follow the [narration walkthrough](../portfolio/try-voxleaf.md#desktop-narration-walkthrough)
-   with the voice you configured. If **Play** stays disabled, check
-   [narration availability](troubleshooting.md#narration-controls-are-unavailable).
+Stop any browser preview you started with Ctrl+C. Tauri starts its own
+Vite server. If another project uses port 5173, [choose a free port for
+both Vite and Tauri](troubleshooting.md#port-5173-is-already-in-use).
+Otherwise, run this command from the repository root in any PowerShell session.
+
+```powershell
+pnpm.cmd dev:desktop
+```
+
+The command detects English (joe) and Spanish (davefx) independently.
+You can leave all Piper variables unset. Choose **Open a book** and select
+`tmp/portfolio/voxleaf-sample.epub` or your own EPUB. In **Settings → Narration**,
+select a language you prepared. English is the first-use default. If you
+only have davefx, select Spanish before pressing **Play**. Detection leaves
+your saved choice alone. Follow the [narration walkthrough](../portfolio/try-voxleaf.md#desktop-narration-walkthrough)
+or [check why Play is disabled](troubleshooting.md#narration-controls-are-unavailable).
 
 ### Development build storage
 
@@ -228,32 +235,54 @@ These reduce disk use at the expense of incremental speed and debug symbols.
 
 ## Optional local speech profiles
 
-Use these settings for development builds and hardware tests. Installed
-releases use a private interpreter and ignore these variables. The browser
-demo needs none of them.
-
-Both languages share one Python interpreter. Each has its own model folder
-and three environment variables. Configure them in the PowerShell session
-that will [launch Tauri](#run-the-reader-from-source). Keep the development
-interpreter's outbound firewall block in place. The
-[native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
-checks the interpreter and lock separately from the
-[device requirements](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
+Only `pnpm.cmd dev:desktop` detects local voices. The installed app uses
+its own interpreter and bundled voices. The browser preview has no speech.
 
 ### Piper on CPU
 
-[Download the Piper voices](#download-the-piper-voices) before setting the
-model paths. Both languages use the [release core](../../services/tts/release/core/pyproject.toml)
-interpreter. Prepare it once. The version in each model directory name
-identifies the voice artifacts. The engine version comes from the core lock.
+After [preparing the workspace](#prepare-the-workspace), [download the
+three files for each voice you want](#download-the-piper-voices). Prepare
+the shared [Piper core](../../services/tts/release/core/pyproject.toml) once.
 
 ```powershell
 uv sync --project services/tts/release/core --locked --no-dev --reinstall-package voxleaf-tts
+```
+
+The [development launcher](../../apps/desktop/scripts/dev-desktop.mjs)
+looks for `services/tts/release/core/.venv/Scripts/python.exe` and each
+voice's `.onnx`, `.onnx.json` and `MODEL_CARD` in the [documented folders](#download-the-piper-voices).
+It checks the [expected file sizes](../../services/tts/release/core/source-manifest-v1.json)
+and skips a voice if a file is missing or truncated. It sets the matching
+variables only for the launched process and its children. It downloads
+nothing. Add a missing voice and relaunch to use it.
+
+Keep the development interpreter's outbound firewall block in place.
+The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
+still checks the core interpreter, lock and service dependencies in
+`services/tts/.venv`. The [device requirements](../architecture/tts-support-matrix-v2.md#piper-on-cpu)
+and [voice file checks](../../services/tts/src/voxleaf_tts/adapters/piper.py)
+still apply. The version in each model directory name identifies the
+voice artifacts. The engine version comes from the core lock.
+
+### Manual profile settings
+
+Use these optional settings to override detection or to run a host
+diagnostic that expects explicit variables. Set them in the PowerShell
+session that will launch the command. The installed app ignores them.
+
+Setting **any** of the three variables for a language reserves that whole
+profile. The launcher preserves your values and leaves missing ones unset.
+For example, `$env:VOXLEAF_TTS_PIPER_EN_ENABLED = "0"` disables English
+while Spanish can still be detected. To restore detection, unset all three
+variables for that language and relaunch.
+
+To enable a profile manually, resolve the core interpreter first.
+
+```powershell
 $piperPython = (Resolve-Path "services/tts/release/core/.venv/Scripts/python.exe").Path
 ```
 
-Run one or both language blocks after setting `$piperPython` above.
-For Spanish, use the davefx voice.
+Run one or both blocks. For Spanish, use the davefx voice.
 
 ```powershell
 $env:VOXLEAF_TTS_PIPER_ENABLED = "1"
@@ -268,11 +297,6 @@ $env:VOXLEAF_TTS_PIPER_EN_ENABLED = "1"
 $env:VOXLEAF_TTS_PIPER_EN_PYTHON = $piperPython
 $env:VOXLEAF_TTS_PIPER_EN_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-en_US-joe-medium-0d907f1").Path
 ```
-
-In **Settings → Narration**, select a language you configured. English
-is the first-use default. If you configured only davefx, select Spanish
-before pressing **Play**. See [voice troubleshooting](troubleshooting.md#narration-controls-are-unavailable)
-if the voice is unavailable.
 
 ## Packaging for maintainers
 

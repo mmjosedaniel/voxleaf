@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm run build:packages && pnpm --filter @voxleaf/desktop dev",
-    "dev:desktop": "pnpm run build:packages && pnpm --filter @voxleaf/desktop tauri dev",
+    "dev:desktop": "pnpm run build:packages && pnpm --filter @voxleaf/desktop exec node scripts/dev-desktop.mjs",
     "demo": "pnpm run build:packages && pnpm run demo:sample && pnpm --filter @voxleaf/desktop dev",
     "demo:sample": "node scripts/portfolio-sample.mjs",
     "build": "pnpm run build:packages && pnpm run build:desktop && pnpm run build:python",
@@ -42,7 +42,7 @@
     "test:typescript:built": "pnpm --filter @voxleaf/shared generate:check && pnpm --filter @voxleaf/shared exec vitest run && pnpm --filter @voxleaf/epub exec vitest run && pnpm --filter @voxleaf/desktop test && pnpm run test:tooling",
     "test:python": "uv run --project services/tts --locked pytest services/tts",
     "test:rust": "cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml && cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --features release-locked-runtime",
-    "test:tooling": "node --test scripts/portfolio-sample.test.mjs scripts/release-audit-report.test.mjs scripts/ci-impact.test.mjs",
+    "test:tooling": "node --test scripts/portfolio-sample.test.mjs scripts/release-audit-report.test.mjs scripts/ci-impact.test.mjs apps/desktop/scripts/dev-desktop.node-test.mjs",
     "test:portfolio-sample": "pnpm run build:packages && node --test scripts/portfolio-sample.test.mjs",
     "test:browser": "pnpm run build:packages && pnpm --filter @voxleaf/desktop test:browser",
     "test:browser:install": "pnpm --filter @voxleaf/desktop test:browser:install",
