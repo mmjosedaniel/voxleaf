@@ -56,7 +56,8 @@ flowchart TB
 
     APP["App.tsx<br/>Book session"]:::local
     READER["React reader"]:::local
-    CONTROLS["Playback controls"]:::local
+    CONTROLS["Bottom player"]:::local
+    VOICE["Shared voice selection"]:::local
     SETTINGS["Settings"]:::local
     COORD["Narration coordinator"]:::local
     CLIENT["Tauri client"]:::local
@@ -70,14 +71,18 @@ flowchart TB
     APP --> SETTINGS
     READER <-->|"Navigation and highlight"| COORD
     CONTROLS <-->|"Actions and status"| COORD
-    SETTINGS -->|"Language and startup"| COORD
+    SETTINGS -->|"Startup mode"| COORD
+    SETTINGS --> VOICE
+    CONTROLS --> VOICE
+    VOICE -->|"Stop, check, refresh"| COORD
+    READER -->|"Settled visual locator"| PERCENT["Book position"]:::local
     COORD <-->|"Requests and audio"| CLIENT
     COORD <-->|"Audio and progress"| PLAYER
     COORD -->|"Heard events"| BRIDGE
     BRIDGE -->|"Segment boundaries"| SAVE
     READER -->|"Visible passage"| SAVE
     SAVE -->|"Position"| STORE
-    SETTINGS -->|"Preferences"| STORE
+    SETTINGS -->|"Appearance and interface language"| STORE
 ```
 
 The [position saver](overview.md#reading-state-persistence-boundary) receives
@@ -133,6 +138,7 @@ for recovery after a failed move.
 | --- | --- | --- |
 | Scroll or resize | Continue the current passage. | Keep the Resume target. |
 | Previous or next passage, or change chapter | Restart at the new passage once ready. | Move the target and wait for Resume. |
+| **Return to spoken passage** | Show the confirmed highlight while playback continues. | Show the highlight and keep the paused target. |
 | Select a paragraph leaf or **Start narration at visible passage** | Start at the selected location. | Start there once ready, without pressing Resume. |
 | **Stop** during a move | Cancel the pending restart. The reader may finish moving. | Clear the Resume target and remain silent. |
 

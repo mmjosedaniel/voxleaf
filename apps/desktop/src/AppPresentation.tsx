@@ -1,4 +1,7 @@
-import type { ChangeEvent, RefObject } from "react";
+import { useUi } from "./ui-language";
+import { isTauri } from "@tauri-apps/api/core";
+import { BookMark, ReaderIcon } from "./ReaderIcon";
+import type { ChangeEvent } from "react";
 
 import type { ReaderPreferencesReadResult } from "./persistence/reader-position-repository";
 import type { ReaderBookStartReason } from "./persistence/reader-position-restore-coordinator";
@@ -127,9 +130,15 @@ interface ApplicationBarProps {
   readonly restoration: RestorationPresentation | undefined;
   readonly openDisabled: boolean;
   readonly onSelection: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly summary: ReaderPublicationSummary | undefined;
   readonly settingsOpen: boolean;
-  readonly settingsButtonRef: RefObject<HTMLButtonElement | null>;
-  readonly onOpenSettings: () => void;
+  readonly onOpenSettings: (
+    trigger: HTMLButtonElement,
+    reading: boolean,
+  ) => void;
+  readonly contentsHost: (element: HTMLDivElement | null) => void;
+  readonly focusMode: boolean;
+  readonly onToggleFocus: () => void;
 }
 
 export function ApplicationBar({
@@ -137,20 +146,30 @@ export function ApplicationBar({
   restoration,
   openDisabled,
   onSelection,
+  summary,
   settingsOpen,
-  settingsButtonRef,
   onOpenSettings,
+  contentsHost,
+  focusMode,
+  onToggleFocus,
 }: ApplicationBarProps) {
+  const { t } = useUi();
   const ready = lifecycle.status === "ready";
+  const focusLabel = t(focusMode ? "Exit focus mode" : "Focus mode");
   return (
     <header
-      className={`shell-header application-bar ${
-        ready ? "application-bar-reader" : "application-bar-empty"
-      }`}
+      className={`shell-header application-bar ${ready ? "application-bar-reader" : "application-bar-empty"}`}
     >
-      <div className="shell-brand">
-        <h1 id="shell-title">VoxLeaf</h1>
-      </div>
+      <h1 className="shell-brand" id="shell-title" aria-label="VoxLeaf">
+        <BookMark />
+        <span>VoxLeaf</span>
+      </h1>
+      {ready ? (
+        <div className="contents-host" ref={contentsHost} />
+      ) : (
+        <ShellWelcome />
+      )}
+      {summary ? <PublicationHeading summary={summary} /> : null}
       <OpenBookControl
         lifecycle={lifecycle}
         restoration={restoration}
@@ -158,29 +177,60 @@ export function ApplicationBar({
         onSelection={onSelection}
       />
       {ready ? (
-        <div className="application-bar-actions">
+        <>
           <button
-            ref={settingsButtonRef}
             type="button"
+            className="reader-appearance-trigger"
+            title={t("Reading preferences")}
+            aria-label={t("Reading preferences")}
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
-            onClick={onOpenSettings}
+            onClick={(event) => onOpenSettings(event.currentTarget, true)}
           >
-            Settings
+            Aa
           </button>
-        </div>
+          <button
+            type="button"
+            className="reader-focus-mode"
+            aria-label={focusLabel}
+            title={focusLabel}
+            aria-pressed={focusMode}
+            onClick={onToggleFocus}
+          >
+            <ReaderIcon name={focusMode ? "exit" : "focus"} />
+            {focusMode ? <span>{focusLabel}</span> : null}
+          </button>
+          <div className="application-bar-actions">
+            <button
+              type="button"
+              title={t("Settings")}
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              onClick={(event) => onOpenSettings(event.currentTarget, false)}
+            >
+              <ReaderIcon name="settings" />
+              <span className="visually-hidden">{t("Settings")}</span>
+            </button>
+          </div>
+        </>
       ) : null}
     </header>
   );
 }
 
-export function ShellWelcome() {
+function ShellWelcome() {
+  const { t } = useUi();
   return (
     <div className="shell-welcome">
-      <p className="shell-label">Private local EPUB reader</p>
+      <p className="shell-label">
+        {t(
+          isTauri()
+            ? "Read and listen to your EPUBs."
+            : "Read your EPUBs. Listen in the Windows app.",
+        )}
+      </p>
       <p className="shell-description">
-        Choose a local EPUB to validate and open it entirely on this device.
-        VoxLeaf does not retain a filesystem path or upload the book.
+        {t("Your book stays on this device.")}
       </p>
     </div>
   );
@@ -193,36 +243,41 @@ export function NarrationHandoffNotice({
   readonly status: NarrationHandoff;
   readonly hasPendingProfileCleanup: boolean;
 }) {
+  const { t } = useUi();
   if (status === "pending") {
-    return <p role="status">Stopping previous narration.</p>;
+    return <p role="status">{t("Stopping previous narration.")}</p>;
   }
   if (status === "failed") {
     return (
       <p role="alert">
-        Narration could not be stopped. Restart VoxLeaf before playing another
-        book.
+        {t(
+          "Narration could not be stopped. Restart VoxLeaf before playing another book.",
+        )}
       </p>
     );
   }
   if (!hasPendingProfileCleanup) return null;
   return (
     <p role="status">
-      A previous narration check did not confirm cleanup in time. You can try
-      again.
+      {t(
+        "A previous narration check did not confirm cleanup in time. You can try again.",
+      )}
     </p>
   );
 }
 
 export function EmptyPublicationNotice() {
+  const { t } = useUi();
   return (
     <section
       className="empty-publication"
       aria-labelledby="empty-publication-title"
     >
-      <h2 id="empty-publication-title">No readable content</h2>
+      <h2 id="empty-publication-title">{t("No readable content")}</h2>
       <p>
-        VoxLeaf could not find a supported readable passage. Choose another book
-        to continue.
+        {t(
+          "VoxLeaf could not find a supported readable passage. Choose another book to continue.",
+        )}
       </p>
     </section>
   );
@@ -239,6 +294,7 @@ function OpenBookControl({
   readonly disabled: boolean;
   readonly onSelection: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
+  const { t } = useUi();
   const statusClassName =
     lifecycle.status === "failure"
       ? "open-status open-status-error"
@@ -247,12 +303,16 @@ function OpenBookControl({
     lifecycle.status !== "idle" && lifecycle.status !== "ready";
   return (
     <div className="shell-open-controls">
-      <label className="file-picker file-picker-button">
-        <span>Open a book</span>
+      <label
+        className="file-picker file-picker-button"
+        title={t("Open a book")}
+      >
+        <ReaderIcon name="folder" />
+        <span>{t("Open a book")}</span>
         <input
           type="file"
           accept=".epub,application/epub+zip"
-          aria-label="Open a book"
+          aria-label={t("Open a book")}
           aria-describedby="open-status"
           disabled={disabled}
           onChange={onSelection}
@@ -265,30 +325,30 @@ function OpenBookControl({
         aria-live="polite"
       >
         {lifecycle.status === "ready"
-          ? readyStatusMessage(restoration)
-          : statusMessage(lifecycle)}
+          ? t(readyStatusMessage(restoration))
+          : t(statusMessage(lifecycle))}
       </p>
     </div>
   );
 }
 
-export function PublicationHeading({
+function PublicationHeading({
   summary,
 }: {
   readonly summary: ReaderPublicationSummary;
 }) {
+  const { t } = useUi();
   return (
-    <header className="publication-header">
+    <div className="publication-header">
       <div className="publication-heading">
-        <p className="publication-summary-label">Opened publication</p>
         <h2 id="publication-title">{summary.title}</h2>
         <p className="publication-authors">
           {summary.authors.length === 0
-            ? "Author not provided"
-            : `By ${summary.authors.join(", ")}`}
+            ? t("Author not provided")
+            : `${t("By")} ${summary.authors.join(", ")}`}
         </p>
       </div>
-    </header>
+    </div>
   );
 }
 
@@ -301,6 +361,7 @@ export function RestorationNotice({
   readonly dismissed: boolean;
   readonly onDismiss: () => void;
 }) {
+  const { t } = useUi();
   const message =
     restoration?.status === "ready"
       ? restorationNotice(restoration)
@@ -308,11 +369,11 @@ export function RestorationNotice({
   return dismissed || message === undefined ? null : (
     <aside
       className="reader-restoration-notice"
-      aria-label="Reading position recovery"
+      aria-label={t("Reading position recovery")}
     >
-      <p>{message}</p>
+      <p>{t(message)}</p>
       <button type="button" onClick={onDismiss}>
-        Dismiss restoration notice
+        {t("Dismiss restoration notice")}
       </button>
     </aside>
   );

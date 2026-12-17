@@ -130,7 +130,7 @@ describe("adaptive preparation controls", () => {
     ).toBeInTheDocument();
   });
 
-  it("announces preparation progress and completion in the same live region", () => {
+  it("keeps changing times out of the player’s live announcements", () => {
     const state = createAdaptivePreparationUiState({
       mode: { kind: "prepared", targetMs: 60_000 },
       scheduler: observation(),
@@ -154,7 +154,7 @@ describe("adaptive preparation controls", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     const status = screen.getByRole("status");
-    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-live", "off");
     expect(status).toHaveAttribute("aria-atomic", "true");
     const region = screen.getByRole("region", { name: "Narration details" });
     expect(region).toHaveAttribute("aria-busy", "true");

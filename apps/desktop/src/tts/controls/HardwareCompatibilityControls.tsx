@@ -1,3 +1,4 @@
+import { useUi } from "../../ui-language";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 
 import {
@@ -98,6 +99,7 @@ export function HardwareCompatibilityControls({
   onSelectionPendingChange,
   disabled = false,
 }: HardwareCompatibilityControlsProps): ReactElement {
+  const { language, t } = useUi();
   const [selectionPending, setSelectionPending] = useState(false);
   const [selectionError, setSelectionError] = useState<string>();
   const snapshot = useCoordinatorSnapshot(coordinator);
@@ -183,12 +185,14 @@ export function HardwareCompatibilityControls({
     <div className="hardware-compatibility-narration">
       {selectionPending ? (
         <p role="status" aria-live="polite" aria-atomic="true">
-          Applying narration settings. Existing settings remain available.
+          {t(
+            "Applying narration settings. Existing settings remain available.",
+          )}
         </p>
       ) : null}
       {selectionError ? (
         <p role="status" aria-live="polite" aria-atomic="true">
-          {selectionError}
+          {t(selectionError)}
         </p>
       ) : null}
       <fieldset
@@ -199,7 +203,7 @@ export function HardwareCompatibilityControls({
           !snapshot.canPersistLanguage
         }
       >
-        <legend>Narration language</legend>
+        <legend>{t("Narration language")}</legend>
         {NARRATION_LANGUAGES_V2.map(({ value, label }) => (
           <label key={value}>
             <input
@@ -212,32 +216,45 @@ export function HardwareCompatibilityControls({
                 void handleLanguageSelection(value);
               }}
             />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </label>
         ))}
       </fieldset>
       <p aria-live="polite" aria-atomic="true">
-        {snapshot.languageReason === "no-profile-for-language"
-          ? `No evaluated local narration profile is available for ${
-              snapshot.language === "en" ? "English" : "Spanish"
-            }.`
-          : `The selected narration language is ${
-              snapshot.language === "en" ? "English" : "Spanish"
-            }.`}
+        {language === "es"
+          ? snapshot.languageReason === "no-profile-for-language"
+            ? `No hay una voz local evaluada para el idioma ${snapshot.language === "en" ? "inglés" : "español"}.`
+            : `Idioma seleccionado: ${snapshot.language === "en" ? "inglés" : "español"}.`
+          : snapshot.languageReason === "no-profile-for-language"
+            ? `No evaluated local narration profile is available for ${
+                snapshot.language === "en" ? "English" : "Spanish"
+              }.`
+            : `The selected narration language is ${
+                snapshot.language === "en" ? "English" : "Spanish"
+              }.`}
       </p>
       {snapshot.languagePreferenceStatus === "unavailable" ? (
         <p role="status">
-          Language preference storage is unavailable. To retry, select{" "}
-          <strong>Check compatibility again</strong> under Device compatibility.
+          {language === "es" ? (
+            "No se pudo acceder al idioma guardado. Selecciona «Volver a comprobar compatibilidad» en Compatibilidad del equipo."
+          ) : (
+            <>
+              Language preference storage is unavailable. To retry, select{" "}
+              <strong>{t("Check compatibility again")}</strong> under Device
+              compatibility.
+            </>
+          )}
         </p>
       ) : !snapshot.canPersistLanguage ? (
         <p role="status">
           {snapshot.languagePreferenceStatus === "over-limit"
-            ? "The saved language preference is too large to change."
-            : "A newer saved language preference is preserved and cannot be changed by this version."}
+            ? t("The saved language preference is too large to change.")
+            : t(
+                "A newer saved language preference is preserved and cannot be changed by this version.",
+              )}
         </p>
       ) : null}
-      {selected && <p aria-live="polite">{profileLabel(selected)}</p>}
+      {selected && <p aria-live="polite">{t(profileLabel(selected))}</p>}
       <button
         type="button"
         disabled={
@@ -248,7 +265,7 @@ export function HardwareCompatibilityControls({
         }
         onClick={() => void handleReset()}
       >
-        Reset narration settings
+        {t("Reset narration settings")}
       </button>
     </div>
   );
@@ -256,16 +273,16 @@ export function HardwareCompatibilityControls({
   const deviceSettings = (
     <div className="hardware-compatibility-device">
       <p className="hardware-compatibility-selected" aria-live="polite">
-        {statusMessage(snapshot)}
+        {t(statusMessage(snapshot))}
       </p>
       {snapshot.reason === undefined ? null : (
         <p className="hardware-compatibility-reason">
-          {REASON_MESSAGES[snapshot.reason]}
+          {t(REASON_MESSAGES[snapshot.reason])}
         </p>
       )}
       <details className="hardware-compatibility-reasons">
-        <summary>Measured profile reasons</summary>
-        <ul aria-label="Measured narration profiles">
+        <summary>{t("Measured profile reasons")}</summary>
+        <ul aria-label={t("Measured narration profiles")}>
           {snapshot.profiles.map((profile) => (
             <li
               key={profile.profileId}
@@ -273,10 +290,10 @@ export function HardwareCompatibilityControls({
               data-profile-state={profile.state}
               data-profile-reason={profile.reason ?? "none"}
             >
-              <span>{profileLabel(profile)}: </span>
-              <span>{profileState(profile)}.</span>
+              <span>{t(profileLabel(profile))}: </span>
+              <span>{t(profileState(profile))}.</span>
               {profile.reason === undefined ? null : (
-                <span> {REASON_MESSAGES[profile.reason]}</span>
+                <span> {t(REASON_MESSAGES[profile.reason])}</span>
               )}
             </li>
           ))}
@@ -287,7 +304,7 @@ export function HardwareCompatibilityControls({
         disabled={snapshot.status === "checking"}
         onClick={() => void handleRecheck()}
       >
-        Check compatibility again
+        {t("Check compatibility again")}
       </button>
     </div>
   );

@@ -434,12 +434,14 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
       () => Reflect.get(globalThis, "__rnb").service,
     );
     await speed.selectOption("100");
-    await expect(page.locator(".product-narration-loaded")).toContainText(
-      "0 seconds ready at 1.00×",
+    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
+      "title",
+      /0 seconds ready at 1\.00×/,
     );
     await speed.selectOption("75");
-    await expect(page.locator(".product-narration-loaded")).toContainText(
-      "0 seconds ready at 0.75×",
+    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
+      "title",
+      /0 seconds ready at 0\.75×/,
     );
     await expect(narration).toHaveAttribute("data-narration-phase", "paused");
     expect(
@@ -4384,6 +4386,7 @@ async function installSyntheticService(
       });
       let checkSequence = 0;
       Object.assign(window, {
+        isTauri: true,
         __TAURI_INTERNALS__: {
           invoke: async (
             command: string,
@@ -4684,7 +4687,8 @@ for (const geometry of [
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     if (!playing) await page.locator('[data-narration-action="pause"]').click();
-    await page.locator('[data-narration-action="details-toggle"]').click();
+    if (geometry !== "controlled-missing-range")
+      await page.locator('[data-narration-action="details-toggle"]').click();
     const next = page.locator('[data-narration-action="next-passage"]');
     await expect(next).toBeEnabled();
     const before = await page.evaluate(() => {
@@ -4971,6 +4975,9 @@ for (const geometry of [
         await preparedOffset.toBeGreaterThanOrEqual(0);
       else if (manualRecovery) await preparedOffset.toBeGreaterThan(0);
       else await preparedOffset.toBe(0);
+      await expect(
+        narration.getByText(/The requested passage could not be placed/),
+      ).toHaveCount(0);
       if (manualRecovery) {
         const range = await page.evaluate(
           () => Reflect.get(globalThis, "__rnb").prepared[0].sourceRange,

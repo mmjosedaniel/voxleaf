@@ -1,3 +1,6 @@
+import { useUi } from "../ui-language";
+import { createPortal } from "react-dom";
+import { ReaderIcon } from "../ReaderIcon";
 import type {
   OpenedPublication,
   PublicationLocatedBlock,
@@ -62,6 +65,7 @@ import { ParagraphLeafController } from "./paragraph-leaf-controller";
 import { ParagraphLeaf } from "./ParagraphLeaf";
 import { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
 import { useReaderViewportInput } from "./use-reader-viewport-input";
+import { indexReadingProgress } from "./reading-progress";
 
 function unreachable(value: never): never {
   void value;
@@ -106,6 +110,7 @@ function NavigationNodeElement({
   coordinator,
   onNavigateTarget,
 }: NavigationNodeElementProps): ReactElement {
+  const { t } = useUi();
   let label: ReactNode;
 
   switch (node.kind) {
@@ -128,7 +133,7 @@ function NavigationNodeElement({
             <span>{node.label}</span>
             <span className="reader-target-explanation">
               {" "}
-              — {availability.explanation}
+              — {t(availability.explanation)}
             </span>
           </span>
         );
@@ -153,6 +158,7 @@ function NavigationNodeElement({
 }
 
 export interface ReadyPublicationContentProps {
+  readonly contentsHost?: HTMLDivElement | null;
   readonly onNavigationSettlement?: (
     settlement: ReaderNavigationSettlement,
     reason: ReaderLocatorSettlementReason,
@@ -228,6 +234,7 @@ function resumeAfterPlacement(
 }
 
 export function ReaderPublicationContent({
+  contentsHost,
   publication,
   initialPreferences = DEFAULT_READER_PREFERENCES,
   preferences,
@@ -245,6 +252,7 @@ export function ReaderPublicationContent({
   narrationSource,
   segmentHighlightEnvironment,
 }: ReaderPublicationContentProps): ReactElement {
+  const { t, language } = useUi();
   const readerCallbacks = {
     narrationSource,
     onActiveLocatorChange,
@@ -266,6 +274,10 @@ export function ReaderPublicationContent({
   );
   const placementRevision = useRef(0);
   const pendingPlacement = useRef<PendingPlacement | undefined>(undefined);
+  // A requested locator can exist before Auto direction or incremental
+  // rendering has produced a destination. Only display a measured or
+  // settled position for this navigation, independently of narration.
+  const [positionRevision, setPositionRevision] = useState<number>();
   const [paragraphPlacementPending, setParagraphPlacementPending] =
     useState(false);
   const settlePlacement = useCallback(
@@ -291,6 +303,12 @@ export function ReaderPublicationContent({
       setParagraphPlacementPending(false);
       const settlement =
         request === undefined ? outcome : { ...outcome, request };
+      if (settlement.status === "unavailable") setPositionRevision(undefined);
+      else if (
+        settlement.status === "settled" ||
+        settlement.status === "approximate"
+      )
+        setPositionRevision(coordinator.state.navigationRevision);
       const accepted = settlePlacement(settlement, reason);
       if (accepted === false) return;
       if (settlement.status === "settled")
@@ -333,10 +351,9 @@ export function ReaderPublicationContent({
       }),
   );
   useStrictModeSafeResourceCleanup(visualLocatorTracker);
-  const [initialVisualLocatorResume] = useState(() =>
-    initialRestorationRequired ? visualLocatorTracker.suspend() : undefined,
-  );
-  const initialVisualLocatorResumeRef = useRef(initialVisualLocatorResume);
+  const initialVisualLocatorResumeRef = useRef<
+    ReturnType<ActiveVisualLocatorTracker["suspend"]> | undefined
+  >(undefined);
   const initialRestoration = useRef<"waiting" | "restoring" | "done">(
     initialRestorationRequired ? "waiting" : "done",
   );
@@ -442,6 +459,11 @@ export function ReaderPublicationContent({
           displayedPlacement(coordinator.state, result.locator),
         );
       } else if (result.reason === "restoration") {
+        if (
+          coordinator.state.navigationRevision === 0 &&
+          result.placement !== "unavailable"
+        )
+          setPositionRevision(0);
         setPendingRestoration({
           result,
           navigationRevision: coordinator.state.navigationRevision,
@@ -492,6 +514,18 @@ export function ReaderPublicationContent({
   const navigationId = useId();
   const contentId = useId();
   const [contentsOpen, setContentsOpen] = useState(false);
+  const [returnKey, setReturnKey] = useState<string>();
+  const progress = useMemo(
+    () => indexReadingProgress(publication.locators),
+    [publication.locators],
+  );
+  const percent =
+    positionRevision === state.navigationRevision &&
+    state.contentStatus === "render" &&
+    !initialRestorationPending &&
+    !paragraphPlacementPending
+      ? progress.percent(state.activeLocator)
+      : undefined;
   const activeLocatedBlocks = useMemo(
     () =>
       publication.locators.filter(
@@ -517,6 +551,18 @@ export function ReaderPublicationContent({
     contentsTriggerRef.current?.focus({ preventScroll: true });
   }, []);
   const focusContentsAfterOpen = useRef(false);
+  useEffect(() => {
+    if (!contentsOpen) return;
+    // The settings dialog has first refusal in window capture. Close the
+    // contents panel before Details or focus mode can see this key.
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closeContents();
+    };
+    document.addEventListener("keydown", dismiss, true);
+    return () => document.removeEventListener("keydown", dismiss, true);
+  }, [contentsOpen, closeContents]);
   const handledNavigationRevision = useRef(0);
   const resumeProgrammaticNavigationRef = useRef<
     ReturnType<ActiveVisualLocatorTracker["suspend"]> | undefined
@@ -531,6 +577,21 @@ export function ReaderPublicationContent({
       ),
   );
   useStrictModeSafeResourceCleanup(segmentHighlightController);
+  useLayoutEffect(() => {
+    const viewport = readerViewportRef.current;
+    if (
+      !viewport ||
+      !readerContentRoot ||
+      typeof ResizeObserver === "undefined"
+    )
+      return;
+    const observer = new ResizeObserver(() =>
+      segmentHighlightController.updateReturnTarget(),
+    );
+    observer.observe(viewport);
+    observer.observe(readerContentRoot);
+    return () => observer.disconnect();
+  }, [readerContentRoot, segmentHighlightController]);
   const { bindViewportInput, onTouchMove, onKeyDown, onScroll } =
     useReaderViewportInput(
       readerViewportRef,
@@ -543,6 +604,7 @@ export function ReaderPublicationContent({
       // A measured movement can recover an unavailable narrator even if the
       // locator is unchanged. App independently admits the passive save.
       if (measuredManual && pendingPlacement.current === undefined) {
+        setPositionRevision(coordinator.state.navigationRevision);
         externalCallbacks.current.narrationSource?.updateVisibleLocator?.(
           locator,
           true,
@@ -563,6 +625,7 @@ export function ReaderPublicationContent({
   );
   useLayoutEffect(() => {
     const callbacks = {
+      onReturnTarget: setReturnKey,
       navigateToLocator: (locator: ReadingLocatorV1) => {
         reflowRestorer.cancel();
         completeInitialRestoration(
@@ -597,6 +660,7 @@ export function ReaderPublicationContent({
         }
         visualLocatorTracker.setCurrentLocator(locator);
         coordinator.updateActiveVisualLocator(locator);
+        setPositionRevision(coordinator.state.navigationRevision);
         narrationSource?.updateVisibleLocator?.(locator);
         resume({ requestSample: false });
       },
@@ -681,6 +745,13 @@ export function ReaderPublicationContent({
         // retry it when the viewport, document and destination reconnect.
         initialRestoration.current = "waiting";
       }
+      // A render initializer can run twice for one tracker in StrictMode.
+      // Acquire a single suspension per attached viewport and release it
+      // on settlement or ref replay, before another placement can begin.
+      if (element === null) resumeAfterPlacement(initialVisualLocatorResumeRef);
+      else if (initialRestoration.current !== "done")
+        initialVisualLocatorResumeRef.current ??=
+          visualLocatorTracker.suspend();
       readerViewportRef.current = element;
       visualLocatorTracker.setRoot(element);
       reflowRestorer.setRoot(element);
@@ -723,6 +794,7 @@ export function ReaderPublicationContent({
     )
       return;
     failedPreparation.current = revision;
+    setPositionRevision(undefined);
     waitingForDestination.current = undefined;
     const pending = pendingPlacement.current;
     // A replacement can already own the suspension while awaiting containment.
@@ -845,6 +917,12 @@ export function ReaderPublicationContent({
   const setDestinationRef = useCallback(
     (element: HTMLElement | null) => {
       destinationRef.current = element;
+      if (
+        element &&
+        state.navigationRevision === 0 &&
+        !initialRestorationRequired
+      )
+        setPositionRevision(0);
       attemptInitialRestoration();
       if (
         element !== null &&
@@ -887,6 +965,7 @@ export function ReaderPublicationContent({
     },
     [
       attemptInitialRestoration,
+      initialRestorationRequired,
       finishProgrammaticNavigation,
       focusDestination,
       coordinator,
@@ -1197,7 +1276,6 @@ export function ReaderPublicationContent({
     () => () => {
       placementRevision.current += 1;
       pendingPlacement.current = undefined;
-      resumeAfterPlacement(initialVisualLocatorResumeRef);
       resumeProgrammaticNavigationRef.current?.();
       resumeProgrammaticNavigationRef.current = undefined;
     },
@@ -1249,6 +1327,30 @@ export function ReaderPublicationContent({
     state.navigationRevision,
   ]);
 
+  const contentsLabel = t(
+    contentsOpen ? "Hide table of contents" : "Show table of contents",
+  );
+  const trigger = (
+    <button
+      type="button"
+      className="reader-contents-toggle"
+      aria-expanded={contentsOpen}
+      ref={contentsTriggerRef}
+      aria-controls={navigationId}
+      aria-label={contentsLabel}
+      title={contentsLabel}
+      onClick={() => {
+        if (contentsOpen) closeContents();
+        else {
+          focusContentsAfterOpen.current = true;
+          setContentsOpen(true);
+        }
+      }}
+    >
+      <ReaderIcon name="contents" />
+      <span>{t("Contents")}</span>
+    </button>
+  );
   return (
     <div
       className="semantic-reader"
@@ -1264,24 +1366,53 @@ export function ReaderPublicationContent({
         href={`#${contentId}`}
         onClick={focusReaderContent}
       >
-        Skip to reader content
+        {t("Skip to reader content")}
       </a>
       <div className="reader-toolbar">
-        <button
-          type="button"
-          aria-expanded={contentsOpen}
-          ref={contentsTriggerRef}
-          aria-controls={navigationId}
-          onClick={() => setContentsOpen((open) => !open)}
-        >
-          {contentsOpen ? "Hide table of contents" : "Show table of contents"}
-        </button>
+        {contentsHost ? createPortal(trigger, contentsHost) : trigger}
+        <div className="reader-progress">
+          <span>
+            {language === "es"
+              ? `Capítulo ${state.presentedChapterIndex + 1} de ${progress.chapterCount}`
+              : `Chapter ${state.presentedChapterIndex + 1} of ${progress.chapterCount}`}
+          </span>
+          {percent !== undefined ? (
+            <span>
+              {language === "es"
+                ? `${percent}\u00a0% del libro`
+                : `${percent}% of book`}
+            </span>
+          ) : null}
+        </div>
+
+        {returnKey !== undefined &&
+        !paragraphPlacementPending &&
+        !contentsOpen ? (
+          <button
+            className="reader-return-spoken"
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              if (pendingPlacement.current !== undefined) return;
+              // The button disappears when the spoken range is visible.
+              // Pointer activation leaves the current focus and selection alone.
+              if (event.currentTarget === document.activeElement)
+                readerViewportRef.current?.focus({ preventScroll: true });
+              visualLocatorTracker.clearManualScrollIntent();
+              segmentHighlightController.returnToSpoken(returnKey);
+            }}
+          >
+            {t("Return to spoken passage")}
+          </button>
+        ) : null}
+
         <div
           className="reader-chapter-controls"
-          aria-label="Chapter navigation"
+          aria-label={t("Chapter navigation")}
         >
           <button
             type="button"
+            title={t("Previous chapter")}
             data-reader-action="previous-chapter"
             disabled={!state.canGoPrevious}
             onClick={() =>
@@ -1291,10 +1422,12 @@ export function ReaderPublicationContent({
               )
             }
           >
-            Previous chapter
+            <ReaderIcon name="previous" />
+            <span className="visually-hidden">{t("Previous chapter")}</span>
           </button>
           <button
             type="button"
+            title={t("Next chapter")}
             data-reader-action="next-chapter"
             disabled={!state.canGoNext}
             onClick={() =>
@@ -1304,30 +1437,37 @@ export function ReaderPublicationContent({
               )
             }
           >
-            Next chapter
+            <ReaderIcon name="next" />
+            <span className="visually-hidden">{t("Next chapter")}</span>
           </button>
         </div>
-        <p
-          className="reader-navigation-status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {state.message}
-        </p>
         <a
           className="reader-return-link"
           href={`#${navigationId}`}
           onClick={focusTableOfContents}
         >
-          Back to table of contents
+          {t("Back to table of contents")}
         </a>
       </div>
+      <p
+        className={
+          state.message === "Moved to the requested reading location."
+            ? "reader-navigation-status visually-hidden"
+            : "reader-navigation-status"
+        }
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {state.message && t(state.message)}
+      </p>
+
       <div className="reader-workspace">
         {contentsOpen ? (
           <button
             type="button"
             className="reader-toc-backdrop"
-            aria-label="Close table of contents"
+            tabIndex={-1}
+            aria-label={t("Close table of contents")}
             onClick={closeContents}
           />
         ) : null}
@@ -1336,19 +1476,24 @@ export function ReaderPublicationContent({
           id={navigationId}
           className="reader-toc"
           data-open={contentsOpen || undefined}
-          aria-label="Table of contents"
+          aria-label={t("Table of contents")}
           tabIndex={-1}
           hidden={!contentsOpen}
         >
           <div className="reader-toc-heading">
-            <h3>Table of contents</h3>
-            <button type="button" onClick={closeContents}>
-              Close contents
+            <h3>{t("Table of contents")}</h3>
+            <button
+              type="button"
+              title={t("Close contents")}
+              onClick={closeContents}
+            >
+              <ReaderIcon name="close" />
+              <span className="visually-hidden">{t("Close contents")}</span>
             </button>
           </div>
           {publication.navigation.length === 0 ? (
             <p className="reader-toc-empty">
-              No table of contents is available.
+              {t("No table of contents is available.")}
             </p>
           ) : (
             <MemoizedNavigationTree
@@ -1364,13 +1509,16 @@ export function ReaderPublicationContent({
           data-reader-scroll-owner="true"
           role="region"
           tabIndex={-1}
-          aria-label="Publication reading viewport"
+          aria-label={t("Publication reading viewport")}
           onFocusCapture={() => {
             if (contentsOpen) setContentsOpen(false);
           }}
           onTouchMove={onTouchMove}
           onKeyDown={onKeyDown}
-          onScroll={onScroll}
+          onScroll={(event) => {
+            onScroll(event);
+            segmentHighlightController.updateReturnTarget();
+          }}
         >
           <div className="reader-layout">
             <div className="reader-reading-pane">

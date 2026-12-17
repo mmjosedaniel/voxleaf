@@ -1,3 +1,4 @@
+import { useUi } from "../../ui-language";
 import type {
   RasterImageResourceId,
   SemanticTextDirection,
@@ -115,7 +116,8 @@ export function SemanticRasterImageElement({
   const presentation: RasterImagePresentation = current?.presentation ?? {
     status: loader === undefined ? "unavailable" : "loading",
   };
-  const label = alternativeText ?? DEFAULT_IMAGE_LABEL;
+  const { t, language: uiLanguage } = useUi();
+  const label = alternativeText ?? t(DEFAULT_IMAGE_LABEL);
   const decorative = alternativeText === "";
 
   useEffect(() => {
@@ -189,13 +191,15 @@ export function SemanticRasterImageElement({
           aria-label={
             decorative
               ? undefined
-              : `${label}. Image ${unavailable ? "unavailable" : "loading"}.`
+              : uiLanguage === "es"
+                ? `${label}. ${t(unavailable ? "Image unavailable" : "Loading image")}.`
+                : `${label}. Image ${unavailable ? "unavailable" : "loading"}.`
           }
           lang={language}
           dir={direction}
         >
           <span aria-hidden="true">
-            {unavailable ? "Image unavailable" : "Loading image"}
+            {t(unavailable ? "Image unavailable" : "Loading image")}
           </span>
         </span>
       )}

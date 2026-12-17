@@ -1185,6 +1185,7 @@ describe("App preference connection characterization", () => {
   ] as const)(
     "F03 keeps the current language when Settings closes during a change (%s)",
     async (scenario) => {
+      const settings = observeSettings();
       const language = createWebStorageNarrationLanguagePreferenceRepository();
       await language.write("en");
       const write = vi.fn(language.write);
@@ -1262,6 +1263,8 @@ describe("App preference connection characterization", () => {
         expect(write).not.toHaveBeenCalled();
       }
       closeSettings();
+      expect(settings.current().narrationSettingsPending).toBe(true);
+      expect(await settings.current().onSelectLanguage("en")).toBe(false);
       if (replacing) {
         selectEpub("b.epub");
         await screen.findByRole("heading", { name: "Book B" });
@@ -1279,6 +1282,7 @@ describe("App preference connection characterization", () => {
         receipt.resolve();
       });
       const changed = scenario === "close only" || delayedReceipt;
+      expect(settings.current().narrationSettingsPending).toBe(false);
       const expected = changed ? "es" : "en";
       expect.soft(write).toHaveBeenCalledTimes(changed ? 1 : 0);
       expect
@@ -3001,6 +3005,40 @@ describe("desktop reader lifecycle surface", () => {
     expect(
       screen.getByRole("heading", { name: "Second notice book" }),
     ).toBeInTheDocument();
+  });
+
+  it("switches and restores the interface language without replacing the book or the voice", async () => {
+    const key = "voxleaf.interface-language.v1";
+    window.localStorage.setItem(key, "unknown");
+    const publication = createTestPublication("An English book", []);
+    const flow = createTestFlow(() =>
+      Promise.resolve({ status: "ready", publication }),
+    );
+    const view = render(<App openFlow={flow} />);
+    selectEpub();
+    const article = await screen.findByRole("article", {
+      name: "Current reading section",
+    });
+    openSettings();
+    const voice = screen.getByRole("radio", { name: "English" });
+    expect(voice).toBeChecked();
+    fireEvent.change(screen.getByLabelText("Interface language"), {
+      target: { value: "es" },
+    });
+    expect(screen.getByRole("dialog", { name: "Ajustes" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Inglés" })).toBe(voice);
+    expect(voice).toBeChecked();
+    expect(document.documentElement.lang).toBe("es");
+    expect(window.localStorage.getItem(key)).toBe("es");
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar ajustes" }));
+    expect(screen.getByRole("article", { name: "Sección actual" })).toBe(
+      article,
+    );
+    expect(article).toHaveTextContent(TEST_TEXT);
+    expect(screen.getByRole("button", { name: "Ajustes" })).toHaveFocus();
+    view.unmount();
+    render(<App />);
+    expect(screen.getByLabelText("Abrir un libro")).toBeInTheDocument();
   });
 
   it("keeps the empty shell focused on one styled book-opening action", () => {

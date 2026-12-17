@@ -31,11 +31,15 @@ criteria below describe required behavior.
    passage. Selecting the same EPUB bytes again restores saved progress.
 2. Read, navigate the table of contents or change appearance. **Settings**
    appears once the publication is ready. Opening a different book replaces
-   the current one. Exiting VoxLeaf closes it.
-3. In the Windows app, open **Settings → Narration** and choose a language
+   the current one. Exiting VoxLeaf closes it. Use **Aa** for text preferences
+   or **Focus mode** for a quieter view of the chapter and book position.
+   The interface language can change independently of the narration language.
+3. In the Windows app, use the bottom player to select a voice. Open
+   **Settings → Narration** to review the language
    and startup mode. Close Settings. Press **Play** for the visible
    passage or select the leaf next to a specific paragraph.
 4. Follow the highlighted segment or scroll away to inspect another passage.
+   **Return to spoken passage** brings the highlight back into view.
    **Pause** keeps the listening target for **Resume**. After **Stop**, the
    next **Play** uses the visible passage. The last heard checkpoint remains
    saved until valid new progress replaces it.

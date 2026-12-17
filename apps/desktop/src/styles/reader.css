@@ -1,47 +1,37 @@
 .semantic-reader {
-  --reader-font-size: 1.05rem;
-  --reader-line-height: 1.75;
-  --reader-content-measure: 42rem;
-  --reader-surface: #fdfefb;
-  --reader-surface-muted: #f4f7f2;
-  --reader-surface-code: #edf2ec;
-  --reader-text: #263c30;
-  --reader-text-muted: #405047;
-  --reader-heading: #183d2a;
-  --reader-link: #24563a;
-  --reader-border: #c4d0c5;
-  --reader-focus: #1d6b43;
-  color-scheme: light;
+  --reader-font-size: 1.1875rem;
+  --reader-line-height: 1.67;
+  /* Standard and Wide grow from 64rem, with a limit for long lines. */
+  --reader-content-measure: clamp(42rem, 26rem + 25vw, 57rem);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.reader-workspace {
   position: relative;
   display: flex;
   min-height: 0;
+  min-width: 0;
   flex: 1 1 auto;
-  flex-direction: column;
-  margin-top: 0;
-  padding: clamp(0.75rem, 2vw, 1.5rem);
-  border: 1px solid var(--reader-border);
-  border-radius: 1rem;
-  color: var(--reader-text);
-  background: var(--reader-surface);
-  overflow: hidden;
-  scroll-behavior: auto;
 }
-
 .reader-viewport {
   min-height: 0;
+  min-width: 0;
   flex: 1 1 auto;
-  padding: 2rem 0.75rem;
+  /* Leave room to align the first text range at the 24 px reading line.
+     A smaller inset forces repeated corrections against scrollTop zero. */
+  padding: max(24px, 2rem) 4rem 2rem;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   scroll-behavior: auto;
 }
-
-.reader-viewport:focus-visible {
-  outline: 0.2rem solid var(--reader-focus);
-  outline-offset: -0.2rem;
+.app-shell .reader-viewport:focus-visible {
+  outline-offset: -2px;
 }
-
 .reader-viewport::after {
   display: block;
   height: calc(100% - 24px);
@@ -51,52 +41,118 @@
 }
 
 ::highlight(voxleaf-narration-active) {
-  color: #141414;
-  background-color: #ffd640;
+  color: light-dark(#232518, #fff6d8);
+  background-color: light-dark(#ffedba, #665322);
   text-decoration: underline;
-  text-decoration-color: #765b00;
+  text-decoration-color: light-dark(#926817, #e3bf5c);
   text-decoration-thickness: 0.08em;
 }
 
-.reader-skip-link {
-  position: absolute;
-  z-index: 1;
-  top: 0.5rem;
-  left: 0.5rem;
-  padding: 0.65rem 0.8rem;
-  border: 0.15rem solid var(--reader-focus);
-  border-radius: 0.5rem;
-  color: var(--reader-link);
-  background: var(--reader-surface);
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.reader-skip-link:focus {
-  clip-path: none;
-  overflow: visible;
-}
-
+.reader-skip-link,
 .reader-return-link {
-  display: inline-block;
-  margin-bottom: 1rem;
+  position: absolute;
+  z-index: 10;
+  top: 0.3rem;
+  left: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0.5rem 0.75rem;
+  background: var(--reader-surface);
   color: var(--reader-link);
 }
-
-.reader-skip-link:focus-visible,
-.reader-return-link:focus-visible,
-.reader-toc:focus {
-  outline: 0.2rem solid var(--reader-focus);
-  outline-offset: 0.2rem;
+.reader-skip-link:not(:focus),
+.reader-return-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  padding: 0;
 }
-
+.reader-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  position: static;
+  flex: none;
+  min-height: var(--target);
+  padding-inline: 1rem;
+  color: var(--reader-text-muted);
+  gap: 0.4rem;
+}
+.reader-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  width: min(100%, calc(var(--reader-content-measure) - 5rem));
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+.reader-progress span:first-child {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--reader-link);
+  text-transform: uppercase;
+}
+.reader-progress span + span::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 50%;
+  margin: 0 0.7rem 0.2rem 0;
+}
+.reader-chapter-controls {
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+.reader-chapter-controls button {
+  pointer-events: auto;
+}
+.reader-chapter-controls svg {
+  width: 25px;
+  height: 25px;
+}
+.reader-navigation-status:not(:empty):not(.visually-hidden) {
+  font-size: 0.875rem;
+  padding: 0.4rem 1rem;
+  max-height: 12dvh;
+  overflow: auto;
+  flex: none;
+  background: var(--reader-surface-muted);
+}
+.reader-navigation-status:empty {
+  margin: 0;
+}
+.app-shell .reader-toolbar .reader-return-spoken {
+  font-size: 0.85rem;
+  color: var(--reader-link);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.reader-toolbar:has(.reader-return-spoken) .reader-progress {
+  width: auto;
+  margin-inline-end: auto;
+}
 .semantic-reader[data-reader-text-scale="small"] {
   --reader-font-size: 0.95rem;
 }
 
 .semantic-reader[data-reader-text-scale="standard"] {
-  --reader-font-size: 1.05rem;
+  --reader-font-size: 1.1875rem;
 }
 
 .semantic-reader[data-reader-text-scale="large"] {
@@ -112,7 +168,7 @@
 }
 
 .semantic-reader[data-reader-line-spacing="comfortable"] {
-  --reader-line-height: 1.75;
+  --reader-line-height: 1.67;
 }
 
 .semantic-reader[data-reader-line-spacing="spacious"] {
@@ -123,268 +179,139 @@
   --reader-content-measure: 32rem;
 }
 
-.semantic-reader[data-reader-content-width="standard"] {
-  --reader-content-measure: 42rem;
-}
-
 .semantic-reader[data-reader-content-width="wide"] {
-  --reader-content-measure: 52rem;
-}
-
-.semantic-reader[data-reader-theme="dark"] {
-  --reader-surface: #14201a;
-  --reader-surface-muted: #1c2b23;
-  --reader-surface-code: #24352b;
-  --reader-text: #e4eee7;
-  --reader-text-muted: #bdccc2;
-  --reader-heading: #f4faf5;
-  --reader-link: #9ed7b3;
-  --reader-border: #496052;
-  --reader-focus: #79e0a1;
-  color-scheme: dark;
-}
-
-.reader-preferences {
-  min-width: 0;
-  margin: 0 0 1.5rem;
-  padding: 1rem;
-  border: 1px solid var(--reader-border);
-  border-radius: 0.75rem;
-  background: var(--reader-surface-muted);
-}
-
-.reader-preferences legend {
-  padding-inline: 0.35rem;
-  color: var(--reader-heading);
-  font-weight: 750;
-}
-
-.reader-preference-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(8.5rem, 1fr));
-  gap: 0.75rem;
-}
-
-.reader-preference {
-  display: grid;
-  min-width: 0;
-  gap: 0.35rem;
-  color: var(--reader-text);
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.reader-preference select {
-  width: 100%;
-  min-width: 0;
-  padding: 0.55rem 2rem 0.55rem 0.65rem;
-  border: 1px solid var(--reader-border);
-  border-radius: 0.55rem;
-  color: var(--reader-text);
-  background: var(--reader-surface);
-  font: inherit;
-  font-weight: 500;
-}
-
-.reader-preference select:focus-visible {
-  outline: 0.2rem solid var(--reader-focus);
-  outline-offset: 0.15rem;
-}
-
-.reader-layout {
-  display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
-  gap: clamp(1rem, 3vw, 2rem);
-  align-items: start;
+  --reader-content-measure: clamp(52rem, 28rem + 37.5vw, 77rem);
 }
 
 .reader-toc {
-  position: sticky;
-  top: 1rem;
-  min-width: 0;
+  position: absolute;
+  z-index: 7;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(23rem, calc(100% - 1rem));
   padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--reader-surface);
   border: 1px solid var(--reader-border);
-  border-radius: 0.75rem;
-  background: var(--reader-surface-muted);
+  box-shadow: 0.65rem 0 2rem #111b1829;
 }
-
-.reader-toc h3 {
-  margin: 0;
-  color: var(--reader-heading);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.25rem;
+.reader-toc:focus {
+  outline: 2px solid var(--reader-focus);
+  outline-offset: -2px;
 }
-
+.reader-toc-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.reader-toc-heading h3 {
+  font:
+    1.55rem Georgia,
+    serif;
+}
+.app-shell .reader-toc-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  cursor: pointer;
+  border-radius: 0;
+}
+.app-shell .reader-toc-backdrop:not(.semantic-internal-link),
+.app-shell .reader-toc-backdrop:not(.semantic-internal-link):enabled:hover {
+  background: #101c144a;
+}
 .reader-toc-list {
-  margin: 0.75rem 0 0;
-  padding-inline-start: 1.5rem;
-  overflow-wrap: anywhere;
+  padding-inline-start: 1.2rem;
+  margin: 0.6rem 0 0;
 }
-
 .reader-toc-list .reader-toc-list {
-  margin-top: 0.4rem;
+  padding-inline-start: min(1.25rem, 6%);
+  margin-top: 0;
 }
-
-.reader-toc-list li + li {
-  margin-top: 0.4rem;
-}
-
-.reader-toc-group {
-  color: var(--reader-text-muted);
-  font-weight: 700;
-}
-
 .reader-toc-link {
-  padding: 0;
-  border: 0;
-  color: var(--reader-link);
-  background: transparent;
-  font: inherit;
   text-align: start;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   text-decoration: underline;
   text-underline-offset: 0.15em;
-  cursor: pointer;
 }
-
-.reader-toc-link:hover {
-  color: var(--reader-heading);
+.reader-toc-group {
+  font-weight: 600;
 }
-
-.reader-toc-link:focus-visible,
-.reader-chapter-controls button:focus-visible,
-.semantic-internal-link:focus-visible {
-  outline: 0.2rem solid var(--reader-focus);
-  outline-offset: 0.2rem;
-}
-
 .reader-toc-unavailable,
 .reader-toc-empty {
   color: var(--reader-text-muted);
 }
-
-.reader-toc-empty {
-  margin: 0.75rem 0 0;
-}
-
 .reader-target-explanation {
   font-size: 0.9em;
 }
-
-.reader-reading-pane {
-  min-width: 0;
-}
-
-.reader-chapter-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: space-between;
-}
-
-.reader-chapter-controls button {
-  min-width: 0;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--reader-border);
-  border-radius: 0.65rem;
-  color: var(--reader-link);
-  background: var(--reader-surface-muted);
-  font: inherit;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.reader-chapter-controls button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.reader-navigation-status {
-  min-height: 1.5rem;
-  margin: 0.75rem 0 0;
-  color: var(--reader-text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
 .reader-content {
   position: relative;
   width: min(100%, var(--reader-content-measure));
-  max-width: 100%;
   margin-inline: auto;
-  padding-inline-start: 3.25rem;
-  box-sizing: border-box;
+  padding-inline: 2.5rem;
 }
-
 .paragraph-leaf-host {
   position: absolute;
   z-index: 2;
   inset-block-start: var(--paragraph-leaf-top);
-  inset-inline-start: 0;
-  transform: translateY(-0.15rem);
+  inset-inline-start: -0.95rem;
+  transform: translateY(-0.35rem);
 }
-
-.paragraph-leaf {
-  display: inline-flex;
-  inline-size: 2.75rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  padding: 0.35rem;
-  border: 0.12rem solid transparent;
-  border-radius: 999px;
+.app-shell .paragraph-leaf:not(.semantic-internal-link) {
+  padding: 0;
   color: var(--reader-link);
-  background: var(--reader-surface);
-  cursor: pointer;
-  opacity: 0.58;
+  border-radius: 50%;
   touch-action: manipulation;
 }
-
-.paragraph-leaf:hover,
-.paragraph-leaf:focus-visible {
-  opacity: 1;
-}
-
-.paragraph-leaf:focus-visible {
-  outline: 0.2rem solid var(--reader-focus);
-  outline-offset: 0.15rem;
-}
-
 .paragraph-leaf-icon {
-  width: 1.45rem;
-  height: 1.45rem;
-  flex: 0 0 auto;
-  fill: currentcolor;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: content-box;
+  padding: 0.34rem;
+  fill: currentColor;
+  border-radius: 50%;
+  border: 2px solid transparent;
 }
-
-.paragraph-leaf[data-leaf-state="preparing"] {
-  border-style: dashed;
-  border-color: var(--reader-focus);
-  opacity: 1;
+.paragraph-leaf[data-leaf-state="preview"]:not(:hover, :focus-visible)
+  .paragraph-leaf-icon {
+  opacity: 0.62;
 }
-
-.paragraph-leaf[data-leaf-state="audible"] {
-  border-color: var(--reader-focus);
-  color: var(--reader-surface);
-  background: var(--reader-focus);
-  opacity: 1;
+.paragraph-leaf[data-leaf-state="audible"] .paragraph-leaf-icon {
+  background: var(--reader-accent);
+  color: var(--reader-on-accent);
 }
-
-.paragraph-leaf[data-leaf-state="checkpoint"] {
-  border-color: var(--reader-focus);
-  color: var(--reader-focus);
-  background: transparent;
-  opacity: 1;
+.paragraph-leaf[data-leaf-state="preparing"] .paragraph-leaf-icon {
+  border: 2px dashed currentColor;
 }
-
-.paragraph-leaf[aria-disabled="true"] {
+.paragraph-leaf[data-leaf-state="checkpoint"] .paragraph-leaf-icon {
   border-color: currentColor;
-  border-style: dotted;
-  cursor: not-allowed;
-  opacity: 0.45;
 }
-
+.app-shell .paragraph-leaf[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+.paragraph-leaf-help {
+  position: absolute;
+  inset-inline-start: 100%;
+  top: 0;
+  display: none;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 7rem));
+  padding: 0.5rem 0.7rem;
+  background: var(--reader-accent);
+  color: var(--reader-on-accent);
+  font:
+    500 0.875rem/1.4 "Segoe UI",
+    sans-serif;
+  border-radius: 0.4rem;
+  pointer-events: none;
+}
+.paragraph-leaf:is(:hover, :focus-visible, :active) .paragraph-leaf-help {
+  display: block;
+}
 .reader-rendering-status {
   margin: 0 0 0.75rem;
   color: var(--reader-text-muted);
@@ -422,7 +349,7 @@
   margin: 1.75em 0 0.65em;
   color: var(--reader-heading);
   font-family: inherit;
-  font-weight: 650;
+  font-weight: normal;
   letter-spacing: normal;
   line-height: 1.2;
 }
@@ -437,7 +364,8 @@
 }
 
 .semantic-document h1 {
-  font-size: 2rem;
+  font-size: 1.9em;
+  letter-spacing: -0.035em;
 }
 
 .semantic-document h2 {
@@ -467,7 +395,8 @@
 .semantic-document blockquote {
   margin: 1.25em 0;
   padding-inline-start: 1.25em;
-  border-inline-start: 0.2rem solid var(--reader-border);
+  font-style: italic;
+  border-inline-start: 2px solid var(--reader-border);
   color: var(--reader-text-muted);
 }
 
@@ -512,18 +441,6 @@ button.semantic-internal-link {
 [aria-disabled="true"].semantic-internal-link {
   color: inherit;
   text-decoration-style: dotted;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 .semantic-raster-host {

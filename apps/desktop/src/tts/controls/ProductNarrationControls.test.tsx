@@ -226,11 +226,12 @@ describe("product narration controls", () => {
   // The expanded controls cover the shared duration formatter. Verify the
   // compact surface before and beyond the selected target.
   it.each([
-    [119_999, "1 minute 59 seconds"],
-    [120_001, "2 minutes"],
+    [119_999, "1 minute 59 seconds", "119 of 120 s ready"],
+    [120_001, "2 minutes", "120 of 120 s ready"],
+    [121_000, "2 minutes 1 second", "121 s ready · 120 s target"],
   ] as const)(
     "SFA-05 compact loaded label at %i ms preserves target and start ownership",
-    (readyMs, label) => {
+    (readyMs, label, compact) => {
       const current: ProductNarrationSnapshot = {
         ...snapshot(),
         selection: { kind: "prepared", targetMs: 120_000 },
@@ -266,10 +267,10 @@ describe("product narration controls", () => {
       } as unknown as ProductNarrationCoordinator;
       render(<ProductNarrationControls coordinator={coordinator} />);
       expect(
-        screen.getByText(
+        screen.getByTitle(
           `Playable audio loaded: ${label} ready at 1.00×. Starts at 2 minutes.`,
         ),
-      ).toBeInTheDocument();
+      ).toHaveTextContent(compact);
       expect(coordinator.start).not.toHaveBeenCalled();
     },
   );
@@ -373,9 +374,7 @@ describe("product narration controls", () => {
     });
     expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
     expect(
-      screen.getByText(
-        "The selected local narration profile is not configured on this device.",
-      ),
+      screen.getByText("Voice unavailable. Check compatibility in Settings."),
     ).toBeInTheDocument();
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(source.checkAvailability).toHaveBeenCalledOnce();
@@ -568,7 +567,7 @@ describe("product narration controls", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
+      screen.getByTitle(
         "Playable audio loaded: 12 seconds ready at 1.00×. Active target: 15 seconds.",
       ),
     ).toBeInTheDocument();
@@ -655,9 +654,7 @@ describe("product narration controls", () => {
       <ProductNarrationControls coordinator={coordinator} />,
     );
 
-    expect(
-      screen.getByText("Starting the local narration service and model."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Starting voice…")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel start" }));
     expect(coordinator.stop).toHaveBeenCalledOnce();
 

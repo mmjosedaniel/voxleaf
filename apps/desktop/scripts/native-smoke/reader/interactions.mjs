@@ -438,7 +438,12 @@ export function createReaderInteractions({
     });
     setStage("native reader remaining preference-control keyboard order");
     let activeControl = textScaleControl;
-    for (const expectedName of ["lineSpacing", "contentWidth", "theme"]) {
+    for (const expectedName of [
+      "lineSpacing",
+      "contentWidth",
+      "interfaceLanguage",
+      "theme",
+    ]) {
       await driver.sendKeys(activeControl, WEBDRIVER_TAB);
       assert(
         (await driver.execute(

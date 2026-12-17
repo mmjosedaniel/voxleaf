@@ -47,10 +47,12 @@ your saved place.
    Choose **Open a book**, then select
    `tmp/portfolio/voxleaf-sample.epub`. The title should be **A Quiet Morning**.
 2. Use **Next chapter** for Spanish and **Previous chapter** for English.
-   Choose **Show table of contents** and select **Una mañana tranquila**
+   Choose **Contents** and select **Una mañana tranquila**
    to return to the Spanish chapter.
-3. In **Settings**, change the text size or theme. Close Settings and
-   scroll to a passage you can recognize. Stop scrolling briefly.
+3. Open **Aa** and change the text size or theme. Try **Interface language**
+   under **Appearance**. The text of the book keeps its original language.
+   Close Settings and choose **Focus mode**. Scroll to a passage you can
+   recognize, check the percentage and press Escape.
 4. Reload the page, choose **Open a book** and select the same file.
    Check that your appearance settings and passage return. A layout change
    can move the passage on screen. VoxLeaf saves your place without keeping
@@ -89,10 +91,11 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
    the passage. English selects joe and Spanish selects davefx.
 3. Choose **Quick start**, close Settings and press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
-   press **Resume**. You should hear the passage where you paused.
-4. Press **Stop**. For the sample, choose **Show table of contents** →
-   **Una mañana tranquila**. In Settings, select Spanish. Close Settings,
-   press **Play** and listen for the Spanish passage.
+   select **Return to spoken passage**. The voice stays paused until you
+   press **Resume**.
+4. Press **Stop**. For the sample, choose **Contents** →
+   **Una mañana tranquila**. Select Spanish in the bottom player and
+   press **Play** to listen to the Spanish passage.
 5. Press **Stop**, close VoxLeaf and reopen the same EPUB. Check that you
    return to your saved passage. Press **Play** to listen again.
 
@@ -114,6 +117,6 @@ belong to earlier clients. You can skip them when building or using VoxLeaf.
 
 ![A Quiet Morning in the browser reader with the Light theme and Play disabled](assets/reader.jpg)
 
-The outline marks keyboard focus after navigation. Play is disabled in the
-browser. Use the [Windows walkthrough](#desktop-narration-walkthrough) to
+This is the browser preview of the synthetic sample at 960 × 720.
+The player explains why Play is disabled. Use the [Windows walkthrough](#desktop-narration-walkthrough) to
 hear the voices and follow the highlighted text.

@@ -1,44 +1,89 @@
 import type { AdaptivePreparationUiState } from "../adaptive-preparation";
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
+import type { UiLanguage } from "../../ui-language";
 
-export function formatPreparationDuration(durationMs: number): string {
-  if (durationMs < 60_000) {
-    const seconds = Math.max(0, Math.ceil(durationMs / 1_000));
-    return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
-  }
-  const minutes = Math.ceil(durationMs / 60_000);
-  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+function quantity(n: number, unit: "minute" | "second", language: UiLanguage) {
+  const label =
+    language === "en" ? unit : unit === "minute" ? "minuto" : "segundo";
+  return `${n} ${label}${n === 1 ? "" : "s"}`;
 }
 
-export function formatLoadedDuration(durationMs: number): string {
+export function formatPreparationDuration(
+  durationMs: number,
+  language: UiLanguage = "en",
+): string {
+  return durationMs < 60_000
+    ? quantity(Math.max(0, Math.ceil(durationMs / 1000)), "second", language)
+    : quantity(Math.ceil(durationMs / 60_000), "minute", language);
+}
+
+export function formatLoadedDuration(
+  durationMs: number,
+  language: UiLanguage = "en",
+): string {
   const seconds = Math.max(0, Math.floor(durationMs / 1_000));
   const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  const secondsLabel = `${remainingSeconds} ${remainingSeconds === 1 ? "second" : "seconds"}`;
-  if (minutes === 0) return secondsLabel;
-  const minutesLabel = `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  return remainingSeconds === 0
-    ? minutesLabel
-    : `${minutesLabel} ${secondsLabel}`;
+  const tail = quantity(seconds % 60, "second", language);
+  if (!minutes) return tail;
+  const head = quantity(minutes, "minute", language);
+  return seconds % 60 === 0 ? head : `${head} ${tail}`;
+}
+
+export function rateText(percent: number, language: UiLanguage): string {
+  const decimal = (percent / 100).toFixed(2);
+  return (language === "es" ? decimal.replace(".", ",") : decimal) + "×";
+}
+
+// Terse labels stay separate from progress through the book. The buffer
+// may contain segments at different speeds, so no single rate labels it.
+export function compactAudioTime(
+  state: AdaptivePreparationUiState,
+  language: UiLanguage,
+): string {
+  const ready = Math.max(0, Math.floor(state.readyMs / 1000));
+  const target = Math.ceil(
+    (state.phase === "buffering"
+      ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
+      : state.targetMs) / 1000,
+  );
+  if (ready > target)
+    return language === "es"
+      ? `${ready} s listos · objetivo ${target} s`
+      : `${ready} s ready · ${target} s target`;
+  return language === "es"
+    ? `${ready} de ${target} s listos`
+    : `${ready} of ${target} s ready`;
 }
 
 export function loadedAudioStatusText(
   state: AdaptivePreparationUiState,
+  language: UiLanguage = "en",
 ): string {
-  const loaded = formatLoadedDuration(state.readyMs);
-  const target = formatPreparationDuration(state.targetMs);
-  const rate = (state.selectedPlaybackRatePercent / 100).toFixed(2);
-  const loadedAtRate =
+  const loaded = formatLoadedDuration(state.readyMs, language);
+  const target = formatPreparationDuration(state.targetMs, language);
+  const rate = rateText(state.selectedPlaybackRatePercent, language);
+  const mixed =
     state.activePlaybackRatePercent !== null &&
-    state.activePlaybackRatePercent !== state.selectedPlaybackRatePercent
-      ? `${loaded} of available listening time`
-      : `${loaded} ready at ${rate}×`;
-  if (state.phase === "buffering") {
-    const resume = formatPreparationDuration(
-      ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs,
-    );
-    return `Playable audio loaded: ${loadedAtRate}. Resumes at ${resume}. Production target: ${target}.`;
+    state.activePlaybackRatePercent !== state.selectedPlaybackRatePercent;
+  const resume = formatPreparationDuration(
+    ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs,
+    language,
+  );
+  if (language === "es") {
+    const time = mixed
+      ? `${loaded} de escucha disponible`
+      : `${loaded} a ${rate}`;
+    if (state.phase === "buffering")
+      return `Audio disponible: ${time}. Se reanuda con ${resume}. Objetivo: ${target}.`;
+    return state.phase === "preparing"
+      ? `Audio disponible: ${time}. Empieza con ${target}.`
+      : `Audio disponible: ${time}. Objetivo: ${target}.`;
   }
+  const loadedAtRate = mixed
+    ? `${loaded} of available listening time`
+    : `${loaded} ready at ${rate}`;
+  if (state.phase === "buffering")
+    return `Playable audio loaded: ${loadedAtRate}. Resumes at ${resume}. Production target: ${target}.`;
   return state.phase === "preparing"
     ? `Playable audio loaded: ${loadedAtRate}. Starts at ${target}.`
     : `Playable audio loaded: ${loadedAtRate}. Active target: ${target}.`;

@@ -1,26 +1,288 @@
-@media (prefers-color-scheme: dark) {
-  .semantic-reader[data-reader-theme="system"] {
-    --reader-surface: #14201a;
-    --reader-surface-muted: #1c2b23;
-    --reader-surface-code: #24352b;
-    --reader-text: #e4eee7;
-    --reader-text-muted: #bdccc2;
-    --reader-heading: #f4faf5;
-    --reader-link: #9ed7b3;
-    --reader-border: #496052;
-    --reader-focus: #79e0a1;
-    color-scheme: dark;
+.app-shell[data-focus-mode] .application-bar-reader {
+  min-height: var(--target);
+  padding-block: 0.1rem;
+}
+.app-shell[data-focus-mode]
+  :is(
+    .application-bar-actions,
+    .shell-open-controls,
+    .reader-appearance-trigger,
+    .publication-header,
+    .reader-chapter-controls,
+    .shell-brand
+  ),
+.app-shell[data-focus-mode] .product-narration-tools > :not(button),
+.app-shell[data-focus-mode] .product-narration-summary > :is(svg),
+.app-shell[data-focus-mode] .player-language {
+  display: none;
+}
+.app-shell[data-focus-mode] .reader-focus-mode {
+  margin-inline-start: auto;
+  color: var(--reader-link);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.app-shell[data-focus-mode] .product-narration-compact {
+  min-height: 3.6rem;
+  padding-block: 0.35rem;
+}
+.app-shell[data-focus-mode] .reader-toolbar:not(:has(.reader-return-spoken)) {
+  min-height: 2rem;
+}
+@media (max-width: 52rem) {
+  .application-bar-reader {
+    padding-inline: 0.6rem;
+  }
+  .application-bar-reader .shell-brand span,
+  .application-bar-reader .shell-brand::after {
+    display: none;
+  }
+  .publication-header {
+    width: calc(100% - 26rem);
+  }
+  .reader-settings-dialog {
+    width: 22.5rem;
+  }
+  .reader-viewport {
+    padding-inline: 0.7rem;
+  }
+  .reader-toolbar {
+    justify-content: space-between;
+    padding-inline: 0.65rem;
+    gap: 0.25rem;
+  }
+  .reader-progress {
+    width: auto;
+    gap: 0.25rem 0.5rem;
+    flex: 1;
+  }
+  .reader-chapter-controls {
+    position: static;
+    transform: none;
+  }
+  .reader-toolbar .reader-return-spoken {
+    flex: 1;
+  }
+  .product-narration-compact {
+    padding-inline: 0.6rem;
+    column-gap: 0.45rem;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, max-content) minmax(
+        0,
+        1fr
+      );
+  }
+  .product-narration-summary {
+    gap: 0.4rem;
+  }
+  .product-narration-tools {
+    gap: 0.45rem;
+  }
+  .product-narration-volume input {
+    width: 4rem;
+  }
+  .product-narration-compact-actions {
+    gap: 0.1rem;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .hardware-compatibility,
-  .hardware-compatibility * {
-    scroll-behavior: auto !important;
-    animation: none !important;
-    transition: none !important;
+@media (max-width: 49.99rem) {
+  .reader-settings-dialog {
+    width: 100%;
   }
-
+  .reader-content {
+    padding-inline: 3rem 0.5rem;
+  }
+  .paragraph-leaf-host {
+    inset-inline-start: 0;
+  }
+  .product-narration-compact {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .product-narration-summary {
+    grid-column: 1/-1;
+  }
+  .product-narration-status {
+    gap: 0.4rem;
+  }
+  .product-narration-compact-actions {
+    justify-content: start;
+  }
+  .product-narration-info {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex: 1;
+  }
+  .product-narration-timing {
+    margin-inline-start: auto;
+  }
+  .product-narration-timing p {
+    white-space: normal;
+  }
+}
+.application-bar-reader {
+  container-type: inline-size;
+}
+@container (max-width: 39rem) {
+  .application-bar-reader .contents-host span {
+    display: none;
+  }
+  .application-bar-reader .shell-brand {
+    display: none;
+  }
+  .application-bar-reader .publication-header {
+    width: auto;
+    position: static;
+    transform: none;
+    flex: 1;
+    text-align: start;
+  }
+  .publication-authors {
+    font-size: 0.76rem;
+  }
+}
+@media (max-width: 39rem) {
+  .reader-toolbar:has(.reader-return-spoken) .reader-progress {
+    display: none;
+  }
+  .application-bar-reader {
+    min-height: 3.4rem;
+    gap: 0.1rem;
+  }
+  .reader-preference {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reader-settings-header {
+    padding: 0.75rem;
+  }
+  .reader-settings-content {
+    padding-inline: 1rem;
+  }
+  .reader-settings-content .reader-preference {
+    margin-bottom: 0.75rem;
+  }
+  .reader-settings-content .reader-preference-grid {
+    gap: 0;
+  }
+  .reader-viewport {
+    padding-bottom: 1rem;
+  }
+  .reader-progress {
+    flex-direction: column;
+    align-items: start;
+  }
+  .reader-progress span + span::before {
+    display: none;
+  }
+  .product-narration-info {
+    display: block;
+  }
+  .product-narration-status {
+    justify-content: start;
+  }
+  .product-narration-phase,
+  .product-narration-timing {
+    font-size: 0.8rem;
+  }
+  .product-narration-compact {
+    padding-block: 0.25rem;
+  }
+  .product-narration-compact-actions {
+    max-width: 100%;
+    gap: 0;
+  }
+}
+@media (max-width: 30rem) {
+  .application-bar-reader {
+    padding-inline: 0.25rem;
+  }
+  .product-narration-compact {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.55rem;
+  }
+  .product-narration-compact-actions,
+  .product-narration-tools {
+    justify-content: center;
+  }
+  .product-narration-tools {
+    gap: 1.2rem;
+    flex-wrap: wrap;
+  }
+  .product-narration-volume input {
+    width: min(23vw, 6rem);
+  }
+  .product-narration-summary > svg {
+    display: none;
+  }
+  .product-narration-compact-actions:has(
+    [data-narration-action="recover"],
+    [data-narration-action="play-available"]
+  ) {
+    max-width: 100%;
+  }
+  .product-narration-detail {
+    max-height: min(28dvh, 20rem);
+  }
+  .reader-toolbar {
+    padding-inline: 0.4rem;
+  }
+  .reader-viewport {
+    scrollbar-gutter: auto;
+  }
+  .reader-settings-header {
+    font-size: 0.82rem;
+  }
+  .reader-settings-header h2 {
+    font-size: 1.35rem;
+  }
+  .reader-settings-content h3 {
+    font-size: 1rem;
+  }
+  .app-shell {
+    --target: 44px;
+  }
+  .app-shell:not(.app-shell-reader) {
+    padding: 0.75rem;
+  }
+}
+@media (max-width: 19rem), (max-height: 30rem) {
+  .app-shell {
+    --target: 44px;
+  }
+  .application-bar-reader {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .product-narration-detail {
+    max-height: 25dvh;
+  }
+  .product-narration-compact {
+    max-height: 41dvh;
+  }
+  .product-narration-compact-actions
+    .player-primary:not(.semantic-internal-link) {
+    width: 44px;
+    height: 44px;
+  }
+  .product-narration-tools {
+    gap: 0.5rem;
+  }
+  .reader-settings-header p {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .reader-settings-header {
+    padding-block: 0.25rem;
+  }
+  .reader-settings-content {
+    padding-inline: 0.7rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell,
+  .app-shell *,
   .semantic-reader,
   .semantic-reader * {
     scroll-behavior: auto !important;
@@ -28,145 +290,38 @@
     transition: none !important;
   }
 }
-
 @media (forced-colors: active) {
   ::highlight(voxleaf-narration-active) {
     color: HighlightText;
     background-color: Highlight;
     text-decoration-color: HighlightText;
   }
-
-  .semantic-reader,
-  .adaptive-preparation,
-  .adaptive-preparation-mode,
-  .adaptive-preparation-target select,
-  .hardware-compatibility,
-  .product-narration,
-  .product-narration-compact-actions button,
-  .reader-preferences,
-  .reader-preference select,
-  .reader-toc,
-  .reader-chapter-controls button,
-  .product-narration-navigation button,
-  .semantic-raster-placeholder {
-    border-color: CanvasText;
-    color: CanvasText;
-    background: Canvas;
-    forced-color-adjust: auto;
-  }
-
-  .reader-preference select:focus-visible,
-  .hardware-compatibility summary:focus-visible,
-  .hardware-compatibility button:focus-visible,
-  .hardware-compatibility input:focus-visible,
-  .paragraph-leaf:focus-visible,
-  .product-narration-compact-actions button:focus-visible,
-  .reader-skip-link:focus-visible,
-  .reader-return-link:focus-visible,
+  .app-shell :focus-visible,
   .reader-toc:focus,
-  .reader-toc-link:focus-visible,
-  .reader-chapter-controls button:focus-visible,
-  .product-narration-navigation button:focus-visible,
-  .semantic-internal-link:focus-visible,
-  .semantic-document:focus,
-  .semantic-document [tabindex="-1"]:focus {
+  .file-picker-button:focus-within {
     outline-color: Highlight;
   }
-
-  .paragraph-leaf,
-  .paragraph-leaf[data-leaf-state="preparing"],
-  .paragraph-leaf[data-leaf-state="audible"],
-  .paragraph-leaf[data-leaf-state="checkpoint"] {
-    border-color: ButtonText;
+  .app-shell button,
+  .app-shell select,
+  .reader-toc,
+  .reader-settings-dialog,
+  .product-narration-detail,
+  .file-picker-button {
+    border: 1px solid ButtonText;
+  }
+  .app-shell .paragraph-leaf,
+  .paragraph-leaf-icon {
     color: ButtonText;
     background: ButtonFace;
-    forced-color-adjust: auto;
+    border-color: ButtonText;
   }
-}
-
-@media (max-width: 64rem) {
-  .reader-preference-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .paragraph-leaf[aria-current] .paragraph-leaf-icon {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
   }
-}
-
-@media (max-width: 48rem) {
-  .reader-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .reader-toc {
-    position: static;
-  }
-}
-
-@media (max-width: 32rem) {
-  .app-shell {
-    align-items: stretch;
-    padding: 0;
-  }
-
-  .shell-card {
-    display: grid;
-    align-content: start;
-    min-height: 100vh;
-    padding: 1rem;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .app-shell.app-shell-reader {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .shell-card-reader {
-    min-height: 0;
-    padding: 0.5rem;
-  }
-
-  .publication-header {
-    align-items: flex-start;
-  }
-
-  .shell-card-reader .publication-summary h2 {
-    font-size: 1.05rem;
-  }
-
-  .product-narration-compact {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .product-narration-compact-actions {
-    justify-content: flex-start;
-  }
-
-  .semantic-reader {
-    padding: 0.5rem;
-  }
-
-  .reader-viewport {
-    padding-inline: 0.25rem;
-  }
-
-  .reader-content {
-    padding-inline-start: 2.75rem;
-  }
-
-  .reader-preference-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .reader-chapter-controls button {
-    flex: 1 1 9rem;
-  }
-
-  .product-narration-navigation button {
-    flex: 1 1 12rem;
+  .settings-backdrop,
+  .reader-toc-backdrop {
+    background: Canvas;
   }
 }
