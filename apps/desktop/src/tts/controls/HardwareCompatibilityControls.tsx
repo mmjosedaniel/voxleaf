@@ -145,7 +145,7 @@ export function HardwareCompatibilityControls({
 
   const message =
     handoffMessage ??
-    playerAvailabilityMessage(narration, snapshot, true, pending);
+    playerAvailabilityMessage(narration, snapshot, true, pending, "settings");
   return (
     <div
       className="hardware-compatibility"
@@ -182,7 +182,7 @@ export function HardwareCompatibilityControls({
       </fieldset>
       <p
         className="hardware-compatibility-selected"
-        data-ready={message === "Ready"}
+        data-ready={message === "Voice available"}
         aria-live="polite"
         aria-atomic="true"
       >

@@ -198,6 +198,7 @@ export function playerAvailabilityMessage(
     | undefined,
   desktop: boolean,
   pending = false,
+  context: "player" | "settings" = "player",
 ): string {
   if (!desktop) return "Open the Windows app to listen.";
   if (pending || hardware?.status === "checking") return "Checking voice…";
@@ -241,7 +242,10 @@ export function playerAvailabilityMessage(
     return "Checking voice…";
   switch (snapshot.availability) {
     case "available":
-      return interruptionMessage(snapshot) ?? "Ready";
+      return (
+        interruptionMessage(snapshot) ??
+        (context === "settings" ? "Voice available" : "Ready")
+      );
     case "checking":
       return "Checking voice…";
     case "unavailable":
@@ -253,9 +257,11 @@ export function playerAvailabilityMessage(
         const interruption = interruptionMessage(snapshot);
         if (interruption) return interruption;
       }
-      return hardware
-        ? "Voice not configured. Choose another voice or check Settings."
-        : "Voice unavailable. Check compatibility in Settings.";
+      if (!hardware)
+        return "Voice unavailable. Check compatibility in Settings.";
+      return context === "settings"
+        ? "Voice not configured. Choose another voice or retry in Narration diagnostics."
+        : "Voice not configured. Choose another voice or check Settings.";
     default:
       return (
         productNarrationAvailabilityMessage(

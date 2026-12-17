@@ -119,8 +119,9 @@ if VoxLeaf reports a partial reset.
 ### Piper requirements
 
 Expand **Settings → Narration → Narration diagnostics**. The device check
-compares your PC with the requirements for both voices. Look for **Ready**
-under the selected voice to confirm that VoxLeaf can use it. These are
+compares your PC with the requirements for both voices. Look for **Voice
+available** under the selected voice to confirm that VoxLeaf can use it.
+The player shows **Ready** when you can start. These are
 the minimum resources needed to start narration. Keep the listed space
 free after installation on the drive that holds your Windows **Local App
 Data** folder (`%LOCALAPPDATA%`).

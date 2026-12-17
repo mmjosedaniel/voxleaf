@@ -172,6 +172,18 @@ describe("product narration presentation", () => {
     ).toBe("Checking voice…");
     expect(playerAvailabilityMessage(current, spanish, true)).toBe("Ready");
     expect(
+      playerAvailabilityMessage(current, spanish, true, false, "settings"),
+    ).toBe("Voice available");
+    const missing = { ...current, availability: "unavailable" } as const;
+    expect(playerAvailabilityMessage(missing, spanish, true)).toBe(
+      "Voice not configured. Choose another voice or check Settings.",
+    );
+    expect(
+      playerAvailabilityMessage(missing, spanish, true, false, "settings"),
+    ).toBe(
+      "Voice not configured. Choose another voice or retry in Narration diagnostics.",
+    );
+    expect(
       playerAvailabilityMessage(
         { ...current, serviceState: "stopping" },
         spanish,

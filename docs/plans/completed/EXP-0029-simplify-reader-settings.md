@@ -1,6 +1,6 @@
 # ExecPlan EXP-0029 — Simplify reader settings and explain voice availability
 
-**Completed locally · 2026-12-17.** Branch `codex/exp-0029-simplify-reader-settings`
+**Completed · 2026-12-17.** Branch `codex/exp-0029-simplify-reader-settings`
 started at [`d45811a`](https://github.com/mmjosedaniel/voxleaf/commit/d45811a9a7e8a4fe52371d6d58c1240e1d9b4712),
 which includes [EXP-0028](EXP-0028-reader-and-narration-redesign.md).
 
@@ -209,8 +209,8 @@ changes and preference reset. Recheck only the affected paths after fixes.
   `windows-es-voz-960x720.png`, `windows-en-diagnostics-960x720.png`,
   `windows-es-confirmacion-960x720.png`, `windows-es-narrow-320x480.png`,
   `windows-es-reset-320x480.png`, `windows-es-about-320x480.png` and
-  `browser-en-960x720.png`. No captures, demo books or recordings belong
-  in the patch.
+  `browser-en-960x720.png`. These test captures, demo books and recordings
+  remain outside the patch.
 
 ### Review corrections
 
@@ -256,6 +256,82 @@ changes and preference reset. Recheck only the affected paths after fixes.
   exited normally and the isolated profile was removed.
 - The coordinator accepted all six stages. The final chat includes local
   screenshots grouped by host and size. The archived plan and five guides
-  passed local link and anchor checks. The implementation is local and
-  unstaged on the original branch. No implementation commit, PR or merge
-  is associated with this closure.
+  passed local link and anchor checks. The implementation was unstaged at that
+  checkpoint.
+
+## Follow-up before publication
+
+The approved change was committed as `b58ee48` after the initial closure.
+Continue on the same branch and keep the original `853f325` plan commit.
+
+1. Keep one decision about device and voice readiness. Only Settings
+   should say **Voice available** or **Voz disponible**. A missing voice
+   should offer a useful action in the open panel. Keep the check mark,
+   live region, player status, prepared audio, cancellation and recovery.
+2. In the browser, replace narration controls with a compact Windows
+   listening note. Keep narration out of the tab order and avoid changing
+   its preferences. Preserve browser reading, appearance, interface
+   language, keyboard navigation, native and simulated desktop playback.
+3. Refresh the demo image and affected guides. Reuse earlier evidence for
+   unchanged paths. Check bilingual status and missing configuration,
+   the browser at ordinary and narrow sizes, and a short isolated Windows
+   walkthrough with the synthetic EPUB. Review the stable changes before
+   publishing one more commit and a single draft pull request to main.
+
+### Follow-up record
+
+The baseline was clean at `b58ee48`. The same regression controller traced
+the browser player, reader source, host check, preference owners and the
+current status presentation before edits. The earlier browser capture
+above records the initial implementation.
+
+### Changes and evidence
+
+- Settings and the player share the existing availability decision. Settings
+  announces **Voice available** or **Voz disponible** with the check mark.
+  When configuration is missing it suggests switching voices or retrying in
+  Narration diagnostics. The idle player retains **Ready** or **Todo listo**.
+- The browser renders a non-interactive listening note below the book. The
+  desktop host flag gates the coordinator, narration startup preference
+  hydration and hardware check binding. Reading, position, appearance and
+  interface language still use their existing paths. Simulated desktop
+  fixtures opt in to the same host behavior as Windows.
+- Seven selected Vitest cases and six Playwright journeys passed for this
+  follow-up. They cover status and pending selection, reader integration,
+  missing configuration through retry and playback, desktop controls,
+  recovery and browser navigation. The browser case checked a fresh store
+  and preservation of all three seeded narration preferences on reopening.
+  These selections overlap earlier coverage. TypeScript and targeted ESLint
+  passed. The earlier reset, cancellation and partial-write evidence applies
+  to the unchanged paths.
+- In a fresh Windows WebView2 profile at 960 × 720, `pnpm.cmd dev:desktop`
+  opened the synthetic bilingual sample. Joe was available. An explicit
+  process-only override simulated an unconfigured Davefx without editing
+  voice files. Checked both languages and the player, rechecked the missing
+  configuration, verified Play stayed disabled, then switched back to Joe.
+  Playback advanced and highlighted the passage. Stop restored Play. Output
+  was muted, so this establishes no listening-quality result. The test
+  window and server exited normally and the temporary profile was removed.
+- In real Chromium the sample had a 576 px reading viewport at 960 × 720
+  (English, Light) and 346 px at 320 × 480 (Spanish, Dark), rounded to the
+  nearest CSS pixel. The note met the reader edge without horizontal
+  overflow. Keyboard scrolling and chapter navigation worked. Only the
+  maintained browser demo image was refreshed using the synthetic book.
+  Local captures and test data stay outside Git. No full suites, installer
+  or benchmarks were run for the follow-up.
+
+### Follow-up reviews
+
+The independent plan and patch reviews approved the follow-up. The same
+regression controller found no actionable regression against `b58ee48`.
+The reviewed diff for `apps/desktop`, the three updated guides and the
+demo image had fingerprint `1b115cb7b4593f9414007c0f524417ad3460f7e6`
+using the same method as the initial acceptance, excluding this record.
+
+The independent integrated review approved the same candidate, including
+the host-specific screenshots and the next Play and Stop after changing
+voices. A successful retry of the same voice was covered in simulated
+desktop. The accessibility checks covered keyboard operation and live
+region semantics. No human screen reader assessment was performed.
+The coordinator accepted all three changes after confirming the reviewed
+diff, formatting, documentation links and privacy checks.

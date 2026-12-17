@@ -59,10 +59,8 @@ interface PreferenceHydrationOptions {
     ReaderPositionRepository,
     "readPreferences"
   >;
-  readonly narrationStartPreferenceRepository: Pick<
-    NarrationStartPreferenceRepository,
-    "read"
-  >;
+  readonly narrationStartPreferenceRepository:
+    Pick<NarrationStartPreferenceRepository, "read"> | undefined;
   readonly readerPositionRestoreCoordinator: Pick<
     ReaderPositionRestoreCoordinator,
     "setPreferences"
@@ -117,7 +115,7 @@ export function usePreferenceHydration({
         }
       });
     void narrationStartPreferenceRepository
-      .read()
+      ?.read()
       .then((result) => {
         if (active) {
           setFallbackNarrationStart({

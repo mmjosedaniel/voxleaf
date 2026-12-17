@@ -350,6 +350,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "No se pudo verificar la voz. Reintenta en Diagnóstico de narración.",
   "Voice not configured. Choose another voice or check Settings.":
     "Voz sin configurar. Elige otra voz o revisa los ajustes.",
+  "Voice not configured. Choose another voice or retry in Narration diagnostics.":
+    "Voz sin configurar. Elige otra voz o vuelve a intentarlo en Diagnóstico de narración.",
+  "Voice available": "Voz disponible",
   "Checking voice…": "Comprobando la voz…",
   Ready: "Todo listo",
   "Starting voice…": "Iniciando la voz…",

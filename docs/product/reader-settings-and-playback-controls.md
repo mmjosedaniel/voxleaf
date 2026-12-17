@@ -1,8 +1,9 @@
 # Reader settings and playback controls
 
-Open an EPUB to see **Settings** and the narration bar. You can try the
-[visual reader in a browser](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample).
-To hear a book, use the [Windows app](../user/windows-release.md#listen-with-piper).
+Open an EPUB to see **Settings**. In the
+[browser preview](../portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample)
+you can read and navigate. The narration bar appears in the
+[Windows app](../user/windows-release.md#listen-with-piper).
 
 | I want to… | Where to go |
 | --- | --- |
@@ -145,8 +146,9 @@ change playback, preferences or reading position.
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
 
 In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
-Narration explains where to listen. Reading, appearance and interface
-language remain available. About explains that the book stays on the device.
+a brief note below the book explains where to listen. The preview leaves
+narration preferences untouched. Reading, appearance and interface language
+remain available. About explains that the book stays on the device.
 
 Under **Aa → Content width**, **Standard** and **Wide** give the text more
 room as the window grows beyond 1024 CSS pixels at the default font size.
@@ -167,10 +169,12 @@ The bottom player uses the same choice and shows the language.
 English is the first-use default. The language stays selected across chapters.
 The reader never detects or translates the passage language.
 
-Check the status below the selected voice or in the player. **Ready**
-requires a matching device check and a configured voice for that selection.
+Settings shows **Voice available** when both the device check and native
+configuration match the selected voice. The idle player says **Ready**.
 **Checking voice…** can appear while a new selection settles. If the voice
-is missing, choose the other language or check the [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable).
+is missing, choose the other voice or retry in **Narration diagnostics**.
+See [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable)
+if it stays unavailable.
 If a check fails, expand **Narration diagnostics** and select **Check
 compatibility again**. The list compares each voice's device requirements.
 A compatible device can still lack the voice files. Opening Settings or

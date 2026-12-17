@@ -11,9 +11,8 @@ Choose the route you want to try. The same bilingual book works in both readers.
 
 There is no hosted interactive demo or trusted public installer. You can
 [build the installer](../development/setup.md#build-the-windows-package)
-for local evaluation. **The browser preview has no audio.** Its Settings
-can show unavailable version or device information. Check those
-in the Windows app.
+for local evaluation. **The browser preview has no audio.** To select a
+voice or check device compatibility, use the Windows app.
 
 ## Run the reader locally and generate the sample
 
@@ -89,7 +88,7 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
 2. Open **Settings → Narration**. Select **English · Joe** for the first
-   passage. Check that its status changes to **Ready**.
+   passage. Check for **Voice available** under the selected voice.
 3. Choose **Quick start**, close Settings and press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
    select **Return to spoken passage**. The voice stays paused until you
@@ -117,10 +116,10 @@ belong to earlier clients. You can skip them when building or using VoxLeaf.
 
 ## Browser preview
 
-![A Quiet Morning in the browser reader with the Light theme and Play disabled](assets/reader.jpg)
+![A Quiet Morning in the Light theme with a Windows listening note below the text](assets/reader.jpg)
 
 This is the browser preview of the synthetic sample at 960 × 720.
 Try the appearance and interface language options in Settings.
-The player and Settings explain where to listen. Use the
+The note beneath the book explains where to listen. Use the
 [Windows walkthrough](#desktop-narration-walkthrough) to hear the voices
 and follow the highlighted text.

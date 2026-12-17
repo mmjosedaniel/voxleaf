@@ -5673,6 +5673,7 @@ describe("product narration coordinator", () => {
       coordinator.subscribeNavigationRequests((request) =>
         requests.push(request),
       );
+      vi.stubGlobal("isTauri", true);
       const view = render(
         createElement(App, {
           openFlow: {
@@ -5888,6 +5889,7 @@ describe("product narration coordinator", () => {
         }
       } finally {
         view.unmount();
+        vi.unstubAllGlobals();
         await coordinator.close();
         await publication.close();
         cleanup();

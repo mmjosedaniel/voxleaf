@@ -420,10 +420,9 @@ describe("hardware compatibility controls", () => {
     );
     expect(english).toHaveFocus();
     expect(english).toBeChecked();
-    expect(screen.getByText("Checking voice…")).toHaveAttribute(
-      "aria-live",
-      "polite",
-    );
+    const status = screen.getByText("Checking voice…");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("data-ready", "false");
     expect(screen.getAllByRole("radio")).toHaveLength(2);
     expect(screen.getByRole("radio", { name: "English · Joe" })).toBeVisible();
     expect(subject.activeProfileId()).toBe(PIPER_ENGLISH_CPU_PROFILE_ID);

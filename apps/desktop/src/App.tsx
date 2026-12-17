@@ -143,6 +143,7 @@ export function App({
   createNarrationCoordinator = createDefaultNarrationCoordinator,
   ReadyPublicationContent = ReaderPublicationContent,
 }: AppProps) {
+  const desktop = isTauri();
   // Application resources survive book replacement.
   const [readerLifecycle] = useState(() =>
     createReaderLifecycle({
@@ -214,7 +215,9 @@ export function App({
   );
 
   usePreferenceHydration({
-    narrationStartPreferenceRepository,
+    narrationStartPreferenceRepository: desktop
+      ? narrationStartPreferenceRepository
+      : undefined,
     readerPositionRepository,
     readerPositionRestoreCoordinator,
     readerAppearanceWriter,
@@ -285,6 +288,7 @@ export function App({
     useState<NarrationHandoff>("ready");
   const narrationCoordinator = useMemo(
     () =>
+      !desktop ||
       readyPublication === undefined ||
       readyRestorationResult === undefined ||
       narrationHandoff !== "ready"
@@ -298,6 +302,7 @@ export function App({
           ),
     [
       createNarrationCoordinator,
+      desktop,
       hardwareCompatibilityCoordinator,
       narrationStartPreferenceRepository,
       narrationPlaybackPreferenceRepository,
@@ -356,17 +361,16 @@ export function App({
     );
   }, [narrationCoordinator]);
 
-  useEffect(
-    () =>
-      bindHardwareCompatibilityChecks(
-        hardwareCompatibilityCoordinator,
-        document,
-        async () => {
-          await narrationCoordinator?.refreshSelectedProfile();
-        },
-      ),
-    [hardwareCompatibilityCoordinator, narrationCoordinator],
-  );
+  useEffect(() => {
+    if (!desktop) return;
+    return bindHardwareCompatibilityChecks(
+      hardwareCompatibilityCoordinator,
+      document,
+      async () => {
+        await narrationCoordinator?.refreshSelectedProfile();
+      },
+    );
+  }, [desktop, hardwareCompatibilityCoordinator, narrationCoordinator]);
 
   // Restore only the publication that owns this opening sequence.
   useEffect(() => {
@@ -880,6 +884,7 @@ export function App({
               onFailure={handleRenderingFailure}
             >
               <ReadyPublicationSection
+                desktop={desktop}
                 positionSaveFailed={
                   failedSaveSequence === viewState.publicationSequence
                 }
@@ -891,7 +896,7 @@ export function App({
           ) : null}
           {viewState.status === "empty" ? <EmptyPublicationNotice /> : null}
           <ReaderSettingsDialog
-            desktop={isTauri()}
+            desktop={desktop}
             handoffMessage={NARRATION_HANDOFF_MESSAGES[narrationHandoff]}
             languageFailed={languageFailed}
             open={ready && settingsOpen}

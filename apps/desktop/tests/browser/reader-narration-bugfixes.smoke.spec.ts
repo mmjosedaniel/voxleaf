@@ -133,10 +133,10 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
   await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
   await spanish.check();
   await expect(profile).toHaveAttribute("data-compatibility-profile", /davefx/);
-  await expect(status).toHaveText("Ready");
+  await expect(status).toHaveText("Voice available");
   await english.check();
   await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
-  await expect(status).toHaveText("Ready");
+  await expect(status).toHaveText("Voice available");
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
@@ -937,18 +937,58 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   });
   const settings = await openSettings(page);
   const recheck = await openDiagnostics(settings);
-  const status = settings.locator(".hardware-compatibility-selected");
+  const dialog = page.getByRole("dialog");
+  const status = dialog.locator(".hardware-compatibility-selected");
   await recheck.click();
   await expect(status).toContainText("Voice check failed.");
   await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").failProbe = false;
+    const state = Reflect.get(globalThis, "__rnb");
+    state.failProbe = false;
+    state.configurationAvailable = false;
   });
   await recheck.click();
-  await expect(status).toHaveText("Ready");
+  await expect(status).toHaveText(
+    "Voice not configured. Choose another voice or retry in Narration diagnostics.",
+  );
+  await expect(status).toHaveAttribute("data-ready", "false");
+  await expect(page.locator(".product-narration-phase")).toContainText(
+    "Voice not configured.",
+  );
+  await expect(page.locator('[data-narration-action="play"]')).toBeDisabled();
+  const ui = dialog.locator('select[name="interfaceLanguage"]');
+  await ui.selectOption("es");
+  await expect(status).toHaveText(
+    /Voz sin configurar.*Diagnóstico de narración/,
+  );
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").configurationAvailable = true;
+  });
+  await dialog.getByRole("button", { name: /Volver a comprobar/ }).click();
+  await expect(status).toHaveText("Voz disponible");
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await expect(status).toHaveAttribute("data-ready", "true");
+  const phase = page.locator(".product-narration-phase");
+  await expect(phase).toHaveText("Todo listo");
+  await ui.selectOption("en");
+  await expect(status).toHaveText("Voice available");
+  await expect(phase).toHaveText("Ready");
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
   await closeSettings(page, settings);
+  const speed = page.getByLabel("Playback speed", { exact: true });
+  await expect(speed).toHaveValue("100");
+  await expect(speed.getByRole("option")).toHaveCount(6);
+  const details = page.getByRole("button", { name: "Show narration details" });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.click();
+  const hide = page.getByRole("button", { name: "Hide narration details" });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await hide.click();
+  await expect(page.locator(".product-narration")).toHaveAttribute(
+    "data-narration-phase",
+    "idle",
+  );
   await page.locator('[data-narration-action="play"]').click();
   await expect(page.locator(".product-narration")).toHaveAttribute(
     "data-narration-phase",
@@ -3299,7 +3339,7 @@ for (const persistent of [false, true])
         "data-narration-recovery-phase",
         "operational",
       );
-      await expect(status).toHaveText("Ready");
+      await expect(status).toHaveText("Voice available");
       await closeSettings(page, settings);
       await expect(
         page.locator('[data-narration-action="play"]'),
@@ -4196,6 +4236,7 @@ async function installSyntheticService(
         deferProbe: false,
         releaseProbe: () => {},
         deferConfiguration: false,
+        configurationAvailable: true,
         configurationPending: false,
         profileChecks: [] as Array<string | undefined>,
         startedProfile: undefined as string | undefined,
@@ -4486,7 +4527,7 @@ async function installSyntheticService(
                     };
                   });
                 }
-                return true;
+                return observations.configurationAvailable;
               case "start_tts_service":
                 observations.startedProfile = args?.profileId;
                 observations.service += 1;
