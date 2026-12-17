@@ -111,7 +111,7 @@ A PC can qualify for one voice but lack the resources for the other.
 | Where the problem occurs | What to check | Smallest useful confirmation |
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
-| Development desktop | Verify the [three variables for the selected profile](setup.md#optional-local-speech-profiles) in the launching PowerShell session. Check the interpreter, model root, lock and outbound firewall rule. | Relaunch from that session, select the matching language and check whether Play becomes available. |
+| Development desktop | Check the [Piper core and all three voice files](setup.md#piper-on-cpu). Any [manual setting](setup.md#manual-profile-settings) disables detection for that language, even if the other two variables are missing. | Relaunch with `pnpm.cmd dev:desktop`, select the matching language and check whether Play becomes available. |
 | Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check [Device compatibility](../user/windows-release.md#troubleshooting) for each language. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
@@ -119,10 +119,11 @@ The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.
 rejects a benchmark interpreter even when its voice files match. The
 historical version in a profile ID or model directory is intentional.
 
-If development configuration is correct and the service still fails, the
-[profile diagnostic](../../apps/desktop/scripts/bilingual-tts-profiles-host.mjs)
-accepts a specific profile. For example, on a configured offline Windows
-host with Spanish Piper selected, run only that profile.
+If the service still fails, check the lock and outbound firewall rule.
+The [profile diagnostic](../../apps/desktop/scripts/bilingual-tts-profiles-host.mjs)
+runs separately from `dev:desktop`. [Set its variables manually](setup.md#manual-profile-settings)
+in the same session. For example, on an offline Windows host configured
+for Spanish Piper, run only that profile.
 
 ```powershell
 pnpm.cmd --filter @voxleaf/desktop test:tts:bilingual-profiles-exact-host --profile=piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1

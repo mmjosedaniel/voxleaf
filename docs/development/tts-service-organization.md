@@ -7,7 +7,7 @@ through the [wire protocol](../architecture/tts-service-protocol-v1.md).
 
 | Task | Start here |
 | --- | --- |
-| Run a voice in development | [Select the profile](../architecture/tts-support-matrix-v2.md) and [configure its interpreter](setup.md#optional-local-speech-profiles). |
+| Run a voice in development | [Prepare Piper and the voice](setup.md#piper-on-cpu) once, then [start the desktop app](setup.md#daily-launch). |
 | Diagnose a failed start | [Check the launch mode and device](troubleshooting.md#narration-controls-are-unavailable) before changing an adapter. |
 | Change a speech adapter | [Locate the runtime code](#runtime-and-maintainer-tooling) and check [which files ship](#distribution-inclusion-policies). |
 | Check historical results | [Verify the TTS archive](../../benchmarks/tts/README.md#verify-the-archive) with the service test environment. |
@@ -32,7 +32,7 @@ Follow a request through the current source in this order.
 
 ## Benchmark tooling
 
-Use the [configured Windows interpreter](setup.md#piper-on-cpu) and the
+Use the [manual profile settings](setup.md#manual-profile-settings) and the
 [bilingual host](../../apps/desktop/scripts/bilingual-tts-profiles-host.mjs)
 to check the supervisor. The historical handoff profiles identify Qwen.
 Their validators and published records remain available for inspection.

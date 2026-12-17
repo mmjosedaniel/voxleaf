@@ -60,9 +60,10 @@ if the port is busy.
 ### Run the Windows app from source
 
 Follow the [Windows development setup](docs/development/setup.md#run-the-reader-from-source)
-to try the app without building an installer. For speech, [configure a
-local voice](docs/development/setup.md#optional-local-speech-profiles) first.
-Stop the browser preview, then run this command from the repository root.
+to try the app without building an installer. For speech, [prepare Piper
+and either or both voices](docs/development/setup.md#piper-on-cpu) once.
+The desktop command detects each local voice on startup. Stop the browser
+preview, then run this command from the repository root.
 
 ```powershell
 pnpm.cmd dev:desktop

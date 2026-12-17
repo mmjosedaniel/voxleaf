@@ -81,7 +81,7 @@ the [narration walkthrough](#desktop-narration-walkthrough).
 Use your own reflowable EPUB without DRM or [generate the sample](#generate-only-the-sample-epub).
 The [Windows installer](../user/windows-release.md#install) includes both
 Piper voices. If you [run from source](../development/setup.md#run-the-reader-from-source),
-try the passages for the languages you configured.
+try the passages for the [voices you prepared](../development/setup.md#piper-on-cpu).
 
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
