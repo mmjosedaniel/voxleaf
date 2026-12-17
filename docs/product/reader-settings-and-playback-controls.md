@@ -106,7 +106,9 @@ narration unchanged.
 
 ## Accessibility and layout
 
-Press Escape or select **Close Settings** to return to the reader.
+Press Escape or select **Close Settings** to return to the reader. When a
+reset confirmation is open, the first Escape cancels it and returns focus
+to **Reset narration settings**.
 Settings opens as a right-hand drawer on wide screens and a full-width sheet
 below 800 CSS pixels at the default text size. Keep one reading column on
 narrow screens and let playback actions wrap without horizontal scrolling.
@@ -138,10 +140,13 @@ change playback, preferences or reading position.
 | Section | Controls and information |
 | --- | --- |
 | Reading | Text size, line spacing and content width |
-| Appearance | English or Spanish interface and system, light or dark theme |
-| Narration | Language, matching Piper voice, startup mode, Prepared target and reset |
-| Device compatibility | Selected profile status, reasons and **Check compatibility again** |
-| About | Application name, installed version, local processing, privacy and uninstall information |
+| Appearance | Interface language and the System, Light or Dark theme |
+| Narration | Voice and status, startup mode, Prepared duration, expandable **Narration diagnostics** and reset |
+| About | Expand for the application version, local processing, privacy and Windows uninstall information |
+
+In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
+Narration explains where to listen. Reading, appearance and interface
+language remain available. About explains that the book stays on the device.
 
 Under **Aa → Content width**, **Standard** and **Wide** give the text more
 room as the window grows beyond 1024 CSS pixels at the default font size.
@@ -157,10 +162,19 @@ Choose **Interface language** in Appearance to translate the controls.
 VoxLeaf saves it locally and defaults to English if the value is missing
 or unreadable. Resetting narration leaves this choice intact.
 
-Select **English** (joe) or **Spanish** (davefx) in the bottom player or
-under Narration for the passage.
+Choose **English · Joe** or **Spanish · Davefx** under **Narration**.
+The bottom player uses the same choice and shows the language.
 English is the first-use default. The language stays selected across chapters.
 The reader never detects or translates the passage language.
+
+Check the status below the selected voice or in the player. **Ready**
+requires a matching device check and a configured voice for that selection.
+**Checking voice…** can appear while a new selection settles. If the voice
+is missing, choose the other language or check the [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable).
+If a check fails, expand **Narration diagnostics** and select **Check
+compatibility again**. The list compares each voice's device requirements.
+A compatible device can still lack the voice files. Opening Settings or
+expanding a section runs no additional checks.
 
 A language change invalidates previous work and waits for safe cleanup.
 A late check cannot overwrite the new choice. Earlier voice IDs are ignored.
@@ -175,9 +189,13 @@ check and an explicit playback action.
 
 ### Preferences and reset
 
-**Reset narration settings** stops narration. Wait for Settings to show
-the updated choices before trying to play again. If only some settings
-can be restored, check the displayed values and the error message.
+Select **Reset narration settings** at the end of Narration to review
+the change. **Cancel**, Escape or closing the panel before confirmation
+leaves playback and preferences intact. **Confirm reset** stops playback
+and restores English narration, Quick start and 1× speed. Appearance,
+interface language and reading positions stay intact. Wait for Settings
+to show the updated values. If a step fails, the message remains available
+when you reopen the panel. Review the actual values before retrying.
 
 Save appearance, language, startup mode with its Prepared target,
 and playback speed in their bounded, versioned stores. Load each preference
@@ -193,7 +211,7 @@ and failure details out of preferences.
   **Check compatibility again**. A temporary speed save failure still allows a session
   speed change. A protected speed preference preserves the current and
   pending playback speeds.
-- **Reset narration settings** blocks book replacement, Play and conflicting
+- A confirmed reset blocks book replacement, Play and conflicting
   startup or speed edits until cleanup, preference writes, compatibility
   checks and narrator refresh settle. Closing Settings leaves this in effect.
 - Reset uses the same safe stop as a language change. After verified cleanup
@@ -272,7 +290,8 @@ newly opened book starts at 100%.
 ### Startup and buffering
 
 In **Settings → Narration**, choose **Quick start** for about 15 seconds
-of playable audio or **Prepared playback** for 1, 2, 5 or 10 minutes.
+of playable audio or **Prepared playback** to reveal a choice of 1, 2, 5
+or 10 minutes.
 These durations measure audio ready to play. The time you spend waiting
 depends on the voice, device and whether the model is already loaded.
 

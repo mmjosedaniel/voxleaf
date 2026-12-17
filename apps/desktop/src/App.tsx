@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { UiProvider } from "./UiProvider";
 import type { OpenedPublication } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
@@ -18,8 +19,11 @@ import {
   EmptyPublicationNotice,
   NarrationHandoffNotice,
   type LifecyclePresentation,
-  type NarrationHandoff,
 } from "./AppPresentation";
+import {
+  NARRATION_HANDOFF_MESSAGES,
+  type NarrationHandoff,
+} from "./tts/controls/product-narration-presentation";
 import { ReadyPublicationSection } from "./ReadyPublicationSection";
 import {
   applyInitialRestorationSettlement,
@@ -887,6 +891,9 @@ export function App({
           ) : null}
           {viewState.status === "empty" ? <EmptyPublicationNotice /> : null}
           <ReaderSettingsDialog
+            desktop={isTauri()}
+            handoffMessage={NARRATION_HANDOFF_MESSAGES[narrationHandoff]}
+            languageFailed={languageFailed}
             open={ready && settingsOpen}
             focusReading={readingShortcut}
             onClose={closeSettings}

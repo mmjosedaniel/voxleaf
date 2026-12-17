@@ -1,9 +1,21 @@
 import type { HardwareCompatibilitySnapshotV1 } from "../hardware-profile-compatibility";
+import { profileSupportsNarrationLanguageV1 } from "../narration-profile-language-registry";
 import {
   PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
 import type { ProductNarrationSnapshot } from "../product-narration-coordinator";
+
+export const NARRATION_HANDOFF_MESSAGES = {
+  ready: undefined,
+  pending: "Stopping previous narration.",
+  failed:
+    "Narration could not be stopped. Restart VoxLeaf before playing another book.",
+} as const;
+export type NarrationHandoff = keyof typeof NARRATION_HANDOFF_MESSAGES;
+
+const BUSY_VOICE_MESSAGE =
+  "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.";
 
 export function productNarrationAvailabilityMessage(
   availability: ProductNarrationSnapshot["availability"],
@@ -21,7 +33,7 @@ export function productNarrationAvailabilityMessage(
     case "checking":
       return "Checking the selected local narration profile.";
     case "busy":
-      return "Another compatibility check is in progress. Check again in Settings when it finishes.";
+      return BUSY_VOICE_MESSAGE;
     case "check-cancelled":
       return "The narration check was cancelled. Check compatibility in Settings to try again.";
     case "check-failed":
@@ -33,24 +45,21 @@ export function productNarrationAvailabilityMessage(
   }
 }
 
-export function productNarrationPhaseMessage(
-  snapshot: Pick<
-    ProductNarrationSnapshot,
-    | "availability"
-    | "profileId"
-    | "failure"
-    | "serviceState"
-    | "hasConfirmedRendering"
-  > & {
-    readonly state:
-      Pick<NonNullable<ProductNarrationSnapshot["state"]>, "phase"> | undefined;
-    readonly recovery: Pick<
-      ProductNarrationSnapshot["recovery"],
-      "phase" | "action"
-    >;
-  },
-): string {
-  switch (snapshot.recovery.phase) {
+type NarrationInterruption = Pick<
+  ProductNarrationSnapshot,
+  "failure" | "serviceState"
+> & {
+  readonly recovery: Pick<
+    ProductNarrationSnapshot["recovery"],
+    "phase" | "action"
+  > &
+    Partial<Pick<ProductNarrationSnapshot["recovery"], "failureCode">>;
+};
+
+function interruptionMessage(
+  snapshot: Partial<NarrationInterruption>,
+): string | undefined {
+  switch (snapshot.recovery?.phase) {
     case "invalidating":
     case "releasing":
     case "containing-service":
@@ -67,6 +76,8 @@ export function productNarrationPhaseMessage(
     case "contained":
       if (snapshot.serviceState === "stopping")
         return "Cancellation is still pending. Check compatibility in Settings once it finishes.";
+      if (snapshot.recovery.failureCode === "cleanup-failed")
+        return "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.";
       return "Local narration is safely contained.";
     case "operational":
       break;
@@ -78,6 +89,22 @@ export function productNarrationPhaseMessage(
   }
   if (snapshot.serviceState === "stopping")
     return "Cancelling local narration. Wait before starting again.";
+  return undefined;
+}
+
+export function productNarrationPhaseMessage(
+  snapshot: NarrationInterruption &
+    Pick<
+      ProductNarrationSnapshot,
+      "availability" | "profileId" | "hasConfirmedRendering"
+    > & {
+      readonly state:
+        | Pick<NonNullable<ProductNarrationSnapshot["state"]>, "phase">
+        | undefined;
+    },
+): string {
+  const interruption = interruptionMessage(snapshot);
+  if (interruption) return interruption;
   if (snapshot.state?.phase === "preparing") {
     switch (snapshot.serviceState) {
       case "stopped":
@@ -152,53 +179,83 @@ export function productNarrationFailureMessage(
   return "Local narration cleanup is in progress.";
 }
 
-// The native availability value also covers failed hardware admission.
-// Explain a missing configuration only for an admitted, matching profile.
+// Hardware admission and the native voice check settle independently.
+// Only apply a native result to the selection that produced it.
 export function playerAvailabilityMessage(
-  snapshot: Pick<
-    ProductNarrationSnapshot,
-    "availability" | "profileId" | "language"
-  >,
+  snapshot:
+    | (Pick<
+        ProductNarrationSnapshot,
+        "availability" | "profileId" | "language"
+      > &
+        Partial<NarrationInterruption>)
+    | undefined,
   hardware:
-    | Pick<
+    | (Pick<
         HardwareCompatibilitySnapshotV1,
         "language" | "status" | "activeProfileId" | "reason"
-      >
+      > &
+        Partial<Pick<HardwareCompatibilitySnapshotV1, "profiles">>)
     | undefined,
   desktop: boolean,
+  pending = false,
 ): string {
   if (!desktop) return "Open the Windows app to listen.";
+  if (pending || hardware?.status === "checking") return "Checking voice…";
+  if (hardware?.status === "busy") return BUSY_VOICE_MESSAGE;
+  if (hardware?.status === "failed")
+    return "Voice check failed. Retry in Narration diagnostics.";
+  if (hardware?.status === "unknown" || hardware?.status === "unavailable") {
+    // The aggregate can be unknown because of the other voice.
+    const selected = hardware.profiles?.find((profile) =>
+      profileSupportsNarrationLanguageV1(profile.profileId, hardware.language),
+    );
+    if (hardware.status === "unknown" && selected?.state !== "incompatible")
+      return "Voice check inconclusive. Retry in Narration diagnostics.";
+    if (
+      hardware.reason &&
+      [
+        "operating-system",
+        "architecture",
+        "logical-processors",
+        "total-ram",
+        "available-ram",
+        "application-volume-storage",
+        "provider",
+        "precision",
+        "device-class",
+      ].includes(hardware.reason)
+    )
+      return "Device requirements not met. See Narration diagnostics.";
+    return "Voice unavailable. Check compatibility in Settings.";
+  }
+  if (
+    !snapshot ||
+    (hardware &&
+      (hardware.language !== snapshot.language ||
+        hardware.activeProfileId !== snapshot.profileId ||
+        !profileSupportsNarrationLanguageV1(
+          snapshot.profileId,
+          hardware.language,
+        )))
+  )
+    return "Checking voice…";
   switch (snapshot.availability) {
     case "available":
-      return "Ready";
+      return interruptionMessage(snapshot) ?? "Ready";
     case "checking":
       return "Checking voice…";
     case "unavailable":
-      if (hardware?.language === snapshot.language) {
-        if (
-          hardware.status === "compatible" &&
-          hardware.activeProfileId === snapshot.profileId
-        ) {
-          return "Voice not configured. Choose another voice or check Settings.";
-        }
-        if (
-          hardware.status === "unavailable" &&
-          hardware.reason &&
-          [
-            "operating-system",
-            "architecture",
-            "logical-processors",
-            "total-ram",
-            "available-ram",
-            "application-volume-storage",
-            "provider",
-            "precision",
-            "device-class",
-          ].includes(hardware.reason)
-        )
-          return "Device requirements not met. Review Settings.";
+      // An unverified Stop also blocks this voice until cleanup succeeds.
+      if (
+        (snapshot.recovery && snapshot.recovery.phase !== "operational") ||
+        snapshot.serviceState === "stopping"
+      ) {
+        const interruption = interruptionMessage(snapshot);
+        if (interruption) return interruption;
       }
-      return "Voice unavailable. Check compatibility in Settings.";
+      return hardware
+        ? "Voice not configured. Choose another voice or check Settings."
+        : "Voice unavailable. Check compatibility in Settings.";
     default:
       return (
         productNarrationAvailabilityMessage(

@@ -449,7 +449,9 @@ test("proves segment decoration and focus-safe following without DOM or selectio
     };
 
     const darkSettings = await openSettings(page);
-    await darkSettings.getByLabel("Theme").selectOption("dark");
+    await darkSettings
+      .getByRole("radio", { name: "Dark", exact: true })
+      .check();
     await closeSettings(page, darkSettings);
     await proveSelectedTextDecoration();
     await page.emulateMedia({ forcedColors: "active" });

@@ -59,30 +59,33 @@ before running setup.
    for your Windows account under Local App Data. You can leave your firewall
    and `PATH` unchanged. You need neither administrator access nor developer tools.
 3. Launch VoxLeaf. Choose **Open a book** and select a local, reflowable EPUB
-   without DRM. **Settings** appears once the book is ready. Check the
-   installed version under **Settings → About**.
+   without DRM. **Settings** appears once the book is ready. Expand
+   **About** in Settings to check the installed version.
 
 ### Find your way around the book
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
 The folder opens a different book. **Aa** opens text size, spacing and
-width. Select **Settings → Appearance** to change the theme or switch the interface
-between English and Spanish. The book and the selected voice keep their
-own languages. Earlier Alpha packages may have the controls above the text.
+width. Under **Settings → Appearance**, select **System**, **Light** or
+**Dark**, or switch the interface between English and Spanish. The book and
+voice keep their own languages. Earlier Alpha packages may have the controls
+above the text and a separate **Device compatibility** section. Those
+packages may reset narration as soon as you select the reset button.
 
 **Focus mode** keeps the chapter, book position and playback actions in
 view. Choose **Exit focus mode** or press Escape. If a panel is open,
-Escape closes it first. The percentage follows the text in view. The
+Escape dismisses a pending reset confirmation or closes the open panel
+first. The percentage follows the text in view. The
 time in the bottom player shows how much audio is ready. The goal is how
 much to keep ready ahead of the voice. Open the ellipsis to see the
 startup mode and preparation details. Close with the X or Escape.
 
 ## Listen with Piper
 
-1. Use the player or **Settings → Narration**. Set **Narration language** to **English**
-   (joe) or **Spanish** (davefx). English is the initial default. Change
-   the language yourself when you reach a passage in the other language.
+1. Under **Settings → Narration**, select **English · Joe** or **Spanish · Davefx**.
+   The player also lets you change the language. English is the default.
+   Select the matching language when you reach a passage in another language.
 2. Select **Quick start** and close Settings. Scroll to the passage you
    want to hear and let the page settle.
 3. Press **Play**. Follow the highlight as you listen. If Play is
@@ -103,13 +106,21 @@ startup mode and preparation details. Close with the X or Escape.
 
 **Quick start** aims to have about 15 seconds of speech ready to play.
 The wait depends on your computer. For more audio up front, select
-**Prepared playback** in Settings and choose 1, 2, 5 or 10 minutes.
+**Prepared playback** in Settings. The duration selector then offers 1, 2, 5
+or 10 minutes.
 A shorter ending can play once it is fully prepared. If the buffer fills
 before reaching the target, choose **Play available audio** when offered.
 
+At the end of Narration, **Reset narration settings** shows what will
+change. Select **Cancel** to keep listening. **Confirm reset** stops playback
+and restores English, Quick start and 1× speed. Check the displayed values
+if VoxLeaf reports a partial reset.
+
 ### Piper requirements
 
-Check **Settings → Device compatibility** for the selected voice. These are
+Expand **Settings → Narration → Narration diagnostics**. The device check
+compares your PC with the requirements for both voices. Look for **Ready**
+under the selected voice to confirm that VoxLeaf can use it. These are
 the minimum resources needed to start narration. Keep the listed space
 free after installation on the drive that holds your Windows **Local App
 Data** folder (`%LOCALAPPDATA%`).
@@ -125,9 +136,10 @@ Data** folder (`%LOCALAPPDATA%`).
 | --- | --- |
 | Setup cannot install WebView2 | Check your Internet connection and run setup again. If the PC must stay offline, run Microsoft's WebView2 Evergreen Standalone Installer for x64 first. |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
-| **Play** is unavailable | Wait for the requested passage to appear. If the section cannot be displayed, choose another chapter. If the passage is visible, check that you are in the Windows app. Select **Show narration details** and review **Settings → Device compatibility**. Check the language and voice. Free resources if needed, then select **Check compatibility again**. |
+| **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Open the Windows app and check the selected voice in **Settings → Narration**. For a device warning, expand **Narration diagnostics**, free resources and select **Check compatibility again**. |
+| Voice not configured | Select another voice. If the problem persists in the installed app, [repair or replace the installation](#repair-or-replace-a-version). |
 | “Your reading position could not be saved” | You can keep reading or listening. If you reopen the book, you may return to an earlier passage. The notice clears when VoxLeaf saves a position successfully. |
-| A narration check failed, timed out or was cancelled | If another check is running, wait for it to finish. Open **Settings → Device compatibility**, select **Check compatibility again**, then press **Play** when available. |
+| A narration check failed, timed out or was cancelled | If another check is running, wait for it to finish. Open **Settings → Narration → Narration diagnostics**, select **Check compatibility again**, then press **Play** when available. |
 | A previous narration check did not confirm cleanup in time | You can keep reading or open another book. The warning clears when the old check finishes. Starting the same voice again may take longer while VoxLeaf finishes reading its files. |
 | “Narration could not be stopped” | Restart VoxLeaf before playing another book. |
 | The highlight moves but I hear nothing | Check **Volume** in the narration bar and your Windows audio output. At 0% the voice is silent. Each newly opened book starts at 100%. |

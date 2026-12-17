@@ -56,6 +56,24 @@ describe("product narration presentation", () => {
     );
     expect(
       playerAvailabilityMessage(
+        {
+          ...snapshot,
+          serviceState: "stopped",
+          failure: "tts-service-failed",
+          recovery: {
+            phase: "contained",
+            action: undefined,
+            failureCode: "cleanup-failed",
+          },
+        },
+        hardware,
+        true,
+      ),
+    ).toBe(
+      "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.",
+    );
+    expect(
+      playerAvailabilityMessage(
         snapshot,
         { ...hardware, status: "unavailable", reason: "available-ram" },
         true,
@@ -67,7 +85,7 @@ describe("product narration presentation", () => {
         { ...hardware, language: "es" },
         true,
       ),
-    ).toBe("Voice unavailable. Check compatibility in Settings.");
+    ).toBe("Checking voice…");
     expect(
       playerAvailabilityMessage(
         { ...snapshot, availability: "check-timeout" },
@@ -75,6 +93,91 @@ describe("product narration presentation", () => {
         true,
       ),
     ).toMatch(/timed out.*Settings/);
+  });
+
+  it("requires matching, current hardware and native results before reporting readiness", () => {
+    const voice = {
+      language: "en",
+      availability: "available",
+      profileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+    } as const;
+    const hardware = {
+      language: "en",
+      status: "compatible",
+      activeProfileId: voice.profileId,
+      reason: undefined,
+    } as const;
+    expect(playerAvailabilityMessage(undefined, hardware, true)).toBe(
+      "Checking voice…",
+    );
+    expect(playerAvailabilityMessage(voice, hardware, true, true)).toBe(
+      "Checking voice…",
+    );
+    for (const status of ["checking", "failed", "unknown", "busy"] as const) {
+      const message = playerAvailabilityMessage(
+        voice,
+        { ...hardware, status },
+        true,
+      );
+      expect(message).toBe(
+        {
+          checking: "Checking voice…",
+          failed: "Voice check failed. Retry in Narration diagnostics.",
+          unknown: "Voice check inconclusive. Retry in Narration diagnostics.",
+          busy: "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.",
+        }[status],
+      );
+    }
+    expect(
+      playerAvailabilityMessage(
+        voice,
+        {
+          ...hardware,
+          status: "unknown",
+          reason: "total-ram",
+          activeProfileId: undefined,
+          profiles: [
+            {
+              profileId: voice.profileId,
+              state: "incompatible",
+              reason: "total-ram",
+              supportState: "supported",
+            },
+            {
+              profileId: PIPER_SPANISH_CPU_PROFILE_ID,
+              state: "unknown",
+              reason: "available-ram",
+              supportState: "supported",
+            },
+          ],
+        },
+        true,
+      ),
+    ).toMatch(/Device requirements/);
+    const spanish = {
+      ...hardware,
+      language: "es",
+      activeProfileId: PIPER_SPANISH_CPU_PROFILE_ID,
+    } as const;
+    const current = {
+      ...voice,
+      language: "es",
+      profileId: spanish.activeProfileId,
+    } as const;
+    expect(playerAvailabilityMessage(voice, spanish, true)).toBe(
+      "Checking voice…",
+    );
+    expect(
+      playerAvailabilityMessage({ ...voice, language: "es" }, spanish, true),
+    ).toBe("Checking voice…");
+    expect(playerAvailabilityMessage(current, spanish, true)).toBe("Ready");
+    expect(
+      playerAvailabilityMessage(
+        { ...current, serviceState: "stopping" },
+        spanish,
+        true,
+      ),
+    ).toMatch(/Cancelling/);
   });
 
   it.each([

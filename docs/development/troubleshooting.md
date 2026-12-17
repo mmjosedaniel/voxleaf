@@ -104,15 +104,15 @@ keep restoration enabled.
 
 ### Narration controls are unavailable
 
-Check the launch mode first. In **Settings → Narration**, English selects
-joe and Spanish selects davefx. Check the [requirements for that voice](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
+Check the launch mode first. Under **Settings → Narration**, select
+**English · Joe** or **Spanish · Davefx**. Check the [requirements for that voice](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
 A PC can qualify for one voice but lack the resources for the other.
 
 | Where the problem occurs | What to check | Smallest useful confirmation |
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
 | Development desktop | Check the [Piper core and all three voice files](setup.md#piper-on-cpu). Any [manual setting](setup.md#manual-profile-settings) disables detection for that language, even if the other two variables are missing. | Relaunch with `pnpm.cmd dev:desktop`, select the matching language and check whether Play becomes available. |
-| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check [Device compatibility](../user/windows-release.md#troubleshooting) for each language. |
+| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check [Narration diagnostics](../user/windows-release.md#troubleshooting) for each language. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
@@ -135,11 +135,15 @@ Omitting the filter requests both Piper profiles.
 
 ### Compatibility is unknown, failed or unavailable
 
-Open a book, then open **Settings → Device compatibility**.
+Open a book and check the selected voice in **Settings → Narration**.
+Expand **Narration diagnostics** to inspect device requirements.
 
-- **Unknown** means the check could not collect all the required information.
-- **Failed** means the check itself failed.
-- **Unavailable** means no eligible profile matched.
+- **Checking voice…** means the current selection has no settled result yet.
+- A failed or inconclusive check can be retried. Wait for any busy check to finish.
+- A device warning points to the resource or platform requirement to check.
+- **Voice not configured** can appear even on a compatible PC. Check the
+  [files for the active voice](setup.md#piper-on-cpu) in development or
+  [repair the installed app](../user/windows-release.md#repair-or-replace-a-version).
 
 Compare the result with the [requirements for the selected voice](../architecture/tts-support-matrix-v2.md#piper-on-cpu).
 If available RAM is low, close other memory-intensive applications.

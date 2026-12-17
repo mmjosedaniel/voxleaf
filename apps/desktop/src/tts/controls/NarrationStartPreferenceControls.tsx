@@ -43,7 +43,7 @@ export function NarrationStartPreferenceControls({
 
   return (
     <fieldset
-      className="adaptive-preparation-mode narration-start-settings"
+      className="adaptive-preparation-mode"
       disabled={active || disabled}
     >
       <legend>{t("How should playback start?")}</legend>
@@ -70,23 +70,23 @@ export function NarrationStartPreferenceControls({
         />
         <span>
           <strong>{t("Prepared playback")}</strong>
-          <small>{t("Wait for a larger selected audio lead.")}</small>
+          <small>
+            {t("Choose how much audio to prepare before playback.")}
+          </small>
         </span>
       </label>
-      <label className="adaptive-preparation-target">
-        <span>{t("Prepared audio target")}</span>
-        <select
-          value={targetMs}
-          disabled={selection.kind !== "prepared"}
-          onChange={handleTargetChange}
-        >
-          {PREPARED_TARGETS.map((target) => (
-            <option key={target} value={target}>
-              {formatPreparationDuration(target, language)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {selection.kind === "prepared" && (
+        <label className="adaptive-preparation-target">
+          <span>{t("Prepared audio target")}</span>
+          <select value={targetMs} onChange={handleTargetChange}>
+            {PREPARED_TARGETS.map((target) => (
+              <option key={target} value={target}>
+                {formatPreparationDuration(target, language)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </fieldset>
   );
 }

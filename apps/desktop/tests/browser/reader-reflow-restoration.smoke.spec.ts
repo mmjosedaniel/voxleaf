@@ -445,6 +445,7 @@ async function exerciseAudibleReflow(
           "identity-invalidation-then-worker-termination",
       };
       let checkSequence = 0;
+      Reflect.set(window, "isTauri", true);
       Reflect.set(window, "__TAURI_INTERNALS__", {
         invoke: async (command: string) => {
           switch (command) {
@@ -1207,13 +1208,20 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
       ["Theme", "system"],
       ["Theme", "dark"],
     ] as const) {
-      const control = settings.getByLabel(label);
+      const control =
+        label === "Theme"
+          ? settings.locator(`input[name="theme"][value="${value}"]`)
+          : settings.getByLabel(label);
       await clearReflowRangeSamples(page);
-      await control.evaluate((element: HTMLSelectElement, nextValue) => {
-        element.focus({ preventScroll: true });
-        element.value = nextValue;
-        element.dispatchEvent(new Event("change", { bubbles: true }));
-      }, value);
+      if (label === "Theme") {
+        await control.check();
+      } else {
+        await control.evaluate((element: HTMLSelectElement, nextValue) => {
+          element.focus({ preventScroll: true });
+          element.value = nextValue;
+          element.dispatchEvent(new Event("change", { bubbles: true }));
+        }, value);
+      }
       const sample = await restoredRangeSample(page);
       canonicalOffset ??= sample.textOffsetCodePoints;
       expect(sample.textOffsetCodePoints).toBe(canonicalOffset);
@@ -1221,10 +1229,11 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
     }
     expect(canonicalOffset).toBeGreaterThan(0);
 
-    const focusOwner = settings.getByLabel("Theme");
-    await focusOwner.evaluate((element: HTMLSelectElement) =>
-      element.focus({ preventScroll: true }),
-    );
+    const focusOwner = settings.getByRole("radio", {
+      name: "Dark",
+      exact: true,
+    });
+    await focusOwner.focus();
     await clearReflowRangeSamples(page);
     await page.evaluate(() => {
       const textScale = document.querySelector<HTMLSelectElement>(
@@ -1393,7 +1402,9 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
     await expect(restoredSettings.getByLabel("Content width")).toHaveValue(
       "narrow",
     );
-    await expect(restoredSettings.getByLabel("Theme")).toHaveValue("dark");
+    await expect(
+      restoredSettings.getByRole("radio", { name: "Dark", exact: true }),
+    ).toBeChecked();
     await closeSettings(page, restoredSettings);
     expect((await restoredRangeSample(page)).textOffsetCodePoints).toBe(
       canonicalOffset,
@@ -1730,7 +1741,7 @@ test("operates reader landmarks, skip links, preferences, and navigation by keyb
     await page.keyboard.press("Tab");
     await expect(settings.getByLabel("Interface language")).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(settings.getByLabel("Theme")).toBeFocused();
+    await expect(settings.locator('input[name="theme"]:checked')).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(settingsButton).toBeFocused();
 

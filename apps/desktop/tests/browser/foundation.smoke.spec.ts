@@ -404,76 +404,30 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
     );
 
     const initialSettings = await openSettings(page);
-    const narrationCompatibility = initialSettings.locator(
-      ".hardware-compatibility-narration",
-    );
-    const deviceCompatibility = initialSettings.locator(
-      ".hardware-compatibility-device",
-    );
-    await expect(deviceCompatibility.locator("..")).toHaveAttribute(
-      "data-compatibility-status",
-      "failed",
-    );
     await expect(
-      deviceCompatibility.getByText(
-        "The local narration compatibility check failed.",
-      ),
+      initialSettings.getByText("Open the Windows app to listen."),
     ).toBeVisible();
     await expect(
-      deviceCompatibility.getByRole("button", {
-        name: "Check compatibility again",
+      initialSettings.locator(".hardware-compatibility"),
+    ).toHaveCount(0);
+    await expect(
+      initialSettings.getByRole("radio", {
+        name: /Quick start|Prepared playback/,
       }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
-      narrationCompatibility.getByRole("group", {
-        name: "Narration language",
-      }),
-    ).toBeVisible();
-    await expect(
-      narrationCompatibility.getByRole("radio", { name: "English" }),
-    ).toBeChecked();
-    await narrationCompatibility
-      .getByRole("radio", { name: "Spanish" })
-      .click();
-    await expect(
-      narrationCompatibility.getByText(
-        "No evaluated local narration profile is available for Spanish.",
+      initialSettings.getByRole("button", { name: "Reset narration settings" }),
+    ).toHaveCount(0);
+    await initialSettings.getByText("About", { exact: true }).click();
+    await expect(initialSettings).not.toContainText(
+      /to uninstall|version unavailable|compatibility check failed/i,
+    );
+    expect(
+      await page.evaluate(
+        (keys) => keys.map((key) => localStorage.getItem(key)),
+        [NARRATION_LANGUAGE_STORAGE_KEY, NARRATION_START_STORAGE_KEY],
       ),
-    ).toHaveAttribute("aria-live", "polite");
-    await expect
-      .poll(() =>
-        page.evaluate(
-          (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
-          NARRATION_LANGUAGE_STORAGE_KEY,
-        ),
-      )
-      .toEqual({ schemaVersion: 2, language: "es" });
-    await narrationCompatibility
-      .getByRole("button", { name: "Reset narration settings" })
-      .click();
-    await expect(
-      narrationCompatibility.getByRole("radio", { name: "English" }),
-    ).toBeChecked();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
-          NARRATION_LANGUAGE_STORAGE_KEY,
-        ),
-      )
-      .toEqual({ schemaVersion: 2, language: "en" });
-    await expect
-      .poll(() =>
-        page.evaluate(
-          (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
-          NARRATION_START_STORAGE_KEY,
-        ),
-      )
-      .toEqual({
-        schemaVersion: 1,
-        mode: "quick",
-        preparedTargetMs: 60_000,
-      });
+    ).toEqual([null, null]);
     await closeSettings(page, initialSettings);
 
     const reader = page.locator(".semantic-reader");
@@ -529,7 +483,8 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
     );
     const readerSettings = await openSettings(page);
     const appearance = readerSettings.getByRole("group", {
-      name: "Appearance",
+      name: "Theme",
+      exact: true,
     });
     await expect(appearance).toBeVisible();
     await expect(readerSettings.getByLabel("Text size")).toHaveValue(
@@ -541,13 +496,15 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
     await expect(readerSettings.getByLabel("Content width")).toHaveValue(
       "standard",
     );
-    await expect(readerSettings.getByLabel("Theme")).toHaveValue("system");
+    await expect(
+      appearance.getByRole("radio", { name: "System", exact: true }),
+    ).toBeChecked();
     await expect(reader).toHaveAttribute("data-reader-mode", "continuous");
 
     await readerSettings.getByLabel("Text size").selectOption("extra-large");
     await readerSettings.getByLabel("Line spacing").selectOption("spacious");
     await readerSettings.getByLabel("Content width").selectOption("wide");
-    await readerSettings.getByLabel("Theme").selectOption("dark");
+    await appearance.getByRole("radio", { name: "Dark", exact: true }).check();
     await expect(reader).toHaveAttribute(
       "data-reader-text-scale",
       "extra-large",
@@ -566,14 +523,16 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
     ).toEqual({ colorScheme: "dark", inlineStyle: null });
 
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-    await readerSettings.getByLabel("Theme").selectOption("system");
+    await appearance
+      .getByRole("radio", { name: "System", exact: true })
+      .check();
     expect(
       await reader.evaluate((element) => ({
         colorScheme: getComputedStyle(element).colorScheme,
         transitionDuration: getComputedStyle(element).transitionDuration,
       })),
     ).toEqual({ colorScheme: "dark", transitionDuration: "0s" });
-    await readerSettings.getByLabel("Theme").selectOption("light");
+    await appearance.getByRole("radio", { name: "Light", exact: true }).check();
     await expect
       .poll(() =>
         reader.evaluate((element) => getComputedStyle(element).colorScheme),
@@ -581,16 +540,11 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       .toBe("light");
 
     await page.emulateMedia({ forcedColors: "active" });
-    const recheck = readerSettings.getByRole("button", {
-      name: "Check compatibility again",
-    });
-    const reasons = readerSettings.getByText("Measured profile reasons", {
-      exact: true,
-    });
+    const about = readerSettings.getByText("About", { exact: true });
     for (const control of [
       readerSettings.getByLabel("Text size"),
-      recheck,
-      reasons,
+      appearance.getByRole("radio", { name: "Light", exact: true }),
+      about,
     ]) {
       await control.focus();
       await expect(control).toBeFocused();
@@ -612,23 +566,23 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       forcedColors: "active",
       reducedMotion: "no-preference",
     });
-    const originalStyle = await reasons.evaluate((element: HTMLElement) => {
+    const originalStyle = await about.evaluate((element: HTMLElement) => {
       const previous = element.style.cssText;
       element.style.transition = "opacity 1s";
       element.style.scrollBehavior = "smooth";
       return previous;
     });
     try {
-      await expect(reasons).toHaveCSS("transition-duration", "1s");
-      await expect(reasons).toHaveCSS("scroll-behavior", "smooth");
+      await expect(about).toHaveCSS("transition-duration", "1s");
+      await expect(about).toHaveCSS("scroll-behavior", "smooth");
       await page.emulateMedia({
         forcedColors: "active",
         reducedMotion: "reduce",
       });
-      await expect(reasons).toHaveCSS("transition-duration", "0s");
-      await expect(reasons).toHaveCSS("scroll-behavior", "auto");
+      await expect(about).toHaveCSS("transition-duration", "0s");
+      await expect(about).toHaveCSS("scroll-behavior", "auto");
     } finally {
-      await reasons.evaluate((element: HTMLElement, style) => {
+      await about.evaluate((element: HTMLElement, style) => {
         element.style.cssText = style;
       }, originalStyle);
     }
@@ -953,6 +907,7 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
           READER_PREFERENCES_STORAGE_KEY,
           NARRATION_LANGUAGE_STORAGE_KEY,
           NARRATION_START_STORAGE_KEY,
+          NARRATION_PLAYBACK_STORAGE_KEY,
         ],
       );
     }

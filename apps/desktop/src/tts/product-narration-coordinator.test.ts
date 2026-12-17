@@ -1060,6 +1060,7 @@ describe("product narration coordinator", () => {
         .mockResolvedValue(hardware.observe());
       vi.spyOn(hardware, "ensureChecked").mockResolvedValue(hardware.observe());
       const values = new Map<string, string>();
+      vi.stubGlobal("isTauri", true);
       const view = render(
         createElement(App, {
           openFlow: {
@@ -1129,6 +1130,7 @@ describe("product narration coordinator", () => {
         expect(shutdownRequests[1]).toEqual(shutdownRequests[0]);
         if (mode === "held") {
           fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+          fireEvent.click(screen.getByText("Narration diagnostics"));
           await act(async () => {
             fireEvent.click(
               screen.getByRole("button", {
@@ -1154,6 +1156,7 @@ describe("product narration coordinator", () => {
       } finally {
         releaseVerification();
         view.unmount();
+        vi.unstubAllGlobals();
         await vi.advanceTimersByTimeAsync(6_000);
         await coordinator.close();
         vi.useRealTimers();
@@ -1825,6 +1828,7 @@ describe("product narration coordinator", () => {
         ...createPublication(async () => completeResult()),
         defaultStartLocator: START_LOCATOR,
       };
+      vi.stubGlobal("isTauri", true);
       const view = render(
         createElement(App, {
           openFlow: {
@@ -1876,6 +1880,8 @@ describe("product narration coordinator", () => {
         fireEvent.click(
           screen.getByRole("button", { name: "Reset narration settings" }),
         );
+        expect(stopSpy).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
         await act(async () => {
           await settleUntil(() => stopSpy.mock.calls.length > 0);
         });
@@ -1935,6 +1941,7 @@ describe("product narration coordinator", () => {
       } finally {
         release();
         view.unmount();
+        vi.unstubAllGlobals();
         await coordinator.close();
         vi.restoreAllMocks();
       }

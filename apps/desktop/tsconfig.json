@@ -12,6 +12,7 @@
   "include": [
     "playwright.benchmark.config.ts",
     "playwright.config.ts",
+    "src-tauri/tauri.conf.json",
     "src/**/*.ts",
     "src/**/*.tsx",
     "tests/**/*.ts",

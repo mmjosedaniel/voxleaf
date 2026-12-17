@@ -28,7 +28,7 @@ const CONTENT_WIDTH_OPTIONS: readonly ReaderPreferenceOption[] = Object.freeze([
   Object.freeze({ value: "wide", label: "Wide" }),
 ]);
 const THEME_OPTIONS: readonly ReaderPreferenceOption[] = Object.freeze([
-  Object.freeze({ value: "system", label: "Use system theme" }),
+  Object.freeze({ value: "system", label: "System" }),
   Object.freeze({ value: "light", label: "Light" }),
   Object.freeze({ value: "dark", label: "Dark" }),
 ]);
@@ -82,7 +82,7 @@ export function ReaderReadingSettingsControls({
   return (
     <fieldset className="reader-preferences" disabled={disabled}>
       <legend>{t("Reading")}</legend>
-      <div className="reader-preference-grid reader-preference-grid-reading">
+      <div className="reader-preference-grid">
         <PreferenceSelect
           label="Text size"
           name="textScale"
@@ -116,16 +116,22 @@ export function ReaderAppearanceSettingsControls({
 }: ReaderSettingsSectionProps): ReactElement {
   const { t } = useUi();
   return (
-    <fieldset className="reader-preferences" disabled={disabled}>
-      <legend>{t("Appearance")}</legend>
-      <div className="reader-preference-grid reader-preference-grid-appearance">
-        <PreferenceSelect
-          label="Theme"
-          name="theme"
-          options={THEME_OPTIONS}
-          value={preferences.theme}
-          onChange={onChange}
-        />
+    <fieldset className="settings-theme" disabled={disabled}>
+      <legend>{t("Theme")}</legend>
+      <div className="settings-choices">
+        {THEME_OPTIONS.map(({ label, value }) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="theme"
+              value={value}
+              checked={preferences.theme === value}
+              onChange={() => onChange("theme", value)}
+            />
+            <span className="theme-swatch" aria-hidden="true" />
+            {t(label)}
+          </label>
+        ))}
       </div>
     </fieldset>
   );

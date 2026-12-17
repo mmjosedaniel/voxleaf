@@ -29,7 +29,6 @@ import { useUi } from "../../ui-language";
 import type { ProductNarrationCoordinator } from "../product-narration-coordinator";
 import {
   playerAvailabilityMessage,
-  productNarrationAvailabilityMessage,
   productNarrationFailureMessage,
   productNarrationPhaseMessage,
 } from "./product-narration-presentation";
@@ -134,14 +133,12 @@ export function ProductNarrationControls({
     void coordinator.checkAvailability();
   }, [coordinator]);
   const desktop = !hardware || isTauri();
-  const availability = playerAvailabilityMessage(snapshot, hardware, desktop);
-  const startHint =
-    snapshot.availability !== "available"
-      ? availability
-      : productNarrationAvailabilityMessage(
-          snapshot.availability,
-          snapshot.profileId,
-        );
+  const availability = playerAvailabilityMessage(
+    snapshot,
+    hardware,
+    desktop,
+    settingsPending,
+  );
   const state = snapshot.state;
   const operational = snapshot.recovery.phase === "operational";
   const profileReady = snapshot.availability === "available";
@@ -149,7 +146,7 @@ export function ProductNarrationControls({
     snapshot.navigation.playIntent === "playing" &&
     !profileReady &&
     snapshot.availability !== "unavailable"
-      ? startHint
+      ? availability
       : undefined;
   const canRestart =
     snapshot.recovery.canRecover &&
@@ -643,7 +640,7 @@ export function ProductNarrationControls({
         >
           <AdaptivePreparationControls
             {...(state === undefined ? {} : { state })}
-            {...(startHint === undefined ? {} : { startHint })}
+            startHint={availability}
           />
           {state !== undefined ? (
             <p className="product-narration-policy">{startupPolicy}</p>
