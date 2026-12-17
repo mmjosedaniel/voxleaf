@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AdaptiveBufferResourceSnapshot } from "../adaptive-buffer-authority";
 import type { AdaptiveBufferSchedulerObservation } from "../adaptive-buffer-scheduler";
 import { createAdaptivePreparationUiState } from "../adaptive-preparation";
+import { compactAudioTime } from "./adaptive-preparation-presentation";
 import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
 
 afterEach(cleanup);
@@ -82,8 +83,57 @@ describe("adaptive preparation controls", () => {
         "5 seconds of 1 minute ready",
       );
       expect(state.targetMs).toBe(targetMs);
+      expect(compactAudioTime(state, "en")).toBe(
+        "5 s ready · resumes at 1 min",
+      );
+      expect(compactAudioTime(state, "es")).toBe(
+        "Audio listo 5 s · reanuda con 1 min",
+      );
     },
   );
+  it("distinguishes startup, the playback goal and a complete short remainder", () => {
+    const quick = { kind: "quick" } as const;
+    const start = createAdaptivePreparationUiState({
+      mode: quick,
+      scheduler: observation({ targetBufferMs: 15_000 }),
+    });
+    expect(compactAudioTime(start, "es")).toBe(
+      "Audio listo 5 s · inicio con 15 s",
+    );
+    const playing = createAdaptivePreparationUiState({
+      mode: quick,
+      scheduler: observation({
+        playbackState: "playing",
+        playableSampleFrames: 62_000 * 24,
+        playableDurationMs: 62_000,
+        effectiveListeningDurationMs: 62_000,
+      }),
+    });
+    expect(compactAudioTime(playing, "en")).toBe(
+      "1 min 2 s ready · goal 1 min ahead",
+    );
+    expect(compactAudioTime(playing, "es")).toBe(
+      "Audio listo 1 min 2 s · meta 1 min",
+    );
+    const { rerender } = render(
+      <AdaptivePreparationControls state={playing} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The goal is to keep 1 minute of audio ready ahead of the voice.",
+    );
+    expect(screen.queryByText(/Active target/)).toBeNull();
+    const end = createAdaptivePreparationUiState({
+      mode: quick,
+      scheduler: observation({ rangeComplete: true, pendingSegmentCount: 0 }),
+    });
+    expect(compactAudioTime(end, "en")).toBe("5 s left · all ready");
+    expect(compactAudioTime(end, "es")).toBe("Quedan 5 s · todo listo");
+    rerender(<AdaptivePreparationControls state={end} />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "All remaining audio is ready.",
+    );
+    expect(screen.queryByText(/Starts at|Calculating preparation/)).toBeNull();
+  });
   it.each([
     [59_999, "59 seconds"],
     [60_000, "1 minute"],

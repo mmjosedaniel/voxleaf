@@ -119,6 +119,15 @@
   transform: translateY(-50%);
   z-index: 1;
 }
+@media (width > 64rem) {
+  /* Leave room beside the column for the paragraph leaf and focus rings. */
+  .reader-chapter-controls {
+    inset-inline: max(
+      1.25rem,
+      calc((100% - var(--reader-content-measure)) / 2 - var(--target) - 2rem)
+    );
+  }
+}
 .reader-chapter-controls button {
   pointer-events: auto;
 }

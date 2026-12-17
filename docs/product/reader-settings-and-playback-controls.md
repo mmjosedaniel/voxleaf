@@ -19,6 +19,9 @@ accessibility when changing the reader.
 
 ## Reader workspace
 
+Choose **Interface language** on the welcome screen to use English or
+Spanish before opening a book. Settings shows the same saved choice.
+
 Choose **Open a book** to open or replace an EPUB. To close the current
 book, exit VoxLeaf. There are no separate Replace or Close buttons.
 An unreadable replacement releases the previous book. You can choose
@@ -30,6 +33,8 @@ Once the book is ready, the [application bar](../architecture/decisions/ADR-0041
 shows the title, author, **Contents**, a folder for **Open a book**, **Aa**,
 **Focus mode** and **Settings**. The bottom player reserves its own space.
 **Contents** opens a panel over the book. Choosing an entry navigates.
+On large displays the chapter arrows sit beside the reading column.
+On narrow screens they move into the chapter bar.
 **Aa** opens the same Settings dialog with focus on text size.
 
 **Focus mode** keeps the chapter, book position, contents, playback,
@@ -201,11 +206,13 @@ and failure details out of preferences.
 
 ## Narration controls
 
-Use the narration bar for playback, speed and volume. It also shows the
-current startup mode, playable duration, target and playback state. Use
-the buttons beside Pause or Resume for adjacent prepared passages. Select
-the ellipsis (**Show narration details**) for additional status and
-**Start narration at visible passage**. The **Local narration** and
+Use the narration bar for playback, speed and volume. Before Play it
+shows the startup mode. During narration it shows the playback state and
+ready audio. Use the buttons beside Pause or Resume for adjacent prepared
+passages. Select the ellipsis (**Show narration details**) for the startup
+mode, preparation details and **Start narration at visible passage**.
+On small screens, Tab into the panel to scroll it. Select the X or press
+Escape to close it and return to the toggle. The **Local narration** and
 **Narration details** regions have distinct names for landmark navigation.
 Closing the details must keep warnings, errors and recovery actions
 visible without moving the main controls unexpectedly.
@@ -283,10 +290,13 @@ Switch **Cancel start** to **Stop** on confirmed playback.
 - Use the [startup targets](mvp.md#playback). A complete shorter remainder
   can start in either mode. Estimate the wait using the current
   [refill target](mvp.md#performance) even after a longer Prepared start.
-- Show loaded and target duration as text, separate from the estimated wait.
-  Use whole seconds without rounding up. For example, 61 seconds reads
-  **1 minute 1 second**. A growing progress bar could be mistaken for progress
-  through the book.
+- Show playable audio in whole seconds rounded down. For example, 61 seconds
+  appears as **1 min 1 s** in the player. The goal is how much audio to have
+  ready ahead of the voice. A completed passage can take it over the goal.
+  During startup or buffering, show the amount needed to start or resume.
+  When the whole remainder is ready, say so instead of asking the reader
+  to wait for a longer target. These durations are separate from the wait
+  estimate and the percentage of the book in view.
 - Changing startup mode during Stop waits for cleanup before saving. On
   failure retain the previous mode. After natural completion allow a change
   without an extra Stop, release the previous player and scheduler and

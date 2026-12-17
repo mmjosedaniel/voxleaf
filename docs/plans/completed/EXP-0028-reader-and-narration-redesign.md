@@ -501,3 +501,122 @@ All four blocks are complete locally. The execution chat includes the
 native comparison and selected screenshots. No staging, commit, push,
 PR or merge was requested or performed. Record the PR and merge commit
 here when available.
+
+## Follow-up in the same delivery
+
+The first local acceptance above preceded publication. Commit
+[`68708b2`](https://github.com/mmjosedaniel/voxleaf/commit/68708b2a5670aaa1d70a3603dc85597edd8faa83)
+also contains the subsequent width adjustment. With a default root font,
+Standard and Wide grow beyond 1024 CSS px and stop at 832 and 1152 px of
+usable text. At 2560 px in Chromium they previously measured 592 and 752
+px. Narrow stayed at 432 px. Thirty combinations of window size and
+preference had no horizontal overflow or height change. The passage stayed
+visible across resizing and preference changes, followed by Page Down.
+The canonical passage and RCF-17 cases passed. The regression controller
+approved that change. The earlier Windows session was observed at 960 px,
+so those wider measurements are browser results.
+
+### Additional acceptance criteria
+
+Keep Direction A, the column limits, typography and one scrolling EPUB
+viewport. Use the existing interface preference and narration state.
+The regression controller inspected the published base. Coordinate
+sequential work on localized audio presentation and reader controls,
+then check the integrated app and obtain independent reviews.
+
+- [x] Bring the chapter arrows closer to the column on large screens.
+  Leave space for the leaf, scrollbar and focus outlines. Preserve
+  smaller layouts, keyboard navigation and destination focus.
+- [x] Increase visible reading space with Details open at 320 × 480 and
+  720 × 720 over the previous 98.86 and 228.81 px. Check a clear way to
+  close it, keyboard focus, 44 px targets, transport, cancellation and
+  recovery, including longer Spanish labels.
+- [x] Choose the interface language before opening a book. Confirm
+  persistence, Settings synchronization, file input identity, and
+  independence from the EPUB and Piper language.
+- [x] Explain ready audio and the applicable goal in both languages.
+  Distinguish startup, refill and playback from reading progress.
+  Keep the complete-tail rule, timing thresholds and persistence intact.
+- [x] On isolated Windows WebView2 with synthetic text, maximize and
+  restore during narration from 960 px for Standard and Wide. Verify
+  the spoken passage, highlight, independent scrolling, Pause, Resume
+  and Stop. Keep screenshots local. Record browser checks separately,
+  unresolved limitations, review outcomes and documentation updates.
+
+### Follow-up verification
+
+Used the local development app at 96 DPI with `pnpm.cmd dev:desktop`,
+a fresh WebView2 profile, automatic Piper detection and muted output.
+The synthetic bilingual demo had an extended first chapter for scrolling.
+Only the test window was controlled. Measurements are in CSS pixels.
+
+| Windows client | Text, Standard | Text, Wide |
+| --- | ---: | ---: |
+| 960 × 720 before maximizing | 592 | 722 |
+| 2560 × 1369 maximized | 832 | 1152 |
+| 960 × 720 restored | 592 | 722 |
+
+For each pass the same confirmed opening range remained highlighted as
+the playback clock advanced. The font stayed at 19 px. At maximum size
+the chapter buttons cleared the text by 72 px and the leaf target by
+16.81 px. Keyboard Next and Previous chapter focused the destination.
+Page Down then moved the viewport. In Standard the paused clock held at
+3862.75 ms while browsing and returning. In Wide, browsing and returning
+during playback preserved the active range while audio advanced.
+The first test probe assumed the instantaneous phase could never change
+between two samples. It encountered an intentional boundary wait. Checking
+playback intent across that transition and the next confirmed highlight
+resolved the measurement error. Both cases passed Resume and Stop.
+
+| Windows client | Closed before | Closed after | Details before | Details after |
+| --- | ---: | ---: | ---: | ---: |
+| 320 × 480 | 217.86 | 236.41 | 98.86 | 117.41 |
+| 720 × 720 | 501.41 | 511.00 | 228.81 | 323.34 |
+
+The table reports unobscured reading height during playback. The panel
+height varies with the status and language. The initial narrow panel put
+a privacy message ahead of the useful information. The revised version
+explains the reserve first and keeps the local processing note before
+playback. At minimum size the panel can cover the highlight near the
+bottom of the viewport. Closing it reveals the same passage. The panel
+scrolls separately, with a persistent X in the player. Tab reached the
+visible-passage action, Escape returned focus and Stop worked with the
+panel open. Pause and Resume passed in both sizes. Startup cancellation
+returned focus to Play at 320 × 480.
+
+Changing the language on the welcome screen kept the mounted file input.
+Spanish persisted after reload. Settings reflected it and switching back to
+English persisted to the next welcome. The English book and voice remained
+English with Spanish controls. The narrow welcome fits at default scale.
+
+- Chromium covered 26 layout observations including both sides of the
+  width threshold, the three column settings, 150% and 200% text scaling,
+  no horizontal overflow and minimum 44 px targets. An additional check
+  confirmed removal of 22 px of vertical welcome overflow at 320 × 480.
+  The browser has no audible leaf. Its button clearances were checked in
+  Windows. MPA-02 and DCR-01/06/10 passed at 320 × 480 with synthetic
+  failure, restart, cancellation and cleanup.
+- Focused Vitest selections covered language persistence, keyboard focus,
+  capacity, failure recovery, startup, refill, reserve and the complete
+  remainder. The final audio selection passed 18 cases, overlapping the
+  earlier checks. Desktop type checking, scoped lint and formatting passed.
+  Audio wording and control layout do not change scheduling or persistence.
+- The Windows evidence verifies visual synchronization and transport.
+  It does not establish listening quality, physical touch or screen reader
+  behavior. No installer or broad suite was run. Local captures, readings,
+  synthetic EPUB and probes stay in the ignored evidence directory.
+
+### Follow-up acceptance
+
+The independent plan review, the same regression controller before and
+after edits, the independent patch review and the integrated review all
+completed. The three final verdicts were **APPROVE** on the 16-file
+candidate before this administrative entry. Its SHA-256 digest, using the
+same method as the first acceptance, was
+`17D1EEE85AFC6717ADEA39F09847E8A089C7B5C0533A97949B7344C9066CC096`.
+All 113 local documentation links in the changed guides and plan resolved,
+including 68 fragments. The isolated app exited normally, its two ports
+were released and its temporary WebView2 profile was removed.
+
+This follow-up is accepted for the same draft pull request as the first
+commit. Record the PR number and merge commit after integration.

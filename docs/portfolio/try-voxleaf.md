@@ -44,6 +44,7 @@ your saved place.
 ## A short reader walkthrough
 
 1. Visit the address Vite prints (`http://127.0.0.1:5173` by default).
+   You can choose **Interface language** on the welcome screen.
    Choose **Open a book**, then select
    `tmp/portfolio/voxleaf-sample.epub`. The title should be **A Quiet Morning**.
 2. Use **Next chapter** for Spanish and **Previous chapter** for English.

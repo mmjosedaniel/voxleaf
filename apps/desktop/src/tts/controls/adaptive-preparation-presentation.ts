@@ -34,25 +34,38 @@ export function rateText(percent: number, language: UiLanguage): string {
   return (language === "es" ? decimal.replace(".", ",") : decimal) + "×";
 }
 
+function shortDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = `${Math.floor(seconds / 60)} min`;
+  return seconds % 60 ? `${minutes} ${seconds % 60} s` : minutes;
+}
+
 // Terse labels stay separate from progress through the book. The buffer
 // may contain segments at different speeds, so no single rate labels it.
 export function compactAudioTime(
   state: AdaptivePreparationUiState,
   language: UiLanguage,
 ): string {
-  const ready = Math.max(0, Math.floor(state.readyMs / 1000));
-  const target = Math.ceil(
-    (state.phase === "buffering"
-      ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
-      : state.targetMs) / 1000,
-  );
-  if (ready > target)
-    return language === "es"
-      ? `${ready} s listos · objetivo ${target} s`
-      : `${ready} s ready · ${target} s target`;
-  return language === "es"
-    ? `${ready} de ${target} s listos`
-    : `${ready} of ${target} s ready`;
+  const es = language === "es";
+  const time = shortDuration(Math.max(0, Math.floor(state.readyMs / 1000)));
+  const ready = es ? `Audio listo ${time}` : `${time} ready`;
+  if (!state.canStop || state.canPlayAvailableAudio) return ready;
+  if (state.allRemainingAudioReady)
+    return es ? `Quedan ${time} · todo listo` : `${time} left · all ready`;
+  if (state.phase === "buffering") {
+    const resume = shortDuration(
+      Math.ceil(ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs / 1000),
+    );
+    return es
+      ? `${ready} · reanuda con ${resume}`
+      : `${ready} · resumes at ${resume}`;
+  }
+  const target = shortDuration(Math.ceil(state.targetMs / 1000));
+  if (state.phase === "preparing")
+    return es
+      ? `${ready} · inicio con ${target}`
+      : `${ready} · starts at ${target}`;
+  return es ? `${ready} · meta ${target}` : `${ready} · goal ${target} ahead`;
 }
 
 export function loadedAudioStatusText(
@@ -69,10 +82,16 @@ export function loadedAudioStatusText(
     ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs,
     language,
   );
+  // During playback the status already explains the reserve goal.
+  const durationOnly =
+    state.phase === "playing" ||
+    state.allRemainingAudioReady ||
+    state.canPlayAvailableAudio;
   if (language === "es") {
     const time = mixed
       ? `${loaded} de escucha disponible`
       : `${loaded} a ${rate}`;
+    if (durationOnly) return `Audio disponible: ${time}.`;
     if (state.phase === "buffering")
       return `Audio disponible: ${time}. Se reanuda con ${resume}. Objetivo: ${target}.`;
     return state.phase === "preparing"
@@ -82,6 +101,7 @@ export function loadedAudioStatusText(
   const loadedAtRate = mixed
     ? `${loaded} of available listening time`
     : `${loaded} ready at ${rate}`;
+  if (durationOnly) return `Playable audio loaded: ${loadedAtRate}.`;
   if (state.phase === "buffering")
     return `Playable audio loaded: ${loadedAtRate}. Resumes at ${resume}. Production target: ${target}.`;
   return state.phase === "preparing"

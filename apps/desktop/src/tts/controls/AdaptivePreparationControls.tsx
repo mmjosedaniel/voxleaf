@@ -64,8 +64,8 @@ function primaryStatus(
         : `Playback paused. ${ready} of audio is ready.`;
     case "playing":
       return es
-        ? `Reproduciendo. Hay ${ready} de audio disponible.`
-        : `Playing local audio. ${ready} is ready ahead.`;
+        ? `La meta es mantener ${target} de audio en reserva para evitar pausas.`
+        : `The goal is to keep ${target} of audio ready ahead of the voice.`;
     case "preparing":
       return es
         ? `Preparando audio. Se prepararon ${ready} de ${target}. ${estimateText(state.estimatedWaitMs, language)}`
@@ -82,6 +82,11 @@ export function AdaptivePreparationControls({
   startHint,
 }: AdaptivePreparationControlsProps): ReactElement {
   const { language, t } = useUi();
+  const completeTail =
+    state?.allRemainingAudioReady &&
+    state.canStop &&
+    !state.canPlayAvailableAudio &&
+    state.phase !== "intentional-wait";
   return (
     <section
       className="adaptive-preparation"
@@ -89,18 +94,19 @@ export function AdaptivePreparationControls({
       aria-busy={state?.phase === "preparing" || state?.phase === "buffering"}
     >
       <h3 id="adaptive-preparation-title">{t("Narration details")}</h3>
-      <p>
-        {t(
-          "Audio is generated only on this device and kept in bounded memory.",
-        )}
-      </p>
-
       {state === undefined ? (
-        startHint === undefined ? null : (
-          <p className="adaptive-preparation-availability" aria-live="polite">
-            {t(startHint)}
+        <>
+          {startHint !== undefined && (
+            <p className="adaptive-preparation-availability" aria-live="polite">
+              {t(startHint)}
+            </p>
+          )}
+          <p>
+            {t(
+              "Audio is generated only on this device and kept in bounded memory.",
+            )}
           </p>
-        )
+        </>
       ) : (
         <>
           <div
@@ -109,7 +115,11 @@ export function AdaptivePreparationControls({
             aria-live="off"
             aria-atomic="true"
           >
-            <p>{primaryStatus(state, language)}</p>
+            <p>
+              {completeTail
+                ? t("All remaining audio is ready.")
+                : primaryStatus(state, language)}
+            </p>
             {state.lowBuffer ? (
               <p>
                 {t(
@@ -119,9 +129,6 @@ export function AdaptivePreparationControls({
             ) : null}
             {state.resourceCeilingReached ? (
               <p>{t("Preparation paused at the in-memory limit.")}</p>
-            ) : null}
-            {state.allRemainingAudioReady ? (
-              <p>{t("All remaining audio is ready.")}</p>
             ) : null}
           </div>
 

@@ -82,8 +82,9 @@ pnpm.cmd dev:desktop
    voice stops playback. Press **Play** when ready.
 
 Use **Aa** to adjust the text, or choose **Focus mode** for more room.
-**Settings → Appearance → Interface language** changes the controls between
-English and Spanish independently of the book and the voice. See the
+Choose English or Spanish on the welcome screen, or use **Settings →
+Appearance → Interface language** while reading. This choice is independent
+of the book and voice. See the
 [reader guide](docs/product/reader-settings-and-playback-controls.md#reader-workspace).
 
 ## Build the Windows installer

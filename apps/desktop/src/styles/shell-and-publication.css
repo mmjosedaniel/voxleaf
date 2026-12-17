@@ -178,6 +178,22 @@ p {
   margin-block-start: 0.6rem;
   font-size: 0.94rem;
 }
+.welcome-language {
+  max-width: 100%;
+  font-size: 0.9rem;
+  color: var(--reader-text-muted);
+}
+.welcome-language .reader-preference {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.welcome-language select {
+  color: var(--reader-text);
+}
+.welcome-language p {
+  margin-top: 0.4rem;
+}
 .file-picker-button {
   position: relative;
   display: inline-flex;

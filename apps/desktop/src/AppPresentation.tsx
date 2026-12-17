@@ -1,4 +1,5 @@
 import { useUi } from "./ui-language";
+import { InterfaceLanguageControl } from "./UiProvider";
 import { isTauri } from "@tauri-apps/api/core";
 import { BookMark, ReaderIcon } from "./ReaderIcon";
 import type { ChangeEvent } from "react";
@@ -213,7 +214,11 @@ export function ApplicationBar({
             </button>
           </div>
         </>
-      ) : null}
+      ) : (
+        <div className="welcome-language">
+          <InterfaceLanguageControl />
+        </div>
+      )}
     </header>
   );
 }

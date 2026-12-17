@@ -226,9 +226,9 @@ describe("product narration controls", () => {
   // The expanded controls cover the shared duration formatter. Verify the
   // compact surface before and beyond the selected target.
   it.each([
-    [119_999, "1 minute 59 seconds", "119 of 120 s ready"],
-    [120_001, "2 minutes", "120 of 120 s ready"],
-    [121_000, "2 minutes 1 second", "121 s ready · 120 s target"],
+    [119_999, "1 minute 59 seconds", "1 min 59 s ready · starts at 2 min"],
+    [120_001, "2 minutes", "2 min ready · starts at 2 min"],
+    [121_000, "2 minutes 1 second", "2 min 1 s ready · starts at 2 min"],
   ] as const)(
     "SFA-05 compact loaded label at %i ms preserves target and start ownership",
     (readyMs, label, compact) => {
@@ -412,6 +412,7 @@ describe("product narration controls", () => {
       name: "Show narration details",
     });
     expect(detailToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("Quick start")).toBeVisible();
     expect(
       screen.queryByRole("group", {
         name: "Narration passage navigation",
@@ -582,10 +583,13 @@ describe("product narration controls", () => {
     const toggle = screen.getByRole("button", {
       name: "Show narration details",
     });
+    expect(screen.queryByText("Quick start")).toBeNull();
     toggle.focus();
     fireEvent.click(toggle);
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAccessibleName("Hide narration details");
+    const panel = screen.getByRole("group", { name: "Narration details" });
+    expect(panel).toContainElement(screen.getByText("Quick start"));
     expect(
       screen.getByRole("combobox", { name: "Playback speed" }),
     ).toBeEnabled();
@@ -594,7 +598,9 @@ describe("product narration controls", () => {
     expect(volume).toHaveAttribute("step", "5");
     fireEvent.change(volume, { target: { value: "60" } });
     expect(coordinator.setVolumePercent).toHaveBeenCalledWith(60);
-    fireEvent.click(toggle);
+    panel.focus();
+    expect(panel).toHaveFocus();
+    fireEvent.keyDown(panel, { key: "Escape" });
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("slider", { name: "Narration volume" })).toBe(

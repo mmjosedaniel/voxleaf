@@ -3007,6 +3007,33 @@ describe("desktop reader lifecycle surface", () => {
     ).toBeInTheDocument();
   });
 
+  it("carries the welcome language into Settings without replacing the picker", async () => {
+    const publication = createTestPublication("An English book", []);
+    const flow = createTestFlow(() =>
+      Promise.resolve({ status: "ready", publication }),
+    );
+    render(<App openFlow={flow} />);
+    const picker = screen.getByLabelText("Open a book");
+    fireEvent.change(screen.getByLabelText("Interface language"), {
+      target: { value: "es" },
+    });
+    expect(screen.getByLabelText("Abrir un libro")).toBe(picker);
+    expect(window.localStorage.getItem("voxleaf.interface-language.v1")).toBe(
+      "es",
+    );
+    fireEvent.change(picker, {
+      target: { files: [new File(["book"], "sample.epub")] },
+    });
+    const article = await screen.findByRole("article", {
+      name: "Sección actual",
+    });
+    expect(article).toHaveTextContent(TEST_TEXT);
+    expect(screen.getByLabelText("Abrir un libro")).toBe(picker);
+    fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    expect(screen.getByLabelText("Idioma de la interfaz")).toHaveValue("es");
+    expect(screen.getByRole("radio", { name: "Inglés" })).toBeChecked();
+  });
+
   it("switches and restores the interface language without replacing the book or the voice", async () => {
     const key = "voxleaf.interface-language.v1";
     window.localStorage.setItem(key, "unknown");

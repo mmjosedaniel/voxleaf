@@ -123,7 +123,7 @@ export function ProductNarrationControls({
       if (event.defaultPrevented || event.key !== "Escape") return;
       event.preventDefault();
       setDetailOpen(false);
-      detailToggle.current?.focus({ preventScroll: true });
+      detailToggle.current?.focus();
     };
     document.addEventListener("keydown", dismiss);
     return () => document.removeEventListener("keydown", dismiss);
@@ -401,8 +401,9 @@ export function ProductNarrationControls({
               </p>
             </div>
             <div className="product-narration-timing">
-              <p className="product-narration-policy">{startupPolicy}</p>
-              {state === undefined ? null : (
+              {state === undefined ? (
+                <p className="product-narration-policy">{startupPolicy}</p>
+              ) : (
                 <p
                   className="product-narration-loaded"
                   title={loadedAudioStatusText(state, language)}
@@ -562,7 +563,7 @@ export function ProductNarrationControls({
             aria-controls={detailId}
             onClick={() => setDetailOpen((open) => !open)}
           >
-            <ReaderIcon name="more" />
+            <ReaderIcon name={detailOpen ? "close" : "more"} />
             <span className="visually-hidden">{detailLabel}</span>
           </button>
         </div>
@@ -633,11 +634,20 @@ export function ProductNarrationControls({
         </div>
       </div>
       {detailOpen ? (
-        <div id={detailId} className="product-narration-detail">
+        <div
+          id={detailId}
+          className="product-narration-detail"
+          role="group"
+          aria-labelledby="adaptive-preparation-title"
+          tabIndex={0}
+        >
           <AdaptivePreparationControls
             {...(state === undefined ? {} : { state })}
             {...(startHint === undefined ? {} : { startHint })}
           />
+          {state !== undefined ? (
+            <p className="product-narration-policy">{startupPolicy}</p>
+          ) : null}
           <div
             className="product-narration-navigation"
             role="group"
