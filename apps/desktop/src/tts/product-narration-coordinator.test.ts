@@ -7472,6 +7472,18 @@ describe("product narration coordinator", () => {
     expect(coordinator.observe().recovery).toEqual(recovery);
     expect(client.synthesized).toHaveLength(0);
     disconnect();
+
+    const superseded = coordinator.refreshSelectedProfile({
+      resetRecovery: true,
+    });
+    await Promise.all([superseded, coordinator.refreshSelectedProfile()]);
+    expect(coordinator.observe().recovery).toEqual(recovery);
+    await coordinator.refreshSelectedProfile({
+      resetRecovery: true,
+      isCurrent: () => false,
+    });
+    expect(coordinator.observe().recovery).toEqual(recovery);
+
     coordinator.resetRecoveryEpisode();
     expect(coordinator.observe().recovery).toMatchObject({
       phase: "operational",

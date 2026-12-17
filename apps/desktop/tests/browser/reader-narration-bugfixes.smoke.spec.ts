@@ -1047,6 +1047,20 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       }),
     ),
   });
+  const narration = page.locator(".product-narration");
+  const spanish = "piper-1-4-2-onnx-cpu-es-es-davefx-medium-v1";
+  const english = "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1";
+  const takeChecks = () =>
+    page.evaluate(() =>
+      Reflect.get(globalThis, "__rnb").profileChecks.splice(0),
+    );
+  const ready = () =>
+    expect(narration).toHaveAttribute(
+      "data-narration-availability",
+      "available",
+    );
+  await ready();
+  await takeChecks(); // Exclude the opening check.
   const initialSettings = await openSettings(page);
   await initialSettings
     .getByRole("radio", { name: "Spanish", exact: true })
@@ -1054,13 +1068,18 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   await expect(
     initialSettings.getByRole("radio", { name: "Spanish", exact: true }),
   ).toBeChecked();
+  await ready();
+  expect.soft(await takeChecks()).toEqual([spanish]);
   await closeSettings(page, initialSettings);
   await page.locator('[data-narration-action="play"]').click();
   await expect
     .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").blocked))
     .toBe(true);
+  expect(await takeChecks()).toEqual([spanish]);
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").startedProfile),
+  ).toBe(spanish);
   await page.evaluate(() => Reflect.get(globalThis, "__rnb").failSynthesis());
-  const narration = page.locator(".product-narration");
   await expect(narration).toHaveAttribute(
     "data-narration-recovery-phase",
     "recovery-available",
@@ -1098,6 +1117,11 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
           .mode,
     ),
   ).toBe("prepared");
+  expect(await takeChecks()).toEqual([english]);
+  await expect(narration).toHaveAttribute(
+    "data-narration-recovery-phase",
+    "recovery-available",
+  );
   await page.evaluate(() => Reflect.get(globalThis, "__rnb").restoreStorage());
   await settings
     .getByRole("button", { name: "Reset narration settings" })
@@ -1114,6 +1138,8 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
     "data-narration-recovery-phase",
     "operational",
   );
+  await ready();
+  expect.soft(await takeChecks()).toEqual([english]);
   expect(
     await page.evaluate(
       () =>
@@ -1132,6 +1158,19 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       }),
     )
     .toBe(0);
+
+  await closeSettings(page, settings);
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").holdAfter = Number.MAX_SAFE_INTEGER;
+  });
+  await page.locator('[data-narration-action="play"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  expect(await takeChecks()).toEqual([english]);
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").startedProfile),
+  ).toBe(english);
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "idle");
 });
 
 async function openNslBook(page: Page, name = "settings"): Promise<void> {
@@ -4091,6 +4130,7 @@ async function installSyntheticService(
         releaseProbe: () => {},
         deferConfiguration: false,
         configurationPending: false,
+        profileChecks: [] as Array<string | undefined>,
         startedProfile: undefined as string | undefined,
         releaseConfiguration: () => {},
         lastGeneration: "",
@@ -4367,6 +4407,7 @@ async function installSyntheticService(
               case "cancel_tts_profile_check":
                 return null;
               case "tts_profile_configuration_available":
+                observations.profileChecks.push(args?.profileId);
                 if (observations.deferConfiguration) {
                   observations.configurationPending = true;
                   await new Promise<void>((resolve) => {

@@ -6,6 +6,7 @@ import type {
 } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
 import {
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -91,6 +92,8 @@ function NavigationTree({
     </ol>
   );
 }
+
+const MemoizedNavigationTree = memo(NavigationTree);
 
 interface NavigationNodeElementProps {
   readonly node: PublicationNavigationNode;
@@ -981,13 +984,13 @@ export function ReaderPublicationContent({
   );
   const activateTarget = useCallback(
     (target: SemanticDocumentTarget) => {
-      if (contentsOpen) closeContents();
+      if (navigationRef.current?.hidden === false) closeContents();
       runProgrammaticNavigation(
         () => coordinator.navigateToTarget(target),
         "chapter-navigation",
       );
     },
-    [coordinator, runProgrammaticNavigation, contentsOpen, closeContents],
+    [coordinator, runProgrammaticNavigation, closeContents],
   );
   const activateParagraphLeaf = useCallback(
     (locatedBlock: PublicationLocatedBlock): void => {
@@ -1348,7 +1351,7 @@ export function ReaderPublicationContent({
               No table of contents is available.
             </p>
           ) : (
-            <NavigationTree
+            <MemoizedNavigationTree
               nodes={publication.navigation}
               coordinator={coordinator}
               onNavigateTarget={activateTarget}
