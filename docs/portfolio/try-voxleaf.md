@@ -11,9 +11,8 @@ Choose the route you want to try. The same bilingual book works in both readers.
 
 There is no hosted interactive demo or trusted public installer. You can
 [build the installer](../development/setup.md#build-the-windows-package)
-for local evaluation. **The browser preview has no audio.** Its Settings
-can show unavailable version or device information. Check those
-in the Windows app.
+for local evaluation. **The browser preview has no audio.** To select a
+voice or check device compatibility, use the Windows app.
 
 ## Run the reader locally and generate the sample
 
@@ -88,8 +87,8 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
-2. Open **Settings** → **Narration**. Set **Narration language** to match
-   the passage. English selects joe and Spanish selects davefx.
+2. Open **Settings → Narration**. Select **English · Joe** for the first
+   passage. Check for **Voice available** under the selected voice.
 3. Choose **Quick start**, close Settings and press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
    select **Return to spoken passage**. The voice stays paused until you
@@ -100,8 +99,9 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 5. Press **Stop**, close VoxLeaf and reopen the same EPUB. Check that you
    return to your saved passage. Press **Play** to listen again.
 
-If Play stays disabled, check **Device compatibility** in Settings and
-**Show narration details** in the reader. See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
+If Play stays disabled, check the message beneath the selected voice.
+Expand **Narration diagnostics** for the device requirements and a retry.
+See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
 When switching chapters, change the narration language yourself if needed.
 
 Quick start targets about 15 seconds of *playable audio*. The time you wait
@@ -116,8 +116,10 @@ belong to earlier clients. You can skip them when building or using VoxLeaf.
 
 ## Browser preview
 
-![A Quiet Morning in the browser reader with the Light theme and Play disabled](assets/reader.jpg)
+![A Quiet Morning in the Light theme with a Windows listening note below the text](assets/reader.jpg)
 
 This is the browser preview of the synthetic sample at 960 × 720.
-The player explains why Play is disabled. Use the [Windows walkthrough](#desktop-narration-walkthrough) to
-hear the voices and follow the highlighted text.
+Try the appearance and interface language options in Settings.
+The note beneath the book explains where to listen. Use the
+[Windows walkthrough](#desktop-narration-walkthrough) to hear the voices
+and follow the highlighted text.

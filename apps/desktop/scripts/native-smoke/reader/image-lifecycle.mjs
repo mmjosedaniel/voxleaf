@@ -200,15 +200,34 @@ export function createImageLifecycle({
     );
     const preserved = `const current = JSON.parse(localStorage.getItem('voxleaf.reader.positions')).states.find(state => state.bookIdentity.value === ${JSON.stringify(locator.bookIdentity.value)}); return JSON.stringify(current?.locator) === ${JSON.stringify(JSON.stringify(locator))};`;
     await openReaderSettings(driver);
+    const setPreference = async (name, value) => {
+      const applied = await driver.execute(
+        `const [name, value] = arguments;
+         if (name === "theme") {
+           const radio = document.querySelector('input[name="theme"][value="' + value + '"]');
+           if (!(radio instanceof HTMLInputElement)) return false;
+           radio.click();
+           return radio.checked;
+         }
+         const control = document.querySelector('select[name="' + name + '"]');
+         if (!(control instanceof HTMLSelectElement)) return false;
+         control.value = value;
+         control.dispatchEvent(new Event('change', { bubbles: true }));
+         return control.value === value;`,
+        [name, value],
+      );
+      assert(
+        applied,
+        "Native reader preferences were not persisted or restored.",
+      );
+    };
     for (const [name, value] of [
       ["textScale", "large"],
       ["lineSpacing", "spacious"],
       ["contentWidth", "wide"],
       ["theme", "dark"],
     ]) {
-      await driver.execute(
-        `const control = document.querySelector('select[name="${name}"]'); control.value = '${value}'; control.dispatchEvent(new Event('change', { bubbles: true })); return true;`,
-      );
+      await setPreference(name, value);
       await delay(650);
       assert(
         await driver.execute(preserved),
@@ -223,9 +242,7 @@ export function createImageLifecycle({
       ["contentWidth", "standard"],
       ["theme", "system"],
     ]) {
-      await driver.execute(
-        `const control = document.querySelector('select[name="${name}"]'); control.value = '${value}'; control.dispatchEvent(new Event('change', { bubbles: true })); return true;`,
-      );
+      await setPreference(name, value);
     }
     await closeReaderSettings(driver);
     await delay(650);

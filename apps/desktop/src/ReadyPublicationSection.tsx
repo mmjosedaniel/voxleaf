@@ -1,12 +1,14 @@
 import { useUi } from "./ui-language";
 import { useState, type ReactElement, type ReactNode } from "react";
 
+import { ReaderIcon } from "./ReaderIcon";
 import {
   RestorationNotice,
   type RestorationPresentation,
 } from "./AppPresentation";
 
 interface ReadyPublicationSectionProps {
+  readonly desktop: boolean;
   readonly restoration: RestorationPresentation | undefined;
   readonly positionSaveFailed: boolean;
   readonly reader: ReactElement | null;
@@ -14,6 +16,7 @@ interface ReadyPublicationSectionProps {
 }
 
 export function ReadyPublicationSection({
+  desktop,
   restoration,
   positionSaveFailed,
   reader,
@@ -46,7 +49,14 @@ export function ReadyPublicationSection({
             </p>
           ) : null}
           {reader}
-          {narrationControls}
+          {desktop ? (
+            narrationControls
+          ) : (
+            <p className="browser-listening-note">
+              <ReaderIcon name="wave" />
+              {t("Open the Windows app to listen.")}
+            </p>
+          )}
         </>
       )}
     </section>

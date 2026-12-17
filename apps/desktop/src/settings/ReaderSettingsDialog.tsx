@@ -1,7 +1,7 @@
 import { InterfaceLanguageControl } from "../UiProvider";
 import { useUi } from "../ui-language";
 import { ReaderIcon } from "../ReaderIcon";
-import { getVersion } from "@tauri-apps/api/app";
+import { version as applicationVersion } from "../../src-tauri/tauri.conf.json";
 import {
   useCallback,
   useEffect,
@@ -18,11 +18,17 @@ import {
 } from "../reader/ReaderPreferences";
 import type { ReaderPreferenceName } from "../reader/reader-preferences";
 import type { AdaptiveBufferStartMode } from "../tts/adaptive-buffer-scheduler";
-import { HardwareCompatibilityControls } from "../tts/controls/HardwareCompatibilityControls";
+import {
+  HardwareCompatibilityControls,
+  type HardwareCompatibilityControlsProps,
+} from "../tts/controls/HardwareCompatibilityControls";
 import { type HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
 import { NarrationStartPreferenceControls } from "../tts/controls/NarrationStartPreferenceControls";
-import type { ProductNarrationCoordinator } from "../tts/product-narration-coordinator";
+import type {
+  ProductNarrationCoordinator,
+  ProductNarrationSnapshot,
+} from "../tts/product-narration-coordinator";
 import { useCoordinatorSnapshot } from "../tts/controls/use-coordinator-snapshot";
 import type {
   NarrationStartPreferencePresentation,
@@ -47,6 +53,9 @@ interface FallbackNarrationStartState extends NarrationStartPreferencePresentati
 
 export interface ReaderSettingsDialogProps {
   readonly open: boolean;
+  readonly desktop: boolean;
+  readonly handoffMessage?: string | undefined;
+  readonly languageFailed?: boolean;
   readonly focusReading?: boolean;
   readonly onClose: () => void;
   readonly appearance: ReaderPreferencePresentation;
@@ -63,7 +72,6 @@ export interface ReaderSettingsDialogProps {
   readonly onResetNarrationSettings: () => Promise<boolean>;
   readonly narrationSettingsPending?: boolean;
   readonly onRecoveryEpisodeReset: () => void;
-  readonly loadApplicationVersion?: () => Promise<string>;
 }
 
 function NarrationStartSettingsControls({
@@ -120,53 +128,43 @@ function NarrationStartSettingsControls({
   );
 }
 
-function CoordinatorNarrationStartSettings({
-  coordinator,
-  disabled = false,
-}: Readonly<{
-  coordinator: ProductNarrationCoordinator;
-  disabled?: boolean;
-}>): ReactElement {
-  const snapshot = useCoordinatorSnapshot(coordinator);
+const noNarrator = {
+  subscribe: () => () => undefined,
+  observe: () => undefined,
+};
+
+function NarrationSettings({
+  narrationCoordinator: coordinator,
+  fallback,
+  ...controls
+}: HardwareCompatibilityControlsProps & {
+  readonly narrationCoordinator: ProductNarrationCoordinator | undefined;
+  readonly fallback: FallbackNarrationStartState;
+}): ReactElement {
+  const snapshot = useCoordinatorSnapshot<ProductNarrationSnapshot | undefined>(
+    coordinator ?? noNarrator,
+  );
   const active =
-    snapshot.state !== undefined &&
+    snapshot?.state !== undefined &&
     snapshot.state.phase !== "stopped" &&
     snapshot.state.phase !== "complete";
   return (
-    <NarrationStartSettingsControls
-      selection={snapshot.selection}
-      status={snapshot.startPreferenceStatus}
-      active={active}
-      disabled={disabled || !snapshot.canPersistStartPreference}
-      onSelectionChange={(selection) => coordinator.setSelection(selection)}
-    />
-  );
-}
-
-function NarrationStartSettings({
-  coordinator,
-  fallback,
-  disabled = false,
-}: Readonly<{
-  coordinator?: ProductNarrationCoordinator;
-  fallback: FallbackNarrationStartState;
-  disabled?: boolean;
-}>): ReactElement {
-  if (coordinator !== undefined) {
-    return (
-      <CoordinatorNarrationStartSettings
-        coordinator={coordinator}
-        disabled={disabled}
+    <HardwareCompatibilityControls {...controls} narration={snapshot}>
+      <NarrationStartSettingsControls
+        selection={snapshot?.selection ?? fallback.selection}
+        status={snapshot?.startPreferenceStatus ?? fallback.status}
+        active={active}
+        disabled={
+          controls.disabled ||
+          !(snapshot?.canPersistStartPreference ?? fallback.canPersist)
+        }
+        onSelectionChange={
+          coordinator
+            ? (selection) => coordinator.setSelection(selection)
+            : fallback.onSelectionChange
+        }
       />
-    );
-  }
-  return (
-    <NarrationStartSettingsControls
-      selection={fallback.selection}
-      status={fallback.status}
-      disabled={disabled || !fallback.canPersist}
-      onSelectionChange={fallback.onSelectionChange}
-    />
+    </HardwareCompatibilityControls>
   );
 }
 
@@ -189,6 +187,9 @@ function focusableElements(root: HTMLElement): HTMLElement[] {
 
 export function ReaderSettingsDialog({
   open,
+  desktop,
+  handoffMessage,
+  languageFailed = false,
   focusReading = false,
   onClose,
   appearance,
@@ -200,7 +201,6 @@ export function ReaderSettingsDialog({
   onResetNarrationSettings,
   narrationSettingsPending = false,
   onRecoveryEpisodeReset,
-  loadApplicationVersion = getVersion,
 }: ReaderSettingsDialogProps): ReactElement | null {
   const { t } = useUi();
   const titleId = useId();
@@ -208,9 +208,19 @@ export function ReaderSettingsDialog({
   const closing = useRef(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [applicationVersion, setApplicationVersion] = useState<
-    string | undefined
-  >();
+  const cancelResetRef = useRef<HTMLButtonElement>(null);
+  const [resetFailed, setResetFailed] = useState(false);
+  const resetNarration = async (): Promise<boolean> => {
+    setResetFailed(false);
+    try {
+      const accepted = await onResetNarrationSettings();
+      setResetFailed(!accepted);
+      return accepted;
+    } catch {
+      setResetFailed(true);
+      return false;
+    }
+  };
   const [pendingSelection, setNarrationSelectionPending] = useState(false);
   const narrationSelectionPending =
     narrationSettingsPending || pendingSelection;
@@ -250,33 +260,12 @@ export function ReaderSettingsDialog({
     const dismissOnEscape = (event: KeyboardEvent): void => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
-      requestClose();
+      if (cancelResetRef.current) cancelResetRef.current.click();
+      else requestClose();
     };
     window.addEventListener("keydown", dismissOnEscape, true);
     return () => window.removeEventListener("keydown", dismissOnEscape, true);
   }, [open, requestClose]);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    let current = true;
-    void loadApplicationVersion()
-      .then((version) => {
-        const normalized = version.trim();
-        if (current && normalized.length > 0 && normalized.length <= 64) {
-          setApplicationVersion(normalized);
-        }
-      })
-      .catch(() => {
-        if (current) {
-          setApplicationVersion(undefined);
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, [loadApplicationVersion, open]);
 
   if (!open) {
     return null;
@@ -329,7 +318,9 @@ export function ReaderSettingsDialog({
           <div>
             <h2 id={titleId}>{t("Settings")}</h2>
             <p id={descriptionId}>
-              {t("Reading and narration choices stay on this device.")}
+              {desktop
+                ? t("Reading and narration choices stay on this device.")
+                : t("Reading choices stay on this device.")}
             </p>
           </div>
           <button
@@ -381,53 +372,43 @@ export function ReaderSettingsDialog({
 
           <section aria-labelledby={`${titleId}-narration`}>
             <h3 id={`${titleId}-narration`}>{t("Narration")}</h3>
-            <HardwareCompatibilityControls
-              coordinator={hardwareCompatibility}
-              presentation="narration"
-              onSelectLanguage={onSelectLanguage}
-              onResetNarrationSettings={onResetNarrationSettings}
-              onSelectionPendingChange={setNarrationSelectionPending}
-              disabled={narrationSelectionPending}
-            />
-            <NarrationStartSettings
-              {...(narrationCoordinator === undefined
-                ? {}
-                : { coordinator: narrationCoordinator })}
-              fallback={fallbackNarrationStart}
-              disabled={narrationSelectionPending}
-            />
+            {desktop ? (
+              <NarrationSettings
+                coordinator={hardwareCompatibility}
+                handoffMessage={handoffMessage}
+                narrationCoordinator={narrationCoordinator}
+                fallback={fallbackNarrationStart}
+                disabled={narrationSelectionPending}
+                languageFailed={languageFailed}
+                resetFailed={resetFailed}
+                cancelResetRef={cancelResetRef}
+                onSelectLanguage={onSelectLanguage}
+                onResetNarrationSettings={resetNarration}
+                onSelectionPendingChange={setNarrationSelectionPending}
+                onRecoveryEpisodeReset={onRecoveryEpisodeReset}
+              />
+            ) : (
+              <p>{t("Open the Windows app to listen.")}</p>
+            )}
           </section>
-
-          <section aria-labelledby={`${titleId}-device`}>
-            <h3 id={`${titleId}-device`}>{t("Device compatibility")}</h3>
-            <HardwareCompatibilityControls
-              coordinator={hardwareCompatibility}
-              presentation="device"
-              onRecoveryEpisodeReset={onRecoveryEpisodeReset}
-            />
-          </section>
-
-          <section
-            className="reader-settings-about"
-            aria-labelledby={`${titleId}-about`}
-          >
-            <h3 id={`${titleId}-about`}>{t("About")}</h3>
+          <details>
+            <summary>{t("About")}</summary>
+            {desktop && <p>VoxLeaf {applicationVersion}</p>}
             <p>
-              {applicationVersion === undefined
-                ? t("VoxLeaf version unavailable.")
-                : `VoxLeaf ${applicationVersion}.`}
+              {desktop
+                ? t(
+                    "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.",
+                  )
+                : t("Your book stays on this device.")}
             </p>
-            <p>
-              {t(
-                "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.",
-              )}
-            </p>
-            <p>
-              {t(
-                "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.",
-              )}
-            </p>
-          </section>
+            {desktop && (
+              <p>
+                {t(
+                  "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.",
+                )}
+              </p>
+            )}
+          </details>
         </div>
       </section>
     </div>

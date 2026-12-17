@@ -287,7 +287,13 @@ for (const [forcedFallback, delayedImages] of [
       ["Content width", "wide"],
       ["Theme", "dark"],
     ]) {
-      await settings.getByLabel(label!).selectOption(value!);
+      if (label === "Theme") {
+        await settings
+          .getByRole("radio", { name: "Dark", exact: true })
+          .check();
+      } else {
+        await settings.getByLabel(label!).selectOption(value!);
+      }
       await settle();
       expect(await saved()).toEqual(initial);
     }

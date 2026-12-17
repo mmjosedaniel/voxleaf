@@ -1,5 +1,5 @@
 import { syntheticEarlyAnimatedWebp } from "../fixtures/webp-fixture";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openEpubPublication } from "@voxleaf/epub";
 import type { NarrationSegmentV1 } from "@voxleaf/shared";
 import report from "../../../../packages/shared/fixtures/contracts/host-profile-compatibility-report/v1/valid-synthetic.json" with { type: "json" };
@@ -8,6 +8,23 @@ import { closeSettings, openSettings } from "./settings-helpers";
 
 // Keep the native scrollbar visible for real pointer interaction coverage.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+async function confirmReset(settings: Locator) {
+  await settings
+    .getByRole("button", { name: "Reset narration settings", exact: true })
+    .click();
+  await settings
+    .getByRole("button", { name: "Confirm reset", exact: true })
+    .click();
+}
+
+async function openDiagnostics(settings: Locator) {
+  await settings.getByText("Narration diagnostics", { exact: true }).click();
+  return settings.getByRole("button", {
+    name: "Check compatibility again",
+    exact: true,
+  });
+}
 
 test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before Play", async ({
   page,
@@ -102,22 +119,24 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     await page.evaluate(() => localStorage.getItem("voxleaf.reader.positions")),
   ).toBe(stored);
   const settings = await openSettings(page);
-  const englishProfile = settings.getByText(
-    "Piper and joe English fast CPU profile",
-    { exact: true },
-  );
-  const english = page.getByRole("radio", { name: "English", exact: true });
-  const spanish = page.getByRole("radio", { name: "Spanish", exact: true });
+  const profile = settings.locator(".hardware-compatibility");
+  const status = settings.locator(".hardware-compatibility-selected");
+  const english = settings.getByRole("radio", {
+    name: "English · Joe",
+    exact: true,
+  });
+  const spanish = settings.getByRole("radio", {
+    name: "Spanish · Davefx",
+    exact: true,
+  });
   await expect(english).toBeChecked();
-  await expect(englishProfile).toBeVisible();
+  await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
   await spanish.check();
-  await expect(
-    settings.getByText("Piper and davefx Spanish fast CPU profile", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(profile).toHaveAttribute("data-compatibility-profile", /davefx/);
+  await expect(status).toHaveText("Voice available");
   await english.check();
-  await expect(englishProfile).toBeVisible();
+  await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
+  await expect(status).toHaveText("Voice available");
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
@@ -139,7 +158,7 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
   await expect(english).toBeChecked();
   await spanish.check();
   await english.check();
-  await expect(englishProfile).toBeVisible();
+  await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
   expect(
     await page.evaluate(() =>
       localStorage.getItem("voxleaf.tts.profile-preference"),
@@ -152,12 +171,13 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     Reflect.get(globalThis, "__rnb").failProbe = true;
   });
   await spanish.check();
-  await expect(
-    page.getByText(
-      "No evaluated local narration profile is available for Spanish.",
-    ),
-  ).toBeVisible();
+  await expect(status).toContainText(
+    "Voice check failed. Retry in Narration diagnostics.",
+  );
   await closeSettings(page, reopened);
+  await expect(page.locator(".product-narration")).toContainText(
+    "Voice check failed.",
+  );
   await expect(
     page.locator('[data-narration-action="play"]'),
   ).not.toBeEnabled();
@@ -203,9 +223,7 @@ test("CAF-3 over-limit Reset and appearance write rejection preserve bytes and f
     settings.getByText(/Appearance settings could not be saved/),
   ).toBeVisible();
   await expect(settings.getByLabel("Text size")).toHaveValue("large");
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect(
     settings.getByRole("button", { name: "Reset narration settings" }),
   ).toBeEnabled();
@@ -248,8 +266,18 @@ test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
     "playing",
   );
   let settings = await openSettings(page);
+  await settings
+    .getByRole("button", { name: "Reset narration settings" })
+    .click();
   await closeSettings(page, settings);
   settings = await openSettings(page);
+  await expect(
+    settings.getByRole("button", { name: "Confirm reset" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".product-narration")).toHaveAttribute(
+    "data-narration-phase",
+    "playing",
+  );
   const preferences = await page.evaluate(() =>
     Object.entries(localStorage).filter(([key]) => key.includes("preference")),
   );
@@ -258,9 +286,7 @@ test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
     state.deferShutdown = true;
     state.shutdownFailures = 1;
   });
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownPending),
@@ -269,11 +295,17 @@ test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
   await expect(
     settings.getByRole("radio", { name: /Prepared playback/ }),
   ).toBeDisabled();
+  await closeSettings(page, settings);
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.deferShutdown = false;
     state.releaseShutdown();
   });
+  await expect(page.getByLabel("Open a book")).toBeEnabled();
+  settings = await openSettings(page);
+  await expect(
+    settings.getByText(/Not all narration settings were reset/),
+  ).toBeVisible();
   await expect(
     settings.getByRole("button", { name: "Reset narration settings" }),
   ).toBeEnabled();
@@ -354,9 +386,7 @@ test("RAF-03/06/07 rejected replacement clears reader and compact speed reports 
   const prepared = settings.getByRole("radio", { name: /Prepared playback/ });
   await prepared.click();
   await expect(prepared).toBeChecked();
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect(
     settings.getByText(/Not all narration settings were reset/),
   ).toBeVisible();
@@ -864,9 +894,8 @@ test("N02 Busy at Play and book replacement keeps Piper until a successful reche
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").busyProbe = false;
   });
-  await settings
-    .getByRole("button", { name: "Check compatibility again", exact: true })
-    .click();
+  const recheck = await openDiagnostics(settings);
+  await recheck.click();
   await expect(settings.getByText(busy)).toHaveCount(0);
   await closeSettings(page, settings);
   await expect(play).toBeEnabled();
@@ -907,21 +936,59 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
     Reflect.get(globalThis, "__rnb").failProbe = true;
   });
   const settings = await openSettings(page);
-  const recheck = settings.getByRole("button", {
-    name: "Check compatibility again",
-  });
+  const recheck = await openDiagnostics(settings);
+  const dialog = page.getByRole("dialog");
+  const status = dialog.locator(".hardware-compatibility-selected");
   await recheck.click();
-  await expect(
-    settings.getByText("The local narration compatibility check failed."),
-  ).toBeVisible();
+  await expect(status).toContainText("Voice check failed.");
   await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").failProbe = false;
+    const state = Reflect.get(globalThis, "__rnb");
+    state.failProbe = false;
+    state.configurationAvailable = false;
   });
   await recheck.click();
-  await expect(
-    settings.getByText("Local narration is compatible on this device."),
-  ).toBeVisible();
+  await expect(status).toHaveText(
+    "Voice not configured. Choose another voice or retry in Narration diagnostics.",
+  );
+  await expect(status).toHaveAttribute("data-ready", "false");
+  await expect(page.locator(".product-narration-phase")).toContainText(
+    "Voice not configured.",
+  );
+  await expect(page.locator('[data-narration-action="play"]')).toBeDisabled();
+  const ui = dialog.locator('select[name="interfaceLanguage"]');
+  await ui.selectOption("es");
+  await expect(status).toHaveText(
+    /Voz sin configurar.*Diagnóstico de narración/,
+  );
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").configurationAvailable = true;
+  });
+  await dialog.getByRole("button", { name: /Volver a comprobar/ }).click();
+  await expect(status).toHaveText("Voz disponible");
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await expect(status).toHaveAttribute("data-ready", "true");
+  const phase = page.locator(".product-narration-phase");
+  await expect(phase).toHaveText("Todo listo");
+  await ui.selectOption("en");
+  await expect(status).toHaveText("Voice available");
+  await expect(phase).toHaveText("Ready");
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(0);
   await closeSettings(page, settings);
+  const speed = page.getByLabel("Playback speed", { exact: true });
+  await expect(speed).toHaveValue("100");
+  await expect(speed.getByRole("option")).toHaveCount(6);
+  const details = page.getByRole("button", { name: "Show narration details" });
+  await expect(details).toHaveAttribute("aria-expanded", "false");
+  await details.click();
+  const hide = page.getByRole("button", { name: "Hide narration details" });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await hide.click();
+  await expect(page.locator(".product-narration")).toHaveAttribute(
+    "data-narration-phase",
+    "idle",
+  );
   await page.locator('[data-narration-action="play"]').click();
   await expect(page.locator(".product-narration")).toHaveAttribute(
     "data-narration-phase",
@@ -1000,8 +1067,13 @@ test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
   });
   await openAuditPassages(page, 8);
   const settings = await openSettings(page);
-  await settings.getByRole("radio", { name: "Spanish", exact: true }).check();
-  const radio = settings.getByRole("radio", { name: "Spanish", exact: true });
+  await settings
+    .getByRole("radio", { name: "Spanish · Davefx", exact: true })
+    .check();
+  const radio = settings.getByRole("radio", {
+    name: "Spanish · Davefx",
+    exact: true,
+  });
   const label = radio.locator("..");
   await label.click();
   await expect(radio).toBeChecked();
@@ -1065,13 +1137,23 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   await takeChecks(); // Exclude the opening check.
   const initialSettings = await openSettings(page);
   await initialSettings
-    .getByRole("radio", { name: "Spanish", exact: true })
+    .getByRole("radio", { name: "Spanish · Davefx", exact: true })
     .click();
   await expect(
-    initialSettings.getByRole("radio", { name: "Spanish", exact: true }),
+    initialSettings.getByRole("radio", {
+      name: "Spanish · Davefx",
+      exact: true,
+    }),
   ).toBeChecked();
   await ready();
   expect.soft(await takeChecks()).toEqual([spanish]);
+  expect(
+    await page.evaluate(() =>
+      JSON.parse(
+        localStorage.getItem("voxleaf.narration.language-preference")!,
+      ),
+    ),
+  ).toEqual({ schemaVersion: 2, language: "es" });
   await closeSettings(page, initialSettings);
   await page.locator('[data-narration-action="play"]').click();
   await expect
@@ -1098,16 +1180,14 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       original.call(this, key, value);
     };
   });
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect(
     settings.getByText(
       "Not all narration settings were reset. Review the current values and try again.",
     ),
   ).toBeVisible();
   await expect(
-    settings.getByRole("radio", { name: "English", exact: true }),
+    settings.getByRole("radio", { name: "English · Joe", exact: true }),
   ).toBeChecked();
   await expect(
     settings.getByRole("radio", { name: /Prepared playback/ }),
@@ -1125,9 +1205,7 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
     "recovery-available",
   );
   await page.evaluate(() => Reflect.get(globalThis, "__rnb").restoreStorage());
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect(
     settings.getByRole("radio", { name: /Quick start/ }),
   ).toBeChecked();
@@ -1136,6 +1214,17 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       "Not all narration settings were reset. Review the current values and try again.",
     ),
   ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => [
+      JSON.parse(
+        localStorage.getItem("voxleaf.narration.language-preference")!,
+      ),
+      JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!),
+    ]),
+  ).toEqual([
+    { schemaVersion: 2, language: "en" },
+    { schemaVersion: 1, mode: "quick", preparedTargetMs: 60000 },
+  ]);
   await expect(narration).toHaveAttribute(
     "data-narration-recovery-phase",
     "operational",
@@ -1270,9 +1359,7 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
     Reflect.get(globalThis, "__rnb").deferShutdown = true;
   });
   let settings = await openSettings(page);
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownPending),
@@ -1391,6 +1478,9 @@ test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly
   await expect(
     settings.getByRole("radio", { name: /Quick start/ }),
   ).toBeChecked();
+  await expect(
+    settings.getByRole("combobox", { name: "Prepared audio target" }),
+  ).toHaveCount(0);
   await closeSettings(page, settings);
   expect(
     await page.evaluate(() => localStorage.getItem("voxleaf.reader.positions")),
@@ -2674,9 +2764,8 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
     state.busyProbe = false;
     state.deferProbe = true;
   });
-  await settings
-    .getByRole("button", { name: "Check compatibility again", exact: true })
-    .click();
+  const recheck = await openDiagnostics(settings);
+  await recheck.click();
   await expect(narration).toHaveAttribute(
     "data-narration-availability",
     "checking",
@@ -2867,8 +2956,7 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     Reflect.get(globalThis, "__rnb").busyProbe = true;
   });
   {
-    const name = "Check compatibility again";
-    const retry = settings.getByRole("button", { name, exact: true });
+    const retry = await openDiagnostics(settings);
     await retry.click();
     await expect(retry).toBeEnabled();
     const message = settings.locator(".hardware-compatibility-selected");
@@ -2898,14 +2986,19 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     await expect(
       settings.getByRole("button", { name: "Check compatibility again" }),
     ).toBeDisabled();
-    const summary = settings.getByText("Measured profile reasons", {
+    const summary = settings.getByText("Narration diagnostics", {
       exact: true,
     });
+    const about = settings.getByText("About", { exact: true });
     await summary.focus();
+    await page.keyboard.press("Tab");
+    await expect(about).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       settings.getByRole("button", { name: "Close Settings" }),
     ).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(about).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(summary).toBeFocused();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
@@ -3204,9 +3297,13 @@ for (const persistent of [false, true])
     );
     await expect(page.locator('[data-narration-action="play"]')).toHaveCount(0);
     const settings = await openSettings(page);
-    await settings
-      .getByRole("button", { name: "Check compatibility again" })
-      .click();
+    const status = settings.locator(".hardware-compatibility-selected");
+    const guidance =
+      "Cancellation is still pending. Check compatibility in Settings once it finishes.";
+    await expect(narration).toContainText(guidance);
+    await expect(status).toHaveText(guidance);
+    const recheck = await openDiagnostics(settings);
+    await recheck.click();
     await expect
       .poll(() =>
         page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownCalls),
@@ -3233,6 +3330,7 @@ for (const persistent of [false, true])
       await expect(
         settings.getByRole("button", { name: "Check compatibility again" }),
       ).toBeEnabled();
+      await expect(status).toHaveText(guidance);
       expect(
         await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
       ).toBe(1);
@@ -3241,6 +3339,7 @@ for (const persistent of [false, true])
         "data-narration-recovery-phase",
         "operational",
       );
+      await expect(status).toHaveText("Voice available");
       await closeSettings(page, settings);
       await expect(
         page.locator('[data-narration-action="play"]'),
@@ -3263,6 +3362,7 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
 }) => {
   const future = '{"schemaVersion":99,"futureAppearance":"synthetic-sentinel"}';
   await page.addInitScript((future) => {
+    Reflect.set(window, "isTauri", true);
     localStorage.setItem("voxleaf.reader.preferences", future);
     localStorage.setItem("voxleaf.narration.start-preference", "x".repeat(257));
     const setItem = Storage.prototype.setItem;
@@ -3311,7 +3411,10 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
   const speed = page.getByLabel("Playback speed", { exact: true });
   await speed.selectOption("75");
   const settings = await openSettings(page);
-  for (const label of ["Text size", "Line spacing", "Content width", "Theme"])
+  await expect(
+    settings.getByRole("radio", { name: "System", exact: true }),
+  ).toBeDisabled();
+  for (const label of ["Text size", "Line spacing", "Content width"])
     await expect(
       settings.getByRole("combobox", { name: label, exact: true }),
     ).toBeDisabled();
@@ -3320,9 +3423,7 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
   await expect(
     settings.getByText(/saved startup preference is too large/i),
   ).toBeVisible();
-  await settings
-    .getByRole("button", { name: "Reset narration settings" })
-    .click();
+  await confirmReset(settings);
   await expect(
     settings.getByText(/Not all narration settings were reset/),
   ).toBeVisible();
@@ -4135,6 +4236,7 @@ async function installSyntheticService(
         deferProbe: false,
         releaseProbe: () => {},
         deferConfiguration: false,
+        configurationAvailable: true,
         configurationPending: false,
         profileChecks: [] as Array<string | undefined>,
         startedProfile: undefined as string | undefined,
@@ -4425,7 +4527,7 @@ async function installSyntheticService(
                     };
                   });
                 }
-                return true;
+                return observations.configurationAvailable;
               case "start_tts_service":
                 observations.startedProfile = args?.profileId;
                 observations.service += 1;

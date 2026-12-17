@@ -78,6 +78,7 @@ import {
 } from "./tts/hardware-profile-compatibility";
 
 beforeEach(() => {
+  vi.stubGlobal("isTauri", true);
   // The previous reader can flush its position in a microtask after unmount.
   window.localStorage.clear();
 });
@@ -85,6 +86,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   clearMocks();
 });
 
@@ -831,6 +833,15 @@ describe("App preference connection characterization", () => {
       });
       const play = vi.spyOn(replacement, "startAtVisibleLocator");
       const internalStart = vi.spyOn(replacement, "start");
+      const hardware = new HardwareProfileCompatibilityCoordinator();
+      const compatible = {
+        ...hardware.observe(),
+        status: "compatible" as const,
+        language: "en" as const,
+        activeProfileId: narrationSnapshot("inactive").profileId,
+      };
+      vi.spyOn(hardware, "observe").mockReturnValue(compatible);
+      vi.spyOn(hardware, "ensureChecked").mockResolvedValue(compatible);
       const factory = vi
         .fn()
         .mockReturnValueOnce(first)
@@ -853,6 +864,7 @@ describe("App preference connection characterization", () => {
         <App
           openFlow={createTestFlow(open)}
           readerPositionRepository={createTestReaderPositionRepository()}
+          hardwareCompatibilityCoordinator={hardware}
           createNarrationCoordinator={factory}
         />,
       );
@@ -910,6 +922,14 @@ describe("App preference connection characterization", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
           "Narration could not be stopped",
         );
+        fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+        const dialog = screen.getByRole("dialog", { name: "Settings" });
+        expect(dialog).toHaveTextContent(
+          "Restart VoxLeaf before playing another book.",
+        );
+        expect(dialog).not.toHaveTextContent("Checking voice");
+        fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
+        expect(factory).toHaveBeenCalledTimes(1);
       }
       view.unmount();
     },
@@ -1251,7 +1271,7 @@ describe("App preference connection characterization", () => {
       const closeSettings = () =>
         fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
       openSettings();
-      fireEvent.click(screen.getByRole("radio", { name: "Spanish" }));
+      fireEvent.click(screen.getByRole("radio", { name: "Spanish · Davefx" }));
       if (delayedReceipt) {
         await waitFor(() => expect(write).toHaveBeenCalledOnce());
         expect(await language.read()).toEqual({
@@ -1274,7 +1294,9 @@ describe("App preference connection characterization", () => {
         await waitFor(() => expect(factory).toHaveBeenCalledOnce());
       }
       openSettings();
-      expect(screen.getByRole("radio", { name: "Spanish" })).toBeDisabled();
+      expect(
+        screen.getByRole("radio", { name: "Spanish · Davefx" }),
+      ).toBeDisabled();
       await act(async () => {
         if (scenario === "failed stop")
           stop.reject(new Error("synthetic cleanup failure"));
@@ -1291,10 +1313,14 @@ describe("App preference connection characterization", () => {
       expect.soft(hardware.activeLanguage()).toBe(expected);
       expect
         .soft(
-          screen.getByRole("radio", { name: changed ? "Spanish" : "English" }),
+          screen.getByRole("radio", {
+            name: changed ? "Spanish · Davefx" : "English · Joe",
+          }),
         )
         .toBeChecked();
-      expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
+      expect(
+        screen.getByRole("radio", { name: "Spanish · Davefx" }),
+      ).toBeEnabled();
       expect(next.configurationEvents).toEqual([]);
       if (scenario === "close only")
         expect(first.configurationEvents).toEqual(["refresh"]);
@@ -1517,7 +1543,7 @@ describe("App preference connection characterization", () => {
       },
     });
     openSettings();
-    expect(screen.getByRole("combobox", { name: "Theme" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "System" })).toBeDisabled();
     expect(window.localStorage.getItem(READER_PREFERENCES_STORAGE_KEY)).toBe(
       future,
     );
@@ -3031,7 +3057,7 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.getByLabelText("Abrir un libro")).toBe(picker);
     fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
     expect(screen.getByLabelText("Idioma de la interfaz")).toHaveValue("es");
-    expect(screen.getByRole("radio", { name: "Inglés" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Inglés · Joe" })).toBeChecked();
   });
 
   it("switches and restores the interface language without replacing the book or the voice", async () => {
@@ -3047,13 +3073,13 @@ describe("desktop reader lifecycle surface", () => {
       name: "Current reading section",
     });
     openSettings();
-    const voice = screen.getByRole("radio", { name: "English" });
+    const voice = screen.getByRole("radio", { name: "English · Joe" });
     expect(voice).toBeChecked();
     fireEvent.change(screen.getByLabelText("Interface language"), {
       target: { value: "es" },
     });
     expect(screen.getByRole("dialog", { name: "Ajustes" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Inglés" })).toBe(voice);
+    expect(screen.getByRole("radio", { name: "Inglés · Joe" })).toBe(voice);
     expect(voice).toBeChecked();
     expect(document.documentElement.lang).toBe("es");
     expect(window.localStorage.getItem(key)).toBe("es");
@@ -3521,16 +3547,32 @@ describe("desktop reader lifecycle surface", () => {
         screen.getByRole("heading", { name: "Appearance first" }),
       ).toBeVisible();
       openSettings();
-      expect(screen.getByLabelText(label)).toHaveValue(initial);
-      fireEvent.change(screen.getByLabelText(label), {
-        target: { value: edited },
-      });
+      const expectPreference = (value: string) => {
+        if (label === "Theme") {
+          expect(
+            document.querySelector('input[name="theme"]:checked'),
+          ).toHaveAttribute("value", value);
+        } else {
+          expect(screen.getByLabelText(label)).toHaveValue(value);
+        }
+      };
+      const choosePreference = (value: string) => {
+        if (label === "Theme") {
+          fireEvent.click(
+            screen.getByRole("radio", { name: new RegExp(`^${value}$`, "i") }),
+          );
+        } else {
+          fireEvent.change(screen.getByLabelText(label), { target: { value } });
+        }
+      };
+      expectPreference(initial);
+      choosePreference(edited);
       await waitFor(() =>
         expect(
           screen.getByText(/Appearance settings could not be saved/),
         ).toBeInTheDocument(),
       );
-      expect(screen.getByLabelText(label)).toHaveValue(edited);
+      expectPreference(edited);
       expect(document.querySelector(".semantic-reader")).toHaveAttribute(
         label === "Theme" ? "data-reader-theme" : "data-reader-text-scale",
         edited,
@@ -3544,13 +3586,11 @@ describe("desktop reader lifecycle surface", () => {
       await screen.findByRole("heading", { name: "Appearance second" });
       expect(await screen.findByText(notice)).toBeInTheDocument();
       openSettings();
-      expect(screen.getByLabelText(label)).toHaveValue(edited);
+      expectPreference(edited);
       expect(
         screen.getByText(/Appearance settings could not be saved/),
       ).toBeInTheDocument();
-      fireEvent.change(screen.getByLabelText(label), {
-        target: { value: retry },
-      });
+      choosePreference(retry);
       await waitFor(() => {
         expect(
           screen.queryByText(/Reader appearance settings could not be saved/),
@@ -3559,7 +3599,7 @@ describe("desktop reader lifecycle surface", () => {
           screen.queryByText(/Appearance settings could not be saved/),
         ).toBeNull();
       });
-      expect(screen.getByLabelText(label)).toHaveValue(retry);
+      expectPreference(retry);
       expect(await repository.readPreferences()).toMatchObject({
         status: "ready",
         preferences: { [label === "Theme" ? "theme" : "textScale"]: retry },
@@ -3926,6 +3966,7 @@ describe("desktop reader lifecycle surface", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset narration settings" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
 
     try {
       await waitFor(() =>

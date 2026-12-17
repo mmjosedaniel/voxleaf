@@ -1,4 +1,8 @@
 import { useUi } from "./ui-language";
+import {
+  NARRATION_HANDOFF_MESSAGES,
+  type NarrationHandoff,
+} from "./tts/controls/product-narration-presentation";
 import { InterfaceLanguageControl } from "./UiProvider";
 import { isTauri } from "@tauri-apps/api/core";
 import { BookMark, ReaderIcon } from "./ReaderIcon";
@@ -16,8 +20,6 @@ import type {
 export type LifecyclePresentation =
   | Readonly<{ status: Exclude<ReaderLifecycleState["status"], "failure"> }>
   | Readonly<{ status: "failure"; reason: ReaderFailureReason }>;
-
-export type NarrationHandoff = "ready" | "pending" | "failed";
 
 export type RestorationPresentation =
   | Readonly<{ status: "loading" }>
@@ -249,15 +251,10 @@ export function NarrationHandoffNotice({
   readonly hasPendingProfileCleanup: boolean;
 }) {
   const { t } = useUi();
-  if (status === "pending") {
-    return <p role="status">{t("Stopping previous narration.")}</p>;
-  }
-  if (status === "failed") {
+  if (status !== "ready") {
     return (
-      <p role="alert">
-        {t(
-          "Narration could not be stopped. Restart VoxLeaf before playing another book.",
-        )}
+      <p role={status === "failed" ? "alert" : "status"}>
+        {t(NARRATION_HANDOFF_MESSAGES[status])}
       </p>
     );
   }

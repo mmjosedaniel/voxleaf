@@ -306,6 +306,24 @@ p {
   flex-direction: column;
   position: relative;
 }
+.browser-listening-note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-top: 1px solid var(--reader-border);
+  font-size: 0.8125rem;
+  color: var(--reader-text-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.browser-listening-note .reader-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--reader-accent);
+}
 .reader-restoring-state,
 .reader-restoration-notice,
 .shell-card > p,

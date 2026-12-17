@@ -26,11 +26,10 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   Spacious: "Amplio",
   Narrow: "Estrecho",
   Wide: "Ancho",
-  "Use system theme": "Usar el tema del sistema",
+  System: "Sistema",
   Light: "Claro",
   Dark: "Oscuro",
   "Interface language": "Idioma de la interfaz",
-  "VoxLeaf version unavailable.": "Versión de VoxLeaf no disponible.",
   "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.":
     "El procesamiento del EPUB y la narración se realizan en tu equipo. El audio se mantiene temporalmente en memoria y no se guarda por defecto.",
   "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.":
@@ -190,8 +189,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "The selected local narration profile is available.":
     "La voz seleccionada está disponible.",
   "Checking the selected local narration profile.": "Comprobando la voz…",
-  "Another compatibility check is in progress. Check again in Settings when it finishes.":
-    "Hay una comprobación en curso. Vuelve a comprobar en Ajustes cuando termine.",
+  "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.":
+    "Hay una comprobación en curso. Cuando termine, reintenta en Ajustes → Diagnóstico de narración.",
   "The narration check was cancelled. Check compatibility in Settings to try again.":
     "Se canceló la comprobación. Vuelve a comprobar la compatibilidad en Ajustes.",
   "The narration check failed. Check compatibility in Settings to try again.":
@@ -213,6 +212,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "La cancelación sigue en curso. Comprueba la compatibilidad en Ajustes cuando termine.",
   "Local narration is safely contained.":
     "La narración se detuvo de forma segura.",
+  "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.":
+    "No se pudo detener la narración. Reintenta en Diagnóstico de narración o reinicia VoxLeaf.",
   "Local narration compatibility changed.":
     "Cambió la compatibilidad de la voz.",
   "Local narration failed.": "Falló la narración.",
@@ -265,8 +266,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Begin after about 15 seconds of audio is ready.":
     "Empieza cuando haya unos 15 segundos de audio listo.",
   "Prepared playback": "Reproducción preparada",
-  "Wait for a larger selected audio lead.":
-    "Espera hasta tener la cantidad de audio elegida.",
+  "Choose how much audio to prepare before playback.":
+    "Elige cuánto audio preparar antes de escuchar.",
   "Prepared audio target": "Audio que quieres preparar",
   "Audio is generated only on this device and kept in bounded memory.":
     "El audio se genera en este equipo y se conserva temporalmente en memoria.",
@@ -288,8 +289,17 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "El ajuste de idioma guardado supera el límite permitido.",
   "A newer saved language preference is preserved and cannot be changed by this version.":
     "Esta versión no puede modificar el idioma guardado por una versión más reciente.",
-  "Measured profile reasons": "Resultados por voz",
-  "Measured narration profiles": "Voces evaluadas",
+  "Narration diagnostics": "Diagnóstico de narración",
+  "Piper runs on the CPU. These results show device requirements only.":
+    "Piper utiliza la CPU. Estos resultados solo indican si el equipo cumple los requisitos.",
+  "Language preference storage is unavailable. Retry in Narration diagnostics.":
+    "No se pudo leer el idioma guardado. Reintenta en Diagnóstico de narración.",
+  "Reading choices stay on this device.":
+    "Los ajustes de lectura se guardan en este dispositivo.",
+  "This stops playback and restores English narration, Quick start and 1× speed.":
+    "Se detendrá la reproducción. Se restaurarán la narración en inglés, el inicio rápido y la velocidad de 1×.",
+  Cancel: "Cancelar",
+  "Confirm reset": "Confirmar restablecimiento",
   "The compatibility report version is not supported.":
     "Versión del informe de compatibilidad no admitida.",
   "The compatibility check did not return complete facts.":
@@ -316,23 +326,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "La aceleración local necesaria no está disponible.",
   "The available device class is not compatible.":
     "El tipo de equipo no es compatible.",
-  "Checking local narration compatibility.":
-    "Comprobando la compatibilidad de la voz…",
-  "Another compatibility check is in progress. Try again when it finishes.":
-    "Ya hay una comprobación en curso. Inténtalo cuando termine.",
-  "Local narration is compatible on this device.":
-    "Este equipo admite la narración local.",
-  "Local narration is unavailable on this device.":
-    "La narración local no está disponible en este equipo.",
-  "Local narration compatibility could not be established.":
-    "No se pudo determinar la compatibilidad de la voz.",
-  "The local narration compatibility check failed.":
-    "Falló la comprobación de la voz.",
-  "Piper and davefx Spanish fast CPU profile":
-    "Piper en español con la voz davefx (CPU)",
-  "Piper and joe English fast CPU profile":
-    "Piper en inglés con la voz joe (CPU)",
-  "Measured local narration profile": "Voz local evaluada",
   Compatible: "Compatible",
   "Compatibility not established": "Compatibilidad sin determinar",
   Unavailable: "No disponible",
@@ -349,10 +342,17 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "Abre la aplicación de Windows para escuchar.",
   "Voice unavailable. Check compatibility in Settings.":
     "Voz no disponible. Comprueba la compatibilidad en Ajustes.",
-  "Device requirements not met. Review Settings.":
-    "El equipo no cumple los requisitos. Revisa los ajustes.",
+  "Device requirements not met. See Narration diagnostics.":
+    "El equipo no cumple los requisitos. Consulta Diagnóstico de narración.",
+  "Voice check failed. Retry in Narration diagnostics.":
+    "Falló la comprobación de la voz. Reintenta en Diagnóstico de narración.",
+  "Voice check inconclusive. Retry in Narration diagnostics.":
+    "No se pudo verificar la voz. Reintenta en Diagnóstico de narración.",
   "Voice not configured. Choose another voice or check Settings.":
     "Voz sin configurar. Elige otra voz o revisa los ajustes.",
+  "Voice not configured. Choose another voice or retry in Narration diagnostics.":
+    "Voz sin configurar. Elige otra voz o vuelve a intentarlo en Diagnóstico de narración.",
+  "Voice available": "Voz disponible",
   "Checking voice…": "Comprobando la voz…",
   Ready: "Todo listo",
   "Starting voice…": "Iniciando la voz…",

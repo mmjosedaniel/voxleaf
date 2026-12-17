@@ -1,10 +1,15 @@
 import { useUi } from "../../ui-language";
-import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
-
 import {
-  type HardwareCompatibilitySnapshotV1,
-  type HardwareProfileCompatibilityCoordinator,
-} from "../hardware-profile-compatibility";
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from "react";
+
+import { type HardwareProfileCompatibilityCoordinator } from "../hardware-profile-compatibility";
 import type {
   HardwareProfileMatchV1,
   HardwareProfileRejectionReasonV1,
@@ -17,11 +22,18 @@ import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "../narration-language";
+import type { ProductNarrationSnapshot } from "../product-narration-coordinator";
+import { playerAvailabilityMessage } from "./product-narration-presentation";
 import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface HardwareCompatibilityControlsProps {
   readonly coordinator: HardwareProfileCompatibilityCoordinator;
-  readonly presentation: "device" | "narration";
+  readonly narration?: ProductNarrationSnapshot | undefined;
+  readonly handoffMessage?: string | undefined;
+  readonly children?: ReactNode;
+  readonly languageFailed?: boolean;
+  readonly resetFailed?: boolean;
+  readonly cancelResetRef?: Ref<HTMLButtonElement>;
   readonly onRecoveryEpisodeReset?: () => void;
   readonly onSelectLanguage?: (
     language: NarrationLanguageV1,
@@ -52,31 +64,14 @@ const REASON_MESSAGES: Readonly<
   "device-class": "The available device class is not compatible.",
 });
 
-function statusMessage(snapshot: HardwareCompatibilitySnapshotV1): string {
-  switch (snapshot.status) {
-    case "checking":
-      return "Checking local narration compatibility.";
-    case "busy":
-      return "Another compatibility check is in progress. Try again when it finishes.";
-    case "compatible":
-      return "Local narration is compatible on this device.";
-    case "unavailable":
-      return "Local narration is unavailable on this device.";
-    case "unknown":
-      return "Local narration compatibility could not be established.";
-    case "failed":
-      return "The local narration compatibility check failed.";
-  }
-}
-
-function profileLabel(profile: HardwareProfileMatchV1): string {
+function voiceName(profile: HardwareProfileMatchV1): string {
   switch (profile.profileId) {
     case PIPER_SPANISH_CPU_PROFILE_ID:
-      return "Piper and davefx Spanish fast CPU profile";
+      return "Davefx";
     case PIPER_ENGLISH_CPU_PROFILE_ID:
-      return "Piper and joe English fast CPU profile";
+      return "Joe";
     default:
-      return "Measured local narration profile";
+      return "Piper";
   }
 }
 
@@ -92,157 +87,124 @@ function profileState(profile: HardwareProfileMatchV1): string {
 
 export function HardwareCompatibilityControls({
   coordinator,
-  presentation,
+  narration,
+  handoffMessage,
+  children,
   onRecoveryEpisodeReset,
   onSelectLanguage,
   onResetNarrationSettings,
   onSelectionPendingChange,
   disabled = false,
+  languageFailed,
+  resetFailed,
+  cancelResetRef,
 }: HardwareCompatibilityControlsProps): ReactElement {
-  const { language, t } = useUi();
+  const { t } = useUi();
   const [selectionPending, setSelectionPending] = useState(false);
-  const [selectionError, setSelectionError] = useState<string>();
+  const [failedAction, setFailedAction] = useState<"language" | "reset">();
+  const [confirming, setConfirming] = useState(false);
+  const resetId = useId();
   const snapshot = useCoordinatorSnapshot(coordinator);
-  const languageFocus = useRef<HTMLInputElement | null>(null);
-  useLayoutEffect(() => {
-    if (selectionPending || disabled || snapshot.status === "checking") return;
-    // Disabling a fieldset can drop keyboard focus. Respect a user who moved on.
-    if (document.activeElement === document.body)
-      languageFocus.current?.focus();
-    languageFocus.current = null;
-  }, [selectionPending, disabled, snapshot.status]);
+  const pending = disabled || selectionPending;
+  const checking = snapshot.status === "checking";
   const canReset =
     snapshot.canPersistLanguage ||
     (snapshot.languagePreferenceStatus === "unavailable" &&
       onResetNarrationSettings !== undefined);
+  const resetDisabled = pending || checking || !canReset;
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (pending || checking) return;
+    // A disabled control can lose focus. Respect a reader who moved on.
+    if (document.activeElement === document.body) restoreFocus.current?.focus();
+    restoreFocus.current = null;
+  }, [pending, checking]);
 
-  const setNarrationSelectionPending = (pending: boolean): void => {
-    setSelectionPending(pending);
-    onSelectionPendingChange?.(pending);
-  };
-
-  const selected = snapshot.profiles.find(
-    (profile) => profile.profileId === snapshot.activeProfileId,
-  );
-  const runNarrationSettingsChange = async (
-    operation: () => Promise<boolean>,
+  const runChange = async (
     action: "language" | "reset",
-  ): Promise<void> => {
-    const failureMessage =
-      action === "reset"
-        ? "Not all narration settings were reset. Review the current values and try again."
-        : "The narration selection could not be applied. Review the current values and try again.";
-    setSelectionError(undefined);
-    setNarrationSelectionPending(true);
+    operation: () => Promise<boolean>,
+  ) => {
+    setFailedAction(undefined);
+    setSelectionPending(true);
+    onSelectionPendingChange?.(true);
     try {
-      const selected = await operation();
-      if (selected) {
-        onRecoveryEpisodeReset?.();
-      } else {
-        setSelectionError(failureMessage);
-      }
+      if (!(await operation())) setFailedAction(action);
     } catch {
-      setSelectionError(failureMessage);
+      setFailedAction(action);
     } finally {
-      setNarrationSelectionPending(false);
+      setSelectionPending(false);
+      onSelectionPendingChange?.(false);
     }
   };
-
-  const handleLanguageSelection = async (
-    language: NarrationLanguageV1,
-  ): Promise<void> => {
-    await runNarrationSettingsChange(
-      () =>
-        onSelectLanguage === undefined
-          ? coordinator.selectLanguage(language)
-          : onSelectLanguage(language),
-      "language",
-    );
-  };
-
-  const handleRecheck = async (): Promise<void> => {
+  const recheck = async (button: HTMLButtonElement) => {
+    restoreFocus.current = button;
     const result = await coordinator.check("explicit-recheck");
     if (result.status !== "busy") onRecoveryEpisodeReset?.();
   };
 
-  const handleReset = async (): Promise<void> => {
-    await runNarrationSettingsChange(
-      () =>
-        onResetNarrationSettings === undefined
-          ? coordinator.resetLanguage()
-          : onResetNarrationSettings(),
-      "reset",
-    );
-  };
-
-  const dataAttributes = {
-    "data-compatibility-status": snapshot.status,
-    "data-compatibility-profile": snapshot.activeProfileId ?? "none",
-    "data-narration-language": snapshot.language,
-  } as const;
-
-  const narrationSettings = (
-    <div className="hardware-compatibility-narration">
-      {selectionPending ? (
-        <p role="status" aria-live="polite" aria-atomic="true">
+  const message =
+    handoffMessage ??
+    playerAvailabilityMessage(narration, snapshot, true, pending, "settings");
+  return (
+    <div
+      className="hardware-compatibility"
+      data-compatibility-status={snapshot.status}
+      data-compatibility-profile={snapshot.activeProfileId ?? "none"}
+      data-narration-language={snapshot.language}
+    >
+      <fieldset disabled={pending || checking || !snapshot.canPersistLanguage}>
+        <legend>{t("Narration language")}</legend>
+        <div className="settings-choices">
+          {NARRATION_LANGUAGES_V2.map(({ value, label }) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="narration-language"
+                value={value}
+                checked={snapshot.language === value}
+                onChange={(event) => {
+                  restoreFocus.current = event.currentTarget;
+                  setConfirming(false);
+                  void runChange("language", () =>
+                    onSelectLanguage
+                      ? onSelectLanguage(value)
+                      : coordinator.selectLanguage(value),
+                  );
+                }}
+              />
+              <span>
+                {t(label)} · {value === "es" ? "Davefx" : "Joe"}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p
+        className="hardware-compatibility-selected"
+        data-ready={message === "Voice available"}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {t(message)}
+      </p>
+      {pending ? (
+        <p role="status" aria-live="polite">
           {t(
             "Applying narration settings. Existing settings remain available.",
           )}
         </p>
-      ) : null}
-      {selectionError ? (
-        <p role="status" aria-live="polite" aria-atomic="true">
-          {t(selectionError)}
+      ) : (languageFailed ?? failedAction === "language") ? (
+        <p role="status">
+          {t(
+            "The narration selection could not be applied. Review the current values and try again.",
+          )}
         </p>
       ) : null}
-      <fieldset
-        disabled={
-          selectionPending ||
-          disabled ||
-          snapshot.status === "checking" ||
-          !snapshot.canPersistLanguage
-        }
-      >
-        <legend>{t("Narration language")}</legend>
-        {NARRATION_LANGUAGES_V2.map(({ value, label }) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="narration-language"
-              value={value}
-              checked={snapshot.language === value}
-              onChange={(event) => {
-                languageFocus.current = event.currentTarget;
-                void handleLanguageSelection(value);
-              }}
-            />
-            <span>{t(label)}</span>
-          </label>
-        ))}
-      </fieldset>
-      <p aria-live="polite" aria-atomic="true">
-        {language === "es"
-          ? snapshot.languageReason === "no-profile-for-language"
-            ? `No hay una voz local evaluada para el idioma ${snapshot.language === "en" ? "inglés" : "español"}.`
-            : `Idioma seleccionado: ${snapshot.language === "en" ? "inglés" : "español"}.`
-          : snapshot.languageReason === "no-profile-for-language"
-            ? `No evaluated local narration profile is available for ${
-                snapshot.language === "en" ? "English" : "Spanish"
-              }.`
-            : `The selected narration language is ${
-                snapshot.language === "en" ? "English" : "Spanish"
-              }.`}
-      </p>
       {snapshot.languagePreferenceStatus === "unavailable" ? (
         <p role="status">
-          {language === "es" ? (
-            "No se pudo acceder al idioma guardado. Selecciona «Volver a comprobar compatibilidad» en Compatibilidad del equipo."
-          ) : (
-            <>
-              Language preference storage is unavailable. To retry, select{" "}
-              <strong>{t("Check compatibility again")}</strong> under Device
-              compatibility.
-            </>
+          {t(
+            "Language preference storage is unavailable. Retry in Narration diagnostics.",
           )}
         </p>
       ) : !snapshot.canPersistLanguage ? (
@@ -254,71 +216,93 @@ export function HardwareCompatibilityControls({
               )}
         </p>
       ) : null}
-      {selected && <p aria-live="polite">{t(profileLabel(selected))}</p>}
+      {children}
+      <details>
+        <summary>{t("Narration diagnostics")}</summary>
+        <p>
+          {t(
+            "Piper runs on the CPU. These results show device requirements only.",
+          )}
+        </p>
+        {!checking &&
+          snapshot.status !== "busy" &&
+          snapshot.profiles.length > 0 && (
+            <ul aria-label={t("Device compatibility")}>
+              {snapshot.profiles.map((profile) => (
+                <li
+                  key={profile.profileId}
+                  data-profile-id={profile.profileId}
+                  data-profile-state={profile.state}
+                  data-profile-reason={profile.reason ?? "none"}
+                >
+                  <strong>{voiceName(profile)}</strong>
+                  <span>{t(profileState(profile))}</span>
+                  {profile.reason !== undefined && (
+                    <p>{t(REASON_MESSAGES[profile.reason])}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        <button
+          type="button"
+          disabled={checking || pending}
+          onClick={(event) => void recheck(event.currentTarget)}
+        >
+          {t("Check compatibility again")}
+        </button>
+      </details>
       <button
+        ref={resetButton}
         type="button"
-        disabled={
-          selectionPending ||
-          disabled ||
-          snapshot.status === "checking" ||
-          !canReset
-        }
-        onClick={() => void handleReset()}
+        disabled={resetDisabled}
+        aria-expanded={confirming}
+        onClick={() => setConfirming((current) => !current)}
       >
         {t("Reset narration settings")}
       </button>
-    </div>
-  );
-
-  const deviceSettings = (
-    <div className="hardware-compatibility-device">
-      <p className="hardware-compatibility-selected" aria-live="polite">
-        {t(statusMessage(snapshot))}
-      </p>
-      {snapshot.reason === undefined ? null : (
-        <p className="hardware-compatibility-reason">
-          {t(REASON_MESSAGES[snapshot.reason])}
+      {confirming && (
+        <div className="settings-reset" role="group" aria-labelledby={resetId}>
+          <p id={resetId}>
+            {t(
+              "This stops playback and restores English narration, Quick start and 1× speed.",
+            )}
+          </p>
+          <button
+            ref={cancelResetRef}
+            type="button"
+            autoFocus
+            onClick={() => {
+              setConfirming(false);
+              resetButton.current?.focus();
+            }}
+          >
+            {t("Cancel")}
+          </button>
+          <button
+            type="button"
+            disabled={resetDisabled}
+            onClick={() => {
+              setConfirming(false);
+              restoreFocus.current = resetButton.current;
+              void runChange("reset", () =>
+                onResetNarrationSettings
+                  ? onResetNarrationSettings()
+                  : coordinator.resetLanguage(),
+              );
+            }}
+          >
+            {t("Confirm reset")}
+          </button>
+        </div>
+      )}
+      {(resetFailed ?? failedAction === "reset") && (
+        <p role="status">
+          {t(
+            "Not all narration settings were reset. Review the current values and try again.",
+          )}
         </p>
       )}
-      <details className="hardware-compatibility-reasons">
-        <summary>{t("Measured profile reasons")}</summary>
-        <ul aria-label={t("Measured narration profiles")}>
-          {snapshot.profiles.map((profile) => (
-            <li
-              key={profile.profileId}
-              data-profile-id={profile.profileId}
-              data-profile-state={profile.state}
-              data-profile-reason={profile.reason ?? "none"}
-            >
-              <span>{t(profileLabel(profile))}: </span>
-              <span>{t(profileState(profile))}.</span>
-              {profile.reason === undefined ? null : (
-                <span> {t(REASON_MESSAGES[profile.reason])}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
-      <button
-        type="button"
-        disabled={snapshot.status === "checking"}
-        onClick={() => void handleRecheck()}
-      >
-        {t("Check compatibility again")}
-      </button>
-    </div>
-  );
-
-  if (presentation === "narration") {
-    return (
-      <div className="hardware-compatibility" {...dataAttributes}>
-        {narrationSettings}
-      </div>
-    );
-  }
-  return (
-    <div className="hardware-compatibility" {...dataAttributes}>
-      {deviceSettings}
     </div>
   );
 }

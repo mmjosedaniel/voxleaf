@@ -554,7 +554,7 @@ export function createNativeTtsScenarios({
          ?.getAttribute("aria-current") !== "true";`,
     );
     await driver.execute(
-      `document.querySelector('select[name="theme"]')
+      `document.querySelector('input[name="theme"]:checked')
          ?.focus({ preventScroll: true });
        return true;`,
     );

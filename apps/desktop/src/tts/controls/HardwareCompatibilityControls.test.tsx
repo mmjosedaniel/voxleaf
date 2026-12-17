@@ -155,7 +155,7 @@ describe("hardware compatibility controls", () => {
       render(
         <HardwareCompatibilityControls
           coordinator={subject}
-          presentation="narration"
+
           onSelectLanguage={operation}
           onResetNarrationSettings={operation}
         />,
@@ -165,9 +165,11 @@ describe("hardware compatibility controls", () => {
         action === "reset"
           ? screen.getByRole("button", { name: "Reset narration settings" })
           : screen.getByRole("radio", {
-              name: "English",
+              name: "English · Joe",
             });
       fireEvent.click(trigger);
+      if (action === "reset")
+        fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
       const message =
         action === "reset"
           ? "Not all narration settings were reset. Review the current values and try again."
@@ -177,6 +179,8 @@ describe("hardware compatibility controls", () => {
       );
       operation.mockResolvedValue(true);
       fireEvent.click(trigger);
+      if (action === "reset")
+        fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
       await waitFor(() =>
         expect(screen.queryByText(message)).not.toBeInTheDocument(),
       );
@@ -223,7 +227,7 @@ describe("hardware compatibility controls", () => {
           const rendered = render(
             <HardwareCompatibilityControls
               coordinator={subject}
-              presentation="narration"
+
               onRecoveryEpisodeReset={onRecoveryEpisodeReset}
               onSelectionPendingChange={onSelectionPendingChange}
               {...callbacks}
@@ -238,9 +242,15 @@ describe("hardware compatibility controls", () => {
             operation === "reset"
               ? reset
               : screen.getByRole("radio", {
-                  name: "English",
+                  name: "English · Joe",
                 });
           fireEvent.click(trigger);
+          if (operation === "reset") {
+            expect(events).toEqual([]);
+            fireEvent.click(
+              screen.getByRole("button", { name: "Confirm reset" }),
+            );
+          }
           expect(events).toEqual(["pending:true", "operation"]);
           expect(screen.getAllByRole("radio")).toEqual(radios);
           for (const control of [...radios, reset]) {
@@ -262,18 +272,17 @@ describe("hardware compatibility controls", () => {
             settle(accepted);
             await pending;
           });
-          expect(events).toEqual(
-            accepted
-              ? ["pending:true", "operation", "recovery", "pending:false"]
-              : ["pending:true", "operation", "pending:false"],
-          );
+          expect(events).toEqual([
+            "pending:true",
+            "operation",
+            "pending:false",
+          ]);
           expect(onSelectionPendingChange.mock.calls).toEqual([
             [true],
             [false],
           ]);
-          expect(onRecoveryEpisodeReset).toHaveBeenCalledTimes(
-            accepted ? 1 : 0,
-          );
+          // The selection action already owns the refresh. Do not probe again.
+          expect(onRecoveryEpisodeReset).not.toHaveBeenCalled();
           for (const control of [...radios, reset])
             expect(control).toBeEnabled();
           if (accepted)
@@ -306,11 +315,12 @@ describe("hardware compatibility controls", () => {
     render(
       <HardwareCompatibilityControls
         coordinator={subject}
-        presentation="device"
+
         onRecoveryEpisodeReset={onRecoveryEpisodeReset}
         onSelectionPendingChange={onSelectionPendingChange}
       />,
     );
+    fireEvent.click(screen.getByText("Narration diagnostics"));
     const recheck = screen.getByRole("button", {
       name: "Check compatibility again",
     });
@@ -330,16 +340,11 @@ describe("hardware compatibility controls", () => {
 
   it("exposes only Piper diagnostics and keeps the retry keyboard-accessible", async () => {
     const subject = coordinator();
-    render(
-      <HardwareCompatibilityControls
-        coordinator={subject}
-        presentation="device"
-      />,
-    );
+    render(<HardwareCompatibilityControls coordinator={subject} />);
     await ensureChecked(subject);
+    fireEvent.click(screen.getByText("Narration diagnostics"));
     const diagnostics = screen.getByRole("list", {
-      name: "Measured narration profiles",
-      hidden: true,
+      name: "Device compatibility",
     });
     expect(diagnostics.children).toHaveLength(2);
     for (const id of [
@@ -370,13 +375,13 @@ describe("hardware compatibility controls", () => {
     render(
       <HardwareCompatibilityControls
         coordinator={subject}
-        presentation="narration"
+
         onSelectLanguage={onSelectLanguage}
       />,
     );
     await ensureChecked(subject);
     const profile = await screen.findByRole("radio", {
-      name: "English",
+      name: "English · Joe",
     });
 
     fireEvent.click(profile);
@@ -395,12 +400,7 @@ describe("hardware compatibility controls", () => {
   it("offers an accessible bilingual radio group and selects the admitted English fallback", async () => {
     const languageRepository = languagePreference();
     const subject = coordinator({ languagePreference: languageRepository });
-    render(
-      <HardwareCompatibilityControls
-        coordinator={subject}
-        presentation="narration"
-      />,
-    );
+    render(<HardwareCompatibilityControls coordinator={subject} />);
     await ensureChecked(subject);
     await waitFor(() => expect(subject.observe().status).toBe("compatible"));
 
@@ -408,8 +408,10 @@ describe("hardware compatibility controls", () => {
       name: "Narration language",
     });
     expect(group).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Spanish" })).toBeChecked();
-    const english = screen.getByRole("radio", { name: "English" });
+    expect(
+      screen.getByRole("radio", { name: "Spanish · Davefx" }),
+    ).toBeChecked();
+    const english = screen.getByRole("radio", { name: "English · Joe" });
     english.focus();
     fireEvent.click(english);
 
@@ -418,11 +420,11 @@ describe("hardware compatibility controls", () => {
     );
     expect(english).toHaveFocus();
     expect(english).toBeChecked();
-    expect(
-      screen.getByText("The selected narration language is English."),
-    ).toHaveAttribute("aria-live", "polite");
+    const status = screen.getByText("Checking voice…");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("data-ready", "false");
     expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByText(/Piper and joe/)).toBeVisible();
+    expect(screen.getByRole("radio", { name: "English · Joe" })).toBeVisible();
     expect(subject.activeProfileId()).toBe(PIPER_ENGLISH_CPU_PROFILE_ID);
   });
 
@@ -437,20 +439,23 @@ describe("hardware compatibility controls", () => {
     render(
       <HardwareCompatibilityControls
         coordinator={subject}
-        presentation="narration"
+
         onResetNarrationSettings={reset}
       />,
     );
     await ensureChecked(subject);
-    expect(screen.getByRole("radio", { name: "English" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Spanish" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "English · Joe" })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Spanish · Davefx" }),
+    ).toBeDisabled();
     expect(
       screen.getByText(/language preference storage is unavailable/i),
     ).toBeVisible();
-    expect(screen.getByText(/Piper and joe/)).toBeVisible();
+    expect(screen.getByRole("radio", { name: "English · Joe" })).toBeVisible();
     fireEvent.click(
       screen.getByRole("button", { name: "Reset narration settings" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
     expect(
       await screen.findByText(/Not all narration settings were reset/),
     ).toBeVisible();
@@ -458,7 +463,9 @@ describe("hardware compatibility controls", () => {
     await act(async () => {
       await subject.check("explicit-recheck");
     });
-    expect(screen.getByRole("radio", { name: "Spanish" })).toBeEnabled();
+    expect(
+      screen.getByRole("radio", { name: "Spanish · Davefx" }),
+    ).toBeEnabled();
     expect(
       screen.queryByText(/language preference storage is unavailable/i),
     ).toBeNull();
@@ -471,7 +478,7 @@ describe("hardware compatibility controls", () => {
     render(
       <HardwareCompatibilityControls
         coordinator={subject}
-        presentation="narration"
+
         onResetNarrationSettings={onResetNarrationSettings}
       />,
     );
@@ -481,8 +488,11 @@ describe("hardware compatibility controls", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Reset narration settings" }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "English" })).toBeChecked(),
+      expect(
+        screen.getByRole("radio", { name: "English · Joe" }),
+      ).toBeChecked(),
     );
     expect(onResetNarrationSettings).toHaveBeenCalledOnce();
     expect(languageRepository.reset).toHaveBeenCalledOnce();
@@ -493,15 +503,14 @@ describe("hardware compatibility controls", () => {
       availableRamMiB: 0,
     });
     const { unmount } = render(
-      <HardwareCompatibilityControls
-        coordinator={unavailable}
-        presentation="device"
-      />,
+      <HardwareCompatibilityControls coordinator={unavailable} />,
     );
     await ensureChecked(unavailable);
     await waitFor(() =>
       expect(
-        screen.getByText("Local narration is unavailable on this device."),
+        screen.getByText(
+          "Device requirements not met. See Narration diagnostics.",
+        ),
       ).toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain("24576");
@@ -515,16 +524,11 @@ describe("hardware compatibility controls", () => {
         }),
       },
     });
-    render(
-      <HardwareCompatibilityControls
-        coordinator={failed}
-        presentation="device"
-      />,
-    );
+    render(<HardwareCompatibilityControls coordinator={failed} />);
     await ensureChecked(failed);
     await waitFor(() =>
       expect(
-        screen.getByText("The local narration compatibility check failed."),
+        screen.getByText("Voice check failed. Retry in Narration diagnostics."),
       ).toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain("private-adapter-name");

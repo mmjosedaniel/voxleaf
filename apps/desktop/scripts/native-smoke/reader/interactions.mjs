@@ -29,7 +29,9 @@ export function createReaderInteractions({
        );
        const controls = Object.fromEntries(
          Array.from(
-           document.querySelectorAll(".reader-preferences select[name]"),
+           document.querySelectorAll(
+             '.reader-preferences select[name], input[name="theme"]:checked',
+           ),
          ).map((control) => [control.name, control.value]),
        );
        let preferencesPersisted = false;
@@ -453,7 +455,9 @@ export function createReaderInteractions({
         "Native reader controls did not expose the approved keyboard order.",
       );
       activeControl = await driver.findElement(
-        `select[name="${expectedName}"]`,
+        expectedName === "theme"
+          ? 'input[name="theme"]:checked'
+          : `select[name="${expectedName}"]`,
       );
     }
 
@@ -508,7 +512,6 @@ export function createReaderInteractions({
              textScale: "extra-large",
              lineSpacing: "spacious",
              contentWidth: "narrow",
-             theme: "system",
            };
            for (const [name, value] of Object.entries(values)) {
              const control = document.querySelector(\`select[name="\${name}"]\`);
@@ -518,7 +521,10 @@ export function createReaderInteractions({
              control.value = value;
              control.dispatchEvent(new Event("change", { bubbles: true }));
            }
-           return true;`,
+           const system = document.querySelector('input[name="theme"][value="system"]');
+           if (!(system instanceof HTMLInputElement)) return false;
+           system.click();
+           return system.checked;`,
           )) === true,
           "Native reader preferences were not persisted or restored.",
         );
