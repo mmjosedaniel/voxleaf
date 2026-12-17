@@ -11,7 +11,7 @@ flowchart TB
 
     READER["Open a local EPUB<br/>and restore your place"]:::reader
     READER --> READ["Read and navigate"]:::reader
-    READER -->|"Play"| PREP["Prepare short passages<br/>in the selected language"]:::speech
+    READER -->|"Play in the bottom bar"| PREP["Prepare short passages<br/>in the selected language"]:::speech
     PREP --> PIPER["Piper on your CPU<br/>English · joe<br/>Spanish · davefx"]:::speech
     PIPER --> PLAYER["Buffer and play audio<br/>in memory"]:::speech
     PLAYER --> OUTPUT(["Speakers or headphones"]):::device
@@ -24,9 +24,11 @@ flowchart TB
 
 - **Reading.** The [browser preview](../portfolio/try-voxleaf.md#a-short-reader-walkthrough)
   and the Windows app open local books. Reopen the same file in the same
-  reader to restore your place, even after changing the text size.
+  reader to restore your place, even after changing the text size. The
+  chapter and percentage follow the visible passage.
 - **Listening.** The [Windows installer](../user/windows-release.md#listen-with-piper)
-  includes both voices. Choose the language yourself. Speech generation
+  includes both voices. Choose the voice separately from the interface
+  language. Speech generation
   stays on the PC and the player discards audio after use.
 - **Saving your place.** While listening, you can scroll away without
   changing the [saved listening position](../product/reader-settings-and-playback-controls.md#navigation-and-recovery).

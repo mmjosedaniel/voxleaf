@@ -39,6 +39,7 @@ import type {
 } from "./active-visual-locator";
 import type { ReaderReflowEnvironment } from "./reader-reflow-restoration";
 import { DEFAULT_READER_PREFERENCES } from "./reader-preferences";
+import { indexReadingProgress } from "./reading-progress";
 import { ReaderPublicationContent } from "./ReaderPublication";
 import {
   ReaderNavigationCoordinator,
@@ -427,6 +428,11 @@ class ManualReaderNarrationSource implements ReaderNarrationSource {
     for (const listener of this.#progressListeners) {
       listener(observation);
     }
+  }
+
+  pause(): void {
+    this.#snapshot = narrationSnapshot("paused");
+    for (const listener of this.#listeners) listener();
   }
 
   stop(): void {
@@ -1416,6 +1422,9 @@ describe("navigable publication reader", () => {
     const locator = CONTINUATION_LOCATED_BLOCK.startLocator;
     const props = { publication, initialLocator: locator };
     const reader = render(<ReaderPublicationContent {...props} />);
+    expect(
+      reader.container.querySelector(".reader-progress"),
+    ).not.toHaveTextContent("%");
     reader.rerender(
       <ReaderPublicationContent {...props} narrationSource={source} />,
     );
@@ -1426,6 +1435,9 @@ describe("navigable publication reader", () => {
       screen.getByRole("heading", { name: "Continuation" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("article")).toHaveAttribute("aria-busy", "true");
+    expect(
+      reader.container.querySelector(".reader-progress"),
+    ).toHaveTextContent("36% of book");
     expect(source.settleReaderPlacement).toHaveBeenCalledExactlyOnceWith({
       status: "settled",
       locator,
@@ -1450,7 +1462,9 @@ describe("navigable publication reader", () => {
         narrationSource={source}
       />,
     );
+    const progress = container.querySelector(".reader-progress");
     frame(true);
+    expect(progress).not.toHaveTextContent("%");
     expect(
       screen.getByText("This reading section could not be displayed."),
     ).toBeInTheDocument();
@@ -1469,12 +1483,15 @@ describe("navigable publication reader", () => {
     const chapter = (name: string) =>
       fireEvent.click(screen.getByRole("button", { name }));
     chapter("Previous chapter");
+    expect(progress).toHaveTextContent("0% of book");
     expect(saved).toHaveBeenCalledExactlyOnceWith(
       OPENING_LOCATED_BLOCK.startLocator,
       "chapter-navigation",
     );
     chapter("Next chapter");
+    expect(progress).not.toHaveTextContent("%");
     frame(true);
+    expect(progress).not.toHaveTextContent("%");
     expect(source.settleReaderPlacement).toHaveBeenLastCalledWith({
       ...unavailable,
       request: source.beginReaderPlacement.mock.calls.at(-1)![0],
@@ -2005,6 +2022,84 @@ describe("navigable publication reader", () => {
     expect(mapper.registrationCount).toBe(0);
   });
 
+  it("computes book position from code points across chapters and skips zero-length containers", () => {
+    const empty = {
+      ...OPENING_LINK_LOCATED_BLOCK,
+      textLengthCodePoints: createIndex(0),
+    };
+    const index = indexReadingProgress([
+      OPENING_LOCATED_BLOCK,
+      empty,
+      CONTINUATION_LOCATED_BLOCK,
+    ]);
+    const last = CONTINUATION_LOCATED_BLOCK.startLocator;
+    expect(index.chapterCount).toBe(2);
+    expect(index.percent(OPENING_LOCATED_BLOCK.startLocator)).toBe(0);
+    expect(index.percent(empty.startLocator)).toBe(36);
+    expect(index.percent(last)).toBe(36);
+    expect(
+      index.percent({ ...last, textOffsetCodePoints: createIndex(1) }),
+    ).toBe(42);
+    expect(
+      index.percent({ ...last, textOffsetCodePoints: createIndex(12) }),
+    ).toBe(100);
+    expect(
+      index.percent({ ...last, textOffsetCodePoints: createIndex(13) }),
+    ).toBeUndefined();
+    expect(indexReadingProgress([]).percent(last)).toBeUndefined();
+  });
+
+  it.each(["playing", "paused"] as const)(
+    "returns to a confirmed passage without seeking while %s and drops the action on Stop",
+    (phase) => {
+      const narration = new ManualReaderNarrationSource();
+      const env = new ManualSegmentHighlightEnvironment();
+      const onNavigationIntent = vi.fn();
+      render(
+        <ReaderPublicationContent
+          publication={createPublication()}
+          narrationSource={narration}
+          segmentHighlightEnvironment={env}
+          onNavigationIntent={onNavigationIntent}
+        />,
+      );
+      act(() =>
+        narration.start(entireLocatedBlockRange(OPENING_LOCATED_BLOCK), 0),
+      );
+      if (phase === "paused") act(() => narration.pause());
+      const viewport = screen.getByRole("region", {
+        name: "Publication reading viewport",
+      });
+      const action = () =>
+        screen.queryByRole("button", { name: "Return to spoken passage" });
+      const range = env.highlighted;
+      expect(action()).toBeNull();
+      env.range = { top: -60, bottom: -44 };
+      fireEvent.scroll(viewport);
+      vi.spyOn(env, "scrollBy").mockImplementationOnce(() => {
+        env.range = { top: 24, bottom: 40 };
+      });
+      const focusOwner =
+        phase === "paused"
+          ? action()!
+          : screen.getByRole("button", { name: "Next chapter" });
+      focusOwner.focus();
+      fireEvent.click(action()!);
+      expect(phase === "paused" ? viewport : focusOwner).toHaveFocus();
+      expect(env.scrollBy).toHaveBeenCalledWith(viewport, -84);
+      expect(action()).toBeNull();
+      expect(narration.startLocators).toEqual([]);
+      expect(onNavigationIntent).not.toHaveBeenCalled();
+      expect(narration.observe().state?.phase).toBe(phase);
+      expect(env.highlighted).toBe(range);
+      env.range = { top: 120, bottom: 140 };
+      fireEvent.scroll(viewport);
+      expect(action()).toBeInTheDocument();
+      act(() => narration.stop());
+      expect(action()).toBeNull();
+    },
+  );
+
   it("projects audible segments across chapters without stealing focus or invoking user navigation", () => {
     const initialUrl = window.location.href;
     const narrationSource = new ManualReaderNarrationSource();
@@ -2076,6 +2171,56 @@ describe("navigable publication reader", () => {
     ).toBeInTheDocument();
     expect(highlightEnvironment.highlighted).toBeUndefined();
     expect(narrationSource.startLocators).toEqual([]);
+  });
+
+  it("resumes visual progress after reopening a saved location in StrictMode", () => {
+    const environment = new ManualVisualLocatorEnvironment();
+    const reflow = new ManualReaderReflowEnvironment();
+    const onChange = vi.fn();
+    environment.rects.set("Opening", {
+      top: 10,
+      right: 210,
+      bottom: 50,
+      left: 10,
+    });
+    const { container } = render(
+      <StrictMode>
+        <ReaderPublicationContent
+          publication={createPublication({ includeOpeningLinkLocator: true })}
+          initialLocator={OPENING_LOCATED_BLOCK.startLocator}
+          restoreInitialLocator
+          reflowEnvironment={reflow}
+          visualLocatorEnvironment={environment}
+          onActiveLocatorChange={onChange}
+        />
+      </StrictMode>,
+    );
+    act(() => reflow.flushAll());
+    expect(container.querySelector(".reader-progress")).toHaveTextContent(
+      "0% of book",
+    );
+    environment.rects.set("Opening", {
+      top: -40,
+      right: 210,
+      bottom: -10,
+      left: 10,
+    });
+    environment.rects.set("Move to Continue", {
+      top: 0,
+      right: 210,
+      bottom: 42,
+      left: 10,
+    });
+    act(() => {
+      environment.notify();
+      environment.flush();
+    });
+    expect(onChange).toHaveBeenCalledWith(
+      OPENING_LINK_LOCATED_BLOCK.startLocator,
+    );
+    expect(container.querySelector(".reader-progress")).toHaveTextContent(
+      "20% of book",
+    );
   });
 
   it("publishes passive canonical positions without focus or storage side effects", () => {
@@ -2559,7 +2704,9 @@ describe("navigable publication reader", () => {
     const preparing = screen.getByRole("button", {
       name: "Preparing narration at this paragraph",
     });
-    expect(preparing.textContent).toBe("");
+    expect(preparing.querySelector(".paragraph-leaf-help")?.textContent).toBe(
+      preparing.getAttribute("aria-label"),
+    );
     expect(preparing.querySelector(".paragraph-leaf-state")).toBeNull();
     expect(container.querySelectorAll(".paragraph-leaf")).toHaveLength(1);
 
@@ -2570,7 +2717,9 @@ describe("navigable publication reader", () => {
       name: "Narrating this paragraph",
     });
     expect(audible).toHaveAttribute("aria-current", "true");
-    expect(audible.textContent).toBe("");
+    expect(audible.querySelector(".paragraph-leaf-help")?.textContent).toBe(
+      audible.getAttribute("aria-label"),
+    );
     expect(audible.querySelector(".paragraph-leaf-state")).toBeNull();
 
     act(() => narrationSource.setAvailability("check-failed"));
@@ -2605,7 +2754,9 @@ describe("navigable publication reader", () => {
       name: "Start narration at the beginning of the saved paragraph",
     });
     expect(checkpoint).not.toHaveAttribute("aria-current");
-    expect(checkpoint.textContent).toBe("");
+    expect(checkpoint.querySelector(".paragraph-leaf-help")?.textContent).toBe(
+      checkpoint.getAttribute("aria-label"),
+    );
     expect(checkpoint.querySelector(".paragraph-leaf-state")).toBeNull();
     expect(container.querySelectorAll(".paragraph-leaf")).toHaveLength(1);
 

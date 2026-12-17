@@ -1,3 +1,4 @@
+import { UiProvider } from "./UiProvider";
 import type { OpenedPublication } from "@voxleaf/epub";
 import type { ReadingLocatorV1 } from "@voxleaf/shared";
 import {
@@ -16,7 +17,6 @@ import {
   ApplicationBar,
   EmptyPublicationNotice,
   NarrationHandoffNotice,
-  ShellWelcome,
   type LifecyclePresentation,
   type NarrationHandoff,
 } from "./AppPresentation";
@@ -272,6 +272,9 @@ export function App({
   const narrationCloseBarrier = useRef(Promise.resolve(true));
   const [pendingProfileCleanups, setPendingProfileCleanups] = useState(0);
   const narrationSelectionOperation = useRef(0);
+  const languageBusy = useRef(false);
+  const [languagePending, setLanguagePending] = useState(false);
+  const [languageFailed, setLanguageFailed] = useState(false);
   const pendingNarrationReset = useRef<Promise<boolean> | undefined>(undefined);
   const [narrationResetPending, setNarrationResetPending] = useState(false);
   const [narrationHandoff, setNarrationHandoff] =
@@ -542,6 +545,21 @@ export function App({
   ]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [readingShortcut, setReadingShortcut] = useState(false);
+  const [contentsHost, setContentsHost] = useState<HTMLDivElement | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+
+  // Escape bubbles here only when no dialog or reader overlay consumed it.
+  useEffect(() => {
+    if (!focusMode) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      setFocusMode(false);
+    };
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [focusMode]);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeSettings = useCallback((): void => {
     setSettingsOpen(false);
@@ -564,6 +582,8 @@ export function App({
     }
 
     setSettingsOpen(false);
+    setFocusMode(false);
+    setLanguageFailed(false);
     narrationSelectionOperation.current += 1;
     closeActivePositionSaveCoordinator();
     readerPositionRestoreCoordinator.cancel();
@@ -572,6 +592,7 @@ export function App({
   };
 
   const handleRenderingFailure = useCallback((): void => {
+    setFocusMode(false);
     narrationSelectionOperation.current += 1;
     readerPositionRestoreCoordinator.cancel();
     closeActivePositionSaveCoordinator();
@@ -690,16 +711,32 @@ export function App({
   );
 
   const handleNarrationLanguageSelection = useCallback(
-    (language: NarrationLanguageV1): Promise<boolean> => {
+    async (language: NarrationLanguageV1): Promise<boolean> => {
+      if (languageBusy.current || pendingNarrationReset.current !== undefined)
+        return false;
+      languageBusy.current = true;
+      setLanguagePending(true);
+      setLanguageFailed(false);
       const operation = ++narrationSelectionOperation.current;
-      return narrationSettingsActions.selectLanguage(
-        language,
-        hardwareCompatibilityCoordinator,
-        narrationCoordinator,
-        () =>
-          narrationSelectionOperation.current === operation &&
-          readerLifecycle.state === viewState,
-      );
+      const isCurrent = () =>
+        narrationSelectionOperation.current === operation &&
+        readerLifecycle.state === viewState;
+      try {
+        const selected = await narrationSettingsActions.selectLanguage(
+          language,
+          hardwareCompatibilityCoordinator,
+          narrationCoordinator,
+          isCurrent,
+        );
+        if (isCurrent()) setLanguageFailed(!selected);
+        return selected;
+      } catch {
+        if (isCurrent()) setLanguageFailed(true);
+        return false;
+      } finally {
+        languageBusy.current = false;
+        setLanguagePending(false);
+      }
     },
     [
       hardwareCompatibilityCoordinator,
@@ -734,7 +771,10 @@ export function App({
             },
           }),
         (pending) => {
-          if (pending) narrationSelectionOperation.current += 1;
+          if (pending) {
+            narrationSelectionOperation.current += 1;
+            setLanguageFailed(false);
+          }
           setNarrationResetPending(pending);
         },
       ),
@@ -765,6 +805,7 @@ export function App({
   const reader =
     ready && readyRestorationResult !== undefined ? (
       <ReadyPublicationContent
+        contentsHost={contentsHost}
         publication={viewState.publication}
         initialPreferences={readyRestorationResult.preferences}
         preferences={appearance.preferences}
@@ -789,69 +830,85 @@ export function App({
     narrationCoordinator === undefined ? null : (
       <ProductNarrationControls
         coordinator={narrationCoordinator}
-        settingsPending={narrationResetPending}
+        settingsPending={narrationResetPending || languagePending}
+        hardwareCompatibility={hardwareCompatibilityCoordinator}
+        onSelectLanguage={handleNarrationLanguageSelection}
+        languageFailed={languageFailed}
       />
     );
 
   return (
-    <main className={ready ? "app-shell app-shell-reader" : "app-shell"}>
-      <section
-        className={ready ? "shell-card shell-card-reader" : "shell-card"}
-        aria-labelledby="shell-title"
-        aria-busy={isBusy}
+    <UiProvider>
+      <main
+        data-reader-theme={appearance.preferences.theme}
+        data-focus-mode={(ready && focusMode) || undefined}
+        className={ready ? "app-shell app-shell-reader" : "app-shell"}
       >
-        <ApplicationBar
-          lifecycle={lifecyclePresentation}
-          restoration={restorationPresentation}
-          openDisabled={openDisabled}
-          onSelection={handleSelection}
-          settingsOpen={settingsOpen}
-          settingsButtonRef={settingsButtonRef}
-          onOpenSettings={() => setSettingsOpen(true)}
-        />
-        {ready ? null : <ShellWelcome />}
-        <NarrationHandoffNotice
-          status={narrationHandoff}
-          hasPendingProfileCleanup={pendingProfileCleanups > 0}
-        />
-        {ready ? (
-          <ReaderErrorBoundary
-            key={viewState.publicationSequence}
-            onFailure={handleRenderingFailure}
-          >
-            <ReadyPublicationSection
-              positionSaveFailed={
-                failedSaveSequence === viewState.publicationSequence
-              }
-              summary={viewState.summary}
-              restoration={restorationPresentation}
-              reader={reader}
-              narrationControls={narrationControls}
-            />
-          </ReaderErrorBoundary>
-        ) : null}
-        {viewState.status === "empty" ? <EmptyPublicationNotice /> : null}
-        <ReaderSettingsDialog
-          open={ready && settingsOpen}
-          onClose={closeSettings}
-          appearance={appearance}
-          onReaderPreferenceChange={handleReaderPreferenceChange}
-          hardwareCompatibility={hardwareCompatibilityCoordinator}
-          {...(narrationCoordinator === undefined
-            ? {}
-            : { narrationCoordinator })}
-          fallbackNarrationStart={{
-            ...fallbackNarrationStart,
-            onSelectionChange: handleFallbackNarrationStartChange,
-          }}
-          onSelectLanguage={handleNarrationLanguageSelection}
-          onResetNarrationSettings={handleNarrationSettingsReset}
-          narrationSettingsPending={narrationResetPending}
-          onRecoveryEpisodeReset={() =>
-            narrationCoordinator?.resetRecoveryEpisode()
-          }
-        />
-      </section>
-    </main>
+        <section
+          className={ready ? "shell-card shell-card-reader" : "shell-card"}
+          aria-labelledby="shell-title"
+          aria-busy={isBusy}
+        >
+          <ApplicationBar
+            lifecycle={lifecyclePresentation}
+            restoration={restorationPresentation}
+            openDisabled={openDisabled}
+            onSelection={handleSelection}
+            settingsOpen={settingsOpen}
+            contentsHost={setContentsHost}
+            summary={ready ? viewState.summary : undefined}
+            focusMode={focusMode}
+            onToggleFocus={() => setFocusMode((current) => !current)}
+            onOpenSettings={(trigger, reading) => {
+              settingsButtonRef.current = trigger;
+              setReadingShortcut(reading);
+              setSettingsOpen(true);
+            }}
+          />
+
+          <NarrationHandoffNotice
+            status={narrationHandoff}
+            hasPendingProfileCleanup={pendingProfileCleanups > 0}
+          />
+          {ready ? (
+            <ReaderErrorBoundary
+              key={viewState.publicationSequence}
+              onFailure={handleRenderingFailure}
+            >
+              <ReadyPublicationSection
+                positionSaveFailed={
+                  failedSaveSequence === viewState.publicationSequence
+                }
+                restoration={restorationPresentation}
+                reader={reader}
+                narrationControls={narrationControls}
+              />
+            </ReaderErrorBoundary>
+          ) : null}
+          {viewState.status === "empty" ? <EmptyPublicationNotice /> : null}
+          <ReaderSettingsDialog
+            open={ready && settingsOpen}
+            focusReading={readingShortcut}
+            onClose={closeSettings}
+            appearance={appearance}
+            onReaderPreferenceChange={handleReaderPreferenceChange}
+            hardwareCompatibility={hardwareCompatibilityCoordinator}
+            {...(narrationCoordinator === undefined
+              ? {}
+              : { narrationCoordinator })}
+            fallbackNarrationStart={{
+              ...fallbackNarrationStart,
+              onSelectionChange: handleFallbackNarrationStartChange,
+            }}
+            onSelectLanguage={handleNarrationLanguageSelection}
+            onResetNarrationSettings={handleNarrationSettingsReset}
+            narrationSettingsPending={narrationResetPending || languagePending}
+            onRecoveryEpisodeReset={() =>
+              narrationCoordinator?.resetRecoveryEpisode()
+            }
+          />
+        </section>
+      </main>
+    </UiProvider>
   );
 }

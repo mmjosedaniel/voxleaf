@@ -434,12 +434,14 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
       () => Reflect.get(globalThis, "__rnb").service,
     );
     await speed.selectOption("100");
-    await expect(page.locator(".product-narration-loaded")).toContainText(
-      "0 seconds ready at 1.00×",
+    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
+      "title",
+      /0 seconds ready at 1\.00×/,
     );
     await speed.selectOption("75");
-    await expect(page.locator(".product-narration-loaded")).toContainText(
-      "0 seconds ready at 0.75×",
+    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
+      "title",
+      /0 seconds ready at 0\.75×/,
     );
     await expect(narration).toHaveAttribute("data-narration-phase", "paused");
     expect(
@@ -1597,6 +1599,35 @@ test("DCR-01/06/10 output and recovery cancel stay inside the active playback ow
   expect(pageErrors).toEqual([]);
 });
 
+// Use real scroll intent so a pending viewport restoration yields to the reader.
+// Aim inside the paragraph, away from the gap between adjacent passages.
+async function wheelToParagraph(page: Page, index: number) {
+  const viewport = page.locator(".reader-viewport");
+  const measure = () =>
+    viewport.evaluate((root, targetIndex) => {
+      const target = root.querySelectorAll(".semantic-document p")[
+        targetIndex
+      ]!;
+      const rect = target.getBoundingClientRect();
+      const line = root.getBoundingClientRect().top + root.clientTop + 24;
+      return {
+        delta: Math.round(rect.top + rect.height / 2 - line),
+        crossesLine: rect.top < line && line < rect.bottom,
+      };
+    }, index);
+  await viewport.hover();
+  await page.mouse.wheel(0, (await measure()).delta);
+  await page.mouse.move(0, 0);
+  await expect.poll(async () => (await measure()).crossesLine).toBe(true);
+  // Allow scroll delivery and the scheduled visual locator sample.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
 test("DCR-20 RAC-01 verified close admits C at its observed passage after A fails", async ({
   page,
 }) => {
@@ -1655,17 +1686,7 @@ test("DCR-20 RAC-01 verified close admits C at its observed passage after A fail
       page.evaluate(() => Reflect.get(globalThis, "__rnb").shutdownPending),
     )
     .toBe(true);
-  await page.evaluate(async () => {
-    const viewport = document.querySelector<HTMLElement>(".reader-viewport")!;
-    const target = document.querySelectorAll(".semantic-document p")[25]!;
-    viewport.scrollTop +=
-      target.getBoundingClientRect().top -
-      viewport.getBoundingClientRect().top -
-      24;
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  });
+  await wheelToParagraph(page, 25);
   await expect(page.locator('[data-narration-action="play"]')).toHaveCount(0);
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
@@ -1677,6 +1698,8 @@ test("DCR-20 RAC-01 verified close admits C at its observed passage after A fail
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(1);
+  await expect(page.locator('[data-narration-action="play"]')).toBeEnabled();
+  await expectAuditLeafAt(page, 25);
   await page.locator('[data-narration-action="play"]').click();
   await expect
     .poll(() =>
@@ -3570,27 +3593,8 @@ test("VF-0035 failed follow through natural completion preserves manual position
         JSON.parse(localStorage.getItem("voxleaf.reader.positions")!).states[0]
           .locator,
     );
-  await page.locator(".reader-viewport").hover();
-  await page.mouse.wheel(0, 300);
-  await expect
-    .poll(() =>
-      page.locator(".reader-viewport").evaluate((root) => root.scrollTop),
-    )
-    .toBeGreaterThan(200);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
-  const manualAnchor = await page.evaluate(() => {
-    const root = document.querySelector(".reader-viewport")!;
-    const line = root.getBoundingClientRect().top + root.clientTop + 24;
-    return [...document.querySelectorAll(".semantic-document p")].findIndex(
-      (element) => element.getBoundingClientRect().bottom > line,
-    );
-  });
-  expect(manualAnchor).toBeGreaterThan(0);
+  const manualAnchor = 6;
+  await wheelToParagraph(page, manualAnchor);
   await page.evaluate(() => {
     const rect = Range.prototype.getBoundingClientRect;
     const rects = Range.prototype.getClientRects;
@@ -3668,7 +3672,7 @@ test(
       buffer: await terminalChapterBuffer(),
     });
     await page.getByLabel("Playback speed", { exact: true }).selectOption("75");
-    await page.locator('[data-narration-action="details-toggle"]').click();
+    const details = page.locator('[data-narration-action="details-toggle"]');
     await page.locator('[data-narration-action="play"]').click();
     const narration = page.locator(".product-narration");
     const observation = () =>
@@ -3734,9 +3738,11 @@ test(
       await page.mouse.wheel(0, -20_000);
       await expect.poll(savedAnchor).toBe(0);
       const target = action === "visible" ? 0 : 2;
-      if (action === "visible")
+      if (action === "visible") {
+        await details.click();
         await page.locator('[data-narration-action="visible-passage"]').click();
-      else {
+        await details.click();
+      } else {
         await page.locator(".semantic-document p").nth(target).hover();
         await page.locator(".paragraph-leaf").click();
       }
@@ -4384,6 +4390,7 @@ async function installSyntheticService(
       });
       let checkSequence = 0;
       Object.assign(window, {
+        isTauri: true,
         __TAURI_INTERNALS__: {
           invoke: async (
             command: string,
@@ -4684,7 +4691,8 @@ for (const geometry of [
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     if (!playing) await page.locator('[data-narration-action="pause"]').click();
-    await page.locator('[data-narration-action="details-toggle"]').click();
+    if (geometry !== "controlled-missing-range")
+      await page.locator('[data-narration-action="details-toggle"]').click();
     const next = page.locator('[data-narration-action="next-passage"]');
     await expect(next).toBeEnabled();
     const before = await page.evaluate(() => {
@@ -4971,6 +4979,9 @@ for (const geometry of [
         await preparedOffset.toBeGreaterThanOrEqual(0);
       else if (manualRecovery) await preparedOffset.toBeGreaterThan(0);
       else await preparedOffset.toBe(0);
+      await expect(
+        narration.getByText(/The requested passage could not be placed/),
+      ).toHaveCount(0);
       if (manualRecovery) {
         const range = await page.evaluate(
           () => Reflect.get(globalThis, "__rnb").prepared[0].sourceRange,

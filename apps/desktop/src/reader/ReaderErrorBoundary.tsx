@@ -1,3 +1,4 @@
+import { useUi } from "../ui-language";
 import { Component, type ReactNode } from "react";
 
 export interface ReaderErrorBoundaryProps {
@@ -38,17 +39,23 @@ export class ReaderErrorBoundary extends Component<
 
   public override render(): ReactNode {
     if (this.state.failed) {
-      return (
-        <section className="reader-failure" role="alert">
-          <h2>Reader unavailable</h2>
-          <p>
-            VoxLeaf could not display this EPUB. Reopen it or choose another
-            local EPUB.
-          </p>
-        </section>
-      );
+      return <ReaderFailure />;
     }
 
     return this.props.children;
   }
+}
+
+function ReaderFailure() {
+  const { t } = useUi();
+  return (
+    <section className="reader-failure" role="alert">
+      <h2>{t("Reader unavailable")}</h2>
+      <p>
+        {t(
+          "VoxLeaf could not display this EPUB. Reopen it or choose another local EPUB.",
+        )}
+      </p>
+    </section>
+  );
 }

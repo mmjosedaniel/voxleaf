@@ -1,3 +1,4 @@
+import { useUi } from "../ui-language";
 import type { ChangeEvent, ReactElement } from "react";
 
 import type {
@@ -53,17 +54,18 @@ function PreferenceSelect({
   value,
   onChange,
 }: PreferenceSelectProps): ReactElement {
+  const { t } = useUi();
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     onChange(name, event.currentTarget.value);
   };
 
   return (
     <label className="reader-preference">
-      <span>{label}</span>
+      <span>{t(label)}</span>
       <select name={name} value={value} onChange={handleChange}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </select>
@@ -76,9 +78,10 @@ export function ReaderReadingSettingsControls({
   preferences,
   onChange,
 }: ReaderSettingsSectionProps): ReactElement {
+  const { t } = useUi();
   return (
     <fieldset className="reader-preferences" disabled={disabled}>
-      <legend>Reading</legend>
+      <legend>{t("Reading")}</legend>
       <div className="reader-preference-grid reader-preference-grid-reading">
         <PreferenceSelect
           label="Text size"
@@ -111,9 +114,10 @@ export function ReaderAppearanceSettingsControls({
   preferences,
   onChange,
 }: ReaderSettingsSectionProps): ReactElement {
+  const { t } = useUi();
   return (
     <fieldset className="reader-preferences" disabled={disabled}>
-      <legend>Appearance</legend>
+      <legend>{t("Appearance")}</legend>
       <div className="reader-preference-grid reader-preference-grid-appearance">
         <PreferenceSelect
           label="Theme"

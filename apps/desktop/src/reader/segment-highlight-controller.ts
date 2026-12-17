@@ -55,6 +55,7 @@ export interface SegmentHighlightEnvironment {
 }
 
 export interface SegmentHighlightControllerCallbacks {
+  readonly onReturnTarget?: (key: string | undefined) => void;
   readonly navigateToLocator: (locator: ReadingLocatorV1) => void;
   readonly settleLocator: (locator: ReadingLocatorV1) => void;
   readonly recordAutomaticFollowPlacement?: (locator: ReadingLocatorV1) => void;
@@ -250,6 +251,7 @@ export class SegmentHighlightController {
   #root: HTMLElement | undefined;
   #active: ActiveSegmentProjection | undefined;
   #activeKey: string | undefined;
+  #returnKey: string | undefined;
   #resumeVisualSampling:
     ((options?: ActiveVisualLocatorResumeOptions) => void) | undefined;
   #cancelScheduledSettle: (() => void) | undefined;
@@ -327,6 +329,7 @@ export class SegmentHighlightController {
       return;
     }
     this.#cancelPendingFollow();
+    this.#setReturnKey(undefined);
     this.#active = {
       sessionId: observation.sessionId,
       generationId: observation.generationId,
@@ -357,6 +360,7 @@ export class SegmentHighlightController {
     if (snapshot.navigation.playIntent === "playing" && phase !== "paused")
       this.#inspectedWhilePaused = false;
     if (phase === "complete" && this.#active !== undefined) {
+      this.#setReturnKey(undefined);
       this.#active.followEligible = false;
       this.#cancelPendingFollow();
     }
@@ -378,16 +382,7 @@ export class SegmentHighlightController {
     }
   }
 
-  public refresh(): void {
-    const active = this.#active;
-    if (this.#closed || active === undefined) {
-      return;
-    }
-    active.followMeasured = false;
-    const callbacks = this.#callbacks;
-    if (callbacks === undefined) {
-      return;
-    }
+  #mappedRange(active: ActiveSegmentProjection): Range | undefined {
     const { start, end } = active.sourceRange;
     const locatedBlock = this.#blocksBySpineAndAnchor
       .get(start.spineItemIndex)
@@ -403,11 +398,75 @@ export class SegmentHighlightController {
       return;
     }
 
-    const range = this.#mapper.rangeBetween(
+    return this.#mapper.rangeBetween(
       locatedBlock,
       start.textOffsetCodePoints,
       end.textOffsetCodePoints,
     );
+  }
+
+  #setReturnKey(key: string | undefined): void {
+    if (this.#returnKey === key) return;
+    this.#returnKey = key;
+    this.#callbacks?.onReturnTarget?.(key);
+  }
+
+  public updateReturnTarget(): void {
+    const active = this.#active;
+    const root = this.#root;
+    if (!active || !root || this.#lastPhase === "complete") {
+      this.#setReturnKey(undefined);
+      return;
+    }
+    const range = this.#mappedRange(active);
+    const offscreen =
+      range &&
+      !range.collapsed &&
+      this.#followGeometry(root, range)?.visible === false;
+    this.#setReturnKey(offscreen ? this.#activeKey : undefined);
+  }
+
+  /** Only move the view. Never reissue a placement request to the player. */
+  public returnToSpoken(key: string): void {
+    const active = this.#active;
+    const root = this.#root;
+    if (!root || !active || this.#returnKey !== key || this.#activeKey !== key)
+      return;
+    const range = this.#mappedRange(active);
+    if (!range || range.collapsed) {
+      this.#setReturnKey(undefined);
+      return;
+    }
+    const geometry = this.#followGeometry(root, range);
+    if (!geometry || geometry.visible) {
+      this.#setReturnKey(undefined);
+      return;
+    }
+    this.#cancelPendingFollow();
+    this.#ensureVisualSamplingSuspended();
+    const locator = active.sourceRange.start;
+    this.#scrollFollow(root, geometry.scrollBy, locator);
+    if (this.#active === active && this.#followGeometry(root, range)?.visible) {
+      this.#setReturnKey(undefined);
+      this.#settleActive(locator);
+    } else {
+      this.#cancelPendingFollow();
+    }
+  }
+
+  public refresh(): void {
+    const active = this.#active;
+    if (this.#closed || active === undefined) {
+      return;
+    }
+    active.followMeasured = false;
+    const callbacks = this.#callbacks;
+    if (callbacks === undefined) {
+      return;
+    }
+    const { start } = active.sourceRange;
+    const range = this.#mappedRange(active);
+    if (this.#active !== active) return;
     if (range === undefined || range.collapsed) {
       if (!active.followEligible) return;
       this.#ensureVisualSamplingSuspended();
@@ -426,6 +485,7 @@ export class SegmentHighlightController {
         SYNCHRONIZATION_AUTHORITY_V1.highlighting.name,
         range,
       );
+      this.updateReturnTarget();
       return;
     }
     if (
@@ -467,6 +527,7 @@ export class SegmentHighlightController {
     }
     this.#active = undefined;
     this.#activeKey = undefined;
+    this.#setReturnKey(undefined);
     this.#lastPhase = undefined;
     this.#inspectedWhilePaused = false;
     this.#environment.clearHighlight(

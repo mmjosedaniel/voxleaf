@@ -226,11 +226,12 @@ describe("product narration controls", () => {
   // The expanded controls cover the shared duration formatter. Verify the
   // compact surface before and beyond the selected target.
   it.each([
-    [119_999, "1 minute 59 seconds"],
-    [120_001, "2 minutes"],
+    [119_999, "1 minute 59 seconds", "1 min 59 s ready · starts at 2 min"],
+    [120_001, "2 minutes", "2 min ready · starts at 2 min"],
+    [121_000, "2 minutes 1 second", "2 min 1 s ready · starts at 2 min"],
   ] as const)(
     "SFA-05 compact loaded label at %i ms preserves target and start ownership",
-    (readyMs, label) => {
+    (readyMs, label, compact) => {
       const current: ProductNarrationSnapshot = {
         ...snapshot(),
         selection: { kind: "prepared", targetMs: 120_000 },
@@ -266,10 +267,10 @@ describe("product narration controls", () => {
       } as unknown as ProductNarrationCoordinator;
       render(<ProductNarrationControls coordinator={coordinator} />);
       expect(
-        screen.getByText(
+        screen.getByTitle(
           `Playable audio loaded: ${label} ready at 1.00×. Starts at 2 minutes.`,
         ),
-      ).toBeInTheDocument();
+      ).toHaveTextContent(compact);
       expect(coordinator.start).not.toHaveBeenCalled();
     },
   );
@@ -373,9 +374,7 @@ describe("product narration controls", () => {
     });
     expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
     expect(
-      screen.getByText(
-        "The selected local narration profile is not configured on this device.",
-      ),
+      screen.getByText("Voice unavailable. Check compatibility in Settings."),
     ).toBeInTheDocument();
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(source.checkAvailability).toHaveBeenCalledOnce();
@@ -413,6 +412,7 @@ describe("product narration controls", () => {
       name: "Show narration details",
     });
     expect(detailToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("Quick start")).toBeVisible();
     expect(
       screen.queryByRole("group", {
         name: "Narration passage navigation",
@@ -568,7 +568,7 @@ describe("product narration controls", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
+      screen.getByTitle(
         "Playable audio loaded: 12 seconds ready at 1.00×. Active target: 15 seconds.",
       ),
     ).toBeInTheDocument();
@@ -583,10 +583,13 @@ describe("product narration controls", () => {
     const toggle = screen.getByRole("button", {
       name: "Show narration details",
     });
+    expect(screen.queryByText("Quick start")).toBeNull();
     toggle.focus();
     fireEvent.click(toggle);
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAccessibleName("Hide narration details");
+    const panel = screen.getByRole("group", { name: "Narration details" });
+    expect(panel).toContainElement(screen.getByText("Quick start"));
     expect(
       screen.getByRole("combobox", { name: "Playback speed" }),
     ).toBeEnabled();
@@ -595,7 +598,9 @@ describe("product narration controls", () => {
     expect(volume).toHaveAttribute("step", "5");
     fireEvent.change(volume, { target: { value: "60" } });
     expect(coordinator.setVolumePercent).toHaveBeenCalledWith(60);
-    fireEvent.click(toggle);
+    panel.focus();
+    expect(panel).toHaveFocus();
+    fireEvent.keyDown(panel, { key: "Escape" });
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("slider", { name: "Narration volume" })).toBe(
@@ -655,9 +660,7 @@ describe("product narration controls", () => {
       <ProductNarrationControls coordinator={coordinator} />,
     );
 
-    expect(
-      screen.getByText("Starting the local narration service and model."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Starting voice…")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel start" }));
     expect(coordinator.stop).toHaveBeenCalledOnce();
 

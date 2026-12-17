@@ -1728,6 +1728,8 @@ test("operates reader landmarks, skip links, preferences, and navigation by keyb
     await page.keyboard.press("Tab");
     await expect(settings.getByLabel("Content width")).toBeFocused();
     await page.keyboard.press("Tab");
+    await expect(settings.getByLabel("Interface language")).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(settings.getByLabel("Theme")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(settingsButton).toBeFocused();

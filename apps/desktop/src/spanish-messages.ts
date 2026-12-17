@@ -1,0 +1,370 @@
+// Only fixed application copy is translated. Publication strings never enter this table.
+export const spanishMessages: Readonly<Record<string, string>> = {
+  Settings: "Ajustes",
+  "Close Settings": "Cerrar ajustes",
+  "Reader preferences": "Preferencias de lectura",
+  "Reading preferences": "Preferencias de lectura",
+  "Reading and narration choices stay on this device.":
+    "Las preferencias de lectura y narración se guardan en este dispositivo.",
+  "Open a book": "Abrir un libro",
+  "Open another book": "Abrir otro libro",
+  Reading: "Lectura",
+  Appearance: "Apariencia",
+  Narration: "Narración",
+  "Device compatibility": "Compatibilidad del equipo",
+  About: "Acerca de",
+  "Text size": "Tamaño del texto",
+  "Line spacing": "Interlineado",
+  "Content width": "Ancho de lectura",
+  Theme: "Tema",
+  Small: "Pequeño",
+  Standard: "Normal",
+  Large: "Grande",
+  "Extra large": "Muy grande",
+  Compact: "Compacto",
+  Comfortable: "Cómodo",
+  Spacious: "Amplio",
+  Narrow: "Estrecho",
+  Wide: "Ancho",
+  "Use system theme": "Usar el tema del sistema",
+  Light: "Claro",
+  Dark: "Oscuro",
+  "Interface language": "Idioma de la interfaz",
+  "VoxLeaf version unavailable.": "Versión de VoxLeaf no disponible.",
+  "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.":
+    "El procesamiento del EPUB y la narración se realizan en tu equipo. El audio se mantiene temporalmente en memoria y no se guarda por defecto.",
+  "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.":
+    "Para desinstalar VoxLeaf, abre Aplicaciones instaladas en la configuración de Windows. Puedes elegir si quieres eliminar tus preferencias y posiciones de lectura.",
+  "The saved startup preference is too large to change.":
+    "El ajuste de inicio guardado supera el límite permitido.",
+  "The saved startup preference uses a newer version. Use a compatible VoxLeaf version to change it.":
+    "El ajuste de inicio se guardó en una versión más reciente. Usa una versión compatible para cambiarlo.",
+  "The startup preference could not be applied. Review the current value and try again.":
+    "No se pudo aplicar el ajuste de inicio. Revisa el valor e inténtalo de nuevo.",
+  "Appearance settings could not be saved or read. Your current appearance applies to this session.":
+    "No se pudieron leer o guardar los ajustes de apariencia. Los cambios se mantienen durante esta sesión.",
+  "Appearance settings were saved by a newer version and cannot be overwritten.":
+    "Una versión más reciente guardó estos ajustes de apariencia. Esta versión no puede sobrescribirlos.",
+  "VoxLeaf could not finish closing the EPUB. Restart VoxLeaf before opening another EPUB.":
+    "No se pudo terminar de cerrar el EPUB. Reinicia VoxLeaf antes de abrir otro libro.",
+  "VoxLeaf could not read that local file.": "VoxLeaf no pudo leer el archivo.",
+  "That file is larger than the 100 MiB EPUB limit.":
+    "El archivo supera el límite de 100 MiB para EPUB.",
+  "VoxLeaf could not open that EPUB because of an internal failure.":
+    "Se produjo un error interno al abrir el EPUB.",
+  "Opening the EPUB was interrupted. Try opening it again or choose another local EPUB.":
+    "Se interrumpió la apertura del libro. Vuelve a intentarlo o elige otro EPUB.",
+  "That file is not a valid supported EPUB.":
+    "El archivo no es un EPUB válido y compatible.",
+  "VoxLeaf could not display that EPUB. Reopen it or choose another local EPUB.":
+    "No se pudo mostrar el libro. Vuelve a abrirlo o elige otro EPUB.",
+  "That EPUB exceeds VoxLeaf's safe processing limits.":
+    "El EPUB excede los límites de procesamiento de VoxLeaf.",
+  "That EPUB uses features VoxLeaf does not support yet.":
+    "El EPUB utiliza funciones que VoxLeaf todavía no admite.",
+  "This EPUB has no supported readable content.":
+    "El EPUB no contiene texto compatible para leer.",
+  "No local EPUB is open.": "No hay ningún EPUB abierto.",
+  "Validating and opening the selected EPUB.":
+    "Verificando y abriendo el EPUB…",
+  "The EPUB opened successfully.": "EPUB abierto.",
+  "Restoring saved reader state.": "Restaurando la lectura…",
+  "The EPUB opened, but its saved reading position could not be aligned.":
+    "Se abrió el EPUB, pero no se pudo recuperar la posición guardada.",
+  "Reading position restored.": "Posición de lectura restaurada.",
+  "Reading position restored to the nearest available passage.":
+    "Lectura restaurada en el pasaje más cercano disponible.",
+  "The EPUB opened, but saved reader state is unavailable.":
+    "El EPUB se abrió, pero no se pudo recuperar la lectura anterior.",
+  "The EPUB opened at the beginning because its saved position could not be used.":
+    "Se abrió el libro al inicio porque no se pudo usar la posición guardada.",
+  "VoxLeaf could not align the saved reading position.":
+    "No se pudo recuperar la posición de lectura guardada.",
+  "The saved reading position was adjusted to the nearest available passage.":
+    "Se ajustó la posición al pasaje disponible más cercano.",
+  "Saved reader state is unavailable. Reading continues from the beginning.":
+    "Los datos de lectura no están disponibles. Se mostrará el inicio del libro.",
+  "The saved reading position could not be used. Reading continues from the beginning.":
+    "No se pudo usar la posición guardada. Se mostrará el inicio del libro.",
+  "Reader appearance settings could not be saved. Your current settings are still active.":
+    "No se pudo guardar la apariencia. Tus ajustes actuales siguen activos.",
+  "Saved reader appearance settings could not be used. Default settings are active.":
+    "No se pudo recuperar la apariencia. Se usarán los ajustes predeterminados.",
+  "Stopping previous narration.": "Deteniendo la narración anterior…",
+  "Narration could not be stopped. Restart VoxLeaf before playing another book.":
+    "No se pudo detener la narración. Reinicia VoxLeaf antes de escuchar otro libro.",
+  "A previous narration check did not confirm cleanup in time. You can try again.":
+    "No se pudo confirmar a tiempo el cierre de la comprobación anterior. Vuelve a intentarlo.",
+  "No readable content": "Sin texto para leer",
+  "VoxLeaf could not find a supported readable passage. Choose another book to continue.":
+    "VoxLeaf no encontró texto compatible. Elige otro libro para continuar.",
+  "Author not provided": "Autor desconocido",
+  "Reading position recovery": "Recuperación de la posición de lectura",
+  "Dismiss restoration notice": "Cerrar aviso de restauración",
+  "Preparing the saved reader state.": "Restaurando la lectura…",
+  "Your reading position could not be saved. You can keep reading.":
+    "No se pudo guardar tu posición. Puedes seguir leyendo.",
+  "Reader unavailable": "Lector no disponible",
+  "VoxLeaf could not display this EPUB. Reopen it or choose another local EPUB.":
+    "VoxLeaf no pudo mostrar este EPUB. Vuelve a abrirlo o elige otro libro.",
+  "Show table of contents": "Mostrar el índice",
+  "Hide table of contents": "Ocultar el índice",
+  "Table of contents": "Índice",
+  "Close contents": "Cerrar índice",
+  "Close table of contents": "Cerrar el índice",
+  "Back to table of contents": "Volver al índice",
+  "Skip to reader content": "Ir al texto del libro",
+  "Chapter navigation": "Navegación por capítulos",
+  "Previous chapter": "Capítulo anterior",
+  "Next chapter": "Capítulo siguiente",
+  "No table of contents is available.":
+    "Este libro no tiene índice disponible.",
+  "Publication reading viewport": "Área de lectura",
+  "Current reading section": "Sección actual",
+  "Loading more of this reading section.":
+    "Cargando más contenido de esta sección…",
+  "Preparing this reading section.": "Preparando la sección…",
+  "This reading section could not be displayed.":
+    "No se pudo mostrar la sección.",
+  "This reading section is too large to display safely.":
+    "Esta sección es demasiado extensa para mostrarla de forma segura.",
+  "Choose another section from the table of contents.":
+    "Elige otra sección del índice.",
+  "Internal navigation is unavailable.":
+    "La navegación interna no está disponible.",
+  "This destination is unavailable.": "Destino no disponible.",
+  "Navigation could not be completed.": "No se pudo llegar al destino.",
+  "Moved to the requested reading location.": "Se llegó a la posición elegida.",
+  "The requested location was unavailable. Moved to the start of its reading section.":
+    "La posición solicitada no está disponible. Se muestra el inicio de la sección.",
+  "This reading section is too large to display safely. Choose another section.":
+    "La sección es demasiado extensa. Elige otra para continuar.",
+  "This destination has no supported readable content.":
+    "El destino no contiene texto compatible.",
+  "This destination is outside the readable spine.":
+    "El destino está fuera de las secciones de lectura.",
+  "Image unavailable": "Imagen no disponible",
+  "Loading image": "Cargando imagen",
+  "Publication image": "Imagen del libro",
+  "Start narration at this paragraph": "Escuchar desde este párrafo",
+  "Preparing narration at this paragraph": "Preparando este párrafo",
+  "Narrating this paragraph": "Narrando este párrafo",
+  "Start narration at the beginning of the saved paragraph":
+    "Escuchar desde el inicio del párrafo guardado",
+  "Return to spoken passage": "Volver al pasaje narrado",
+  "Focus mode": "Modo concentración",
+  "Exit focus mode": "Salir del modo concentración",
+  "Enter focus mode": "Entrar en modo concentración",
+  Contents: "Índice",
+  Close: "Cerrar",
+  Language: "Idioma",
+  English: "Inglés",
+  Spanish: "Español",
+  "Local narration": "Narración local",
+  "Narration details": "Detalles de narración",
+  Play: "Reproducir",
+  Stop: "Detener",
+  Pause: "Pausar",
+  Resume: "Reanudar",
+  "Cancel start": "Cancelar inicio",
+  "Play available audio": "Reproducir el audio disponible",
+  "Restart local narration": "Reintentar narración local",
+  "Show narration details": "Mostrar detalles de narración",
+  "Hide narration details": "Ocultar detalles de narración",
+  "Narration volume": "Volumen de la narración",
+  Volume: "Volumen",
+  "Playback speed": "Velocidad de reproducción",
+  "Narration playback controls": "Controles de reproducción",
+  "Narration passage navigation": "Navegación por pasajes",
+  "Previous narration passage": "Pasaje anterior",
+  "Next narration passage": "Pasaje siguiente",
+  "Start narration at visible passage": "Escuchar desde el pasaje visible",
+  "The preceding passage is not available in the prepared sequence.":
+    "El pasaje anterior no está disponible en el audio preparado.",
+  "The following passage is not available in the prepared sequence.":
+    "El pasaje siguiente no está disponible en el audio preparado.",
+  "The requested passage could not be placed. Choose a visible passage to continue.":
+    "No se pudo localizar el pasaje indicado. Elige un pasaje visible para continuar.",
+  "The selected local Piper CPU narration profile is available.":
+    "La voz local de Piper está disponible.",
+  "The selected local narration profile is available.":
+    "La voz seleccionada está disponible.",
+  "Checking the selected local narration profile.": "Comprobando la voz…",
+  "Another compatibility check is in progress. Check again in Settings when it finishes.":
+    "Hay una comprobación en curso. Vuelve a comprobar en Ajustes cuando termine.",
+  "The narration check was cancelled. Check compatibility in Settings to try again.":
+    "Se canceló la comprobación. Vuelve a comprobar la compatibilidad en Ajustes.",
+  "The narration check failed. Check compatibility in Settings to try again.":
+    "No se pudo comprobar la voz. Vuelve a intentarlo en Ajustes.",
+  "The narration check timed out. Check compatibility in Settings to try again.":
+    "La comprobación tardó demasiado. Vuelve a intentarlo en Ajustes.",
+  "The selected local narration profile is not configured on this device.":
+    "La voz local no está configurada en este equipo.",
+  "Containing the local narration failure.":
+    "Deteniendo la narración tras un error…",
+  "Recheck device compatibility in Settings.":
+    "Vuelve a comprobar la compatibilidad en Ajustes.",
+  "Local narration can be restarted once.":
+    "Puedes reintentar la narración una vez.",
+  "Restarting local narration.": "Reiniciando la narración…",
+  "Local narration recovery is unavailable.":
+    "No se puede recuperar la narración.",
+  "Cancellation is still pending. Check compatibility in Settings once it finishes.":
+    "La cancelación sigue en curso. Comprueba la compatibilidad en Ajustes cuando termine.",
+  "Local narration is safely contained.":
+    "La narración se detuvo de forma segura.",
+  "Local narration compatibility changed.":
+    "Cambió la compatibilidad de la voz.",
+  "Local narration failed.": "Falló la narración.",
+  "Cancelling local narration. Wait before starting again.":
+    "Cancelando. Espera antes de volver a iniciar.",
+  "Checking local narration configuration.": "Verificando la configuración…",
+  "Starting the local narration service and model.": "Iniciando la voz…",
+  "Preparing narration.": "Preparando la narración…",
+  "Generating the first audio.": "Generando el primer audio…",
+  "Preparing local narration.": "Preparando la voz…",
+  "Buffering generated narration.": "Preparando más audio…",
+  "Narration complete.": "Narración completada.",
+  "Narration is briefly waiting.": "Pausa entre pasajes.",
+  "Narration paused.": "En pausa.",
+  "Narration playing.": "Reproduciendo.",
+  "Preparing audio playback.": "Iniciando la reproducción…",
+  "Narration stopped.": "Narración detenida.",
+  "Narration ready.": "Voz lista.",
+  "The current EPUB passage could not be prepared. Stop and choose another passage before trying again.":
+    "No se pudo preparar este pasaje. Detén la narración y elige otro.",
+  "Restart the application or check compatibility before trying again.":
+    "Reinicia la aplicación o comprueba la compatibilidad antes de reintentar.",
+  "Check compatibility or restart the application before trying again.":
+    "Comprueba la compatibilidad o reinicia la aplicación antes de reintentar.",
+  "Check compatibility in Settings before trying again.":
+    "Comprueba la compatibilidad en Ajustes antes de reintentar.",
+  "Restart resumes from the latest heard passage and does not reuse old audio.":
+    "Al reintentar se generará audio nuevo desde el último pasaje escuchado.",
+  "Check compatibility before starting narration again.":
+    "Comprueba la compatibilidad antes de volver a narrar.",
+  "Local narration cleanup is in progress.": "Cerrando la narración…",
+  "Wait for the reading passage to settle before restarting narration.":
+    "Espera a que se muestre el pasaje antes de reiniciar la narración.",
+  "Choose an available reading passage before restarting narration.":
+    "Elige un pasaje disponible antes de reiniciar la narración.",
+  "The previous narration check did not confirm cleanup in time. You can try again.":
+    "No se pudo confirmar el cierre de la comprobación anterior a tiempo. Vuelve a intentarlo.",
+  "The next playback speed could not be prepared. Playback will continue at 100%.":
+    "No se pudo aplicar la velocidad elegida. La reproducción continuará al 100 %.",
+  "Playback speed could not be saved. The current speed still applies. Select a speed again to retry.":
+    "No se pudo guardar la velocidad. Seguirás escuchando a la velocidad elegida. Vuelve a seleccionarla para reintentar.",
+  "The saved playback speed preference is too large to change.":
+    "El ajuste de velocidad guardado supera el límite permitido.",
+  "Playback speed preferences use a newer version. Use a compatible VoxLeaf version to change them.":
+    "Una versión más reciente guardó la velocidad. Usa una versión compatible para cambiarla.",
+  "Audio is running low and may briefly buffer.":
+    "Queda poco audio. La reproducción podría interrumpirse un momento.",
+  "How should playback start?": "¿Cómo quieres iniciar la reproducción?",
+  "Quick start": "Inicio rápido",
+  "Begin after about 15 seconds of audio is ready.":
+    "Empieza cuando haya unos 15 segundos de audio listo.",
+  "Prepared playback": "Reproducción preparada",
+  "Wait for a larger selected audio lead.":
+    "Espera hasta tener la cantidad de audio elegida.",
+  "Prepared audio target": "Audio que quieres preparar",
+  "Audio is generated only on this device and kept in bounded memory.":
+    "El audio se genera en este equipo y se conserva temporalmente en memoria.",
+  "Audio is running low. Playback may pause while local speech catches up.":
+    "Queda poco audio. La reproducción podría pausarse mientras se prepara más.",
+  "Preparation paused at the in-memory limit.":
+    "Preparación en pausa por el límite de memoria.",
+  "All remaining audio is ready.": "Todo el audio restante está listo.",
+  "Narration language": "Idioma de narración",
+  "Reset narration settings": "Restablecer ajustes de narración",
+  "Applying narration settings. Existing settings remain available.":
+    "Aplicando los ajustes de narración. Los ajustes actuales siguen disponibles.",
+  "Not all narration settings were reset. Review the current values and try again.":
+    "No se restablecieron todos los ajustes de narración. Revisa los valores y vuelve a intentarlo.",
+  "The narration selection could not be applied. Review the current values and try again.":
+    "No se pudo aplicar la voz elegida. Revisa los ajustes y vuelve a intentarlo.",
+  "Check compatibility again": "Volver a comprobar compatibilidad",
+  "The saved language preference is too large to change.":
+    "El ajuste de idioma guardado supera el límite permitido.",
+  "A newer saved language preference is preserved and cannot be changed by this version.":
+    "Esta versión no puede modificar el idioma guardado por una versión más reciente.",
+  "Measured profile reasons": "Resultados por voz",
+  "Measured narration profiles": "Voces evaluadas",
+  "The compatibility report version is not supported.":
+    "Versión del informe de compatibilidad no admitida.",
+  "The compatibility check did not return complete facts.":
+    "Faltan datos en el resultado de la comprobación.",
+  "The measured profile record is not valid.":
+    "Los datos de la voz no son válidos.",
+  "This profile did not pass the required product evaluation.":
+    "La voz no superó la evaluación de compatibilidad.",
+  "The measured profile evidence is not valid.":
+    "El resultado de la evaluación no es válido.",
+  "The operating system is not compatible.":
+    "El sistema operativo no es compatible.",
+  "The processor architecture is not compatible.":
+    "La arquitectura del procesador no es compatible.",
+  "The required processor capacity is not available.":
+    "Falta capacidad de procesamiento.",
+  "The required total memory is not available.":
+    "La memoria del equipo es insuficiente.",
+  "The required free memory is not available.":
+    "No hay suficiente memoria libre.",
+  "The required free application storage is not available.":
+    "No hay suficiente espacio libre para la aplicación.",
+  "The required local acceleration provider is not available.":
+    "La aceleración local necesaria no está disponible.",
+  "The available device class is not compatible.":
+    "El tipo de equipo no es compatible.",
+  "Checking local narration compatibility.":
+    "Comprobando la compatibilidad de la voz…",
+  "Another compatibility check is in progress. Try again when it finishes.":
+    "Ya hay una comprobación en curso. Inténtalo cuando termine.",
+  "Local narration is compatible on this device.":
+    "Este equipo admite la narración local.",
+  "Local narration is unavailable on this device.":
+    "La narración local no está disponible en este equipo.",
+  "Local narration compatibility could not be established.":
+    "No se pudo determinar la compatibilidad de la voz.",
+  "The local narration compatibility check failed.":
+    "Falló la comprobación de la voz.",
+  "Piper and davefx Spanish fast CPU profile":
+    "Piper en español con la voz davefx (CPU)",
+  "Piper and joe English fast CPU profile":
+    "Piper en inglés con la voz joe (CPU)",
+  "Measured local narration profile": "Voz local evaluada",
+  Compatible: "Compatible",
+  "Compatibility not established": "Compatibilidad sin determinar",
+  Unavailable: "No disponible",
+  "Interface language changed for this session only.":
+    "El idioma de la interfaz solo se cambió para esta sesión.",
+  "Read and listen to your EPUBs.": "Lee y escucha tus EPUB.",
+  "Read your EPUBs. Listen in the Windows app.":
+    "Lee tus EPUB aquí. Escúchalos en la aplicación de Windows.",
+  "Your book stays on this device.": "Tu libro se queda en este dispositivo.",
+  By: "Por",
+  "The voice could not be changed. Check Settings and try again.":
+    "No se pudo cambiar la voz. Revisa los ajustes e inténtalo de nuevo.",
+  "Open the Windows app to listen.":
+    "Abre la aplicación de Windows para escuchar.",
+  "Voice unavailable. Check compatibility in Settings.":
+    "Voz no disponible. Comprueba la compatibilidad en Ajustes.",
+  "Device requirements not met. Review Settings.":
+    "El equipo no cumple los requisitos. Revisa los ajustes.",
+  "Voice not configured. Choose another voice or check Settings.":
+    "Voz sin configurar. Elige otra voz o revisa los ajustes.",
+  "Checking voice…": "Comprobando la voz…",
+  Ready: "Todo listo",
+  "Starting voice…": "Iniciando la voz…",
+  "Choose a readable passage to listen.":
+    "Elige un pasaje de texto para escuchar.",
+  "Waiting for the passage…": "Buscando el pasaje…",
+  "Preparing audio…": "Preparando audio…",
+  "Buffering…": "Cargando audio…",
+  "Check compatibility in Settings to try again.":
+    "Comprueba la compatibilidad en Ajustes para reintentar.",
+  "Checking compatibility…": "Comprobando compatibilidad…",
+  "The required local numeric precision is not available.":
+    "El dispositivo no admite la precisión numérica necesaria.",
+  "Reading section unavailable": "Sección de lectura no disponible",
+};

@@ -53,32 +53,8 @@ export function createSynchronizationProbes({
     return await driver.execute(
       `const state =
        globalThis.__voxleafAdaptiveSynchronizationInstrumentation;
-     const styleRules = [];
-     const collectRules = (rules) => {
-       for (const rule of Array.from(rules ?? [])) {
-         if ("cssRules" in rule) {
-           try {
-             collectRules(rule.cssRules);
-           } catch {}
-         }
-         if (
-           rule.selectorText ===
-           "::highlight(voxleaf-narration-active)"
-         ) {
-           styleRules.push(rule);
-         }
-       }
-     };
-     for (const sheet of Array.from(document.styleSheets)) {
-       try {
-         collectRules(sheet.cssRules);
-       } catch {}
-     }
-     const mainRule = styleRules.find(
-       (rule) =>
-         rule.style?.backgroundColor === "#ffd640" ||
-         rule.style?.backgroundColor === "rgb(255, 214, 64)",
-     );
+     const article = document.querySelector(".semantic-document");
+     const highlight = article && getComputedStyle(article, "::highlight(voxleaf-narration-active)");
      const parseColor = (value) => {
        const hex = /^#([0-9a-f]{6})$/iu.exec(value);
        if (hex !== null) {
@@ -104,9 +80,9 @@ export function createSynchronizationProbes({
              sum + channel * [0.2126, 0.7152, 0.0722][index],
            0,
          );
-     const foreground = parseColor(mainRule?.style?.color ?? "");
+     const foreground = parseColor(highlight?.color ?? "");
      const background = parseColor(
-       mainRule?.style?.backgroundColor ?? "",
+       highlight?.backgroundColor ?? "",
      );
      const contrastRatio =
        foreground === undefined || background === undefined
@@ -131,7 +107,7 @@ export function createSynchronizationProbes({
            rangeValid: state.rangeValid,
            readableHighlight:
              contrastRatio >= 4.5 &&
-             mainRule?.style?.textDecorationLine.includes("underline") ===
+             highlight?.textDecorationLine.includes("underline") ===
                true,
            reducedMotion: matchMedia(
              "(prefers-reduced-motion: reduce)",

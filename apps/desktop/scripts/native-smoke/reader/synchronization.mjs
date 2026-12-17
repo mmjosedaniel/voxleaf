@@ -104,7 +104,10 @@ export function createReaderSynchronization({
      range.setEnd(targetText, targetText.data.length);
      const highlightName = "voxleaf-narration-active";
 
-     readerViewport.scrollTop = 0;
+     // This short chapter can show the dialogue at the top of the reader.
+     // Start at the end so the range must scroll back into view.
+     readerViewport.scrollTop = readerViewport.scrollHeight;
+     const scrollTopBefore = readerViewport.scrollTop;
      const readerViewportBounds = readerViewport.getBoundingClientRect();
      const beforeFollow = range.getBoundingClientRect();
      // Keep the comfort band non-empty on short or DPI-scaled WebView2
@@ -115,9 +118,7 @@ export function createReaderSynchronization({
      );
      const comfortTop = readerViewportBounds.top + comfortInsetPx;
      const comfortBottom = readerViewportBounds.bottom - comfortInsetPx;
-     const outsideBefore =
-       beforeFollow.bottom < comfortTop ||
-       beforeFollow.top > comfortBottom;
+     const outsideBefore = beforeFollow.bottom < readerViewportBounds.top;
      if (outsideBefore) {
        readerViewport.scrollTop += beforeFollow.top - comfortTop;
      }
@@ -279,8 +280,10 @@ export function createReaderSynchronization({
            textContrastRatio,
            hasNonColorUnderline,
            highlightVisiblyPerceivable,
-           followed: outsideBefore && insideReaderViewport,
-            focusPreserved: document.activeElement === focusOwner,
+           followed:
+             outsideBefore && readerViewport.scrollTop < scrollTopBefore &&
+             insideReaderViewport,
+           focusPreserved: document.activeElement === focusOwner,
            selectionPreserved:
              selection.rangeCount === 1 &&
              selection.toString() === selectionBefore &&

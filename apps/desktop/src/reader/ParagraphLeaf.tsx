@@ -1,3 +1,4 @@
+import { useUi } from "../ui-language";
 import type { PublicationLocatedBlock } from "@voxleaf/epub";
 import {
   useCallback,
@@ -53,6 +54,7 @@ export function ParagraphLeaf({
   placementPending = false,
   onActivate,
 }: ParagraphLeafProps): ReactElement | null {
+  const { t } = useUi();
   const subscribeRegistrations = useCallback(
     (listener: () => void) => domRangeMapper.subscribe(listener),
     [domRangeMapper],
@@ -132,7 +134,7 @@ export function ParagraphLeaf({
         className="paragraph-leaf"
         data-leaf-state={state}
         data-placement-pending={placementPending || undefined}
-        aria-label={LABELS[state]}
+        aria-label={t(LABELS[state])}
         aria-disabled={activationBlocked || undefined}
         aria-current={state === "audible" ? "true" : undefined}
         onClick={() => {
@@ -147,6 +149,9 @@ export function ParagraphLeaf({
         >
           <path d="M20.4 3.1C13.7 3.3 7.8 5.8 4.7 10.4c-2 3-1.6 6.1-.7 8.2 2.2-3.5 5.4-6.4 9.5-8.7-3.3 2.9-5.8 6.3-7.4 10.2 2.1.7 5 .8 7.5-1 4.5-3.2 6.6-9.4 6.8-16Z" />
         </svg>
+        <span aria-hidden="true" className="paragraph-leaf-help">
+          {t(LABELS[state])}
+        </span>
       </button>
     </div>
   );

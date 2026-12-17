@@ -5,6 +5,7 @@ import {
   PIPER_ENGLISH_CPU_PROFILE_ID,
 } from "../hardware-profile-registry";
 import {
+  playerAvailabilityMessage,
   productNarrationAvailabilityMessage,
   productNarrationFailureMessage,
   productNarrationPhaseMessage,
@@ -35,6 +36,47 @@ const availablePiper =
   "The selected local Piper CPU narration profile is available.";
 
 describe("product narration presentation", () => {
+  it("explains disabled playback only from the current voice and host evidence", () => {
+    const snapshot = {
+      language: "en",
+      availability: "unavailable",
+      profileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+    } as const;
+    const hardware = {
+      language: "en",
+      status: "compatible",
+      activeProfileId: snapshot.profileId,
+      reason: undefined,
+    } as const;
+    expect(playerAvailabilityMessage(snapshot, hardware, false)).toMatch(
+      /Windows app/,
+    );
+    expect(playerAvailabilityMessage(snapshot, hardware, true)).toMatch(
+      /not configured/,
+    );
+    expect(
+      playerAvailabilityMessage(
+        snapshot,
+        { ...hardware, status: "unavailable", reason: "available-ram" },
+        true,
+      ),
+    ).toMatch(/Device requirements/);
+    expect(
+      playerAvailabilityMessage(
+        snapshot,
+        { ...hardware, language: "es" },
+        true,
+      ),
+    ).toBe("Voice unavailable. Check compatibility in Settings.");
+    expect(
+      playerAvailabilityMessage(
+        { ...snapshot, availability: "check-timeout" },
+        hardware,
+        true,
+      ),
+    ).toMatch(/timed out.*Settings/);
+  });
+
   it.each([
     [PIPER_SPANISH_CPU_PROFILE_ID, availablePiper],
     [PIPER_ENGLISH_CPU_PROFILE_ID, availablePiper],

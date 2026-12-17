@@ -1077,7 +1077,11 @@ export class ProductNarrationCoordinator {
     ) {
       return;
     }
-    if (measuredManual && !this.#readerPlacementAvailable) {
+    if (
+      measuredManual &&
+      (!this.#readerPlacementAvailable ||
+        this.#navigationFeedback !== undefined)
+    ) {
       this.#readerPlacementAvailable = true;
       this.#navigationFeedback = undefined;
       this.#visibleLocator = locator;
@@ -1218,6 +1222,8 @@ export class ProductNarrationCoordinator {
     ) {
       return;
     }
+    // An explicit start accepts the settled passage after an approximate jump.
+    this.#navigationFeedback = undefined;
     if (this.#playIntent === "inactive" && this.#scheduler === undefined) {
       this.#activeLocator = this.#visibleLocator;
       this.start();

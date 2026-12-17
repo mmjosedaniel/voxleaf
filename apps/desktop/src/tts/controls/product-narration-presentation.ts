@@ -1,3 +1,4 @@
+import type { HardwareCompatibilitySnapshotV1 } from "../hardware-profile-compatibility";
 import {
   PIPER_SPANISH_CPU_PROFILE_ID,
   PIPER_ENGLISH_CPU_PROFILE_ID,
@@ -149,4 +150,61 @@ export function productNarrationFailureMessage(
     return "Check compatibility before starting narration again.";
   }
   return "Local narration cleanup is in progress.";
+}
+
+// The native availability value also covers failed hardware admission.
+// Explain a missing configuration only for an admitted, matching profile.
+export function playerAvailabilityMessage(
+  snapshot: Pick<
+    ProductNarrationSnapshot,
+    "availability" | "profileId" | "language"
+  >,
+  hardware:
+    | Pick<
+        HardwareCompatibilitySnapshotV1,
+        "language" | "status" | "activeProfileId" | "reason"
+      >
+    | undefined,
+  desktop: boolean,
+): string {
+  if (!desktop) return "Open the Windows app to listen.";
+  switch (snapshot.availability) {
+    case "available":
+      return "Ready";
+    case "checking":
+      return "Checking voice…";
+    case "unavailable":
+      if (hardware?.language === snapshot.language) {
+        if (
+          hardware.status === "compatible" &&
+          hardware.activeProfileId === snapshot.profileId
+        ) {
+          return "Voice not configured. Choose another voice or check Settings.";
+        }
+        if (
+          hardware.status === "unavailable" &&
+          hardware.reason &&
+          [
+            "operating-system",
+            "architecture",
+            "logical-processors",
+            "total-ram",
+            "available-ram",
+            "application-volume-storage",
+            "provider",
+            "precision",
+            "device-class",
+          ].includes(hardware.reason)
+        )
+          return "Device requirements not met. Review Settings.";
+      }
+      return "Voice unavailable. Check compatibility in Settings.";
+    default:
+      return (
+        productNarrationAvailabilityMessage(
+          snapshot.availability,
+          snapshot.profileId,
+        ) ?? "Check compatibility in Settings to try again."
+      );
+  }
 }

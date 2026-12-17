@@ -1,3 +1,4 @@
+import { useUi } from "../ui-language";
 import type {
   PublicationLocatedBlock,
   SemanticBlock,
@@ -63,6 +64,11 @@ interface TextContextAttributes {
 
 const EMPTY_TEXT_CONTEXT: EffectiveTextContext = Object.freeze({});
 const subscribeWithoutWork = (): (() => void) => () => {};
+function LinkExplanation({ message }: { readonly message: string }) {
+  const { t, language } = useUi();
+  return <span lang={language}>{t(message)}</span>;
+}
+
 const DEFAULT_TARGET_EXPLANATION = "Internal navigation is unavailable.";
 const DEFAULT_TARGET_AVAILABILITY: ReaderTargetAvailability = Object.freeze({
   status: "unavailable",
@@ -217,9 +223,13 @@ function SemanticInlineElement({
           <span>{children}</span>
           <span className="visually-hidden">
             {" "}
-            {availability.status === "unavailable"
-              ? availability.explanation
-              : DEFAULT_TARGET_EXPLANATION}
+            <LinkExplanation
+              message={
+                availability.status === "unavailable"
+                  ? availability.explanation
+                  : DEFAULT_TARGET_EXPLANATION
+              }
+            />
           </span>
         </span>
       );
@@ -638,6 +648,7 @@ function AcceptedSemanticDocumentContent({
   createAutoDirectionProbe,
   onPreparationFailed,
 }: AcceptedSemanticDocumentContentProps): ReactElement {
+  const { t } = useUi();
   const autoResolver = useMemo(
     () =>
       new SemanticAutoDirectionResolver(
@@ -762,14 +773,14 @@ function AcceptedSemanticDocumentContent({
           aria-live="polite"
           aria-atomic="true"
         >
-          Loading more of this reading section.
+          {t("Loading more of this reading section.")}
         </p>
       )}
       <article
         ref={readerRef}
         tabIndex={-1}
         className="semantic-document"
-        aria-label="Current reading section"
+        aria-label={t("Current reading section")}
         aria-busy={
           autoDirection.status === "pending" ||
           (autoDirection.status === "ready" && !complete)
@@ -791,8 +802,8 @@ function AcceptedSemanticDocumentContent({
         ) : (
           <p role="status">
             {autoDirection.status === "pending"
-              ? "Preparing this reading section."
-              : "This reading section could not be displayed."}
+              ? t("Preparing this reading section.")
+              : t("This reading section could not be displayed.")}
           </p>
         )}
       </article>
@@ -807,16 +818,17 @@ export interface ChapterTooLargeContentProps {
 export function ChapterTooLargeContent({
   readerRef,
 }: ChapterTooLargeContentProps): ReactElement {
+  const { t } = useUi();
   return (
     <article
       ref={readerRef}
       tabIndex={-1}
       className="semantic-document reader-chapter-too-large"
-      aria-label="Current reading section"
+      aria-label={t("Current reading section")}
     >
-      <h2>Reading section unavailable</h2>
-      <p>This reading section is too large to display safely.</p>
-      <p>Choose another section from the table of contents.</p>
+      <h2>{t("Reading section unavailable")}</h2>
+      <p>{t("This reading section is too large to display safely.")}</p>
+      <p>{t("Choose another section from the table of contents.")}</p>
     </article>
   );
 }

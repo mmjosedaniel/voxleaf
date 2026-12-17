@@ -1,3 +1,4 @@
+import { useUi } from "../../ui-language";
 import type { ChangeEvent, ReactElement } from "react";
 
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
@@ -20,6 +21,7 @@ export function NarrationStartPreferenceControls({
   active = false,
   onSelectionChange,
 }: NarrationStartPreferenceControlsProps): ReactElement {
+  const { language, t } = useUi();
   const targetMs =
     selection.kind === "prepared" ? selection.targetMs : PREPARED_TARGETS[0];
   const handleModeChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -44,7 +46,7 @@ export function NarrationStartPreferenceControls({
       className="adaptive-preparation-mode narration-start-settings"
       disabled={active || disabled}
     >
-      <legend>How should playback start?</legend>
+      <legend>{t("How should playback start?")}</legend>
       <label>
         <input
           type="radio"
@@ -54,8 +56,8 @@ export function NarrationStartPreferenceControls({
           onChange={handleModeChange}
         />
         <span>
-          <strong>Quick start</strong>
-          <small>Begin after about 15 seconds of audio is ready.</small>
+          <strong>{t("Quick start")}</strong>
+          <small>{t("Begin after about 15 seconds of audio is ready.")}</small>
         </span>
       </label>
       <label>
@@ -67,12 +69,12 @@ export function NarrationStartPreferenceControls({
           onChange={handleModeChange}
         />
         <span>
-          <strong>Prepared playback</strong>
-          <small>Wait for a larger selected audio lead.</small>
+          <strong>{t("Prepared playback")}</strong>
+          <small>{t("Wait for a larger selected audio lead.")}</small>
         </span>
       </label>
       <label className="adaptive-preparation-target">
-        <span>Prepared audio target</span>
+        <span>{t("Prepared audio target")}</span>
         <select
           value={targetMs}
           disabled={selection.kind !== "prepared"}
@@ -80,7 +82,7 @@ export function NarrationStartPreferenceControls({
         >
           {PREPARED_TARGETS.map((target) => (
             <option key={target} value={target}>
-              {formatPreparationDuration(target)}
+              {formatPreparationDuration(target, language)}
             </option>
           ))}
         </select>

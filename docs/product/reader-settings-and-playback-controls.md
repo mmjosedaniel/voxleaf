@@ -19,6 +19,9 @@ accessibility when changing the reader.
 
 ## Reader workspace
 
+Choose **Interface language** on the welcome screen to use English or
+Spanish before opening a book. Settings shows the same saved choice.
+
 Choose **Open a book** to open or replace an EPUB. To close the current
 book, exit VoxLeaf. There are no separate Replace or Close buttons.
 An unreadable replacement releases the previous book. You can choose
@@ -27,9 +30,17 @@ disables **Open a book**. Restart VoxLeaf before opening another book.
 If an import is interrupted, use the retry action when offered.
 
 Once the book is ready, the [application bar](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
-shows **Settings**. Book information and narration controls stay above
-the scrolling text. **Show table of contents** opens a panel over the
-book. Opening it leaves playback alone. Choosing an entry navigates.
+shows the title, author, **Contents**, a folder for **Open a book**, **Aa**,
+**Focus mode** and **Settings**. The bottom player reserves its own space.
+**Contents** opens a panel over the book. Choosing an entry navigates.
+On large displays the chapter arrows sit beside the reading column.
+On narrow screens they move into the chapter bar.
+**Aa** opens the same Settings dialog with focus on text size.
+
+**Focus mode** keeps the chapter, book position, contents, playback,
+warnings and recovery available. Use **Exit focus mode** or Escape to restore
+the full controls. Escape dismisses Settings, contents and narration details
+in that order before leaving focus mode.
 
 When checking book replacement, verify that the previous narrator and
 service finish shutting down. Old diagnostics, saves, compatibility results
@@ -45,6 +56,15 @@ when the reader is empty.
 can differ. Scrolling during narration leaves the highlight on the spoken
 passage and keeps your listening progress intact.
 
+Choose **Return to spoken passage** when the confirmed highlight has
+scrolled out of view. This moves the view and keeps the current audio,
+selection, pause state and listening checkpoint. The percentage follows
+the settled visual position. It counts Unicode code points before that
+location across indexed reading blocks, rounded down. A reading line on
+the last page can still precede the final character. See the
+[position definition](../architecture/decisions/ADR-0088-reader-and-narration-controls.md#book-position).
+
+Hover over the leaf or focus it with the keyboard to see its action.
 Select the leaf beside a paragraph or heading to start narration from its
 beginning. This works even while paused. Once VoxLeaf reaches the target,
 playback starts without pressing **Resume**. Clicking ordinary text leaves
@@ -93,7 +113,7 @@ narrow screens and let playback actions wrap without horizontal scrolling.
 
 - Use a titled dialog with a visible **Close Settings** action. Contain focus,
   include disclosure summaries even when their actions are disabled and
-  support Escape. Release containment before returning focus to **Settings**.
+  support Escape. Return focus to the button that opened it, **Settings** or **Aa**.
   A delayed chapter change cannot pull focus out of the dialog.
 - Avoid nested focus traps. **Back to table of contents** focuses the panel
   even when it is already open. Closing the panel or selecting a destination
@@ -118,17 +138,27 @@ change playback, preferences or reading position.
 | Section | Controls and information |
 | --- | --- |
 | Reading | Text size, line spacing and content width |
-| Appearance | System, light or dark theme |
+| Appearance | English or Spanish interface and system, light or dark theme |
 | Narration | Language, matching Piper voice, startup mode, Prepared target and reset |
 | Device compatibility | Selected profile status, reasons and **Check compatibility again** |
 | About | Application name, installed version, local processing, privacy and uninstall information |
+
+Under **Aa → Content width**, **Standard** and **Wide** give the text more
+room as the window grows beyond 1024 CSS pixels at the default font size.
+Both have a maximum line width. Choose **Narrow** to keep a shorter column
+even when the window is maximized.
 
 Keep current values visible during a change. Disable conflicting actions
 and announce progress during Stop and compatibility checks.
 
 ### Language and profile selection
 
-Select **English** (joe) or **Spanish** (davefx) for the passage.
+Choose **Interface language** in Appearance to translate the controls.
+VoxLeaf saves it locally and defaults to English if the value is missing
+or unreadable. Resetting narration leaves this choice intact.
+
+Select **English** (joe) or **Spanish** (davefx) in the bottom player or
+under Narration for the passage.
 English is the first-use default. The language stays selected across chapters.
 The reader never detects or translates the passage language.
 
@@ -176,9 +206,13 @@ and failure details out of preferences.
 
 ## Narration controls
 
-Use the narration bar for playback, speed and volume. It also shows the
-current startup mode, playable duration and playback state. Select **Show
-narration details** for passage navigation. The **Local narration** and
+Use the narration bar for playback, speed and volume. Before Play it
+shows the startup mode. During narration it shows the playback state and
+ready audio. Use the buttons beside Pause or Resume for adjacent prepared
+passages. Select the ellipsis (**Show narration details**) for the startup
+mode, preparation details and **Start narration at visible passage**.
+On small screens, Tab into the panel to scroll it. Select the X or press
+Escape to close it and return to the toggle. The **Local narration** and
 **Narration details** regions have distinct names for landmark navigation.
 Closing the details must keep warnings, errors and recovery actions
 visible without moving the main controls unexpectedly.
@@ -256,10 +290,13 @@ Switch **Cancel start** to **Stop** on confirmed playback.
 - Use the [startup targets](mvp.md#playback). A complete shorter remainder
   can start in either mode. Estimate the wait using the current
   [refill target](mvp.md#performance) even after a longer Prepared start.
-- Show loaded and target duration as text, separate from the estimated wait.
-  Use whole seconds without rounding up. For example, 61 seconds reads
-  **1 minute 1 second**. A growing progress bar could be mistaken for progress
-  through the book.
+- Show playable audio in whole seconds rounded down. For example, 61 seconds
+  appears as **1 min 1 s** in the player. The goal is how much audio to have
+  ready ahead of the voice. A completed passage can take it over the goal.
+  During startup or buffering, show the amount needed to start or resume.
+  When the whole remainder is ready, say so instead of asking the reader
+  to wait for a longer target. These durations are separate from the wait
+  estimate and the percentage of the book in view.
 - Changing startup mode during Stop waits for cleanup before saving. On
   failure retain the previous mode. After natural completion allow a change
   without an extra Stop, release the previous player and scheduler and

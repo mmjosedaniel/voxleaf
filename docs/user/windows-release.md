@@ -62,9 +62,25 @@ before running setup.
    without DRM. **Settings** appears once the book is ready. Check the
    installed version under **Settings → About**.
 
+### Find your way around the book
+
+In the redesigned reader, choose **Interface language** on the welcome
+screen before opening your first book. **Contents** opens the chapter list.
+The folder opens a different book. **Aa** opens text size, spacing and
+width. Select **Settings → Appearance** to change the theme or switch the interface
+between English and Spanish. The book and the selected voice keep their
+own languages. Earlier Alpha packages may have the controls above the text.
+
+**Focus mode** keeps the chapter, book position and playback actions in
+view. Choose **Exit focus mode** or press Escape. If a panel is open,
+Escape closes it first. The percentage follows the text in view. The
+time in the bottom player shows how much audio is ready. The goal is how
+much to keep ready ahead of the voice. Open the ellipsis to see the
+startup mode and preparation details. Close with the X or Escape.
+
 ## Listen with Piper
 
-1. Open **Settings → Narration**. Set **Narration language** to **English**
+1. Use the player or **Settings → Narration**. Set **Narration language** to **English**
    (joe) or **Spanish** (davefx). English is the initial default. Change
    the language yourself when you reach a passage in the other language.
 2. Select **Quick start** and close Settings. Scroll to the passage you
@@ -75,11 +91,12 @@ before running setup.
 | To… | Do this |
 | --- | --- |
 | Look back while listening | Scroll through the book. Playback continues at the original passage. |
+| Find the voice after scrolling away | Select **Return to spoken passage**. Playback continues or stays paused. |
 | Start at a paragraph | Select the leaf beside it. Narration starts there even if you paused. Clicking the text leaves playback unchanged. |
 | Take a break | Press **Pause**, then **Resume** to continue listening where you paused. |
 | Cancel before the voice starts | Press **Cancel start** while VoxLeaf prepares audio. |
 | Start where you scrolled while paused | Select **Show narration details**, then **Start narration at visible passage**. **Resume** alone returns to where you paused. |
-| Move while paused | Change chapters or use **Show narration details** → **Previous narration passage** or **Next narration passage**. Press **Resume** to hear the new passage. |
+| Move while paused | Change chapters or use the passage buttons beside **Resume**. Press **Resume** to hear the new passage. |
 | Stop and choose another passage | **Stop** cancels a pending restart even if the page is still moving. Scroll to the passage you want and press **Play**. |
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |
 | Return after closing VoxLeaf | Choose **Open a book** and select the same EPUB again. |

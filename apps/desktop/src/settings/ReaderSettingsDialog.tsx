@@ -1,3 +1,6 @@
+import { InterfaceLanguageControl } from "../UiProvider";
+import { useUi } from "../ui-language";
+import { ReaderIcon } from "../ReaderIcon";
 import { getVersion } from "@tauri-apps/api/app";
 import {
   useCallback,
@@ -44,6 +47,7 @@ interface FallbackNarrationStartState extends NarrationStartPreferencePresentati
 
 export interface ReaderSettingsDialogProps {
   readonly open: boolean;
+  readonly focusReading?: boolean;
   readonly onClose: () => void;
   readonly appearance: ReaderPreferencePresentation;
   readonly onReaderPreferenceChange: (
@@ -75,6 +79,7 @@ function NarrationStartSettingsControls({
   disabled?: boolean;
   onSelectionChange: (selection: AdaptiveBufferStartMode) => Promise<boolean>;
 }>): ReactElement {
+  const { t } = useUi();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
@@ -96,17 +101,19 @@ function NarrationStartSettingsControls({
       />
       {status === "over-limit" ? (
         <p role="status">
-          The saved startup preference is too large to change.
+          {t("The saved startup preference is too large to change.")}
         </p>
       ) : status === "unsupported-version" ? (
         <p role="status">
-          The saved startup preference uses a newer version. Use a compatible
-          VoxLeaf version to change it.
+          {t(
+            "The saved startup preference uses a newer version. Use a compatible VoxLeaf version to change it.",
+          )}
         </p>
       ) : failed ? (
         <p role="status" aria-live="polite">
-          The startup preference could not be applied. Review the current value
-          and try again.
+          {t(
+            "The startup preference could not be applied. Review the current value and try again.",
+          )}
         </p>
       ) : null}
     </>
@@ -182,6 +189,7 @@ function focusableElements(root: HTMLElement): HTMLElement[] {
 
 export function ReaderSettingsDialog({
   open,
+  focusReading = false,
   onClose,
   appearance,
   onReaderPreferenceChange,
@@ -194,6 +202,7 @@ export function ReaderSettingsDialog({
   onRecoveryEpisodeReset,
   loadApplicationVersion = getVersion,
 }: ReaderSettingsDialogProps): ReactElement | null {
+  const { t } = useUi();
   const titleId = useId();
   const descriptionId = useId();
   const closing = useRef(false);
@@ -225,10 +234,15 @@ export function ReaderSettingsDialog({
         (focusableElements(dialog)[0] ?? dialog).focus({ preventScroll: true });
       }
     };
-    closeButtonRef.current?.focus({ preventScroll: true });
+    const textSize = focusReading
+      ? dialogRef.current?.querySelector<HTMLSelectElement>(
+          'select[name="textScale"]:enabled',
+        )
+      : null;
+    (textSize ?? closeButtonRef.current)?.focus({ preventScroll: true });
     document.addEventListener("focusin", containFocus);
     return () => document.removeEventListener("focusin", containFocus);
-  }, [open]);
+  }, [open, focusReading]);
 
   useEffect(() => {
     if (!open) return;
@@ -238,8 +252,8 @@ export function ReaderSettingsDialog({
       event.preventDefault();
       requestClose();
     };
-    document.addEventListener("keydown", dismissOnEscape);
-    return () => document.removeEventListener("keydown", dismissOnEscape);
+    window.addEventListener("keydown", dismissOnEscape, true);
+    return () => window.removeEventListener("keydown", dismissOnEscape, true);
   }, [open, requestClose]);
 
   useEffect(() => {
@@ -313,25 +327,26 @@ export function ReaderSettingsDialog({
       >
         <header className="reader-settings-header">
           <div>
-            <p className="reader-settings-eyebrow">Reader preferences</p>
-            <h2 id={titleId}>Settings</h2>
+            <h2 id={titleId}>{t("Settings")}</h2>
             <p id={descriptionId}>
-              Reading and narration choices stay on this device.
+              {t("Reading and narration choices stay on this device.")}
             </p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
             className="reader-settings-close"
+            title={t("Close Settings")}
             onClick={requestClose}
           >
-            Close Settings
+            <ReaderIcon name="close" />
+            <span className="visually-hidden">{t("Close Settings")}</span>
           </button>
         </header>
 
         <div className="reader-settings-content">
           <section aria-labelledby={`${titleId}-reading`}>
-            <h3 id={`${titleId}-reading`}>Reading</h3>
+            <h3 id={`${titleId}-reading`}>{t("Reading")}</h3>
             <ReaderReadingSettingsControls
               disabled={readerControlsDisabled}
               preferences={appearance.preferences}
@@ -340,20 +355,23 @@ export function ReaderSettingsDialog({
           </section>
 
           <section aria-labelledby={`${titleId}-appearance`}>
-            <h3 id={`${titleId}-appearance`}>Appearance</h3>
+            <h3 id={`${titleId}-appearance`}>{t("Appearance")}</h3>
             {appearance.status === "unavailable" ||
             appearance.status === "malformed" ||
             appearance.status === "over-limit" ? (
               <p role="status">
-                Appearance settings could not be saved or read. Your current
-                appearance applies to this session.
+                {t(
+                  "Appearance settings could not be saved or read. Your current appearance applies to this session.",
+                )}
               </p>
             ) : appearance.status === "unsupported-version" ? (
               <p role="status">
-                Appearance settings were saved by a newer version and cannot be
-                overwritten.
+                {t(
+                  "Appearance settings were saved by a newer version and cannot be overwritten.",
+                )}
               </p>
             ) : null}
+            <InterfaceLanguageControl />
             <ReaderAppearanceSettingsControls
               disabled={readerControlsDisabled}
               preferences={appearance.preferences}
@@ -362,7 +380,7 @@ export function ReaderSettingsDialog({
           </section>
 
           <section aria-labelledby={`${titleId}-narration`}>
-            <h3 id={`${titleId}-narration`}>Narration</h3>
+            <h3 id={`${titleId}-narration`}>{t("Narration")}</h3>
             <HardwareCompatibilityControls
               coordinator={hardwareCompatibility}
               presentation="narration"
@@ -381,7 +399,7 @@ export function ReaderSettingsDialog({
           </section>
 
           <section aria-labelledby={`${titleId}-device`}>
-            <h3 id={`${titleId}-device`}>Device compatibility</h3>
+            <h3 id={`${titleId}-device`}>{t("Device compatibility")}</h3>
             <HardwareCompatibilityControls
               coordinator={hardwareCompatibility}
               presentation="device"
@@ -393,19 +411,21 @@ export function ReaderSettingsDialog({
             className="reader-settings-about"
             aria-labelledby={`${titleId}-about`}
           >
-            <h3 id={`${titleId}-about`}>About</h3>
+            <h3 id={`${titleId}-about`}>{t("About")}</h3>
             <p>
               {applicationVersion === undefined
-                ? "VoxLeaf version unavailable."
+                ? t("VoxLeaf version unavailable.")
                 : `VoxLeaf ${applicationVersion}.`}
             </p>
             <p>
-              EPUB processing and speech generation run locally. Generated
-              narration is kept in bounded memory and is not saved by default.
+              {t(
+                "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.",
+              )}
             </p>
             <p>
-              To uninstall VoxLeaf, open Installed apps in Windows Settings. You
-              can choose whether to remove preferences and reading positions.
+              {t(
+                "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.",
+              )}
             </p>
           </section>
         </div>

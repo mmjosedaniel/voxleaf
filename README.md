@@ -75,10 +75,17 @@ pnpm.cmd dev:desktop
    [Verify and install VoxLeaf](docs/user/windows-release.md#install).
 2. Choose **Open a book** and select your own EPUB or the
    [bilingual sample](docs/portfolio/try-voxleaf.md#generate-only-the-sample-epub).
-3. In **Settings → Narration**, choose the passage language. Piper uses
-   **joe** for English and **davefx** for Spanish.
-4. Close Settings and press **Play**. The highlight follows the voice.
-   Change the language manually when the passage language changes.
+3. Choose the passage language in the bottom player or **Settings → Narration**.
+   Piper uses **joe** for English and **davefx** for Spanish.
+4. Press **Play**. The underlined highlight follows the voice. If you scroll
+   away, choose **Return to spoken passage** to find it again. Changing the
+   voice stops playback. Press **Play** when ready.
+
+Use **Aa** to adjust the text, or choose **Focus mode** for more room.
+Choose English or Spanish on the welcome screen, or use **Settings →
+Appearance → Interface language** while reading. This choice is independent
+of the book and voice. See the
+[reader guide](docs/product/reader-settings-and-playback-controls.md#reader-workspace).
 
 ## Build the Windows installer
 

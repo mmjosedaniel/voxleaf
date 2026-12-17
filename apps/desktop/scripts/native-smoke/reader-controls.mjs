@@ -64,7 +64,7 @@ export function createReaderControls({ delay, STARTUP_TIMEOUT_MS }) {
     const opened = await driver.execute(
       `const button = Array.from(document.querySelectorAll("button")).find(
        (candidate) =>
-         candidate.textContent?.trim() === "Show table of contents",
+         candidate.getAttribute("aria-label") === "Show table of contents",
      );
      if (!(button instanceof HTMLButtonElement)) {
        return false;
