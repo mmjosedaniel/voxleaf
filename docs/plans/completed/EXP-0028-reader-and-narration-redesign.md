@@ -620,3 +620,35 @@ were released and its temporary WebView2 profile was removed.
 
 This follow-up is accepted for the same draft pull request as the first
 commit. Record the PR number and merge commit after integration.
+
+### Windows checks on PR #53
+
+On `62321e0`, the [Windows foundation run](https://github.com/mmjosedaniel/voxleaf/actions/runs/49965155571)
+reported three Chromium failures and a WebView2 synchronization failure.
+The correction changes only the test setup and assertions. It keeps the
+redesign, the reading line, playback and the CI selection unchanged.
+
+- **DCR-20 RAC-01.** During book replacement, pending layout restoration
+  undid a scripted scroll before the new passage was sampled. The test
+  now uses the mouse wheel, checks the target against the reading line
+  and checks the paragraph leaf when Play becomes available. The first
+  synthesis request must still use the exact target in the third book.
+- **VF-0035.** A fixed wheel distance left the reading line in a gap.
+  The test chose the next paragraph even when the previous one was closer.
+  It now places anchor 6 across the line and verifies that Play returns
+  there after failed follow. The saved heard checkpoint must remain 23.
+- **VF-0048.** The test opens Details for the visible-passage command
+  and closes it before scrolling or using the paragraph leaf. The two
+  restarts still require fresh generations, exact anchors and cleanup.
+- **WebView2.** The dialogue already intersected the reader at the top
+  of the short chapter. The test starts at the end, requires the range
+  to be fully above the viewport and verifies actual movement into view
+  with focus, selection, contrast and highlight registration preserved.
+
+All three focused Playwright cases passed on Windows with synthetic
+speech. The two wheel cases passed again after sharing the sampling step.
+The release executable built with `tauri build --no-bundle` passed
+`node apps/desktop/scripts/native-startup-smoke.mjs`, including restart
+and position restoration, with a temporary profile and WebView2 159.
+The failing hosted runner used WebView2 131. Hosted results belong to
+the corresponding GitHub Actions run. No installer was built locally.
