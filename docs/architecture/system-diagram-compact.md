@@ -14,6 +14,7 @@ flowchart TB
     READER -->|"Play in the bottom bar"| PREP["Prepare short passages<br/>in the selected language"]:::speech
     PREP --> PIPER["Piper on your CPU<br/>English · joe<br/>Spanish · davefx"]:::speech
     PIPER --> PLAYER["Buffer and play audio<br/>in memory"]:::speech
+    PLAYER -->|"Less than 15 s left"| PREP
     PLAYER --> OUTPUT(["Speakers or headphones"]):::device
     PLAYER --> FOLLOW["Highlight the passage<br/>you hear"]:::reader
     READ -->|"Visible passage"| SAVE[("Saved position<br/>on this device")]:::device
@@ -28,8 +29,9 @@ flowchart TB
   chapter and percentage follow the visible passage.
 - **Listening.** The [Windows installer](../user/windows-release.md#listen-with-piper)
   includes both voices. Choose the voice separately from the interface
-  language. Speech generation
-  stays on the PC and the player discards audio after use.
+  language. Piper starts with 3 seconds of playable audio or a complete
+  shorter ending. It prepares more below 15 seconds and discards played
+  audio. All speech generation stays on the PC.
 - **Saving your place.** While listening, you can scroll away without
   changing the [saved listening position](../product/reader-settings-and-playback-controls.md#navigation-and-recovery).
 

@@ -15,7 +15,6 @@ import {
   AdaptiveBufferScheduler,
   type AdaptiveBufferAudioUnit,
   type AdaptiveBufferPreparedSegment,
-  type AdaptiveBufferStartMode,
 } from "./adaptive-buffer-scheduler";
 import {
   AdaptivePcmPlayer,
@@ -791,9 +790,8 @@ function readyScheduler(
   clock: ManualClock,
   segments: readonly AdaptiveBufferPreparedSegment[],
   complete: boolean,
-  mode: AdaptiveBufferStartMode = { kind: "quick" },
 ): AdaptiveBufferScheduler {
-  const scheduler = new AdaptiveBufferScheduler(clock, IDENTITY, mode);
+  const scheduler = new AdaptiveBufferScheduler(clock, IDENTITY);
   scheduler.beginServiceStart();
   scheduler.markServiceStarted();
   scheduler.beginServicePrepare();
@@ -1022,7 +1020,7 @@ it("DCR-10 contains createBuffer failure from the successor device callback", as
   const first = segment(1);
   const second = segment(2);
   const scheduler = readyScheduler(clock, [first, second], true);
-  const firstUnit = synthesize(scheduler, first, 15_000);
+  const firstUnit = synthesize(scheduler, first, 9_000);
   const secondUnit = synthesize(scheduler, second, 15_000);
   const context = new FakeAudioContext();
   const backend = new WebAudioPcmPlaybackBackend(
@@ -1282,7 +1280,7 @@ describe("adaptive PCM playback", () => {
         successor === "final" ? [first] : [first, second],
         true,
       );
-      const unit = synthesize(scheduler, first, 15_000);
+      const unit = synthesize(scheduler, first, 9_000);
       if (successor === "buffered") synthesize(scheduler, second, 15_000);
       const backend = new ManualPcmPlaybackBackend(clock);
       const timers = new ManualTransitionTimers();
@@ -1294,7 +1292,7 @@ describe("adaptive PCM playback", () => {
         timers.cancel,
       );
       player.synchronize();
-      clock.advanceBy(15_000);
+      clock.advanceBy(9_000);
       backend.pump();
       expect(player.pause().state).toBe("paused");
       expect(backend.startedSequences).toEqual([0]);
@@ -1356,7 +1354,7 @@ describe("adaptive PCM playback", () => {
             true,
           );
           scheduler.selectPlaybackRatePercent(rate);
-          const firstUnit = synthesize(scheduler, first, 15_000);
+          const firstUnit = synthesize(scheduler, first, 9_000);
           const secondUnit =
             successor === "buffered"
               ? synthesize(scheduler, second, 15_000)
@@ -1374,7 +1372,7 @@ describe("adaptive PCM playback", () => {
           const progress: AdaptivePcmAudibleProgressObservation[] = [];
           player.subscribeAudibleProgress((event) => progress.push(event));
           player.synchronize();
-          clock.advanceBy(tailAccounted ? 15_000 / (rate / 100) : 1);
+          clock.advanceBy(tailAccounted ? 9_000 / (rate / 100) : 1);
           expect(player.pause().state).toBe("paused");
           if (successor === "buffered")
             player.setPlaybackRatePercent(rate === 100 ? 75 : 100);
@@ -1415,17 +1413,14 @@ describe("adaptive PCM playback", () => {
   );
 
   it.each([false, true])(
-    "five-pass 3.2 waits for Prepared lead at the new rate before first allocation (paused: %s)",
+    "five-pass 3.2 waits for startup lead at the new rate before first allocation (paused: %s)",
     async (paused) => {
       const clock = createManualClock(0);
       const segments = [segment(1), segment(2), segment(3), segment(4)];
-      const scheduler = readyScheduler(clock, segments, false, {
-        kind: "prepared",
-        targetMs: 60_000,
-      });
+      const scheduler = readyScheduler(clock, segments, false);
       scheduler.selectPlaybackRatePercent(75);
       for (const prepared of segments.slice(0, 3)) {
-        synthesize(scheduler, prepared, 15_000);
+        synthesize(scheduler, prepared, 750);
       }
       const backend = new ManualPcmPlaybackBackend(clock);
       let release!: () => void;
@@ -1451,7 +1446,7 @@ describe("adaptive PCM playback", () => {
         player.synchronize();
         expect(backend.startedSequences).toEqual([]);
 
-        synthesize(scheduler, segments[3]!, 15_000);
+        synthesize(scheduler, segments[3]!, 750);
         expect(player.synchronize().state).toBe("playing");
         expect(backend.startedSequences).toEqual([0]);
         expect(backend.startedRates).toEqual([1]);
@@ -1511,7 +1506,7 @@ describe("adaptive PCM playback", () => {
         const first = segment(1);
         const second = segment(2);
         const scheduler = readyScheduler(clock, [first, second], true);
-        const firstUnit = synthesize(scheduler, first, 15_000);
+        const firstUnit = synthesize(scheduler, first, 9_000);
         synthesize(scheduler, second, 5_000);
         const backend = new ManualPcmPlaybackBackend(clock);
         const player = new AdaptivePcmPlayer(scheduler, backend);
@@ -1533,7 +1528,7 @@ describe("adaptive PCM playback", () => {
         expect(prepare).toHaveBeenCalledTimes(1);
         if (phase === "paused") player.pause();
         if (phase === "boundary") {
-          clock.advanceBy(15_000);
+          clock.advanceBy(9_000);
           backend.pump();
           player.synchronize();
         }
@@ -1551,7 +1546,7 @@ describe("adaptive PCM playback", () => {
             phase === "paused" ? "paused" : "playing",
           );
           if (phase === "paused") player.resume();
-          clock.advanceBy(15_000);
+          clock.advanceBy(9_000);
           backend.pump();
         }
         clock.advanceBy(600);
@@ -1960,13 +1955,13 @@ describe("adaptive PCM playback", () => {
     });
     expect(timers.timers).toHaveLength(0);
 
-    synthesize(scheduler, segments[1]!, 16_000);
+    synthesize(scheduler, segments[1]!, 500);
     expect(player.synchronize()).toMatchObject({
       state: "playing",
       activeSequence: 1,
       intentionalTransitionPauseActive: false,
     });
-    clock.advanceBy(16_000);
+    clock.advanceBy(500);
     backend.pump();
     expect(player.synchronize()).toMatchObject({
       state: "complete",
@@ -2188,7 +2183,7 @@ describe("adaptive PCM playback", () => {
         clock.advanceBy(80);
         player.setPlaybackRatePercent(75);
         for (const unit of segments.slice(1, 4))
-          synthesize(scheduler, unit, 15_000);
+          synthesize(scheduler, unit, 750);
         player.synchronize();
         expect(prepare).toHaveBeenCalledExactlyOnceWith(75);
         expect(backend.startedSequences).toEqual([0]);
@@ -2211,7 +2206,7 @@ describe("adaptive PCM playback", () => {
         });
         expect(backend.startedSequences).toEqual([0]);
         clock.advanceBy(120);
-        synthesize(scheduler, segments[4]!, 15_000);
+        synthesize(scheduler, segments[4]!, 750);
         expect(player.synchronize()).toMatchObject({
           state: "playing",
           underrunCount: 1,
@@ -2263,18 +2258,18 @@ describe("adaptive PCM playback", () => {
       sequence: 1,
     });
 
-    synthesize(scheduler, segments[2]!, 20_000);
-    synthesize(scheduler, segments[3]!, 20_000);
+    synthesize(scheduler, segments[2]!, 1_000);
+    synthesize(scheduler, segments[3]!, 1_000);
     expect(player.synchronize()).toMatchObject({
       state: "buffering",
       underrunCount: 1,
-      playableDurationMs: 40_000,
+      playableDurationMs: 2_000,
     });
-    synthesize(scheduler, segments[4]!, 20_000);
+    synthesize(scheduler, segments[4]!, 1_000);
     expect(player.synchronize()).toMatchObject({
       state: "playing",
       underrunCount: 1,
-      playableDurationMs: 60_000,
+      playableDurationMs: 3_000,
       activeSequence: 2,
     });
     expect(events.at(-1)).toMatchObject({
@@ -2361,7 +2356,7 @@ describe("adaptive PCM playback", () => {
       segment(5),
     ];
     const scheduler = readyScheduler(clock, segments, false);
-    const units = segments.map((item) => synthesize(scheduler, item, 4_000));
+    const units = segments.map((item) => synthesize(scheduler, item, 3_000));
     const cleanupTurns: Array<() => void> = [];
     const player = new AdaptivePcmPlayer(
       scheduler,

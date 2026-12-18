@@ -14,7 +14,8 @@
     );
   align-items: center;
   column-gap: 0.75rem;
-  padding: 0.55rem 1.25rem;
+  /* Fit the timing line within the minimum height so Stop keeps the reader stable. */
+  padding: 0.45rem 1.25rem;
   min-height: 4.85rem;
   max-height: 42dvh;
   overflow: auto;
@@ -152,10 +153,6 @@
 }
 .app-shell .product-narration-detail:focus-visible {
   outline-offset: -3px;
-}
-.product-narration-detail .product-narration-policy {
-  margin-top: 0.4rem;
-  color: var(--reader-text-muted);
 }
 .adaptive-preparation,
 .adaptive-preparation-status,

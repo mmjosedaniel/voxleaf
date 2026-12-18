@@ -14,7 +14,6 @@ class SnapshotSource<Snapshot> {
   readonly checkAvailability = vi.fn();
   readonly start = vi.fn();
   readonly stop = vi.fn();
-  readonly setSelection = vi.fn();
 
   constructor(public current: Snapshot) {}
 
@@ -96,7 +95,6 @@ describe("coordinator snapshot hook", () => {
       source.checkAvailability,
       source.start,
       source.stop,
-      source.setSelection,
     ]) {
       expect(action).not.toHaveBeenCalled();
     }

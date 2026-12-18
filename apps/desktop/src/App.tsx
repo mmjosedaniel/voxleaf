@@ -46,13 +46,6 @@ import {
   type ReaderPositionRepository,
 } from "./persistence/reader-position-repository";
 import { bindNarrationPositionPersistence } from "./persistence/narration-position-save-bridge";
-import { isProtectedPreferenceStatus } from "./persistence/preference-envelope";
-import {
-  createWebStorageNarrationStartPreferenceRepository,
-  DEFAULT_NARRATION_START_PREFERENCE_V1,
-  type NarrationStartPreferenceRepository,
-  type NarrationStartPreferenceWriteResult,
-} from "./persistence/narration-start-preference";
 import {
   createWebStorageNarrationPlaybackPreferenceRepository,
   type NarrationPlaybackPreferenceRepository,
@@ -82,10 +75,8 @@ import {
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
 import {
   applyReaderPreferenceWrite,
-  bindNarrationStartPreferencePresentation,
   presentReaderPreferences,
   usePreferenceHydration,
-  type NarrationStartPreferencePresentation,
   type ReaderPreferencePresentation,
 } from "./settings/app-preference-effects";
 import {
@@ -98,14 +89,12 @@ import { bindHardwareCompatibilityChecks } from "./tts/hardware-compatibility-ch
 import { ProductNarrationControls } from "./tts/controls/ProductNarrationControls";
 import { ProductNarrationCoordinator } from "./tts/product-narration-coordinator";
 import type { NarrationLanguageV1 } from "./tts/narration-language";
-import type { AdaptiveBufferStartMode } from "./tts/adaptive-buffer-scheduler";
 
 export interface AppProps {
   readonly openFlow?: LocalPublicationOpenFlow;
   readonly readerPositionRepository?: ReaderPositionRepository;
   readonly readerPositionSaveEnvironment?: ReaderPositionSaveEnvironment;
   readonly hardwareCompatibilityCoordinator?: HardwareProfileCompatibilityCoordinator;
-  readonly narrationStartPreferenceRepository?: NarrationStartPreferenceRepository;
   readonly narrationPlaybackPreferenceRepository?: NarrationPlaybackPreferenceRepository;
   readonly createNarrationCoordinator?: typeof createDefaultNarrationCoordinator;
   readonly ReadyPublicationContent?: ComponentType<ReadyPublicationContentProps>;
@@ -121,12 +110,10 @@ function createDefaultNarrationCoordinator(
   publication: OpenedPublication,
   initialLocator: ReadingLocatorV1,
   hardwareCompatibility: HardwareProfileCompatibilityCoordinator,
-  narrationStartPreference: NarrationStartPreferenceRepository,
   narrationPlaybackPreference: NarrationPlaybackPreferenceRepository,
 ): ProductNarrationCoordinator {
   return new ProductNarrationCoordinator(publication, initialLocator, {
     profileCompatibility: hardwareCompatibility,
-    startPreferenceRepository: narrationStartPreference,
     playbackPreferenceRepository: narrationPlaybackPreference,
   });
 }
@@ -136,8 +123,6 @@ export function App({
   readerPositionRepository: suppliedReaderPositionRepository,
   readerPositionSaveEnvironment,
   hardwareCompatibilityCoordinator: suppliedHardwareCompatibilityCoordinator,
-  narrationStartPreferenceRepository:
-    suppliedNarrationStartPreferenceRepository,
   narrationPlaybackPreferenceRepository:
     suppliedNarrationPlaybackPreferenceRepository,
   createNarrationCoordinator = createDefaultNarrationCoordinator,
@@ -159,11 +144,6 @@ export function App({
     () =>
       suppliedHardwareCompatibilityCoordinator ??
       new HardwareProfileCompatibilityCoordinator(),
-  );
-  const [narrationStartPreferenceRepository] = useState(
-    () =>
-      suppliedNarrationStartPreferenceRepository ??
-      createWebStorageNarrationStartPreferenceRepository(),
   );
   const [narrationPlaybackPreferenceRepository] = useState(
     () =>
@@ -200,12 +180,6 @@ export function App({
   const currentReaderPreferences = useRef<ReaderPreferencesV1>(
     DEFAULT_READER_PREFERENCES,
   );
-  const [fallbackNarrationStart, setFallbackNarrationStart] =
-    useState<NarrationStartPreferencePresentation>(() => ({
-      selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-      status: "loading",
-      canPersist: true,
-    }));
   const publishReaderPreferences = useCallback(
     (presentation: ReaderPreferencePresentation): void => {
       currentReaderPreferences.current = presentation.preferences;
@@ -215,16 +189,11 @@ export function App({
   );
 
   usePreferenceHydration({
-    narrationStartPreferenceRepository: desktop
-      ? narrationStartPreferenceRepository
-      : undefined,
     readerPositionRepository,
     readerPositionRestoreCoordinator,
     readerAppearanceWriter,
     defaultReaderPreferences: DEFAULT_READER_PREFERENCES,
-    defaultNarrationStartPreference: DEFAULT_NARRATION_START_PREFERENCE_V1,
     setReaderPreferencePresentation: publishReaderPreferences,
-    setFallbackNarrationStart,
   });
 
   const handleReaderPreferenceChange = useCallback(
@@ -297,14 +266,12 @@ export function App({
             readyPublication,
             readyRestorationResult.position.locator,
             hardwareCompatibilityCoordinator,
-            narrationStartPreferenceRepository,
             narrationPlaybackPreferenceRepository,
           ),
     [
       createNarrationCoordinator,
       desktop,
       hardwareCompatibilityCoordinator,
-      narrationStartPreferenceRepository,
       narrationPlaybackPreferenceRepository,
       readyPublication,
       readyRestorationResult,
@@ -349,16 +316,6 @@ export function App({
         setNarrationHandoff(contained ? "ready" : "failed");
       }
     });
-  }, [narrationCoordinator]);
-
-  useEffect(() => {
-    if (narrationCoordinator === undefined) {
-      return;
-    }
-    return bindNarrationStartPreferencePresentation(
-      narrationCoordinator,
-      setFallbackNarrationStart,
-    );
   }, [narrationCoordinator]);
 
   useEffect(() => {
@@ -688,36 +645,6 @@ export function App({
   );
 
   // Narration settings can remain pending after the dialog closes.
-  const recordFallbackStartProtection = useCallback(
-    (status: NarrationStartPreferenceWriteResult["status"]) => {
-      if (isProtectedPreferenceStatus(status)) {
-        setFallbackNarrationStart((current) => ({
-          ...current,
-          status,
-          canPersist: false,
-        }));
-      }
-    },
-    [],
-  );
-
-  const handleFallbackNarrationStartChange = useCallback(
-    async (selection: AdaptiveBufferStartMode): Promise<boolean> => {
-      const result = await narrationStartPreferenceRepository.write(selection);
-      if (result.status !== "saved") {
-        recordFallbackStartProtection(result.status);
-        return false;
-      }
-      setFallbackNarrationStart({
-        selection,
-        status: "ready",
-        canPersist: true,
-      });
-      return true;
-    },
-    [narrationStartPreferenceRepository, recordFallbackStartProtection],
-  );
-
   const handleNarrationLanguageSelection = useCallback(
     async (language: NarrationLanguageV1): Promise<boolean> => {
       if (languageBusy.current || pendingNarrationReset.current !== undefined)
@@ -762,21 +689,7 @@ export function App({
           narrationSettingsActions.reset({
             hardware: hardwareCompatibilityCoordinator,
             coordinator: narrationCoordinator,
-            startPreference: {
-              reset: async () => {
-                const result = await narrationStartPreferenceRepository.reset();
-                recordFallbackStartProtection(result.status);
-                return result;
-              },
-            },
             playbackPreference: narrationPlaybackPreferenceRepository,
-            onStartPreferenceReset: () => {
-              setFallbackNarrationStart({
-                selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-                status: "ready",
-                canPersist: true,
-              });
-            },
           }),
         (pending) => {
           if (pending) {
@@ -789,9 +702,7 @@ export function App({
     [
       hardwareCompatibilityCoordinator,
       narrationCoordinator,
-      narrationStartPreferenceRepository,
       narrationPlaybackPreferenceRepository,
-      recordFallbackStartProtection,
     ],
   );
 
@@ -908,10 +819,6 @@ export function App({
             {...(narrationCoordinator === undefined
               ? {}
               : { narrationCoordinator })}
-            fallbackNarrationStart={{
-              ...fallbackNarrationStart,
-              onSelectionChange: handleFallbackNarrationStartChange,
-            }}
             onSelectLanguage={handleNarrationLanguageSelection}
             onResetNarrationSettings={handleNarrationSettingsReset}
             narrationSettingsPending={narrationResetPending || languagePending}

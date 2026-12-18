@@ -1,5 +1,4 @@
 import type { AdaptivePreparationUiState } from "../adaptive-preparation";
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
 import type { UiLanguage } from "../../ui-language";
 
 function quantity(n: number, unit: "minute" | "second", language: UiLanguage) {
@@ -52,15 +51,11 @@ export function compactAudioTime(
   if (!state.canStop || state.canPlayAvailableAudio) return ready;
   if (state.allRemainingAudioReady)
     return es ? `Quedan ${time} · todo listo` : `${time} left · all ready`;
-  if (state.phase === "buffering") {
-    const resume = shortDuration(
-      Math.ceil(ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs / 1000),
-    );
-    return es
-      ? `${ready} · reanuda con ${resume}`
-      : `${ready} · resumes at ${resume}`;
-  }
   const target = shortDuration(Math.ceil(state.targetMs / 1000));
+  if (state.phase === "buffering")
+    return es
+      ? `${ready} · reanuda con ${target}`
+      : `${ready} · resumes at ${target}`;
   if (state.phase === "preparing")
     return es
       ? `${ready} · inicio con ${target}`
@@ -78,12 +73,9 @@ export function loadedAudioStatusText(
   const mixed =
     state.activePlaybackRatePercent !== null &&
     state.activePlaybackRatePercent !== state.selectedPlaybackRatePercent;
-  const resume = formatPreparationDuration(
-    ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs,
-    language,
-  );
   // During playback the status already explains the reserve goal.
   const durationOnly =
+    !state.canStop ||
     state.phase === "playing" ||
     state.allRemainingAudioReady ||
     state.canPlayAvailableAudio;
@@ -93,7 +85,7 @@ export function loadedAudioStatusText(
       : `${loaded} a ${rate}`;
     if (durationOnly) return `Audio disponible: ${time}.`;
     if (state.phase === "buffering")
-      return `Audio disponible: ${time}. Se reanuda con ${resume}. Objetivo: ${target}.`;
+      return `Audio disponible: ${time}. Se reanuda con ${target}.`;
     return state.phase === "preparing"
       ? `Audio disponible: ${time}. Empieza con ${target}.`
       : `Audio disponible: ${time}. Objetivo: ${target}.`;
@@ -103,7 +95,7 @@ export function loadedAudioStatusText(
     : `${loaded} ready at ${rate}`;
   if (durationOnly) return `Playable audio loaded: ${loadedAtRate}.`;
   if (state.phase === "buffering")
-    return `Playable audio loaded: ${loadedAtRate}. Resumes at ${resume}. Production target: ${target}.`;
+    return `Playable audio loaded: ${loadedAtRate}. Resumes at ${target}.`;
   return state.phase === "preparing"
     ? `Playable audio loaded: ${loadedAtRate}. Starts at ${target}.`
     : `Playable audio loaded: ${loadedAtRate}. Active target: ${target}.`;

@@ -11,7 +11,7 @@ you can read and navigate. The narration bar appears in the
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
 | Pause, move or resume | [Playback actions](#playback-actions) |
-| Change how much audio is ready before Play | [Startup and buffering](#startup-and-buffering) |
+| Understand how much audio is ready | [Startup and buffering](#startup-and-buffering) |
 | Slow down the voice | [Playback speed](#playback-speed) in the narration bar |
 
 The [MVP](mvp.md#target-acceptance-criteria) defines the requirements.
@@ -142,7 +142,7 @@ change playback, preferences or reading position.
 | --- | --- |
 | Reading | Text size, line spacing and content width |
 | Appearance | Interface language and the System, Light or Dark theme |
-| Narration | Voice and status, startup mode, Prepared duration, expandable **Narration diagnostics** and reset |
+| Narration | Voice and status, expandable **Narration diagnostics** and reset |
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
 
 In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
@@ -196,15 +196,16 @@ check and an explicit playback action.
 Select **Reset narration settings** at the end of Narration to review
 the change. **Cancel**, Escape or closing the panel before confirmation
 leaves playback and preferences intact. **Confirm reset** stops playback
-and restores English narration, Quick start and 1× speed. Appearance,
+and restores English narration and 1× speed. Appearance,
 interface language and reading positions stay intact. Wait for Settings
 to show the updated values. If a step fails, the message remains available
 when you reopen the panel. Review the actual values before retrying.
 
-Save appearance, language, startup mode with its Prepared target,
-and playback speed in their bounded, versioned stores. Load each preference
-before enabling edits. Keep paths, book identity, prose, audio, device reports
-and failure details out of preferences.
+Save appearance, narration language and playback speed in their bounded,
+versioned stores. [Automatic startup](../architecture/decisions/ADR-0089-automatic-piper-buffering.md)
+leaves any legacy startup preference unread and untouched. Load each active
+preference before enabling edits. Keep paths, book identity, prose, audio,
+device reports and failure details out of preferences.
 
 - Apply appearance changes in memory even if saving fails. Report the failure
   across book changes until a later save succeeds, including when a write
@@ -216,10 +217,9 @@ and failure details out of preferences.
   speed change. A protected speed preference preserves the current and
   pending playback speeds.
 - A confirmed reset blocks book replacement, Play and conflicting
-  startup or speed edits until cleanup, preference writes, compatibility
+  language or speed edits until cleanup, preference writes, compatibility
   checks and narrator refresh settle. Closing Settings leaves this in effect.
-- Reset uses the same safe stop as a language change. After verified cleanup
-  it can restore Quick start even if recovery still needs explicit attention.
+- Reset uses the same safe stop as a language change.
   Keep successfully reset fields, explain partial failures and show the
   actual values. If only part of the reset succeeds, refresh a restored
   language without granting another recovery attempt. A successful speed
@@ -228,11 +228,11 @@ and failure details out of preferences.
 
 ## Narration controls
 
-Use the narration bar for playback, speed and volume. Before Play it
-shows the startup mode. During narration it shows the playback state and
-ready audio. Use the buttons beside Pause or Resume for adjacent prepared
-passages. Select the ellipsis (**Show narration details**) for the startup
-mode, preparation details and **Start narration at visible passage**.
+Use the narration bar for playback, speed and volume. It shows the selected
+language, playback status and how much audio is ready. Use the buttons beside
+Pause or Resume for adjacent prepared passages. Select the ellipsis
+(**Show narration details**) for preparation details and
+**Start narration at visible passage**.
 On small screens, Tab into the panel to scroll it. Select the X or press
 Escape to close it and return to the toggle. The **Local narration** and
 **Narration details** regions have distinct names for landmark navigation.
@@ -293,11 +293,9 @@ newly opened book starts at 100%.
 
 ### Startup and buffering
 
-In **Settings → Narration**, choose **Quick start** for about 15 seconds
-of playable audio or **Prepared playback** to reveal a choice of 1, 2, 5
-or 10 minutes.
-These durations measure audio ready to play. The time you spend waiting
-depends on the voice, device and whether the model is already loaded.
+Press **Play**. Piper starts as soon as it has 3 seconds of playable audio
+or the complete shorter ending. The wait depends on the device, voice,
+passage and whether the model is already loaded.
 
 Keep the bar present from Play through actual output. Show the most specific
 known phase, including package verification, service and model startup,
@@ -310,20 +308,22 @@ milliseconds. Confirmation arriving after Pause may establish the first
 audible segment without advancing the paused clock or restarting playback.
 Switch **Cancel start** to **Stop** on confirmed playback.
 
-- Use the [startup targets](mvp.md#playback). A complete shorter remainder
-  can start in either mode. Estimate the wait using the current
-  [refill target](mvp.md#performance) even after a longer Prepared start.
-- Show playable audio in whole seconds rounded down. For example, 61 seconds
-  appears as **1 min 1 s** in the player. The goal is how much audio to have
-  ready ahead of the voice. A completed passage can take it over the goal.
+- Below 15 seconds of [effective listening time](glossary.md#speech-and-audio),
+  request the next complete unit. At 1×, if 20 seconds are ready, the
+  next request is due just after 5 seconds of listening.
+- Warn at 2 seconds or less when more audio is needed and keep playing.
+  If the reserve runs out, resume at 3 seconds or a complete shorter ending.
+  Estimate startup and recovery against that same threshold using
+  [timings from the current run](../architecture/performance-budget.md#startup-latency).
+  Voluntary Pause allows bounded preparation. Resume can use retained audio
+  immediately.
+- Show playable audio in whole seconds rounded down. For example,
+  **20 s ready · goal 15 s ahead** means that the latest complete passage
+  took the reserve above the goal. Playback continues as the reserve falls.
   During startup or buffering, show the amount needed to start or resume.
   When the whole remainder is ready, say so instead of asking the reader
   to wait for a longer target. These durations are separate from the wait
   estimate and the percentage of the book in view.
-- Changing startup mode during Stop waits for cleanup before saving. On
-  failure retain the previous mode. After natural completion allow a change
-  without an extra Stop, release the previous player and scheduler and
-  preserve the final checkpoint. The new selection never triggers Play.
 
 ## Playback speed
 

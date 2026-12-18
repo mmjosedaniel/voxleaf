@@ -19,7 +19,7 @@ const RATE_EXPECTATIONS: ReadonlyArray<
   readonly [
     percent: NarrationPlaybackRatePercentV3,
     label: string,
-    quickStartSourceFrames: number,
+    reserveSourceFrames: number,
     maximumEffectiveListeningMs: number,
   ]
 > = [
@@ -41,7 +41,7 @@ describe("narration playback rate", () => {
     for (const [
       percent,
       label,
-      quickStartSourceFrames,
+      reserveSourceFrames,
       maximumEffectiveListeningMs,
     ] of RATE_EXPECTATIONS) {
       expect(isNarrationPlaybackRatePercentV3(percent)).toBe(true);
@@ -58,16 +58,16 @@ describe("narration playback rate", () => {
           15_000,
           percent,
         ),
-      ).toBe(quickStartSourceFrames);
+      ).toBe(reserveSourceFrames);
       expect(
         effectiveListeningMillisecondsFromSampleFramesV3(
-          quickStartSourceFrames - 1,
+          reserveSourceFrames - 1,
           percent,
         ),
       ).toBe(14_999);
       expect(
         effectiveListeningMillisecondsFromSampleFramesV3(
-          quickStartSourceFrames,
+          reserveSourceFrames,
           percent,
         ),
       ).toBe(15_000);

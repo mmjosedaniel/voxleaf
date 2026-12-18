@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted for bounded buffering. [ADR-0021](ADR-0021-boundary-aware-audio-transitions.md) adds semantic pauses between
+Accepted for bounded buffering. [ADR-0089](ADR-0089-automatic-piper-buffering.md)
+replaces the demo startup modes, low-water, refill and recovery targets for Piper.
+[ADR-0021](ADR-0021-boundary-aware-audio-transitions.md) adds semantic pauses between
 already-buffered units. Throughput waits remain disabled. [ADR-0040](ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md) governs
 speed and [available audio](ADR-0057-reader-acquisition-correctness.md#capacity-escape) covers reservation exhaustion.
 The Qwen measurements below apply only to the original development demo.

@@ -17,23 +17,18 @@ import {
   ReaderReadingSettingsControls,
 } from "../reader/ReaderPreferences";
 import type { ReaderPreferenceName } from "../reader/reader-preferences";
-import type { AdaptiveBufferStartMode } from "../tts/adaptive-buffer-scheduler";
 import {
   HardwareCompatibilityControls,
   type HardwareCompatibilityControlsProps,
 } from "../tts/controls/HardwareCompatibilityControls";
 import { type HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
-import { NarrationStartPreferenceControls } from "../tts/controls/NarrationStartPreferenceControls";
 import type {
   ProductNarrationCoordinator,
   ProductNarrationSnapshot,
 } from "../tts/product-narration-coordinator";
 import { useCoordinatorSnapshot } from "../tts/controls/use-coordinator-snapshot";
-import type {
-  NarrationStartPreferencePresentation,
-  ReaderPreferencePresentation,
-} from "./app-preference-effects";
+import type { ReaderPreferencePresentation } from "./app-preference-effects";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -44,12 +39,6 @@ const FOCUSABLE_SELECTOR = [
   "summary",
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
-
-interface FallbackNarrationStartState extends NarrationStartPreferencePresentation {
-  readonly onSelectionChange: (
-    selection: AdaptiveBufferStartMode,
-  ) => Promise<boolean>;
-}
 
 export interface ReaderSettingsDialogProps {
   readonly open: boolean;
@@ -65,67 +54,12 @@ export interface ReaderSettingsDialogProps {
   ) => void;
   readonly hardwareCompatibility: HardwareProfileCompatibilityCoordinator;
   readonly narrationCoordinator?: ProductNarrationCoordinator;
-  readonly fallbackNarrationStart: FallbackNarrationStartState;
   readonly onSelectLanguage: (
     language: NarrationLanguageV1,
   ) => Promise<boolean>;
   readonly onResetNarrationSettings: () => Promise<boolean>;
   readonly narrationSettingsPending?: boolean;
   readonly onRecoveryEpisodeReset: () => void;
-}
-
-function NarrationStartSettingsControls({
-  selection,
-  status,
-  active = false,
-  disabled = false,
-  onSelectionChange,
-}: Readonly<{
-  selection: AdaptiveBufferStartMode;
-  status: NarrationStartPreferencePresentation["status"];
-  active?: boolean;
-  disabled?: boolean;
-  onSelectionChange: (selection: AdaptiveBufferStartMode) => Promise<boolean>;
-}>): ReactElement {
-  const { t } = useUi();
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return (
-    <>
-      <NarrationStartPreferenceControls
-        selection={selection}
-        active={active}
-        disabled={disabled || pending || status === "loading"}
-        onSelectionChange={(next) => {
-          setFailed(false);
-          setPending(true);
-          void onSelectionChange(next)
-            .then(
-              (accepted) => setFailed(!accepted),
-              () => setFailed(true),
-            )
-            .finally(() => setPending(false));
-        }}
-      />
-      {status === "over-limit" ? (
-        <p role="status">
-          {t("The saved startup preference is too large to change.")}
-        </p>
-      ) : status === "unsupported-version" ? (
-        <p role="status">
-          {t(
-            "The saved startup preference uses a newer version. Use a compatible VoxLeaf version to change it.",
-          )}
-        </p>
-      ) : failed ? (
-        <p role="status" aria-live="polite">
-          {t(
-            "The startup preference could not be applied. Review the current value and try again.",
-          )}
-        </p>
-      ) : null}
-    </>
-  );
 }
 
 const noNarrator = {
@@ -135,37 +69,14 @@ const noNarrator = {
 
 function NarrationSettings({
   narrationCoordinator: coordinator,
-  fallback,
   ...controls
 }: HardwareCompatibilityControlsProps & {
   readonly narrationCoordinator: ProductNarrationCoordinator | undefined;
-  readonly fallback: FallbackNarrationStartState;
 }): ReactElement {
   const snapshot = useCoordinatorSnapshot<ProductNarrationSnapshot | undefined>(
     coordinator ?? noNarrator,
   );
-  const active =
-    snapshot?.state !== undefined &&
-    snapshot.state.phase !== "stopped" &&
-    snapshot.state.phase !== "complete";
-  return (
-    <HardwareCompatibilityControls {...controls} narration={snapshot}>
-      <NarrationStartSettingsControls
-        selection={snapshot?.selection ?? fallback.selection}
-        status={snapshot?.startPreferenceStatus ?? fallback.status}
-        active={active}
-        disabled={
-          controls.disabled ||
-          !(snapshot?.canPersistStartPreference ?? fallback.canPersist)
-        }
-        onSelectionChange={
-          coordinator
-            ? (selection) => coordinator.setSelection(selection)
-            : fallback.onSelectionChange
-        }
-      />
-    </HardwareCompatibilityControls>
-  );
+  return <HardwareCompatibilityControls {...controls} narration={snapshot} />;
 }
 
 function focusableElements(root: HTMLElement): HTMLElement[] {
@@ -196,7 +107,6 @@ export function ReaderSettingsDialog({
   onReaderPreferenceChange,
   hardwareCompatibility,
   narrationCoordinator,
-  fallbackNarrationStart,
   onSelectLanguage,
   onResetNarrationSettings,
   narrationSettingsPending = false,
@@ -377,7 +287,6 @@ export function ReaderSettingsDialog({
                 coordinator={hardwareCompatibility}
                 handoffMessage={handoffMessage}
                 narrationCoordinator={narrationCoordinator}
-                fallback={fallbackNarrationStart}
                 disabled={narrationSelectionPending}
                 languageFailed={languageFailed}
                 resetFailed={resetFailed}

@@ -158,8 +158,13 @@ to the active chapter, images and live DOM together.
 The [position repository](../../apps/desktop/src/persistence/reader-position-repository.ts)
 stores at most 128 exact-byte book identities in a 262,144 UTF-16 code-unit
 envelope. Display preferences have a separate 1,024-code-unit envelope.
-Language, profile, start mode and playback rate have their own bounded
-preferences. Exclude publication content, paths, hardware reports and audio.
+The [narration language](../../apps/desktop/src/persistence/narration-language-preference.ts)
+and [playback speed](../../apps/desktop/src/persistence/narration-playback-preference.ts)
+have separate bounded stores. The selected language determines the Piper
+voice. [Startup is automatic](decisions/ADR-0089-automatic-piper-buffering.md).
+VoxLeaf ignores the old startup preference and preserves it during
+[reset](../product/reader-settings-and-playback-controls.md#preferences-and-reset).
+Exclude publication content, paths, hardware reports and audio.
 Preserve unsupported storage versions and handle unavailable storage without
 blocking reading.
 
@@ -225,8 +230,10 @@ The renderer and book cannot select arbitrary executable paths or invoke shell c
 
 The coordinator owns prepared text and audio outside React state. Reserve
 capacity before dispatch. Count only validated contiguous audio from the
-active generation. The [budget](performance-budget.md) defines startup,
-refill, reservations, backpressure and underrun measurement.
+active generation. The [Piper policy](decisions/ADR-0089-automatic-piper-buffering.md#decision)
+defines when playback and background generation can proceed. The
+[budget](performance-budget.md#measurements) covers measurement and
+[resource limits](performance-budget.md#adaptive-buffering-policy).
 
 [Playback speed](decisions/ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md)
 changes at complete-unit boundaries. The [runtime rate module](../../apps/desktop/src/tts/narration-playback-rate.ts)

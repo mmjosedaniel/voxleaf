@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { version as applicationVersion } from "../../src-tauri/tauri.conf.json";
 import { DEFAULT_READER_PREFERENCES } from "../reader/reader-preferences";
-import { DEFAULT_NARRATION_START_PREFERENCE_V1 } from "../persistence/narration-start-preference";
+import { PIPER_ENGLISH_CPU_PROFILE_ID } from "../tts/hardware-profile-registry";
 import { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type {
   ProductNarrationCoordinator,
@@ -60,12 +60,6 @@ function renderSettings(
       }}
       onReaderPreferenceChange={onReaderPreferenceChange}
       hardwareCompatibility={hardwareCompatibility}
-      fallbackNarrationStart={{
-        selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-        status: "ready",
-        canPersist: true,
-        onSelectionChange: vi.fn(),
-      }}
       onSelectLanguage={onSelectLanguage}
       onResetNarrationSettings={onResetNarrationSettings}
       onRecoveryEpisodeReset={onRecoveryEpisodeReset}
@@ -116,23 +110,13 @@ function observableSource<Snapshot>(initial: Snapshot) {
 function narrationSource() {
   return {
     ...observableSource<
-      Pick<
-        ProductNarrationSnapshot,
-        | "selection"
-        | "state"
-        | "startPreferenceStatus"
-        | "canPersistStartPreference"
-      >
+      Pick<ProductNarrationSnapshot, "availability" | "language" | "profileId">
     >({
-      selection: { kind: "quick" },
-      state: undefined,
-      startPreferenceStatus: "ready",
-      canPersistStartPreference: true,
+      availability: "checking",
+      language: "en",
+      profileId: PIPER_ENGLISH_CPU_PROFILE_ID,
     }),
     checkAvailability: vi.fn(),
-    setSelection: vi
-      .fn<ProductNarrationCoordinator["setSelection"]>()
-      .mockResolvedValue(true),
     start: vi.fn(),
     stop: vi.fn(),
     close: vi.fn(),
@@ -163,6 +147,11 @@ describe("reader Settings dialog", () => {
     const confirm = () =>
       screen.queryByRole("button", { name: "Confirm reset" });
     fireEvent.click(trigger());
+    expect(
+      screen.getByRole("group", {
+        name: "This stops playback and restores English narration and 1× speed.",
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(trigger()).toHaveFocus();
@@ -229,9 +218,7 @@ describe("reader Settings dialog", () => {
     subject.rerenderSettings({ open: false, onResetNarrationSettings: reset });
     subject.rerenderSettings({ open: true, onResetNarrationSettings: reset });
     try {
-      expect(
-        screen.getByRole("radio", { name: /Prepared playback/ }),
-      ).toBeDisabled();
+      expect(screen.getByRole("radio", { name: /Davefx/ })).toBeDisabled();
       expect(
         screen.getByRole("button", { name: "Reset narration settings" }),
       ).toBeDisabled();
@@ -241,124 +228,20 @@ describe("reader Settings dialog", () => {
       subject.rerenderSettings({ narrationSettingsPending: true });
       await act(async () => finish(true));
     }
-    expect(
-      screen.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Davefx/ })).toBeDisabled();
     subject.rerenderSettings({ narrationSettingsPending: false });
-    expect(
-      screen.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /Davefx/ })).toBeEnabled();
   });
-
-  it("SPM-02 reports rejected startup selection and clears it after retry", async () => {
-    const source = narrationSource();
-    source.publish({ ...source.observe(), startPreferenceStatus: "loading" });
-    source.setSelection
-      .mockResolvedValueOnce(false)
-      .mockImplementation(async (selection) => {
-        source.publish({ ...source.observe(), selection });
-        return true;
-      });
-    renderSettings({
-      narrationCoordinator: source as unknown as ProductNarrationCoordinator,
-    });
-    const quick = screen.getByRole("radio", { name: /Quick start/ });
-    const prepared = screen.getByRole("radio", { name: /Prepared playback/ });
-
-    expect(prepared).toBeDisabled();
-    act(() =>
-      source.publish({ ...source.observe(), startPreferenceStatus: "ready" }),
-    );
-    expect(quick).toBeChecked();
-    expect(quick).not.toHaveAttribute("tabindex", "-1");
-    expect(prepared).not.toHaveAttribute("tabindex", "-1");
-    expect(
-      screen.queryByLabelText("Prepared audio target"),
-    ).not.toBeInTheDocument();
-    fireEvent.click(prepared);
-    const message =
-      "The startup preference could not be applied. Review the current value and try again.";
-    await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
-    await act(async () => {
-      fireEvent.click(prepared);
-    });
-    expect(screen.queryByText(message)).not.toBeInTheDocument();
-    expect(prepared).toBeChecked();
-    const target = screen.getByLabelText("Prepared audio target");
-    expect(target).toBeEnabled();
-    expect(target).toHaveValue("60000");
-    expect(
-      within(target)
-        .getAllByRole("option")
-        .map((option) => option.getAttribute("value")),
-    ).toEqual(["60000", "120000", "300000", "600000"]);
-    await act(async () => {
-      fireEvent.change(target, { target: { value: "300000" } });
-    });
-    expect(source.setSelection).toHaveBeenLastCalledWith({
-      kind: "prepared",
-      targetMs: 300_000,
-    });
-    expect(target).toHaveValue("300000");
-    await act(async () => {
-      fireEvent.click(quick);
-    });
-    expect(quick).toBeChecked();
-    expect(
-      screen.queryByLabelText("Prepared audio target"),
-    ).not.toBeInTheDocument();
-  });
-  it.each(["complete", "stopped", "playing", "failed"] as const)(
-    "SAF-03 startup changes after %s preserve activity restrictions",
-    async (phase) => {
-      const source = narrationSource();
-      source.publish({
-        ...source.observe(),
-        state: { phase } as NonNullable<ProductNarrationSnapshot["state"]>,
-      });
-      renderSettings({
-        narrationCoordinator: source as unknown as ProductNarrationCoordinator,
-      });
-      const prepared = screen.getByRole("radio", { name: /Prepared playback/ });
-      if (phase === "complete" || phase === "stopped") {
-        expect(prepared).toBeEnabled();
-        fireEvent.click(prepared);
-        expect(source.setSelection).toHaveBeenCalledWith({
-          kind: "prepared",
-          targetMs: 60_000,
-        });
-      } else {
-        expect(prepared).toBeDisabled();
-        expect(source.setSelection).not.toHaveBeenCalled();
-      }
-    },
-  );
-
-  it.each(["loading", "unavailable"] as const)(
-    "SAF-03 completion retains %s persistence restriction",
-    (restriction) => {
-      const source = narrationSource();
-      source.publish({
-        ...source.observe(),
-        state: { phase: "complete" } as NonNullable<
-          ProductNarrationSnapshot["state"]
-        >,
-        startPreferenceStatus: restriction === "loading" ? "loading" : "ready",
-        canPersistStartPreference: restriction !== "unavailable",
-      });
-      renderSettings({
-        narrationCoordinator: source as unknown as ProductNarrationCoordinator,
-      });
-      expect(
-        screen.getByRole("radio", { name: /Prepared playback/ }),
-      ).toBeDisabled();
-    },
-  );
 
   it("observes narration replacement and fallback transitions only while Settings is open", async () => {
     const first = narrationSource();
     const second = narrationSource();
     const hardware = hardwareSource();
+    hardware.publish({
+      ...hardware.observe(),
+      status: "compatible",
+      activeProfileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+    });
     const firstCoordinator = first as unknown as ProductNarrationCoordinator;
     const secondCoordinator = second as unknown as ProductNarrationCoordinator;
     const subject = renderSettings({
@@ -373,42 +256,23 @@ describe("reader Settings dialog", () => {
     expect(screen.getByText("Narration diagnostics")).toBeInTheDocument();
     expect(first.listeners.size).toBe(1);
     expect(hardware.listeners.size).toBe(1);
-    act(() =>
-      first.publish({
-        ...first.observe(),
-        selection: { kind: "prepared", targetMs: 120_000 },
-        canPersistStartPreference: false,
-      }),
-    );
-    expect(screen.getByLabelText("Prepared audio target")).toHaveValue(
-      "120000",
-    );
-    expect(screen.getByRole("radio", { name: /Quick start/ })).toBeDisabled();
+    act(() => first.publish({ ...first.observe(), availability: "available" }));
+    expect(screen.getByText("Voice available")).toBeVisible();
     subject.rerenderSettings({
       open: true,
       narrationCoordinator: secondCoordinator,
     });
     expect(first.listeners.size).toBe(0);
     expect(second.listeners.size).toBe(1);
+    expect(screen.getByText("Checking voice…")).toBeVisible();
     act(() =>
-      second.publish({
-        ...second.observe(),
-        selection: { kind: "prepared", targetMs: 60_000 },
-      }),
+      second.publish({ ...second.observe(), availability: "unavailable" }),
     );
-    expect(
-      screen.getByRole("radio", { name: /Prepared playback/ }),
-    ).toBeChecked();
-    act(() =>
-      first.publish({
-        ...first.observe(),
-        selection: { kind: "prepared", targetMs: 300_000 },
-      }),
-    );
-    expect(screen.getByLabelText("Prepared audio target")).toHaveValue("60000");
+    act(() => first.publish({ ...first.observe(), availability: "checking" }));
+    expect(screen.getByText(/Voice not configured/)).toBeVisible();
     subject.rerenderSettings({ open: true, narrationCoordinator: undefined });
     expect(second.listeners.size).toBe(0);
-    expect(screen.getByRole("radio", { name: /Quick start/ })).toBeEnabled();
+    expect(screen.getByText("Checking voice…")).toBeVisible();
     subject.rerenderSettings({
       open: true,
       narrationCoordinator: secondCoordinator,
@@ -432,7 +296,6 @@ describe("reader Settings dialog", () => {
         source.start,
         source.stop,
         source.close,
-        source.setSelection,
       ]) {
         expect(action).not.toHaveBeenCalled();
       }
@@ -503,6 +366,10 @@ describe("reader Settings dialog", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(["Reading", "Appearance", "Narration"]);
+    expect(
+      within(dialog).queryByText(/Quick start|Prepared playback/),
+    ).toBeNull();
+    expect(within(dialog).queryByLabelText("Prepared audio target")).toBeNull();
     expect(within(dialog).getByLabelText("Text size")).toHaveValue("standard");
     expect(within(dialog).getByRole("radio", { name: "System" })).toBeChecked();
     fireEvent.click(within(dialog).getByText("About"));

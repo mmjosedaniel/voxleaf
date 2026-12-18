@@ -108,9 +108,6 @@ function narrationSnapshot(
     availability: "available",
     profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
-    selection: Object.freeze({ kind: "quick" }),
-    startPreferenceStatus: "ready",
-    canPersistStartPreference: true,
     playbackRatePercent: 100,
     playbackPreferenceStatus: "ready",
     canPersistPlaybackPreference: true,
@@ -118,10 +115,9 @@ function narrationSnapshot(
       phase === undefined
         ? undefined
         : Object.freeze({
-            mode: Object.freeze({ kind: "quick" }),
             phase,
             readyMs: phase === "playing" ? 15_000 : 0,
-            targetMs: 15_000,
+            targetMs: phase === "buffering" ? 3_000 : 15_000,
             estimatedWaitMs: undefined,
             lowBuffer: phase === "buffering",
             allRemainingAudioReady: false,

@@ -172,8 +172,7 @@
     display: none;
   }
   .product-narration-info {
-    /* The selector spans both lines. Reserve a third text line for
-       longer durations so ticking seconds do not resize the reader. */
+    /* Keep the reader stable across Play, Stop and longer durations. */
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-content: center;
@@ -194,6 +193,10 @@
   }
   .product-narration-phase {
     align-self: end;
+  }
+  .product-narration-status:only-child .product-narration-phase {
+    grid-row: 1 / span 2;
+    align-self: center;
   }
   .product-narration-timing {
     align-self: start;

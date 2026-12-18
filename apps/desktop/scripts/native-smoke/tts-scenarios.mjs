@@ -127,7 +127,7 @@ export function createNativeTtsScenarios({
     let resourceSamples;
     try {
       const startup = await cancelAdaptiveStartup(driver, setStage);
-      const quick = await exerciseQuickStart(driver, setStage);
+      const playback = await exerciseAutomaticStart(driver, setStage);
       const leafReplacementMs = await replaceActiveLeaf(driver, setStage);
       const pauseResumeObservation = await exerciseKeyboardPauseResume(
         driver,
@@ -149,7 +149,7 @@ export function createNativeTtsScenarios({
         rootProcessId,
       );
       const cancellation = await exerciseActiveCancellation(driver, setStage);
-      const prepared = await exercisePreparedPlayback(
+      const restart = await exerciseCheckpointRestart(
         driver,
         setStage,
         rootProcessId,
@@ -174,7 +174,7 @@ export function createNativeTtsScenarios({
         await adaptiveSynchronizationObservation(driver);
       results = {
         startup,
-        quick,
+        playback,
         leafReplacementMs,
         pauseResumeObservation,
         playbackSpeedMatrix,
@@ -183,7 +183,7 @@ export function createNativeTtsScenarios({
         chapter,
         buffering,
         cancellation,
-        prepared,
+        restart,
         terminalSceneProof,
         cleanup,
         generatedAudioFiles,
@@ -440,23 +440,14 @@ export function createNativeTtsScenarios({
     );
     assertNativeSmokeInvariant(actionContractValid === true, "action-contract");
 
-    setStage("adaptive exact-host prepared-option selection");
+    setStage("adaptive exact-host automatic narration settings");
     await openReaderSettings(driver);
-    const optionsAccepted = await driver.execute(
-      `const target = document.querySelector(
-       ".reader-settings-dialog .adaptive-preparation-target select",
-     );
-     if (!(target instanceof HTMLSelectElement)) {
-       return false;
-     }
-     return JSON.stringify(
-       Array.from(target.options, (option) => Number(option.value)),
-     ) === JSON.stringify([60000, 120000, 300000, 600000]);`,
+    const automatic = await driver.execute(
+      `const panel = document.querySelector(".reader-settings-dialog");
+       return panel?.querySelectorAll('input[name="narration-language"]').length === 2 &&
+         !panel.querySelector('input[name="adaptive-preparation-mode"], .adaptive-preparation-target');`,
     );
-    assert(
-      optionsAccepted === true,
-      "Native application main landmark is not visible.",
-    );
+    assert(automatic, "Expected voice selection without a startup selector.");
     await closeReaderSettings(driver);
     try {
       await waitForCondition(
@@ -529,19 +520,18 @@ export function createNativeTtsScenarios({
     };
   }
 
-  async function exerciseQuickStart(driver, setStage) {
-    setStage("adaptive exact-host keyboard leaf quick start");
-    const quickCommandAtMs = now();
+  async function exerciseAutomaticStart(driver, setStage) {
+    setStage("adaptive exact-host keyboard leaf automatic start");
+    const commandAtMs = now();
     await runWebDriverElementInteractionWithRetry({
       action: async () => {
-        const quickStartButton =
-          await prepareParagraphLeafForInteraction(driver);
-        await driver.sendKeys(quickStartButton, WEBDRIVER_SPACE);
+        const startButton = await prepareParagraphLeafForInteraction(driver);
+        await driver.sendKeys(startButton, WEBDRIVER_SPACE);
       },
       accepted: async () => await paragraphLeafActivationDelivered(driver),
       onAttempt: async (attempt, maximumAttempts) => {
         setStage(
-          `adaptive exact-host keyboard leaf quick start (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
+          `adaptive exact-host keyboard leaf automatic start (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
         );
       },
       onRetry: async () => await delay(250),
@@ -566,7 +556,7 @@ export function createNativeTtsScenarios({
          ?.transitionCount >= 1;`,
       STARTUP_TIMEOUT_MS,
     );
-    const quickObservation = await driver.execute(
+    const playbackObservation = await driver.execute(
       `const owner = document.querySelector(".product-narration");
        return owner === null ? null : {
          acceptedSampleFrames: Number(
@@ -592,13 +582,12 @@ export function createNativeTtsScenarios({
       await assertAdaptiveActiveHighlightPerceivable(driver);
     const firstAudibleLeaf = await adaptiveReaderExperienceObservation(driver);
     assert(
-      quickObservation?.acceptedUnits > 0 &&
-        quickObservation.acceptedSampleFrames > 0 &&
-        quickObservation.commandToAudibleMs > 0 &&
-        quickObservation.commandToAudibleMs <=
-          now() - quickCommandAtMs + 1_000 &&
-        quickObservation.playableLeadAtStartMs > 0 &&
-        quickObservation.retainedUnits > 0 &&
+      playbackObservation?.acceptedUnits > 0 &&
+        playbackObservation.acceptedSampleFrames > 0 &&
+        playbackObservation.commandToAudibleMs > 0 &&
+        playbackObservation.commandToAudibleMs <= now() - commandAtMs + 1_000 &&
+        playbackObservation.playableLeadAtStartMs >= 3_000 &&
+        playbackObservation.retainedUnits > 0 &&
         synchronizationObservation?.transitionCount >= 1 &&
         synchronizationObservation.highlightPresent === true &&
         synchronizationObservation.rangeValid === true &&
@@ -611,7 +600,7 @@ export function createNativeTtsScenarios({
         firstAudibleLeaf.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
-    return { quickObservation, firstHighlightProof };
+    return { playbackObservation, firstHighlightProof };
   }
 
   async function replaceActiveLeaf(driver, setStage) {
@@ -1176,44 +1165,18 @@ export function createNativeTtsScenarios({
     return { stopCleanupMs, cancellationMs, checkpointObservation };
   }
 
-  async function exercisePreparedPlayback(driver, setStage, rootProcessId) {
-    setStage("adaptive exact-host prepared mode selection");
-    await openReaderSettings(driver);
-    await driver.execute(
-      `document.querySelector(
-         '.reader-settings-dialog input[name="adaptive-preparation-mode"][value="prepared"]',
-       )?.click();
-       return true;`,
-    );
-    await waitForCondition(
-      driver,
-      `const prepared = document.querySelector(
-         '.reader-settings-dialog input[name="adaptive-preparation-mode"][value="prepared"]',
-       );
-       const target = document.querySelector(
-         ".reader-settings-dialog .adaptive-preparation-target select",
-       );
-       return prepared instanceof HTMLInputElement &&
-         prepared.checked === true &&
-         target instanceof HTMLSelectElement &&
-         target.disabled === false &&
-         target.value === "60000";`,
-    );
-    await closeReaderSettings(driver);
-
-    setStage("adaptive exact-host one-minute prepared checkpoint leaf start");
-    // The earlier active-leaf replacement proves keyboard activation. Use the
-    // native WebDriver click here after applying the same visible/focused leaf
-    // guard so prepared-mode startup cannot race the post-Settings layout.
+  async function exerciseCheckpointRestart(driver, setStage, rootProcessId) {
+    setStage("adaptive exact-host checkpoint leaf restart");
+    // Complement keyboard activation with a native click on the visible leaf.
     await runWebDriverElementInteractionWithRetry({
       action: async () => {
-        const preparedButton = await prepareParagraphLeafForInteraction(driver);
-        await driver.click(preparedButton);
+        const restartButton = await prepareParagraphLeafForInteraction(driver);
+        await driver.click(restartButton);
       },
       accepted: async () => await paragraphLeafActivationDelivered(driver),
       onAttempt: async (attempt, maximumAttempts) => {
         setStage(
-          `adaptive exact-host one-minute prepared checkpoint leaf start (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
+          `adaptive exact-host checkpoint leaf restart (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
         );
       },
       onRetry: async () => await delay(250),
@@ -1223,49 +1186,31 @@ export function createNativeTtsScenarios({
       `return document.querySelector(".paragraph-leaf")
          ?.getAttribute("data-leaf-state") === "preparing";`,
     );
-    await waitForCondition(
-      driver,
-      `return document.querySelector(".product-narration")
-         ?.getAttribute("data-narration-phase") === "playing";`,
-      5 * STARTUP_TIMEOUT_MS,
-    );
-    const preparedObservation = await driver.execute(
-      `const owner = document.querySelector(".product-narration");
-       return owner === null ? null : {
-         commandToAudibleMs: Number(
-           owner.getAttribute("data-narration-command-to-audible-ms"),
-         ),
-         playableMs: Number(
-           owner.getAttribute("data-narration-playable-ms"),
-         ),
-         retainedUnits: Number(
-           owner.getAttribute("data-narration-retained-units"),
-         ),
-         targetMs: Number(
-           owner.getAttribute("data-narration-target-ms"),
-         ),
-       };`,
-    );
-    assert(
-      preparedObservation?.targetMs === 60_000 &&
-        preparedObservation.playableMs >= 60_000 &&
-        preparedObservation.retainedUnits > 0,
-      "Native synchronized narration proof failed.",
-    );
-    // Scheduler admission proves the prepared lead above. Rendering may begin
-    // later: measure its confirmation without charging device-start waiting
-    // or requiring 60 seconds to remain after playback has consumed frames.
-    setStage("adaptive exact-host prepared confirmed rendering");
+    setStage("adaptive exact-host checkpoint confirmed rendering");
     await waitForCondition(
       driver,
       `const owner = document.querySelector(".product-narration");
        return owner?.getAttribute("data-narration-phase") === "playing" &&
          Number(owner.getAttribute("data-narration-command-to-audible-ms")) > 0;`,
-      STARTUP_TIMEOUT_MS,
+      3 * STARTUP_TIMEOUT_MS,
     );
-    preparedObservation.commandToAudibleMs = await driver.execute(
-      `return Number(document.querySelector(".product-narration")
-         ?.getAttribute("data-narration-command-to-audible-ms"));`,
+    // Record lead at activation. The reader has already consumed audio by
+    // the time WebDriver can sample the moving reserve.
+    const restartObservation = await driver.execute(
+      `const owner = document.querySelector(".product-narration");
+       return owner === null ? null : {
+         commandToAudibleMs: Number(owner.getAttribute("data-narration-command-to-audible-ms")),
+         playableLeadAtStartMs: Number(owner.getAttribute("data-narration-initial-playback-lead-ms")),
+         retainedUnits: Number(owner.getAttribute("data-narration-retained-units")),
+         targetMs: Number(owner.getAttribute("data-narration-target-ms")),
+       };`,
+    );
+    assert(
+      restartObservation?.targetMs === 15_000 &&
+        restartObservation.playableLeadAtStartMs >= 3_000 &&
+        restartObservation.commandToAudibleMs > 0 &&
+        restartObservation.retainedUnits > 0,
+      "Native checkpoint restart did not meet the automatic playback policy.",
     );
     const leafStartObservation =
       await adaptiveReaderExperienceObservation(driver);
@@ -1278,9 +1223,9 @@ export function createNativeTtsScenarios({
         leafStartObservation.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
-    const preparedWorkingSetBytes = await processWorkingSetBytes(rootProcessId);
+    const restartWorkingSetBytes = await processWorkingSetBytes(rootProcessId);
 
-    setStage("adaptive exact-host prepared playback final stop");
+    setStage("adaptive exact-host restart final stop");
     const finalStopStartedAtMs = now();
     const finalStopButton = await driver.findElement(
       '[data-narration-action="stop"]',
@@ -1308,9 +1253,9 @@ export function createNativeTtsScenarios({
       "Native synchronized narration proof failed.",
     );
     return {
-      preparedObservation,
+      restartObservation,
       leafStartObservation,
-      preparedWorkingSetBytes,
+      restartWorkingSetBytes,
       finalStopMs,
     };
   }

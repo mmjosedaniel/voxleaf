@@ -7,6 +7,9 @@ English are implemented. See the [current matrix](../tts-support-matrix-v2.md#cu
 for engines and voices. [ADR-0025](ADR-0025-supersede-v7-with-local-qwen-bilingual-v8-authority.md) replaced the v7 evaluation design and
 [ADR-0026](ADR-0026-correct-bilingual-candidate-decision-authority.md) corrected candidate selection. Preserve v7 as evaluation history.
 
+[ADR-0089](ADR-0089-automatic-piper-buffering.md) retires the startup preference for
+Piper. Reset now restores narration language and playback speed.
+
 ## Context
 
 When this decision was made, the reader supported Piper/davefx in Spanish

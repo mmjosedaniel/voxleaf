@@ -35,11 +35,6 @@ import type {
   ReaderPositionReadResult,
   ReaderPreferencesReadResult,
 } from "./persistence/reader-position-repository";
-import {
-  DEFAULT_NARRATION_START_PREFERENCE_V1,
-  type NarrationStartPreferenceRepository,
-  type NarrationStartPreferenceReadResult,
-} from "./persistence/narration-start-preference";
 import { ReaderPositionRestoreCoordinator } from "./persistence/reader-position-restore-coordinator";
 import { createWebStorageNarrationLanguagePreferenceRepository } from "./persistence/narration-language-preference";
 import { READER_PREFERENCES_STORAGE_KEY } from "./persistence/reader-position-repository";
@@ -256,9 +251,6 @@ function narrationSnapshot(
     availability: "available",
     profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
-    selection: Object.freeze({ kind: "quick" }),
-    startPreferenceStatus: "ready",
-    canPersistStartPreference: true,
     playbackRatePercent: 100,
     playbackPreferenceStatus: "ready",
     canPersistPlaybackPreference: true,
@@ -320,8 +312,6 @@ class ControlledNarrationCoordinator {
     return Promise.resolve();
   }
 
-  public setSelection(): void {}
-
   public start(): void {
     this.#publish(narrationSnapshot("playing"));
   }
@@ -339,11 +329,6 @@ class ControlledNarrationCoordinator {
     this.configurationEvents.push("stop");
     await this.stop();
     return "contained";
-  }
-
-  public resetStartPreference(): Promise<boolean> {
-    this.configurationEvents.push("start-reset");
-    return Promise.resolve(true);
   }
 
   public resetPlaybackPreference(): Promise<boolean> {
@@ -735,76 +720,6 @@ describe("App preference connection characterization", () => {
     }
   });
 
-  it("SPM-F1 F01 retries transient startup rejection and protects oversized data during replacement handoff", async () => {
-    const closing = deferred<"contained" | "failed">();
-    const first = new ControlledNarrationCoordinator();
-    vi.spyOn(first, "close").mockReturnValue(closing.promise);
-    const factory = vi
-      .fn()
-      .mockReturnValueOnce(first)
-      .mockReturnValue(new ControlledNarrationCoordinator());
-    const open = vi
-      .fn<LocalPublicationOpenFlow["open"]>()
-      .mockResolvedValueOnce({
-        status: "ready",
-        publication: createTestPublication("SPM first"),
-      })
-      .mockResolvedValueOnce({
-        status: "ready",
-        publication: createTestPublication("SPM replacement"),
-      });
-    const preference: NarrationStartPreferenceRepository = {
-      read: async () => ({ status: "ready", selection: { kind: "quick" } }),
-      write: vi
-        .fn<NarrationStartPreferenceRepository["write"]>()
-        .mockResolvedValueOnce({ status: "unavailable" })
-        .mockResolvedValueOnce({ status: "saved" })
-        .mockResolvedValue({ status: "over-limit" }),
-      reset: async () => ({ status: "saved" }),
-    };
-    const view = render(
-      <App
-        openFlow={createTestFlow(open)}
-        readerPositionRepository={createTestReaderPositionRepository()}
-        narrationStartPreferenceRepository={preference}
-        createNarrationCoordinator={factory}
-      />,
-    );
-    try {
-      selectEpub("first.epub");
-      await waitFor(() => expect(factory).toHaveBeenCalledTimes(1));
-      selectEpub("replacement.epub");
-      await screen.findByText("SPM replacement");
-      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-      const prepared = screen.getByRole("radio", { name: /Prepared playback/ });
-      await waitFor(() => expect(prepared).toBeEnabled());
-      expect(factory).toHaveBeenCalledTimes(1);
-      fireEvent.click(prepared);
-      const message =
-        "The startup preference could not be applied. Review the current value and try again.";
-      await waitFor(() =>
-        expect(screen.getByText(message)).toBeInTheDocument(),
-      );
-      expect(screen.getByRole("radio", { name: /Quick start/ })).toBeChecked();
-      fireEvent.click(prepared);
-      await waitFor(() => expect(prepared).toBeChecked());
-      expect(screen.queryByText(message)).not.toBeInTheDocument();
-      expect(preference.write).toHaveBeenCalledTimes(2);
-      await act(async () => {
-        fireEvent.click(screen.getByRole("radio", { name: /Quick start/ }));
-      });
-      expect(prepared).toBeChecked();
-      expect(prepared).toBeDisabled();
-      expect(
-        screen.getByText(/saved startup preference is too large/i),
-      ).toBeVisible();
-      expect(screen.queryByText(message)).not.toBeInTheDocument();
-    } finally {
-      await act(async () => closing.resolve("contained"));
-      view.unmount();
-    }
-  });
-
   it.each([
     "success",
     "rejected",
@@ -940,11 +855,6 @@ describe("App preference connection characterization", () => {
     textScale: "large" as const,
     theme: "dark" as const,
   });
-  const savedSelection = Object.freeze({
-    kind: "prepared" as const,
-    targetMs: 120_000 as const,
-  });
-
   function observeSettings() {
     const OriginalDialog = settingsDialog.ReaderSettingsDialog;
     const observer = vi
@@ -1399,15 +1309,9 @@ describe("App preference connection characterization", () => {
 
   function pendingPreferences() {
     const readerRead = deferred<ReaderPreferencesReadResult>();
-    const narrationRead = deferred<NarrationStartPreferenceReadResult>();
     const reader = createTestReaderPositionRepository();
     vi.mocked(reader.readPreferences).mockReturnValue(readerRead.promise);
-    const narration: NarrationStartPreferenceRepository = {
-      read: vi.fn(() => narrationRead.promise),
-      write: vi.fn(async () => ({ status: "saved" as const })),
-      reset: vi.fn(async () => ({ status: "saved" as const })),
-    };
-    return { reader, narration, readerRead, narrationRead };
+    return { reader, readerRead };
   }
 
   function observedNarrator(initial: ProductNarrationSnapshot) {
@@ -1415,17 +1319,12 @@ describe("App preference connection characterization", () => {
     let snapshot = initial;
     const listeners = new Set<() => void>();
     const disconnects: Array<ReturnType<typeof vi.fn>> = [];
-    const events: string[] = [];
-    vi.spyOn(narrator, "observe").mockImplementation(() => {
-      events.push("observe");
-      return snapshot;
-    });
+    vi.spyOn(narrator, "observe").mockImplementation(() => snapshot);
     vi.spyOn(narrator, "close").mockImplementation(async () => {
       snapshot = { ...snapshot, serviceState: "stopped" };
       return "contained";
     });
     vi.spyOn(narrator, "subscribe").mockImplementation((listener) => {
-      events.push("subscribe");
       listeners.add(listener);
       const disconnect = vi.fn(() => listeners.delete(listener));
       disconnects.push(disconnect);
@@ -1434,10 +1333,6 @@ describe("App preference connection characterization", () => {
     return {
       coordinator: narrator as unknown as ProductNarrationCoordinator,
       disconnects,
-      events,
-      replaceSnapshot(next: ProductNarrationSnapshot) {
-        snapshot = next;
-      },
       publish(next: ProductNarrationSnapshot) {
         snapshot = next;
         for (const listener of listeners) {
@@ -1456,20 +1351,10 @@ describe("App preference connection characterization", () => {
         ReaderPositionRestoreCoordinator.prototype,
         "setPreferences",
       );
-      render(
-        <App
-          readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
-        />,
-      );
+      render(<App readerPositionRepository={f.reader} />);
       expect(settings.current()).toMatchObject({
         appearance: {
           preferences: DEFAULT_READER_PREFERENCES,
-          status: "loading",
-          canPersist: true,
-        },
-        fallbackNarrationStart: {
-          selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
           status: "loading",
           canPersist: true,
         },
@@ -1477,17 +1362,12 @@ describe("App preference connection characterization", () => {
       expect(vi.mocked(f.reader.readPreferences).mock.contexts).toEqual([
         f.reader,
       ]);
-      expect(vi.mocked(f.narration.read).mock.contexts).toEqual([f.narration]);
-      expect(
-        vi.mocked(f.reader.readPreferences).mock.invocationCallOrder[0],
-      ).toBeLessThan(vi.mocked(f.narration.read).mock.invocationCallOrder[0]!);
       await act(async () => {
         f.readerRead.resolve(
           status === "ready"
             ? { status, preferences: savedReaderPreferences }
             : { status },
         );
-        f.narrationRead.resolve({ status, selection: savedSelection });
       });
       const preferences =
         status === "ready"
@@ -1499,11 +1379,6 @@ describe("App preference connection characterization", () => {
           status,
           canPersist: status !== "unsupported-version",
         },
-        fallbackNarrationStart: {
-          selection: savedSelection,
-          status,
-          canPersist: status !== "unsupported-version",
-        },
       });
       expect(sink).toHaveBeenCalledExactlyOnceWith(preferences, status);
       expect(sink.mock.invocationCallOrder[0]).toBeLessThan(
@@ -1511,8 +1386,6 @@ describe("App preference connection characterization", () => {
       );
       expect(f.reader.writePreferences).not.toHaveBeenCalled();
       expect(f.reader.writePosition).not.toHaveBeenCalled();
-      expect(f.narration.write).not.toHaveBeenCalled();
-      expect(f.narration.reset).not.toHaveBeenCalled();
     },
   );
 
@@ -1549,70 +1422,6 @@ describe("App preference connection characterization", () => {
     );
   });
 
-  it.each([
-    ["reader", "resolve"],
-    ["reader", "reject"],
-    ["narration", "resolve"],
-    ["narration", "reject"],
-  ] as const)(
-    "applies %s %s while the other read stays pending",
-    async (source, outcome) => {
-      const f = pendingPreferences();
-      const settings = observeSettings();
-      render(
-        <App
-          readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
-        />,
-      );
-      await act(async () => {
-        if (outcome === "reject") {
-          (source === "reader" ? f.readerRead : f.narrationRead).reject(
-            new Error("Synthetic read failure"),
-          );
-        } else if (source === "reader") {
-          f.readerRead.resolve({
-            status: "ready",
-            preferences: savedReaderPreferences,
-          });
-        } else {
-          f.narrationRead.resolve({
-            status: "ready",
-            selection: savedSelection,
-          });
-        }
-      });
-      expect(settings.current().appearance.status).toBe(
-        source === "reader"
-          ? outcome === "resolve"
-            ? "ready"
-            : "unavailable"
-          : "loading",
-      );
-      expect(settings.current().fallbackNarrationStart.status).toBe(
-        source === "narration"
-          ? outcome === "resolve"
-            ? "ready"
-            : "unavailable"
-          : "loading",
-      );
-      expect(settings.current().appearance.preferences).toEqual(
-        source === "reader" && outcome === "resolve"
-          ? savedReaderPreferences
-          : DEFAULT_READER_PREFERENCES,
-      );
-      expect(settings.current().fallbackNarrationStart.selection).toEqual(
-        source === "narration" && outcome === "resolve"
-          ? savedSelection
-          : DEFAULT_NARRATION_START_PREFERENCE_V1,
-      );
-      expect(settings.current().appearance.canPersist).toBe(true);
-      expect(settings.current().fallbackNarrationStart.canPersist).toBe(true);
-      expect(f.reader.writePreferences).not.toHaveBeenCalled();
-      expect(f.narration.write).not.toHaveBeenCalled();
-    },
-  );
-
   it.each(["resolve", "reject"] as const)(
     "%s unavailable reader hydration has its own restore-sink behavior",
     async (outcome) => {
@@ -1635,7 +1444,6 @@ describe("App preference connection characterization", () => {
             publication: createTestPublication(),
           }))}
           readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
           ReadyPublicationContent={reader}
         />,
       );
@@ -1717,7 +1525,6 @@ describe("App preference connection characterization", () => {
             publication: createTestPublication(),
           }))}
           readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
           ReadyPublicationContent={reader}
         />,
       );
@@ -1785,7 +1592,6 @@ describe("App preference connection characterization", () => {
             publication: createTestPublication(),
           }))}
           readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
           ReadyPublicationContent={reader}
         />,
       );
@@ -1838,173 +1644,27 @@ describe("App preference connection characterization", () => {
     },
   );
 
-  it.each(["read-first", "edit-first"] as const)(
-    "preserves fallback narration edit and read order: %s",
-    async (order) => {
-      const f = pendingPreferences();
-      const settings = observeSettings();
-      render(
-        <App
-          readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
-        />,
-      );
-      const hydrate = () =>
-        act(async () =>
-          f.narrationRead.resolve({
-            status: "ready",
-            selection: savedSelection,
-          }),
-        );
-      if (order === "read-first") await hydrate();
-      const edited = { kind: "prepared" as const, targetMs: 300_000 as const };
-      await act(async () =>
-        settings.current().fallbackNarrationStart.onSelectionChange(edited),
-      );
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: edited,
-        status: "ready",
-        canPersist: true,
-      });
-      expect(f.narration.write).toHaveBeenCalledExactlyOnceWith(edited);
-      if (order === "edit-first") await hydrate();
-      expect(settings.current().fallbackNarrationStart.selection).toEqual(
-        order === "read-first" ? edited : savedSelection,
-      );
-      expect(f.narration.write).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it.each(["read-first", "reset-first"] as const)(
-    "preserves reset and outstanding narration read order: %s",
-    async (order) => {
-      const f = pendingPreferences();
-      const settings = observeSettings();
-      const hardware = {
-        ensureChecked: vi.fn(async () => undefined),
-        check: vi.fn(async () => undefined),
-        close: vi.fn(),
-        resetLanguage: vi.fn(async () => true),
-      } as unknown as HardwareProfileCompatibilityCoordinator;
-      render(
-        <App
-          readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
-          hardwareCompatibilityCoordinator={hardware}
-        />,
-      );
-      const hydrate = () =>
-        act(async () =>
-          f.narrationRead.resolve({
-            status: "ready",
-            selection: savedSelection,
-          }),
-        );
-      if (order === "read-first") await hydrate();
-      await act(async () => {
-        expect(await settings.current().onResetNarrationSettings()).toBe(true);
-      });
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: DEFAULT_NARRATION_START_PREFERENCE_V1,
-        status: "ready",
-        canPersist: true,
-      });
-      expect(hardware.resetLanguage).toHaveBeenCalledOnce();
-      expect(hardware.check).toHaveBeenCalledExactlyOnceWith(
-        "explicit-recheck",
-      );
-      expect(f.narration.reset).toHaveBeenCalledOnce();
-      if (order === "reset-first") await hydrate();
-      expect(settings.current().fallbackNarrationStart.selection).toEqual(
-        order === "read-first"
-          ? DEFAULT_NARRATION_START_PREFERENCE_V1
-          : savedSelection,
-      );
-      expect(f.narration.write).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(["read-first", "observation-first"] as const)(
-    "preserves narrator notification and late hydration order: %s",
-    async (order) => {
-      const f = pendingPreferences();
-      const settings = observeSettings();
-      vi.mocked(f.reader.readPreferences).mockResolvedValue({
-        status: "missing",
-      });
-      const narrator = observedNarrator(narrationSnapshot("inactive"));
-      const props = {
-        openFlow: createTestFlow(async () => ({
-          status: "ready" as const,
-          publication: createTestPublication(),
-        })),
-        readerPositionRepository: f.reader,
-        narrationStartPreferenceRepository: f.narration,
-        createNarrationCoordinator: () => narrator.coordinator,
-      };
-      const view = render(<App {...props} />);
-      selectEpub();
-      await waitFor(() =>
-        expect(settings.current().narrationCoordinator).toBe(
-          narrator.coordinator,
-        ),
-      );
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: { kind: "quick" },
-        status: "ready",
-        canPersist: true,
-      });
-      const later = {
-        ...narrationSnapshot("inactive"),
-        selection: { kind: "prepared" as const, targetMs: 600_000 as const },
-        startPreferenceStatus: "unsupported-version" as const,
-        canPersistStartPreference: false,
-      };
-      const hydrate = () =>
-        act(async () =>
-          f.narrationRead.resolve({
-            status: "ready",
-            selection: savedSelection,
-          }),
-        );
-      if (order === "read-first") await hydrate();
-      act(() => narrator.publish(later));
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: later.selection,
-        status: "unsupported-version",
-        canPersist: false,
-      });
-      if (order === "observation-first") await hydrate();
-      expect(settings.current().fallbackNarrationStart).toMatchObject(
-        order === "read-first"
-          ? {
-              selection: later.selection,
-              status: "unsupported-version",
-              canPersist: false,
-            }
-          : { selection: savedSelection, status: "ready", canPersist: true },
-      );
-      // The controls have their own store subscriptions. A silent snapshot
-      // change detects a restarted App binding by its fallback publication.
-      const fallbackBeforeRerender = settings.current().fallbackNarrationStart;
-      narrator.replaceSnapshot(narrationSnapshot("inactive"));
-      view.rerender(<App {...props} />);
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: fallbackBeforeRerender.selection,
-        status: fallbackBeforeRerender.status,
-        canPersist: fallbackBeforeRerender.canPersist,
-      });
-      act(() => narrator.publish(narrationSnapshot("inactive")));
-      expect(settings.current().fallbackNarrationStart).toMatchObject({
-        selection: { kind: "quick" },
-        status: "ready",
-        canPersist: true,
-      });
-      expect(f.reader.readPreferences).toHaveBeenCalledOnce();
-      expect(f.narration.read).toHaveBeenCalledOnce();
-      expect(f.narration.write).not.toHaveBeenCalled();
-    },
-  );
+  it("resets language and playback without a mounted narrator", async () => {
+    const f = pendingPreferences();
+    const settings = observeSettings();
+    const hardware = {
+      ensureChecked: vi.fn(async () => undefined),
+      check: vi.fn(async () => undefined),
+      close: vi.fn(),
+      resetLanguage: vi.fn(async () => true),
+    } as unknown as HardwareProfileCompatibilityCoordinator;
+    render(
+      <App
+        readerPositionRepository={f.reader}
+        hardwareCompatibilityCoordinator={hardware}
+      />,
+    );
+    await act(async () => {
+      expect(await settings.current().onResetNarrationSettings()).toBe(true);
+    });
+    expect(hardware.resetLanguage).toHaveBeenCalledOnce();
+    expect(hardware.check).toHaveBeenCalledExactlyOnceWith("explicit-recheck");
+  });
 
   it("ignores outstanding resolve handlers after unmount", async () => {
     const f = pendingPreferences();
@@ -2013,12 +1673,7 @@ describe("App preference connection characterization", () => {
       ReaderPositionRestoreCoordinator.prototype,
       "setPreferences",
     );
-    const view = render(
-      <App
-        readerPositionRepository={f.reader}
-        narrationStartPreferenceRepository={f.narration}
-      />,
-    );
+    const view = render(<App readerPositionRepository={f.reader} />);
     view.unmount();
     const renders = settings.observer.mock.calls.length;
     await act(async () => {
@@ -2026,27 +1681,18 @@ describe("App preference connection characterization", () => {
         status: "ready",
         preferences: savedReaderPreferences,
       });
-      f.narrationRead.resolve({
-        status: "ready",
-        selection: savedSelection,
-      });
     });
     expect(sink).not.toHaveBeenCalled();
     expect(settings.observer).toHaveBeenCalledTimes(renders);
     expect(f.reader.writePreferences).not.toHaveBeenCalled();
-    expect(f.narration.write).not.toHaveBeenCalled();
   });
 
   it("StrictMode ignores obsolete reject while current reads remain effective", async () => {
     const f = pendingPreferences();
     const oldReader = deferred<ReaderPreferencesReadResult>();
-    const oldNarration = deferred<NarrationStartPreferenceReadResult>();
     vi.mocked(f.reader.readPreferences)
       .mockReturnValueOnce(oldReader.promise)
       .mockReturnValueOnce(f.readerRead.promise);
-    vi.mocked(f.narration.read)
-      .mockReturnValueOnce(oldNarration.promise)
-      .mockReturnValueOnce(f.narrationRead.promise);
     const settings = observeSettings();
     const sink = vi.spyOn(
       ReaderPositionRestoreCoordinator.prototype,
@@ -2054,27 +1700,20 @@ describe("App preference connection characterization", () => {
     );
     render(
       <StrictMode>
-        <App
-          readerPositionRepository={f.reader}
-          narrationStartPreferenceRepository={f.narration}
-        />
+        <App readerPositionRepository={f.reader} />
       </StrictMode>,
     );
     expect(f.reader.readPreferences).toHaveBeenCalledTimes(2);
-    expect(f.narration.read).toHaveBeenCalledTimes(2);
     await act(async () => {
       oldReader.reject(new Error("Synthetic obsolete reader failure"));
-      oldNarration.reject(new Error("Synthetic obsolete narration failure"));
     });
     expect(sink).not.toHaveBeenCalled();
     expect(settings.current().appearance.status).toBe("loading");
-    expect(settings.current().fallbackNarrationStart.status).toBe("loading");
     await act(async () => {
       f.readerRead.resolve({
         status: "ready",
         preferences: savedReaderPreferences,
       });
-      f.narrationRead.resolve({ status: "ready", selection: savedSelection });
     });
     expect(sink).toHaveBeenCalledExactlyOnceWith(
       savedReaderPreferences,
@@ -2083,28 +1722,16 @@ describe("App preference connection characterization", () => {
     expect(settings.current().appearance.preferences).toEqual(
       savedReaderPreferences,
     );
-    expect(settings.current().fallbackNarrationStart).toMatchObject({
-      selection: savedSelection,
-      status: "ready",
-      canPersist: true,
-    });
     expect(f.reader.writePreferences).not.toHaveBeenCalled();
-    expect(f.narration.write).not.toHaveBeenCalled();
   });
 
-  it("disconnects replaced narrators and preserves fallback while no coordinator exists", async () => {
+  it("disconnects replaced narrators before attaching their replacements", async () => {
     const f = pendingPreferences();
     vi.mocked(f.reader.readPreferences).mockResolvedValue({
       status: "missing",
     });
     const settings = observeSettings();
-    const firstSnapshot = {
-      ...narrationSnapshot("inactive"),
-      selection: savedSelection,
-      startPreferenceStatus: "unsupported-version" as const,
-      canPersistStartPreference: false,
-    };
-    const first = observedNarrator(firstSnapshot);
+    const first = observedNarrator(narrationSnapshot("inactive"));
     const second = observedNarrator(narrationSnapshot("inactive"));
     const replacement = deferred<LocalPublicationOpenResult>();
     const open = vi
@@ -2122,27 +1749,16 @@ describe("App preference connection characterization", () => {
       <App
         openFlow={createTestFlow(open)}
         readerPositionRepository={f.reader}
-        narrationStartPreferenceRepository={f.narration}
         createNarrationCoordinator={createNarrationCoordinator}
       />,
     );
     expect(settings.current().narrationCoordinator).toBeUndefined();
-    expect(first.events).toEqual([]);
+    expect(first.disconnects).toEqual([]);
     selectEpub();
     await waitFor(() =>
       expect(settings.current().narrationCoordinator).toBe(first.coordinator),
     );
-    expect(settings.current().fallbackNarrationStart).toMatchObject({
-      selection: savedSelection,
-      status: "unsupported-version",
-      canPersist: false,
-    });
-    expect(
-      first.events.some(
-        (event, index) =>
-          event === "observe" && first.events[index + 1] === "subscribe",
-      ),
-    ).toBe(true);
+    expect(first.disconnects.length).toBeGreaterThan(0);
     selectEpub("replacement.epub");
     await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
     expect(settings.current().narrationCoordinator).toBeUndefined();
@@ -2150,11 +1766,7 @@ describe("App preference connection characterization", () => {
       expect(disconnect).toHaveBeenCalledOnce();
     }
     act(() => first.publish(narrationSnapshot("inactive")));
-    expect(settings.current().fallbackNarrationStart).toMatchObject({
-      selection: savedSelection,
-      status: "unsupported-version",
-      canPersist: false,
-    });
+    expect(settings.current().narrationCoordinator).toBeUndefined();
     await act(async () =>
       replacement.resolve({
         status: "ready",
@@ -2164,17 +1776,11 @@ describe("App preference connection characterization", () => {
     await waitFor(() =>
       expect(settings.current().narrationCoordinator).toBe(second.coordinator),
     );
-    expect(settings.current().fallbackNarrationStart).toMatchObject({
-      selection: { kind: "quick" },
-      status: "ready",
-      canPersist: true,
-    });
+    expect(second.disconnects.length).toBeGreaterThan(0);
     view.unmount();
     for (const disconnect of second.disconnects) {
       expect(disconnect).toHaveBeenCalledOnce();
     }
-    expect(f.narration.write).not.toHaveBeenCalled();
-    expect(f.narration.reset).not.toHaveBeenCalled();
   });
 });
 
@@ -3987,7 +3593,6 @@ describe("desktop reader lifecycle surface", () => {
       expect(narration.configurationEvents).toEqual([
         "stop",
         "language-reset",
-        "start-reset",
         "playback-reset",
         "refresh",
       ]),

@@ -183,25 +183,28 @@ packaging defect.
 
 ## Playback and reader position
 
-### Quick start takes longer than expected
+### Playback takes longer than expected
 
-Quick start targets about 15 seconds of playable audio. Cold loading and
-complete-waveform synthesis affect elapsed time. Check the displayed
-loaded duration against the active target, accounting for the
-[complete tail and capacity rules](../architecture/decisions/ADR-0004-start-after-audio-lead.md).
+The 3-second startup target measures speech ready to play. Loading Piper
+and generating the first complete passages take time. After Stop, the next
+Play starts a new process. The [wait estimate](../architecture/performance-budget.md#startup-latency)
+needs a completed synthesis in the current run. Check the ready duration
+against the target, allowing for a [complete shorter ending](../architecture/decisions/ADR-0089-automatic-piper-buffering.md#decision).
 If the buffer fills before it reaches the target, choose **Play available
 audio** when offered. Use **Cancel start** to end startup without waiting.
 
 ### Audio runs out during playback
 
-Generation can fall behind playback.
-Check the low-water warning, the buffering state at zero and resumption
-after refill. Measure underruns against the [MVP](../product/mvp.md)
-allowance of five seconds per minute.
+The reader requests another whole unit below 15 seconds of playable audio.
+At 2 seconds or less, a warning means more audio is needed. If generation
+falls behind and audio runs out, playback resumes at 3 seconds or with a
+complete shorter ending. Measure against the [MVP](../product/mvp.md)
+allowance of five seconds of involuntary buffering per minute.
 
-Prepared playback offers 1, 2, 5 or 10 minutes of lead. Playback-only pause
-can also build lead for the same session. Neither changes model throughput.
-Keep the [memory and queue limits](../architecture/adaptive-buffer-authority-v1.md)
+During Pause, Piper can still finish whole units for the same session.
+The last unit can take the reserve above 15 seconds. Resume can use
+the retained audio immediately.
+Keep the [memory and queue limits](../architecture/adaptive-buffer-authority-v1.md#simultaneous-resource-limits)
 intact. If playback is blocked below target, check
 [available audio at capacity](../architecture/decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape).
 
@@ -279,7 +282,7 @@ during scrolling and invalidate DOM, follow and viewport observations
 together. Inspect the fixed observation flags and distinguish highlight
 registration from [visible rendering](../architecture/decisions/ADR-0018-reader-experience-stabilization.md).
 
-If a later prepared checkpoint times out after a keyboard action succeeded,
+If a checkpoint restart times out after a keyboard action succeeded,
 check whether the control was off-screen. The harness checks keyboard
 activation separately and uses native click for the repeated action.
 Keep assertions intact and isolate the failing case before a broader rerun.

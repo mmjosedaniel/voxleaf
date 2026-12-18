@@ -36,7 +36,7 @@ function schedulerObservation(
   return Object.freeze({
     observedAtMs: 0,
     serviceState: "ready",
-    playbackState: "preparing",
+    playbackState: "playing",
     playableSampleFrames: sampleFramesFromPlayableMilliseconds(readyMs),
     playableDurationMs: readyMs,
     effectiveListeningDurationMs: readyMs,
@@ -65,8 +65,9 @@ function schedulerObservation(
 }
 
 describe("adaptive preparation estimate", () => {
-  it("uses bounded content-free completed timings and includes stopped-service recovery", () => {
+  it("estimates only measured synthesis and leaves restart time unknown", () => {
     const estimator = new AdaptivePreparationEstimator();
+    expect(estimator.estimate(schedulerObservation())).toBeUndefined();
     estimator.record({
       elapsedMs: 10_000,
       acceptedSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
@@ -75,7 +76,7 @@ describe("adaptive preparation estimate", () => {
     expect(estimator.estimate(schedulerObservation())).toBe(20_000);
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "stopped" })),
-    ).toBe(36_610);
+    ).toBeUndefined();
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "preparing" })),
     ).toBeUndefined();
@@ -86,10 +87,27 @@ describe("adaptive preparation estimate", () => {
           serviceState: "stopped",
         }),
       ),
-    ).toBe(0);
+    ).toBeUndefined();
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "failed" })),
     ).toBeUndefined();
+    expect(
+      estimator.estimate(
+        schedulerObservation({
+          serviceState: "generating",
+          playbackRateState: {
+            selectedRatePercent: 75,
+            activeRatePercent: 100,
+            pendingRatePercent: 75,
+          },
+        }),
+      ),
+    ).toBe(15_000);
+    expect(
+      estimator.estimate(
+        schedulerObservation({ effectiveListeningDurationMs: 15_000 }),
+      ),
+    ).toBe(0);
   });
 
   it("keeps only eight observations and clears estimates on identity replacement", () => {
@@ -127,7 +145,6 @@ describe("adaptive preparation estimate", () => {
 describe("adaptive preparation UI state", () => {
   it("keeps an intentional wait distinct from involuntary buffering", () => {
     const waiting = createAdaptivePreparationUiState({
-      mode: { kind: "quick" },
       scheduler: schedulerObservation({
         playbackState: "playing",
         lowBuffer: true,
@@ -135,9 +152,9 @@ describe("adaptive preparation UI state", () => {
       intentionalBoundaryWait: true,
     });
     const buffering = createAdaptivePreparationUiState({
-      mode: { kind: "quick" },
       scheduler: schedulerObservation({
         playbackState: "buffering",
+        targetBufferMs: 3_000,
         effectiveListeningDurationMs: 0,
       }),
     });
@@ -150,10 +167,9 @@ describe("adaptive preparation UI state", () => {
 
   it("reports bounded pause continuation, completion, and ceiling state", () => {
     const paused = createAdaptivePreparationUiState({
-      mode: { kind: "prepared", targetMs: 120_000 },
       scheduler: schedulerObservation({
         playbackState: "paused",
-        targetBufferMs: 120_000,
+        targetBufferMs: 15_000,
       }),
       estimatedWaitMs: 50_000,
       volumePercent: 65,
@@ -163,7 +179,7 @@ describe("adaptive preparation UI state", () => {
       pauseContinuesPreparation: true,
       canResume: true,
       canStop: true,
-      targetMs: 120_000,
+      targetMs: 15_000,
       volumePercent: 65,
       playbackRate: 1,
       selectedPlaybackRatePercent: 100,
@@ -177,11 +193,10 @@ describe("adaptive preparation UI state", () => {
         ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
     };
     const complete = createAdaptivePreparationUiState({
-      mode: { kind: "prepared", targetMs: 600_000 },
       scheduler: schedulerObservation({
         rangeComplete: true,
         pendingSegmentCount: 0,
-        targetBufferMs: 600_000,
+        targetBufferMs: 15_000,
         resourceSnapshot: Object.freeze(resources),
         nextAction: Object.freeze({ kind: "none", reason: "complete" }),
       }),
@@ -195,13 +210,11 @@ describe("adaptive preparation UI state", () => {
   it("rejects contradictory content-free scheduler presentation state", () => {
     expect(() =>
       createAdaptivePreparationUiState({
-        mode: { kind: "prepared", targetMs: 120_000 },
         scheduler: schedulerObservation({ targetBufferMs: 60_000 }),
       }),
     ).toThrowError(AdaptivePreparationError);
     expect(() =>
       createAdaptivePreparationUiState({
-        mode: { kind: "quick" },
         scheduler: schedulerObservation({ playableDurationMs: 4_999 }),
       }),
     ).toThrowError(AdaptivePreparationError);

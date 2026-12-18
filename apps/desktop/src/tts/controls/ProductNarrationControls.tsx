@@ -185,12 +185,6 @@ export function ProductNarrationControls({
       state.phase === "playing" ||
       state.phase === "paused");
   const stopLabel = t(startupCanBeCancelled ? "Cancel start" : "Stop");
-  const startupPolicy =
-    snapshot.selection.kind === "quick"
-      ? t("Quick start")
-      : language === "es"
-        ? `Preparado: ${snapshot.selection.targetMs / 60_000} min`
-        : `Prepared: ${snapshot.selection.targetMs / 60_000} minute${snapshot.selection.targetMs === 60_000 ? "" : "s"}`;
 
   const blocked =
     (showStart || showResume || canRestart) &&
@@ -397,18 +391,16 @@ export function ProductNarrationControls({
                   : null}
               </p>
             </div>
-            <div className="product-narration-timing">
-              {state === undefined ? (
-                <p className="product-narration-policy">{startupPolicy}</p>
-              ) : (
+            {state !== undefined && (
+              <div className="product-narration-timing">
                 <p
                   className="product-narration-loaded"
                   title={loadedAudioStatusText(state, language)}
                 >
                   {compactAudioTime(state, language)}
                 </p>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
         <div
@@ -642,9 +634,6 @@ export function ProductNarrationControls({
             {...(state === undefined ? {} : { state })}
             startHint={availability}
           />
-          {state !== undefined ? (
-            <p className="product-narration-policy">{startupPolicy}</p>
-          ) : null}
           <div
             className="product-narration-navigation"
             role="group"

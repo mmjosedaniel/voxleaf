@@ -35,8 +35,8 @@ criteria below describe required behavior.
    or **Focus mode** for a quieter view of the chapter and book position.
    The interface language can change independently of the narration language.
 3. In the Windows app, use the bottom player to select a voice. Open
-   **Settings → Narration** to review the language
-   and startup mode. Close Settings. Press **Play** for the visible
+   **Settings → Narration** to check voice availability. Close Settings.
+   Press **Play** for the visible
    passage or select the leaf next to a specific paragraph.
 4. Follow the highlighted segment or scroll away to inspect another passage.
    **Return to spoken passage** brings the highlight back into view.
@@ -90,9 +90,9 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
   changing the displayed text. Preserve unannotated numeric tokens adjoining
   Unicode letters. Use the selected language without automatic translation
   or voice switching. Playback can begin before the chapter is fully synthesized.
-- **Quick start** targets about 15 seconds of playable speech. **Prepared
-  playback** targets 1, 2, 5 or 10 minutes. Start as soon as the target or
-  the complete shorter remainder is ready. When capacity alone prevents
+- [Piper](../architecture/decisions/ADR-0089-automatic-piper-buffering.md) starts at 3 seconds
+  of contiguous playable speech or as soon as the complete shorter
+  remainder is ready. When capacity alone prevents
   further progress, offer [Play available audio](../architecture/decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape)
   for contiguous buffered speech.
 - Highlight and follow the segment that is actually audible, including across
@@ -116,15 +116,16 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
 - Measure startup time separately from playable audio depth. Report synthesis
   real-time factor, buffer depth, underruns and cancellation latency.
   **Involuntary buffering may total at most five seconds per minute.**
-- Warn when the remaining lead falls from above to at or below 10 seconds
-  and more audio is needed. Show buffering when the queue runs dry. Refill
-  targets one minute or the complete shorter remainder. Use effective
-  listening duration at the applicable speeds for these decisions.
+- Request another complete unit below 15 seconds of effective listening
+  time. A unit may take the reserve above that mark. Warn at 2 seconds
+  or less while playing if more audio is needed. After an underrun,
+  resume at 3 seconds or with a complete shorter tail. Voluntary Resume
+  can play retained audio immediately.
 - Apply [semantic transition pauses](../architecture/decisions/ADR-0021-boundary-aware-audio-transitions.md)
   only between already buffered units. Begin without an extra delay, add
   none after completion and let actual buffering replace a transition.
-  Count these intentional pauses separately. The adaptive low-buffer wait
-  remains disabled.
+  Count these intentional pauses separately. A low-audio warning must
+  leave playback running.
 - Bound text preparation, synthesis, queues and memory. The
   [audio budget](../architecture/adaptive-buffer-authority-v1.md#simultaneous-resource-limits)
   limits retained or reserved 24 kHz mono float32 audio to 43,200,000 source

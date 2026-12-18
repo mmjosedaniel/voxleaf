@@ -32,10 +32,9 @@ function uiState(
   phase: AdaptivePreparationUiState["phase"],
 ): AdaptivePreparationUiState {
   return Object.freeze({
-    mode: Object.freeze({ kind: "quick" }),
     phase,
     readyMs: 0,
-    targetMs: 15_000,
+    targetMs: phase === "buffering" || phase === "preparing" ? 3_000 : 15_000,
     estimatedWaitMs: undefined,
     lowBuffer: false,
     allRemainingAudioReady: false,
@@ -60,9 +59,6 @@ function snapshot(
     availability: "available",
     profileId: "piper-1-4-2-onnx-cpu-en-us-joe-medium-v1",
     language: "es",
-    selection: Object.freeze({ kind: "quick" }),
-    startPreferenceStatus: "ready",
-    canPersistStartPreference: true,
     playbackRatePercent: 100,
     playbackPreferenceStatus: "ready",
     canPersistPlaybackPreference: true,
