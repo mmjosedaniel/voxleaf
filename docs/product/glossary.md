@@ -87,4 +87,4 @@ separately.
 | Playback-only pause | The user pauses listening. Bounded generation may continue for the same session and generation. |
 | Playback transition pause | A short intentional gap separates buffered units at a semantic boundary. It uses a timer and adds no silent audio. |
 | Buffer underrun | Playback needs audio before it is ready. The resulting involuntary wait counts against the buffering allowance and replaces any transition delay. |
-| Adaptive boundary wait | A separate proposal to delay playback at low buffer levels. It remains disabled. |
+| Low-audio warning | The reserve is running low. Playback continues while Piper prepares more speech. |

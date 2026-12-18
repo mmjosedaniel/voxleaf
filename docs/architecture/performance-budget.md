@@ -29,9 +29,12 @@ without changing the target or discarding the queue.
 
 ### Startup latency
 
-Measure elapsed time from the accepted Play command to the first audible
-frame. Separate loading, warm-up and initial generation. Report the duration
-of audio ready at startup separately from elapsed preparation time.
+The [coordinator](../../apps/desktop/src/tts/product-narration-coordinator.ts)
+records `commandToAudibleMs` from the start of a playback request to the
+first confirmed output for that run. Delayed confirmation can increase the
+reported time. Record model loading, warm-up and initial synthesis separately
+when available. The [Windows measurements](../plans/completed/EXP-0030-automatic-piper-buffering.md#windows-observation)
+distinguish a new Play after Stop from Resume with the same Piper process.
 
 The [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts)
 records `initialPlaybackLeadMs` once when it activates the first unit's
@@ -39,6 +42,12 @@ playback rate. The state can already be `playing` while rate preparation
 is pending. The [native report](../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs)
 copies the stored value into `playableLeadAtStartMs`. Later highlights
 and refills do not change that measurement.
+
+The [wait estimate](../../apps/desktop/src/tts/adaptive-preparation.ts) uses
+up to eight completed synthesis timings from the current run. It needs at
+least one observation and a ready or generating service. Starting a new
+run clears the observations. While Piper loads, the player can show that
+it is still calculating the estimate.
 
 ### Real-time factor
 
@@ -65,7 +74,7 @@ cannot establish physical audibility.
 
 Record [semantic pauses](playback-transition-pause-policy-v1.md) separately.
 They add no playable frames and never delay startup or recovery from an
-underrun. The adaptive low-buffer wait remains disabled.
+underrun. A low-audio warning alone adds no delay.
 
 ### Cancellation latency
 

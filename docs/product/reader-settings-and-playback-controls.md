@@ -201,10 +201,11 @@ interface language and reading positions stay intact. Wait for Settings
 to show the updated values. If a step fails, the message remains available
 when you reopen the panel. Review the actual values before retrying.
 
-Save appearance, language and playback speed in their bounded, versioned
-stores. Leave any legacy startup preference unread and untouched. Load each active preference
-before enabling edits. Keep paths, book identity, prose, audio, device reports
-and failure details out of preferences.
+Save appearance, narration language and playback speed in their bounded,
+versioned stores. [Automatic startup](../architecture/decisions/ADR-0089-automatic-piper-buffering.md)
+leaves any legacy startup preference unread and untouched. Load each active
+preference before enabling edits. Keep paths, book identity, prose, audio,
+device reports and failure details out of preferences.
 
 - Apply appearance changes in memory even if saving fails. Report the failure
   across book changes until a later save succeeds, including when a write
@@ -312,11 +313,13 @@ Switch **Cancel start** to **Stop** on confirmed playback.
   next request is due just after 5 seconds of listening.
 - Warn at 2 seconds or less when more audio is needed and keep playing.
   If the reserve runs out, resume at 3 seconds or a complete shorter ending.
-  Estimate startup and recovery against that same threshold. Voluntary Pause
-  allows bounded preparation. Resume can use retained audio immediately.
-- Show playable audio in whole seconds rounded down. For example, 61 seconds
-  appears as **1 min 1 s** in the player. The goal is how much audio to have
-  ready ahead of the voice. A completed passage can take it over the goal.
+  Estimate startup and recovery against that same threshold using
+  [timings from the current run](../architecture/performance-budget.md#startup-latency).
+  Voluntary Pause allows bounded preparation. Resume can use retained audio
+  immediately.
+- Show playable audio in whole seconds rounded down. For example,
+  **20 s ready · goal 15 s ahead** means that the latest complete passage
+  took the reserve above the goal. Playback continues as the reserve falls.
   During startup or buffering, show the amount needed to start or resume.
   When the whole remainder is ready, say so instead of asking the reader
   to wait for a longer target. These durations are separate from the wait

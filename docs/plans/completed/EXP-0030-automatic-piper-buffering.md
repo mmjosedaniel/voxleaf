@@ -1,6 +1,11 @@
 # ExecPlan EXP-0030 — Start Piper automatically and keep a rolling audio reserve
 
-**Completed · 2026-12-18.** Branch `codex/exp-0030-automatic-piper-buffering` started at
+**Completed · 2026-12-18.** [PR #55](https://github.com/mmjosedaniel/voxleaf/pull/55)
+implements [ADR-0089](../../architecture/decisions/ADR-0089-automatic-piper-buffering.md).
+See the [Windows measurements](#windows-observation) and
+[final verification](#final-verification).
+
+Branch `codex/exp-0030-automatic-piper-buffering` started at
 [`6c7e31d`](https://github.com/mmjosedaniel/voxleaf/commit/6c7e31dc792dbf24bd251a8c52e2c9c1441a3e67)
 after [EXP-0029](EXP-0029-simplify-reader-settings.md).
 
@@ -294,4 +299,22 @@ node node_modules/@playwright/test/cli.js test --trace on --grep 'five-pass 5.1 
 The same regression controller reviewed the baseline and corrected patch
 with no open findings. Independent patch review returned **APPROVE**.
 The coordinator verified the integrated Chromium journeys and traces.
-The GitHub result for the next commit is separate from this local evidence.
+
+## Final verification
+
+All seven stages and both follow-ups are complete. The final code change
+[`75841f3`](https://github.com/mmjosedaniel/voxleaf/commit/75841f30f506cbdd433f0d8a411ad3f0f7ba2686)
+kept the reading area stable on Stop and corrected the two browser fixtures.
+All five GitHub checks passed on that commit.
+
+| Check | Evidence |
+| --- | --- |
+| [Windows frontend](https://github.com/mmjosedaniel/voxleaf/actions/runs/50362238537/job/155367002365) | 1,130 desktop Vitest cases and 101 Chromium cases passed, including the three previous failures. |
+| [Windows native](https://github.com/mmjosedaniel/voxleaf/actions/runs/50362238537/job/155367002139) | The desktop build and WebView2 startup check passed. |
+| [Ubuntu portable](https://github.com/mmjosedaniel/voxleaf/actions/runs/50362238537/job/155367001864) and [Ubuntu Rust](https://github.com/mmjosedaniel/voxleaf/actions/runs/50362238537/job/155367002363) | Both foundation jobs passed. |
+| [Production dependency graphs](https://github.com/mmjosedaniel/voxleaf/actions/runs/50362238404/job/155367000867) | The release dependency audit passed. |
+
+The [Windows walkthrough](#windows-observation) measured rendered progress
+with both voices on one machine. Recovery after an empty queue was exercised
+with synthetic audio. Listening quality and installer behavior remain outside
+the scope of this verification.

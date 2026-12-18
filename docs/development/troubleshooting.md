@@ -185,10 +185,11 @@ packaging defect.
 
 ### Playback takes longer than expected
 
-Startup needs 3 seconds of playable audio. Cold loading and
-complete-waveform synthesis affect elapsed time. Check the displayed
-loaded duration against the active target, accounting for the
-[shorter ending and capacity rules](../architecture/decisions/ADR-0089-automatic-piper-buffering.md).
+The 3-second startup target measures speech ready to play. Loading Piper
+and generating the first complete passages take time. After Stop, the next
+Play starts a new process. The [wait estimate](../architecture/performance-budget.md#startup-latency)
+needs a completed synthesis in the current run. Check the ready duration
+against the target, allowing for a [complete shorter ending](../architecture/decisions/ADR-0089-automatic-piper-buffering.md#decision).
 If the buffer fills before it reaches the target, choose **Play available
 audio** when offered. Use **Cancel start** to end startup without waiting.
 
@@ -200,7 +201,9 @@ falls behind and audio runs out, playback resumes at 3 seconds or with a
 complete shorter ending. Measure against the [MVP](../product/mvp.md)
 allowance of five seconds of involuntary buffering per minute.
 
-Pause can build more lead for the same session up to the rolling target.
+During Pause, Piper can still finish whole units for the same session.
+The last unit can take the reserve above 15 seconds. Resume can use
+the retained audio immediately.
 Keep the [memory and queue limits](../architecture/adaptive-buffer-authority-v1.md#simultaneous-resource-limits)
 intact. If playback is blocked below target, check
 [available audio at capacity](../architecture/decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape).

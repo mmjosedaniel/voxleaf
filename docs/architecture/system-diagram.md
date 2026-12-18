@@ -83,6 +83,8 @@ flowchart TB
     READER -->|"Visible passage"| SAVE
     SAVE -->|"Position"| STORE
     SETTINGS -->|"Appearance and interface language"| STORE
+    VOICE -->|"Narration language"| STORE
+    COORD -->|"Playback speed"| STORE
 ```
 
 The [position saver](overview.md#reading-state-persistence-boundary) receives
@@ -107,7 +109,7 @@ flowchart TB
     SYNTH --> QUEUE["Check the active request<br/>Queue matching audio"]:::reader
     QUEUE -->|"Below 15 s, more text and capacity"| PREP
     QUEUE -->|"Start or recover at 3 s or complete tail"| PLAYER["Web Audio player<br/>Apply speed at unit boundaries"]:::reader
-    PLAYER -->|"Update remaining lead"| QUEUE
+    PLAYER -->|"Report rendered frames"| QUEUE
     PLAYER --> DEVICE(["Audio output"]):::device
     PLAYER -->|"Audible frames"| PROGRESS["Locate the heard segment"]:::reader
     PROGRESS --> FOLLOW["Highlight and follow"]:::reader
@@ -120,7 +122,8 @@ flowchart TB
   blocks the target, the listener can choose [Play available audio](decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape).
 - The [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts)
   reserves space in source frames and bytes and counts effective
-  listening time for startup and refill.
+  listening time for startup and refill. It subtracts the frames already
+  played and releases each unit when playback finishes it.
 - [Speed changes](decisions/ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md)
   preserve queued source audio. [Semantic pauses](playback-transition-pause-policy-v1.md)
   between ready units contribute zero playable frames.

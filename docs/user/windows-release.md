@@ -86,8 +86,7 @@ details. Close with the X or Escape.
 1. Under **Settings → Narration**, select **English · Joe** or **Spanish · Davefx**.
    The player also lets you change the language. English is the default.
    Select the matching language when you reach a passage in another language.
-2. Close Settings. Scroll to the passage you
-   want to hear and let the page settle.
+2. Close Settings, scroll to the passage you want to hear and let the page settle.
 3. Press **Play**. Follow the highlight as you listen. If Play is
    unavailable, check the [requirements for that voice](#piper-requirements).
 
@@ -104,11 +103,17 @@ details. Close with the X or Escape.
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |
 | Return after closing VoxLeaf | Choose **Open a book** and select the same EPUB again. |
 
-Playback starts with 3 seconds of speech ready. The wait depends on your
-computer and the passage. VoxLeaf prepares another passage when fewer than
-15 seconds remain. A warning at 2 seconds means the next audio may be late.
-If the audio runs out, playback resumes with 3 seconds ready. A shorter
-ending can play as soon as it is complete. If the buffer fills before
+**How soon will I hear the voice?** VoxLeaf starts when it has 3 seconds
+of speech ready. Loading the voice and preparing the first passage can
+take longer. A shorter ending plays as soon as it is ready.
+
+**Why can the player show more than 15 seconds ready?** When fewer than
+15 seconds remain, VoxLeaf prepares the next passage, if there is one.
+It adds the whole passage, so you may see **20 s ready · goal 15 s ahead**.
+
+If 2 seconds or less remain and the next passage is still needed, a warning
+appears. Playback continues. If the audio runs out, VoxLeaf resumes with
+3 seconds ready or the complete shorter ending. If the buffer fills before
 reaching the target, choose **Play available audio** when offered.
 
 At the end of Narration, **Reset narration settings** shows what will

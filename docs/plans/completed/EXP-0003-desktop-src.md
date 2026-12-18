@@ -60,7 +60,7 @@ turns off all three optional control groups in
 Recheck consumers. Reduce the latter to the information it displays from
 `state` and `startHint`. Remove the old single-speed selector, hidden
 control groups, unused handlers, props and exclusive styles. Keep the active
-narration bar and [Settings choices](../../../apps/desktop/src/tts/controls/NarrationStartPreferenceControls.tsx).
+narration bar and [Settings choices at the EXP-0003 merge](https://github.com/mmjosedaniel/voxleaf/blob/ff9808591dd151ca7d5ba2a9ae9a18f254a2f8fc/apps/desktop/src/tts/NarrationStartPreferenceControls.tsx).
 Check shared CSS selectors and [native automation](../../../apps/desktop/scripts/native-smoke/tts-scenarios.mjs)
 before removing any.
 

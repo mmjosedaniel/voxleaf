@@ -124,8 +124,8 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
 - Apply [semantic transition pauses](../architecture/decisions/ADR-0021-boundary-aware-audio-transitions.md)
   only between already buffered units. Begin without an extra delay, add
   none after completion and let actual buffering replace a transition.
-  Count these intentional pauses separately. The adaptive low-buffer wait
-  remains disabled.
+  Count these intentional pauses separately. A low-audio warning must
+  leave playback running.
 - Bound text preparation, synthesis, queues and memory. The
   [audio budget](../architecture/adaptive-buffer-authority-v1.md#simultaneous-resource-limits)
   limits retained or reserved 24 kHz mono float32 audio to 43,200,000 source
