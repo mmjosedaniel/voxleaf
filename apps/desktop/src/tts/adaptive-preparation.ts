@@ -10,7 +10,6 @@ import type {
 import { minimumSourceSampleFramesForEffectiveListeningMillisecondsV3 } from "./narration-playback-rate";
 
 const ESTIMATE_OBSERVATION_LIMIT = 8;
-const EXACT_HOST_RESTART_PREPARE_ESTIMATE_MS = 16_610;
 
 export type AdaptivePreparationErrorCode =
   "invalid-estimate-observation" | "invalid-ui-state";
@@ -62,7 +61,6 @@ export class AdaptivePreparationEstimator {
     scheduler: Pick<
       AdaptiveBufferSchedulerObservation,
       | "serviceState"
-      | "playbackState"
       | "playbackRateState"
       | "targetBufferMs"
       | "effectiveListeningDurationMs"
@@ -79,7 +77,8 @@ export class AdaptivePreparationEstimator {
     }
     if (
       this.#observations.length === 0 ||
-      !["ready", "generating", "stopped"].includes(scheduler.serviceState)
+      (scheduler.serviceState !== "ready" &&
+        scheduler.serviceState !== "generating")
     ) {
       return undefined;
     }
@@ -99,13 +98,10 @@ export class AdaptivePreparationEstimator {
       }),
       { elapsedMs: 0n, sampleFrames: 0n },
     );
-    let estimatedWaitMs = divideRoundUp(
+    const estimatedWaitMs = divideRoundUp(
       BigInt(remainingSampleFrames) * totals.elapsedMs,
       totals.sampleFrames,
     );
-    if (scheduler.serviceState === "stopped") {
-      estimatedWaitMs += BigInt(EXACT_HOST_RESTART_PREPARE_ESTIMATE_MS);
-    }
     if (estimatedWaitMs > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new AdaptivePreparationError("invalid-estimate-observation");
     }

@@ -65,8 +65,9 @@ function schedulerObservation(
 }
 
 describe("adaptive preparation estimate", () => {
-  it("uses bounded content-free completed timings and includes stopped-service recovery", () => {
+  it("estimates only measured synthesis and leaves restart time unknown", () => {
     const estimator = new AdaptivePreparationEstimator();
+    expect(estimator.estimate(schedulerObservation())).toBeUndefined();
     estimator.record({
       elapsedMs: 10_000,
       acceptedSampleFrames: sampleFramesFromPlayableMilliseconds(5_000),
@@ -75,7 +76,7 @@ describe("adaptive preparation estimate", () => {
     expect(estimator.estimate(schedulerObservation())).toBe(20_000);
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "stopped" })),
-    ).toBe(36_610);
+    ).toBeUndefined();
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "preparing" })),
     ).toBeUndefined();
@@ -86,10 +87,27 @@ describe("adaptive preparation estimate", () => {
           serviceState: "stopped",
         }),
       ),
-    ).toBe(0);
+    ).toBeUndefined();
     expect(
       estimator.estimate(schedulerObservation({ serviceState: "failed" })),
     ).toBeUndefined();
+    expect(
+      estimator.estimate(
+        schedulerObservation({
+          serviceState: "generating",
+          playbackRateState: {
+            selectedRatePercent: 75,
+            activeRatePercent: 100,
+            pendingRatePercent: 75,
+          },
+        }),
+      ),
+    ).toBe(15_000);
+    expect(
+      estimator.estimate(
+        schedulerObservation({ effectiveListeningDurationMs: 15_000 }),
+      ),
+    ).toBe(0);
   });
 
   it("keeps only eight observations and clears estimates on identity replacement", () => {

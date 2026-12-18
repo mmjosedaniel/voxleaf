@@ -305,7 +305,7 @@ class FakeServiceClient implements ProductNarrationServiceClient {
       release: () => {
         retained.fill(0);
         retained = new Uint8Array();
-        this.#unit = undefined;
+        if (this.#unit?.metadata === metadata) this.#unit = undefined;
         this.releaseCount += 1;
       },
     });
@@ -1185,9 +1185,12 @@ describe("product narration coordinator", () => {
         await coordinator.checkAvailability();
         coordinator.start();
         for (let index = 0; index < prefix; index += 1) {
-          await vi.waitFor(() =>
-            expect(backend.active?.request.sequence).toBe(index),
-          );
+          await vi.waitFor(() => {
+            expect(backend.active?.request.sequence).toBe(index);
+            expect(
+              coordinator.observe().metrics.acceptedAudioUnitCount,
+            ).toBeGreaterThanOrEqual(index + 2);
+          });
           backend.finish();
           intervals[0]?.();
           const timer = transitionTimers.timers.at(-1);
@@ -1196,12 +1199,14 @@ describe("product narration coordinator", () => {
             transitionTimers.run(timer);
           }
         }
-        await vi.waitFor(() =>
-          expect(client.synthesized).toHaveLength(prefix + (successor ? 2 : 1)),
-        );
-        await vi.waitFor(() =>
-          expect(backend.active?.request.sequence).toBe(prefix),
-        );
+        const expectedUnits = prefix + (successor ? 2 : 1);
+        await vi.waitFor(() => {
+          expect(client.synthesized).toHaveLength(expectedUnits);
+          expect(coordinator.observe().metrics.acceptedAudioUnitCount).toBe(
+            expectedUnits,
+          );
+          expect(backend.active?.request.sequence).toBe(prefix);
+        });
         const prior = transitionTimers.timers.length;
         backend.finish();
         intervals[0]?.();
@@ -4118,7 +4123,8 @@ describe("product narration coordinator", () => {
             return new Promise<ArrayBuffer>((resolve) => {
               finishSynthesis = resolve;
             });
-          return new Float32Array(360_000).buffer;
+          // Start playback while leaving room for another synthesis.
+          return new Float32Array(96_000).buffer;
         }
         if (command === "cancel_tts_generation")
           throw "tts-service-invalid-state";

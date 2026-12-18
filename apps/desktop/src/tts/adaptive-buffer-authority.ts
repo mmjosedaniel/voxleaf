@@ -45,12 +45,6 @@ export const ADAPTIVE_BUFFER_AUTHORITY_V1 = Object.freeze({
     maximumVolumePercent: 100,
     defaultVolumePercent: 100,
     volumeStepPercent: 5,
-    supportedPlaybackRates: Object.freeze([1] as const),
-    defaultPlaybackRate: 1 as const,
-  }),
-  boundaryWait: Object.freeze({
-    defaultMs: 0,
-    supportedMs: Object.freeze([0, 1_000, 2_000, 3_000] as const),
   }),
 });
 

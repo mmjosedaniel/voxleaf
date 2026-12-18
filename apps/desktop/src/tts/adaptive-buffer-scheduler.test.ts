@@ -26,8 +26,6 @@ const IDENTITY = Object.freeze({
   sessionId: "session:synthetic-scheduler-1",
   generationId: "generation:synthetic-scheduler-1",
 });
-const REFERENCE_QWEN_RTF = 1.467080448861599;
-const REFERENCE_RESTART_PREPARE_MS = 16_610;
 const TRACE_UNIT_MS = 250;
 const SOURCE_START = decodeReadingLocatorV1(
   VALID_SYNTHETIC_DOCUMENT_FIXTURE.spineDocuments[0]!.blocks[0]!.locator,
@@ -860,11 +858,16 @@ describe("adaptive buffer scheduler", () => {
       reason: "service-transition",
     });
     replacement.markServiceStarted();
+    expect(replacement.observe().nextAction).toEqual({
+      kind: "prepare-service",
+    });
     replacement.beginServicePrepare();
-    clock.advanceBy(REFERENCE_RESTART_PREPARE_MS);
+    expect(replacement.observe().nextAction).toEqual({
+      kind: "none",
+      reason: "service-transition",
+    });
     replacement.markServiceReady();
     expect(replacement.observe()).toMatchObject({
-      observedAtMs: 17_110,
       serviceState: "ready",
       nextAction: { kind: "prepare-narration" },
     });
@@ -902,41 +905,54 @@ describe("adaptive buffer scheduler", () => {
     });
   });
 
-  it("repeats the reference RTF depletion trace deterministically without a real-time claim", () => {
-    const first = runReferenceTrace(REFERENCE_QWEN_RTF);
-    const second = runReferenceTrace(REFERENCE_QWEN_RTF);
+  it("warns during slow synthesis and resumes rendered output after a full refill", () => {
+    // Each second of synthesis supplies half a second of audio.
+    const trace = runSyntheticTrace(2);
+    const { clock, scheduler } = trace;
+    expect(trace.initialPlayableMs).toBe(3_000);
+    expect(trace.playbackBeforeBufferingMs).toBe(6_000);
+    expect(trace.lowWaterObserved).toBe(true);
+    expect(trace.maximumObservedResourcesAccepted).toBe(true);
+    expect(scheduler.observe()).toMatchObject({
+      playbackState: "buffering",
+      playableDurationMs: 0,
+    });
 
-    expect(second).toEqual(first);
-    expect(first.initialPlayableMs).toBe(3_000);
-    expect(first.playbackBeforeBufferingMs).toBeGreaterThanOrEqual(8_000);
-    expect(first.playbackBeforeBufferingMs).toBeLessThanOrEqual(10_000);
-    expect(first.lowWaterObserved).toBe(true);
-    expect(first.maximumObservedResourcesAccepted).toBe(true);
+    clock.advanceBy(5_999);
+    expect(scheduler.observe()).toMatchObject({
+      playbackState: "buffering",
+      playableDurationMs: 2_750,
+    });
+    clock.advanceBy(1);
+    expect(scheduler.observe().playableDurationMs).toBe(3_000);
+    expect(renderWhilePlaying(scheduler, 1)).toBe(1);
+    expect(scheduler.observe().lastCompletedRefill).toEqual({
+      index: 1,
+      elapsedMs: 6_000,
+    });
   });
 
   it("keeps a faster-than-real-time trace supplied while bounded by the target", () => {
-    const trace = runReferenceTrace(0.5, 120_000);
+    const trace = runSyntheticTrace(0.5);
 
     expect(trace.playbackBeforeBufferingMs).toBe(120_000);
-    expect(trace.finalState).toBe("playing");
+    expect(trace.scheduler.observe().playbackState).toBe("playing");
     expect(trace.maximumPlayableMs).toBeLessThanOrEqual(15_250);
     expect(trace.maximumObservedResourcesAccepted).toBe(true);
   });
 });
 
 interface TraceResult {
+  readonly clock: ManualClock;
+  readonly scheduler: AdaptiveBufferScheduler;
   readonly initialPlayableMs: number;
   readonly playbackBeforeBufferingMs: number;
-  readonly finalState: string;
   readonly lowWaterObserved: boolean;
   readonly maximumPlayableMs: number;
   readonly maximumObservedResourcesAccepted: boolean;
 }
 
-function runReferenceTrace(
-  rtf: number,
-  maximumPlaybackMs = 120_000,
-): TraceResult {
+function runSyntheticTrace(rtf: number): TraceResult {
   const clock = createManualClock(0);
   const scheduler = makeReadyScheduler(clock);
   let nextSegment = 1;
@@ -947,7 +963,8 @@ function runReferenceTrace(
 
   const observe = () => {
     const observation = scheduler.observe();
-    lowWaterObserved ||= observation.lowBuffer;
+    lowWaterObserved ||=
+      observation.playbackState === "playing" && observation.lowBuffer;
     maximumPlayableMs = Math.max(
       maximumPlayableMs,
       observation.playableDurationMs,
@@ -985,7 +1002,7 @@ function runReferenceTrace(
   const initialPlayableMs = observe().playableDurationMs;
   let playbackBeforeBufferingMs = 0;
   while (
-    playbackBeforeBufferingMs < maximumPlaybackMs &&
+    playbackBeforeBufferingMs < 120_000 &&
     observe().playbackState === "playing"
   ) {
     clock.advanceBy(1_000);
@@ -998,11 +1015,11 @@ function runReferenceTrace(
       drive();
     }
   }
-  const final = observe();
   return Object.freeze({
+    clock,
+    scheduler,
     initialPlayableMs,
     playbackBeforeBufferingMs,
-    finalState: final.playbackState,
     lowWaterObserved,
     maximumPlayableMs,
     maximumObservedResourcesAccepted,

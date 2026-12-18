@@ -52,18 +52,12 @@ describe("adaptive buffer v1 authority", () => {
     expect(playableMillisecondsFromSampleFrames(43_200_000)).toBe(1_800_000);
   });
 
-  it("freezes volume, speed, and optional boundary-wait choices", () => {
+  it("freezes volume limits, default and step", () => {
     expect(ADAPTIVE_BUFFER_AUTHORITY_V1.playback).toEqual({
       minimumVolumePercent: 0,
       maximumVolumePercent: 100,
       defaultVolumePercent: 100,
       volumeStepPercent: 5,
-      supportedPlaybackRates: [1],
-      defaultPlaybackRate: 1,
-    });
-    expect(ADAPTIVE_BUFFER_AUTHORITY_V1.boundaryWait).toEqual({
-      defaultMs: 0,
-      supportedMs: [0, 1_000, 2_000, 3_000],
     });
   });
 

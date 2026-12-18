@@ -196,17 +196,69 @@ No natural underrun occurred in the Windows sample. No full suite,
 installer or benchmark campaign ran. Local captures and observations are
 under `tmp/evidence/EXP-0030/`, outside version control.
 
-### Acceptance · 2026-12-18
+### Initial acceptance · 2026-12-18
 
 The same regression controller compared the baseline with the corrected
 patch and found no remaining regression. Independent plan, patch and
 integrated reviews returned **APPROVE**. The coordinator accepted all
 seven stages after checking the measurements, both interface languages,
 the narrow confirmation and the active player captures. These are local
-development results. The implementation remains unstaged on the plan branch.
+development results. The initial implementation was published as
+[`0a2d19c`](https://github.com/mmjosedaniel/voxleaf/commit/0a2d19cb1643fde402cc0cd056ec03e1bd4591cd).
 
 The candidate stayed unchanged through the final reviews. The tracked
 binary diff against `23e5962`, excluding plan records, had SHA-256
 `cc535762884044f021abb101802e598ccc0581eb09481ce388d26db3fd0b3079`.
 The new ADR-0089 had Git blob ID `dcff10d38dc396ab40012039bc481bf4cb42bace`.
 The plan moved to the completed directory with its relative links updated.
+
+### Stage 5 follow-up · 2026-12-18
+
+This follow-up starts from `0a2d19c` on [PR #55](https://github.com/mmjosedaniel/voxleaf/pull/55).
+The original Windows measurements and Chromium results above belong to
+that implementation and cover the unchanged playback and settings paths.
+
+- Removed the historical 16,610 ms Qwen restart estimate. It affected the
+  displayed estimate only. A stopped service now leaves the wait unknown.
+  Ready and generating services use up to eight accepted timings from the
+  current run, the selected speed and the remaining deficit. Starting a
+  replacement run still clears the observations. Removed the unused
+  playback state input from the estimator.
+- The fixed 1× fields and experimental boundary wait had no runtime consumers.
+  Removed their configuration and exclusive assertions. The six V3 rates,
+  volume controls, semantic transition pauses and resource limits remain
+  unchanged. Replaced the historical timing fixtures with service transitions
+  and a synthetic producer supplying 250 ms of audio every 500 ms. After
+  depletion, 2,750 ms stayed buffered and 3,000 ms allowed the next frame.
+  The simulated refill took 6,000 ms. Frozen benchmarks were left intact.
+- [Foundation checks on the original commit](https://github.com/mmjosedaniel/voxleaf/actions/runs/50331925183)
+  failed VF-0053 and RAF-14 on Ubuntu and Windows. Both reproduced locally
+  before the fixture changes. RAF-14 now uses a four-second unit so another
+  synthesis can start below the reserve. VF-0053 waits for accepted successors.
+  Its first retry exposed a fake client releasing a newer pending unit while
+  retiring an older one. The fake now checks ownership like the production
+  audio sink. Scene timing, late audio cleanup, recovery and next Play
+  assertions remain in place.
+
+Focused desktop Vitest checks covered the estimator, volume and rates,
+scheduler traces, the calculating message, PCM transitions, RAF-05,
+RAF-14 and VF-0053. The first selection passed 19 of 20 cases. After the
+fake client fix, all 12 coordinator cases below passed, including all five
+VF-0053 variants. The selections overlap. From `apps/desktop`, reproduce
+the final coordinator check with
+
+```powershell
+node ../../node_modules/vitest/vitest.mjs run src/tts/product-narration-coordinator.test.ts -t "VF-0053 retains scene handoff|RAF-05 automatic refill|VAF H8 plays and releases|replays a failed audible segment from its start"
+```
+
+Desktop `tsc --noEmit`, scoped ESLint and Prettier passed. This follow-up
+used synthetic tests. No new visual walkthrough, full local suite, benchmark
+or installer build ran.
+
+The same regression controller checked the baseline and the stable patch
+with no outstanding findings. Independent patch and integrated reviews
+returned **APPROVE**. The coordinator accepted the follow-up. The six-file
+TTS diff against `0a2d19c` had SHA-256
+`effef4e44e7971828890b80fdbc96d6c548471c5be4db39c7f647895bd9a071e`.
+The original hosted failures and these local results are separate. GitHub
+will check the follow-up commit on the same draft PR.
