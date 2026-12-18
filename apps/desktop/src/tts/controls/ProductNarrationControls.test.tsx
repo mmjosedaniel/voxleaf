@@ -7,6 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { UiContext } from "../../ui-language";
+import { spanishMessages } from "../../spanish-messages";
 import { ProductNarrationControls } from "./ProductNarrationControls";
 import type {
   ProductNarrationCoordinator,
@@ -61,17 +63,13 @@ describe("product narration controls", () => {
         phase: "buffering",
         readyMs: 0,
         targetMs: 3_000,
-        estimatedWaitMs: undefined,
         lowBuffer: false,
-        allRemainingAudioReady: false,
         resourceCeilingReached: false,
-        pauseContinuesPreparation: false,
         canPlayAvailableAudio: false,
         canPause: false,
         canResume: false,
         canStop: true,
         volumePercent: 100,
-        playbackRate: 0.75,
         selectedPlaybackRatePercent: 75,
         activePlaybackRatePercent: 100,
         pendingPlaybackRatePercent: 75,
@@ -157,17 +155,13 @@ describe("product narration controls", () => {
         phase: "paused",
         readyMs: 0,
         targetMs: 15_000,
-        estimatedWaitMs: undefined,
         lowBuffer: false,
-        allRemainingAudioReady: false,
         resourceCeilingReached: false,
-        pauseContinuesPreparation: false,
         canPlayAvailableAudio: false,
         canPause: false,
         canResume: true,
         canStop: true,
         volumePercent: 100,
-        playbackRate: 1,
         selectedPlaybackRatePercent: 100,
         activePlaybackRatePercent: null,
         pendingPlaybackRatePercent: null,
@@ -178,6 +172,7 @@ describe("product narration controls", () => {
       observe: () => current,
       checkAvailability: vi.fn(async () => undefined),
       resume: vi.fn(),
+      startAtVisibleLocator: vi.fn(),
     } as unknown as ProductNarrationCoordinator;
     const subject = render(
       <ProductNarrationControls coordinator={coordinator} />,
@@ -199,12 +194,17 @@ describe("product narration controls", () => {
       navigation: {
         ...current.navigation,
         canStart: true,
+        browsing: true,
         resumeRequiresStart: true,
         settling: true,
       },
     };
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+    const here = screen.getByRole("button", { name: "Read from here" });
+    expect(here).toBeDisabled();
+    fireEvent.click(here);
+    expect(coordinator.startAtVisibleLocator).not.toHaveBeenCalled();
     expect(resume).toBeDisabled();
     fireEvent.click(resume);
     expect(coordinator.resume).not.toHaveBeenCalled();
@@ -214,34 +214,34 @@ describe("product narration controls", () => {
     };
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(resume).toBeEnabled();
+    expect(here).toBeEnabled();
+    fireEvent.click(here);
+    expect(coordinator.startAtVisibleLocator).toHaveBeenCalledOnce();
     expect(coordinator.resume).not.toHaveBeenCalled();
     fireEvent.click(resume);
     expect(coordinator.resume).toHaveBeenCalledOnce();
   });
 
   it.each([
-    [2_999, "2 seconds", "2 s ready · starts at 3 s"],
-    [3_001, "3 seconds", "3 s ready · starts at 3 s"],
+    ["en", "Preparing narration."],
+    ["es", "Preparando la narración…"],
   ] as const)(
-    "SFA-05 compact loaded label at %i ms preserves target and start ownership",
-    (readyMs, label, compact) => {
+    "SFA-05 keeps timing internal and announces preparation in %s",
+    (language, message) => {
       const current: ProductNarrationSnapshot = {
         ...snapshot(),
+        serviceState: "ready",
         state: {
           phase: "preparing",
-          readyMs,
+          readyMs: 2_999,
           targetMs: 3_000,
-          estimatedWaitMs: undefined,
           lowBuffer: false,
-          allRemainingAudioReady: false,
           resourceCeilingReached: false,
-          pauseContinuesPreparation: false,
           canPlayAvailableAudio: false,
           canPause: false,
           canResume: false,
           canStop: true,
           volumePercent: 100,
-          playbackRate: 1,
           selectedPlaybackRatePercent: 100,
           activePlaybackRatePercent: null,
           pendingPlaybackRatePercent: null,
@@ -256,34 +256,49 @@ describe("product narration controls", () => {
         resume: vi.fn(),
         stop: vi.fn(async () => undefined),
       } as unknown as ProductNarrationCoordinator;
-      render(<ProductNarrationControls coordinator={coordinator} />);
-      expect(
-        screen.getByTitle(
-          `Playable audio loaded: ${label} ready at 1.00×. Starts at 3 seconds.`,
-        ),
-      ).toHaveTextContent(compact);
+      render(
+        <UiContext.Provider
+          value={{
+            language,
+            selectLanguage: vi.fn(),
+            saveFailed: false,
+            t: (text) =>
+              language === "es" ? (spanishMessages[text] ?? text) : text,
+          }}
+        >
+          <ProductNarrationControls coordinator={coordinator} />
+        </UiContext.Provider>,
+      );
+      const region = screen.getByRole("region");
+      expect(region).toHaveAttribute("data-narration-playable-ms", "2999");
+      expect(region).toHaveAttribute("data-narration-target-ms", "3000");
+      const phase = screen.getByText(message);
+      expect(phase).toHaveAttribute("aria-live", "polite");
+      expect(phase).toHaveAttribute("aria-atomic", "true");
+      const timings =
+        /\d+\s*(?:s|seconds?|segundos?|min)\b|estimated wait|espera estimada/i;
+      expect(region).not.toHaveTextContent(timings);
+      expect(screen.queryByTitle(timings)).toBeNull();
+      expect(screen.queryByLabelText(timings)).toBeNull();
+      expect(screen.queryByRole("progressbar")).toBeNull();
       expect(coordinator.start).not.toHaveBeenCalled();
     },
   );
 
-  it("B01 keeps one capacity action across details and dispatches only eligible clicks", () => {
+  it("B01 keeps one capacity action and dispatches only eligible clicks", () => {
     let current: ProductNarrationSnapshot = Object.freeze({
       ...snapshot(),
       state: Object.freeze({
         phase: "preparing",
         readyMs: 2_000,
         targetMs: 3_000,
-        estimatedWaitMs: undefined,
         lowBuffer: false,
-        allRemainingAudioReady: false,
         resourceCeilingReached: true,
-        pauseContinuesPreparation: false,
         canPlayAvailableAudio: true,
         canPause: false,
         canResume: false,
         canStop: true,
         volumePercent: 100,
-        playbackRate: 1,
         selectedPlaybackRatePercent: 100,
         activePlaybackRatePercent: null,
         pendingPlaybackRatePercent: null,
@@ -306,23 +321,23 @@ describe("product narration controls", () => {
     expect(screen.getAllByRole("button", action)).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", action));
     expect(coordinator.playAvailableAudio).toHaveBeenCalledTimes(1);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show narration details" }),
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Memory limit reached. Play the available audio to continue.",
     );
-    expect(screen.getAllByRole("button", action)).toHaveLength(1);
-    expect(coordinator.playAvailableAudio).toHaveBeenCalledTimes(1);
     expect(coordinator.start).not.toHaveBeenCalled();
     expect(coordinator.pause).not.toHaveBeenCalled();
     expect(coordinator.resume).not.toHaveBeenCalled();
     expect(coordinator.stop).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", action));
-    expect(coordinator.playAvailableAudio).toHaveBeenCalledTimes(2);
+
     current = Object.freeze({
       ...current,
       state: Object.freeze({ ...current.state!, canPlayAvailableAudio: false }),
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.queryByRole("button", action)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Preparation paused at the in-memory limit.",
+    );
     current = Object.freeze({
       ...current,
       state: Object.freeze({ ...current.state!, canPlayAvailableAudio: true }),
@@ -333,7 +348,7 @@ describe("product narration controls", () => {
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.queryByRole("button", action)).not.toBeInTheDocument();
-    expect(coordinator.playAvailableAudio).toHaveBeenCalledTimes(2);
+    expect(coordinator.playAvailableAudio).toHaveBeenCalledOnce();
   });
 
   it("updates from live notifications while availability remains owned by the coordinator effect", () => {
@@ -396,10 +411,9 @@ describe("product narration controls", () => {
     const narration = screen.getByRole("region", {
       name: "Local narration",
     });
-    const detailToggle = screen.getByRole("button", {
-      name: "Show narration details",
-    });
-    expect(detailToggle).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("button", { name: /narration details/i }),
+    ).toBeNull();
     expect(screen.getByText("Ready")).toBeVisible();
     expect(narration).not.toHaveTextContent(/Quick start|Prepared:/);
     expect(
@@ -410,24 +424,11 @@ describe("product narration controls", () => {
 
     const play = screen.getByRole("button", { name: "Play" });
     expect(play).toHaveAttribute("data-narration-action", "play");
-    expect(detailToggle).toHaveAttribute(
-      "data-narration-action",
-      "details-toggle",
-    );
     fireEvent.click(play);
     expect(coordinator.startAtVisibleLocator).toHaveBeenCalledOnce();
     expect(coordinator.start).not.toHaveBeenCalled();
-    fireEvent.click(detailToggle);
-    expect(
-      screen.getByRole("button", { name: "Hide narration details" }),
-    ).toHaveAttribute("aria-expanded", "true");
-    const details = screen.getByRole("region", { name: "Narration details" });
-    expect(
-      screen.getByRole("region", { name: "Local narration" }),
-    ).toContainElement(details);
-
     const group = screen.getByRole("group", {
-      name: "Narration passage navigation",
+      name: "Narration playback controls",
     });
     const previous = screen.getByRole("button", {
       name: "Previous narration passage",
@@ -435,25 +436,16 @@ describe("product narration controls", () => {
     const next = screen.getByRole("button", {
       name: "Next narration passage",
     });
-    const startHere = screen.getByRole("button", {
-      name: "Start narration at visible passage",
-    });
-
+    expect(screen.queryByRole("button", { name: "Read from here" })).toBeNull();
     expect(group).toContainElement(previous);
     expect(group).toContainElement(next);
-    expect(group).toContainElement(startHere);
     expect(previous).toHaveAttribute(
       "data-narration-action",
       "previous-passage",
     );
     expect(next).toHaveAttribute("data-narration-action", "next-passage");
-    expect(startHere).toHaveAttribute(
-      "data-narration-action",
-      "visible-passage",
-    );
     expect(previous).toBeEnabled();
     expect(next).toBeEnabled();
-    expect(startHere).toBeEnabled();
     expect(narration).toHaveAttribute("data-narration-retained-units", "2");
     expect(narration).toHaveAttribute("data-narration-discarded-units", "1");
     expect(narration).toHaveAttribute("data-narration-play-intent", "playing");
@@ -480,7 +472,7 @@ describe("product narration controls", () => {
       },
     };
     view.rerender(<ProductNarrationControls coordinator={coordinator} />);
-    for (const action of [previous, next, startHere]) {
+    for (const action of [previous, next]) {
       expect(action).toBeDisabled();
       expect(action.title).toMatch(/narration check timed out/i);
     }
@@ -488,34 +480,27 @@ describe("product narration controls", () => {
     view.rerender(<ProductNarrationControls coordinator={coordinator} />);
     fireEvent.click(previous);
     fireEvent.click(next);
-    fireEvent.click(startHere);
 
     expect(coordinator.goToPreviousBoundary).toHaveBeenCalledOnce();
     expect(coordinator.goToNextBoundary).toHaveBeenCalledOnce();
-    expect(coordinator.startAtVisibleLocator).toHaveBeenCalledTimes(2);
+    expect(coordinator.startAtVisibleLocator).toHaveBeenCalledOnce();
     expect(group.textContent).not.toContain("Private");
-    fireEvent.click(detailToggle);
-    expect(details).not.toBeInTheDocument();
     expect(screen.getByRole("region")).toBe(narration);
   });
 
-  it("keeps active failure recovery and exact loaded duration on the compact surface", () => {
+  it("keeps active failure recovery and volume on the compact surface", () => {
     const current: ProductNarrationSnapshot = Object.freeze({
       ...snapshot(),
       state: Object.freeze({
         phase: "failed",
         readyMs: 2_000,
         targetMs: 3_000,
-        estimatedWaitMs: undefined,
         lowBuffer: false,
-        allRemainingAudioReady: false,
         resourceCeilingReached: false,
-        pauseContinuesPreparation: false,
         canPause: false,
         canResume: false,
         canStop: false,
         volumePercent: 100,
-        playbackRate: 1,
         selectedPlaybackRatePercent: 100,
         activePlaybackRatePercent: null,
         pendingPlaybackRatePercent: null,
@@ -555,23 +540,10 @@ describe("product narration controls", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByTitle("Playable audio loaded: 2 seconds ready at 1.00×."),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole("button", { name: "Restart local narration" }),
     ).toHaveAttribute("data-narration-action", "recover");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 
-    const toggle = screen.getByRole("button", {
-      name: "Show narration details",
-    });
-    toggle.focus();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveFocus();
-    expect(toggle).toHaveAccessibleName("Hide narration details");
-    const panel = screen.getByRole("group", { name: "Narration details" });
-    expect(panel).toHaveTextContent("2 seconds ready at 1.00×.");
-    expect(panel).not.toHaveTextContent(/Quick start|Prepared:/);
     expect(
       screen.getByRole("combobox", { name: "Playback speed" }),
     ).toBeEnabled();
@@ -580,14 +552,6 @@ describe("product narration controls", () => {
     expect(volume).toHaveAttribute("step", "5");
     fireEvent.change(volume, { target: { value: "60" } });
     expect(coordinator.setVolumePercent).toHaveBeenCalledWith(60);
-    panel.focus();
-    expect(panel).toHaveFocus();
-    fireEvent.keyDown(panel, { key: "Escape" });
-    expect(toggle).toHaveFocus();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("slider", { name: "Narration volume" })).toBe(
-      volume,
-    );
     expect(coordinator.start).not.toHaveBeenCalled();
     expect(coordinator.stop).not.toHaveBeenCalled();
 
@@ -605,16 +569,12 @@ describe("product narration controls", () => {
         phase: "preparing",
         readyMs: 0,
         targetMs: 3_000,
-        estimatedWaitMs: undefined,
         lowBuffer: false,
-        allRemainingAudioReady: false,
         resourceCeilingReached: false,
-        pauseContinuesPreparation: false,
         canPause: false,
         canResume: false,
         canStop: true,
         volumePercent: 100,
-        playbackRate: 1,
         selectedPlaybackRatePercent: 100,
         activePlaybackRatePercent: null,
         pendingPlaybackRatePercent: null,
@@ -670,17 +630,32 @@ describe("product narration controls", () => {
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByText("Narration playing.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Read from here" })).toBeNull();
     expect(
       screen.getByText("Audio is running low and may briefly buffer."),
     ).toHaveAttribute("role", "status");
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel start" })).toBeNull();
+    current = {
+      ...current,
+      state: {
+        ...current.state!,
+        phase: "intentional-wait",
+        lowBuffer: false,
+        canPause: true,
+      },
+    };
+    subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
+    expect(screen.getByText("Narration is briefly waiting.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
     current = Object.freeze({
       ...current,
       metrics: { ...current.metrics, commandToAudibleMs: 0 },
+      navigation: { ...current.navigation, browsing: true },
       state: Object.freeze({
         ...current.state!,
         phase: "buffering",
+        canPause: false,
         targetMs: 3_000,
         readyMs: 0,
         lowBuffer: false,
@@ -688,7 +663,10 @@ describe("product narration controls", () => {
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
-    expect(screen.getByText("0 s ready · resumes at 3 s")).toBeVisible();
+    expect(screen.getByText("Buffering…")).toBeVisible();
+    const here = screen.getByRole("button", { name: "Read from here" });
+    here.focus();
+    expect(here).toHaveFocus();
     expect(screen.queryByText(/Audio is running low/)).toBeNull();
     current = Object.freeze({
       ...current,
@@ -697,6 +675,11 @@ describe("product narration controls", () => {
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByText("Narration complete.")).toBeInTheDocument();
+    const play = screen.getByRole("button", { name: "Play" });
+    expect(play).toHaveFocus();
+    expect(here).not.toBeInTheDocument();
+    fireEvent.click(play);
+    expect(coordinator.startAtVisibleLocator).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
   });
 

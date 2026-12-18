@@ -54,13 +54,6 @@ const marks = {
   speaker: (
     <path d="M11.6 4.6 6.3 9H3.4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.9l5.3 4.4c.4.3 1 .1 1-.5V5c0-.5-.6-.7-1-.4ZM16.4 8.5a5.2 5.2 0 0 1 0 7m2.9-9.8a9 9 0 0 1 0 12.6" />
   ),
-  more: (
-    <g fill="currentColor" stroke="none">
-      <circle cx="4.5" cy="12" r="1.65" />
-      <circle cx="12" cy="12" r="1.65" />
-      <circle cx="19.5" cy="12" r="1.65" />
-    </g>
-  ),
   wave: (
     <path d="M3 10v4M7.5 6v12M12 2.5v19M16.5 7v10M21 9v6" strokeWidth="2.2" />
   ),

@@ -515,6 +515,14 @@ export function ReaderPublicationContent({
   const contentId = useId();
   const [contentsOpen, setContentsOpen] = useState(false);
   const [returnKey, setReturnKey] = useState<string>();
+  const returnActionRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    // A new segment or Stop can remove this action before activation.
+    return () => {
+      if (button === document.activeElement)
+        readerViewportRef.current?.focus({ preventScroll: true });
+    };
+  }, []);
   const progress = useMemo(
     () => indexReadingProgress(publication.locators),
     [publication.locators],
@@ -554,7 +562,7 @@ export function ReaderPublicationContent({
   useEffect(() => {
     if (!contentsOpen) return;
     // The settings dialog has first refusal in window capture. Close the
-    // contents panel before Details or focus mode can see this key.
+    // contents panel before focus mode can see this key.
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
@@ -1390,6 +1398,7 @@ export function ReaderPublicationContent({
         !contentsOpen ? (
           <button
             className="reader-return-spoken"
+            ref={returnActionRef}
             type="button"
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
@@ -1402,7 +1411,7 @@ export function ReaderPublicationContent({
               segmentHighlightController.returnToSpoken(returnKey);
             }}
           >
-            {t("Return to spoken passage")}
+            {t("Return to narration")}
           </button>
         ) : null}
 

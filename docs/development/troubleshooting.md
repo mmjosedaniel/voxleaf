@@ -112,7 +112,7 @@ A PC can qualify for one voice but lack the resources for the other.
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
 | Development desktop | Check the [Piper core and all three voice files](setup.md#piper-on-cpu). Any [manual setting](setup.md#manual-profile-settings) disables detection for that language, even if the other two variables are missing. | Relaunch with `pnpm.cmd dev:desktop`, select the matching language and check whether Play becomes available. |
-| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check [Narration diagnostics](../user/windows-release.md#troubleshooting) for each language. |
+| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check the [selected voice status](../user/windows-release.md#troubleshooting) for each language. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
@@ -136,7 +136,7 @@ Omitting the filter requests both Piper profiles.
 ### Compatibility is unknown, failed or unavailable
 
 Open a book and check the selected voice in **Settings → Narration**.
-Expand **Narration diagnostics** to inspect device requirements.
+The message below the voice identifies problems with the check or the selected voice.
 
 - **Checking voice…** means the current selection has no settled result yet.
 - A failed or inconclusive check can be retried. Wait for any busy check to finish.
@@ -149,7 +149,8 @@ Compare the result with the [requirements for the selected voice](../architectur
 If available RAM is low, close other memory-intensive applications.
 For a storage warning, check the drive containing `%LOCALAPPDATA%`.
 Moving the EPUB to another drive may leave the warning unchanged.
-Select **Check compatibility again**. The desktop rechecks the host
+Select **Retry**. For an available voice, use **Check compatibility again**.
+The desktop rechecks the host
 and runtime before starting the child. Never edit stored preferences or
 bypass those checks. Changing the narration language can select a matching
 Piper voice. Check the active profile before pressing **Play**.
@@ -187,9 +188,9 @@ packaging defect.
 
 The 3-second startup target measures speech ready to play. Loading Piper
 and generating the first complete passages take time. After Stop, the next
-Play starts a new process. The [wait estimate](../architecture/performance-budget.md#startup-latency)
-needs a completed synthesis in the current run. Check the ready duration
-against the target, allowing for a [complete shorter ending](../architecture/decisions/ADR-0089-automatic-piper-buffering.md#decision).
+Play starts a new process. The player reports startup and buffering states.
+The [startup measurement](../architecture/performance-budget.md#startup-latency)
+allows for a [complete shorter ending](../architecture/decisions/ADR-0089-automatic-piper-buffering.md#decision).
 If the buffer fills before it reaches the target, choose **Play available
 audio** when offered. Use **Cancel start** to end startup without waiting.
 

@@ -14,12 +14,16 @@ export const NARRATION_HANDOFF_MESSAGES = {
 } as const;
 export type NarrationHandoff = keyof typeof NARRATION_HANDOFF_MESSAGES;
 
-const BUSY_VOICE_MESSAGE =
-  "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.";
+function busyVoiceMessage(settings: boolean): string {
+  return settings
+    ? "Another compatibility check is in progress. Retry when it finishes."
+    : "Another compatibility check is in progress. Retry in Settings when it finishes.";
+}
 
 export function productNarrationAvailabilityMessage(
   availability: ProductNarrationSnapshot["availability"],
   profileId: string,
+  settings = false,
 ): string | undefined {
   switch (availability) {
     case "available":
@@ -33,13 +37,19 @@ export function productNarrationAvailabilityMessage(
     case "checking":
       return "Checking the selected local narration profile.";
     case "busy":
-      return BUSY_VOICE_MESSAGE;
+      return busyVoiceMessage(settings);
     case "check-cancelled":
-      return "The narration check was cancelled. Check compatibility in Settings to try again.";
+      return settings
+        ? "The narration check was cancelled."
+        : "The narration check was cancelled. Check compatibility in Settings to try again.";
     case "check-failed":
-      return "The narration check failed. Check compatibility in Settings to try again.";
+      return settings
+        ? "Voice check failed."
+        : "The narration check failed. Check compatibility in Settings to try again.";
     case "check-timeout":
-      return "The narration check timed out. Check compatibility in Settings to try again.";
+      return settings
+        ? "The narration check timed out."
+        : "The narration check timed out. Check compatibility in Settings to try again.";
     case "unavailable":
       return "The selected local narration profile is not configured on this device.";
   }
@@ -77,7 +87,7 @@ function interruptionMessage(
       if (snapshot.serviceState === "stopping")
         return "Cancellation is still pending. Check compatibility in Settings once it finishes.";
       if (snapshot.recovery.failureCode === "cleanup-failed")
-        return "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.";
+        return "Could not finish stopping narration. Retry in Settings or restart VoxLeaf.";
       return "Local narration is safely contained.";
     case "operational":
       break;
@@ -202,16 +212,21 @@ export function playerAvailabilityMessage(
 ): string {
   if (!desktop) return "Open the Windows app to listen.";
   if (pending || hardware?.status === "checking") return "Checking voice…";
-  if (hardware?.status === "busy") return BUSY_VOICE_MESSAGE;
+  const settings = context === "settings";
+  if (hardware?.status === "busy") return busyVoiceMessage(settings);
   if (hardware?.status === "failed")
-    return "Voice check failed. Retry in Narration diagnostics.";
+    return settings
+      ? "Voice check failed."
+      : "Voice check failed. Retry in Settings.";
   if (hardware?.status === "unknown" || hardware?.status === "unavailable") {
     // The aggregate can be unknown because of the other voice.
     const selected = hardware.profiles?.find((profile) =>
       profileSupportsNarrationLanguageV1(profile.profileId, hardware.language),
     );
     if (hardware.status === "unknown" && selected?.state !== "incompatible")
-      return "Voice check inconclusive. Retry in Narration diagnostics.";
+      return settings
+        ? "Voice check inconclusive."
+        : "Voice check inconclusive. Retry in Settings.";
     if (
       hardware.reason &&
       [
@@ -226,8 +241,12 @@ export function playerAvailabilityMessage(
         "device-class",
       ].includes(hardware.reason)
     )
-      return "Device requirements not met. See Narration diagnostics.";
-    return "Voice unavailable. Check compatibility in Settings.";
+      return settings
+        ? "Device requirements not met."
+        : "Device requirements not met. Check Settings.";
+    return settings
+      ? "Voice unavailable. Choose another voice or retry."
+      : "Voice unavailable. Check compatibility in Settings.";
   }
   if (
     !snapshot ||
@@ -244,7 +263,7 @@ export function playerAvailabilityMessage(
     case "available":
       return (
         interruptionMessage(snapshot) ??
-        (context === "settings" ? "Voice available" : "Ready")
+        (settings ? "Voice available" : "Ready")
       );
     case "checking":
       return "Checking voice…";
@@ -259,14 +278,15 @@ export function playerAvailabilityMessage(
       }
       if (!hardware)
         return "Voice unavailable. Check compatibility in Settings.";
-      return context === "settings"
-        ? "Voice not configured. Choose another voice or retry in Narration diagnostics."
+      return settings
+        ? "Voice not configured. Choose another voice or retry."
         : "Voice not configured. Choose another voice or check Settings.";
     default:
       return (
         productNarrationAvailabilityMessage(
           snapshot.availability,
           snapshot.profileId,
+          settings,
         ) ?? "Check compatibility in Settings to try again."
       );
   }

@@ -2778,8 +2778,8 @@ describe("desktop reader lifecycle surface", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Show narration details" }),
-    ).toHaveAttribute("aria-expanded", "false");
+      screen.queryByRole("button", { name: "Show narration details" }),
+    ).toBeNull();
     expect(document.body).not.toHaveTextContent("private-title.epub");
     expect(screen.getByLabelText("Open a book")).toHaveValue("");
   });

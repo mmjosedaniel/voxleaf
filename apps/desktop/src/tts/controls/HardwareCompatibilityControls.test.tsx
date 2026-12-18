@@ -320,7 +320,6 @@ describe("hardware compatibility controls", () => {
         onSelectionPendingChange={onSelectionPendingChange}
       />,
     );
-    fireEvent.click(screen.getByText("Narration diagnostics"));
     const recheck = screen.getByRole("button", {
       name: "Check compatibility again",
     });
@@ -338,22 +337,22 @@ describe("hardware compatibility controls", () => {
     expect(recheck).toHaveFocus();
   });
 
-  it("exposes only Piper diagnostics and keeps the retry keyboard-accessible", async () => {
+  it("keeps the two Piper profiles and a keyboard-accessible recheck without a diagnostics list", async () => {
     const subject = coordinator();
     render(<HardwareCompatibilityControls coordinator={subject} />);
     await ensureChecked(subject);
-    fireEvent.click(screen.getByText("Narration diagnostics"));
-    const diagnostics = screen.getByRole("list", {
-      name: "Device compatibility",
-    });
-    expect(diagnostics.children).toHaveLength(2);
-    for (const id of [
+    expect(
+      screen.queryByRole("list", { name: "Device compatibility" }),
+    ).toBeNull();
+    const profiles = subject.observe().profiles;
+    expect(profiles).toHaveLength(2);
+    for (const profileId of [
       PIPER_SPANISH_CPU_PROFILE_ID,
       PIPER_ENGLISH_CPU_PROFILE_ID,
     ]) {
-      expect(
-        diagnostics.querySelector('[data-profile-id="' + id + '"]'),
-      ).toHaveAttribute("data-profile-state", "compatible");
+      expect(profiles).toContainEqual(
+        expect.objectContaining({ profileId, state: "compatible" }),
+      );
     }
     const retry = screen.getByRole("button", {
       name: "Check compatibility again",
@@ -509,7 +508,7 @@ describe("hardware compatibility controls", () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          "Device requirements not met. See Narration diagnostics.",
+          /Device requirements not met\. The required free memory is not available\./,
         ),
       ).toBeInTheDocument(),
     );
@@ -519,18 +518,23 @@ describe("hardware compatibility controls", () => {
 
     const failed = new HardwareProfileCompatibilityCoordinator({
       detector: {
-        detect: vi.fn(async () => {
-          throw new Error("private-adapter-name");
-        }),
+        detect: vi
+          .fn(async () => compatibleReport())
+          .mockRejectedValueOnce(new Error("private-adapter-name")),
       },
     });
     render(<HardwareCompatibilityControls coordinator={failed} />);
     await ensureChecked(failed);
     await waitFor(() =>
-      expect(
-        screen.getByText("Voice check failed. Retry in Narration diagnostics."),
-      ).toBeInTheDocument(),
+      expect(screen.getByText("Voice check failed.")).toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain("private-adapter-name");
+    const retry = screen.getByRole("button", { name: "Retry" });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(failed.observe().status).toBe("compatible"));
+    expect(retry).toHaveAccessibleName("Check compatibility again");
+    expect(retry).toHaveFocus();
+    expect(screen.queryByText("Voice check failed.")).toBeNull();
   });
 });

@@ -197,18 +197,16 @@ export function createReaderInteractions({
        document.querySelectorAll('[data-reader-scroll-owner="true"]'),
      );
      const scrollOwner = scrollOwners[0];
-     const narrationDetailsButton = Array.from(
-       document.querySelectorAll(".product-narration button"),
-     ).find((button) =>
-       button.textContent?.includes("narration details"),
-     );
+     const player = document.querySelector(".product-narration-compact");
      const bounds = [reader, article, controls].map((element) =>
        element?.getBoundingClientRect(),
      );
      return {
        innerWidth: window.innerWidth,
        compactNarration:
-         narrationDetailsButton?.getAttribute("aria-expanded") === "false" &&
+         player?.getClientRects().length > 0 &&
+         player.querySelector('[data-narration-action="play"]') !== null &&
+         player.querySelector('[data-narration-action="details-toggle"]') === null &&
          document.querySelector('progress') === null,
        fixedReaderShell:
          scrollOwners.length === 1 &&
@@ -555,7 +553,14 @@ export function createReaderInteractions({
         { name: "forced-colors", value: "active" },
       ],
     });
-    await openReaderContents(driver);
+    await driver.sendKeys(
+      await driver.findElement(".reader-contents-toggle"),
+      WEBDRIVER_ENTER,
+    );
+    await waitForCondition(
+      driver,
+      `return document.activeElement?.matches("nav.reader-toc:not([hidden])") === true;`,
+    );
     const accessibilityMedia = await driver.execute(
       `const reader = document.querySelector(".semantic-reader");
      const navigation = document.querySelector(".reader-toc");
@@ -563,7 +568,6 @@ export function createReaderInteractions({
          !(navigation instanceof HTMLElement)) {
        return undefined;
      }
-     navigation.focus({ preventScroll: true });
      const focusStyle = getComputedStyle(navigation);
      return {
        dark: matchMedia("(prefers-color-scheme: dark)").matches,

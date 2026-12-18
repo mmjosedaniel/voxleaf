@@ -539,6 +539,7 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       .toBe("light");
 
     await page.emulateMedia({ forcedColors: "active" });
+    await page.keyboard.press("Tab");
     const about = readerSettings.getByText("About", { exact: true });
     for (const control of [
       readerSettings.getByLabel("Text size"),
@@ -659,8 +660,27 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
         theme: "light",
       });
 
-    await page.getByRole("button", { name: "Show table of contents" }).click();
+    const contents = page.getByRole("button", {
+      name: "Show table of contents",
+    });
     const toc = page.getByRole("navigation", { name: "Table of contents" });
+    await contents.click();
+    await expect(toc).toBeFocused();
+    await expect(toc).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Escape");
+    await expect(contents).toBeFocused();
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.keyboard.press("Enter");
+    await expect(toc).toBeFocused();
+    await expect(toc).not.toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    const closeContents = toc.getByRole("button", { name: "Close contents" });
+    await expect(closeContents).toBeFocused();
+    await expect(closeContents).not.toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Escape");
+    await expect(contents).toBeFocused();
+    await page.emulateMedia({ forcedColors: "none" });
+    await contents.click();
     await expect(toc.getByText("Part One", { exact: true })).toBeVisible();
     await expect(toc.getByRole("button", { name: "Part One" })).toHaveCount(0);
     await page.locator(".semantic-raster-host").scrollIntoViewIfNeeded();

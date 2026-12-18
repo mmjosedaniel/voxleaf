@@ -45,7 +45,6 @@ export interface ReaderSettingsDialogProps {
   readonly desktop: boolean;
   readonly handoffMessage?: string | undefined;
   readonly languageFailed?: boolean;
-  readonly focusReading?: boolean;
   readonly onClose: () => void;
   readonly appearance: ReaderPreferencePresentation;
   readonly onReaderPreferenceChange: (
@@ -101,7 +100,6 @@ export function ReaderSettingsDialog({
   desktop,
   handoffMessage,
   languageFailed = false,
-  focusReading = false,
   onClose,
   appearance,
   onReaderPreferenceChange,
@@ -114,7 +112,6 @@ export function ReaderSettingsDialog({
 }: ReaderSettingsDialogProps): ReactElement | null {
   const { t } = useUi();
   const titleId = useId();
-  const descriptionId = useId();
   const closing = useRef(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -154,15 +151,10 @@ export function ReaderSettingsDialog({
         (focusableElements(dialog)[0] ?? dialog).focus({ preventScroll: true });
       }
     };
-    const textSize = focusReading
-      ? dialogRef.current?.querySelector<HTMLSelectElement>(
-          'select[name="textScale"]:enabled',
-        )
-      : null;
-    (textSize ?? closeButtonRef.current)?.focus({ preventScroll: true });
+    closeButtonRef.current?.focus({ preventScroll: true });
     document.addEventListener("focusin", containFocus);
     return () => document.removeEventListener("focusin", containFocus);
-  }, [open, focusReading]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -220,19 +212,11 @@ export function ReaderSettingsDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={descriptionId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
       >
         <header className="reader-settings-header">
-          <div>
-            <h2 id={titleId}>{t("Settings")}</h2>
-            <p id={descriptionId}>
-              {desktop
-                ? t("Reading and narration choices stay on this device.")
-                : t("Reading choices stay on this device.")}
-            </p>
-          </div>
+          <h2 id={titleId}>{t("Settings")}</h2>
           <button
             ref={closeButtonRef}
             type="button"

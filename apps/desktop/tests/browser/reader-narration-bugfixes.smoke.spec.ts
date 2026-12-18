@@ -18,12 +18,8 @@ async function confirmReset(settings: Locator) {
     .click();
 }
 
-async function openDiagnostics(settings: Locator) {
-  await settings.getByText("Narration diagnostics", { exact: true }).click();
-  return settings.getByRole("button", {
-    name: "Check compatibility again",
-    exact: true,
-  });
+function voiceRecheck(settings: Locator) {
+  return settings.locator('[data-narration-action="recheck"]');
 }
 
 test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before Play", async ({
@@ -171,9 +167,7 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
     Reflect.get(globalThis, "__rnb").failProbe = true;
   });
   await spanish.check();
-  await expect(status).toContainText(
-    "Voice check failed. Retry in Narration diagnostics.",
-  );
+  await expect(status).toHaveText("Voice check failed.");
   await closeSettings(page, reopened);
   await expect(page.locator(".product-narration")).toContainText(
     "Voice check failed.",
@@ -454,7 +448,6 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
       await page.evaluate(() => Reflect.get(globalThis, "__rnb").created),
     ).toBe(1);
     await page.locator('[data-narration-action="pause"]').click();
-    await page.locator('[data-narration-action="details-toggle"]').click();
     await page.locator('[data-narration-action="next-passage"]').click();
     await expect(narration).toHaveAttribute(
       "data-narration-navigation-settling",
@@ -464,15 +457,17 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
       () => Reflect.get(globalThis, "__rnb").service,
     );
     await speed.selectOption("100");
-    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
-      "title",
-      /0 seconds ready at 1\.00×/,
+    await expect(narration).toHaveAttribute(
+      "data-narration-selected-rate-percent",
+      "100",
     );
+    await expect(narration).toHaveAttribute("data-narration-playable-ms", "0");
     await speed.selectOption("75");
-    await expect(page.locator(".product-narration-loaded")).toHaveAttribute(
-      "title",
-      /0 seconds ready at 0\.75×/,
+    await expect(narration).toHaveAttribute(
+      "data-narration-selected-rate-percent",
+      "75",
     );
+    await expect(narration).toHaveAttribute("data-narration-playable-ms", "0");
     await expect(narration).toHaveAttribute("data-narration-phase", "paused");
     expect(
       await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
@@ -894,7 +889,7 @@ test("N02 Busy at Play and book replacement keeps Piper until a successful reche
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").busyProbe = false;
   });
-  const recheck = await openDiagnostics(settings);
+  const recheck = voiceRecheck(settings);
   await recheck.click();
   await expect(settings.getByText(busy)).toHaveCount(0);
   await closeSettings(page, settings);
@@ -936,11 +931,14 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
     Reflect.get(globalThis, "__rnb").failProbe = true;
   });
   const settings = await openSettings(page);
-  const recheck = await openDiagnostics(settings);
   const dialog = page.getByRole("dialog");
+  const recheck = voiceRecheck(dialog);
+  await expect(recheck).toHaveAccessibleName("Check compatibility again");
   const status = dialog.locator(".hardware-compatibility-selected");
   await recheck.click();
   await expect(status).toContainText("Voice check failed.");
+  await expect(recheck).toHaveAccessibleName("Retry");
+  await expect(recheck).toBeFocused();
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.failProbe = false;
@@ -948,7 +946,7 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   });
   await recheck.click();
   await expect(status).toHaveText(
-    "Voice not configured. Choose another voice or retry in Narration diagnostics.",
+    "Voice not configured. Choose another voice or retry.",
   );
   await expect(status).toHaveAttribute("data-ready", "false");
   await expect(page.locator(".product-narration-phase")).toContainText(
@@ -957,13 +955,12 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   await expect(page.locator('[data-narration-action="play"]')).toBeDisabled();
   const ui = dialog.locator('select[name="interfaceLanguage"]');
   await ui.selectOption("es");
-  await expect(status).toHaveText(
-    /Voz sin configurar.*Diagnóstico de narración/,
-  );
+  await expect(status).toHaveText(/Voz sin configurar.*otra voz/);
+  await expect(recheck).toHaveAccessibleName("Reintentar");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").configurationAvailable = true;
   });
-  await dialog.getByRole("button", { name: /Volver a comprobar/ }).click();
+  await recheck.press("Enter");
   await expect(status).toHaveText("Voz disponible");
   await expect(status).toHaveAttribute("aria-live", "polite");
   await expect(status).toHaveAttribute("data-ready", "true");
@@ -979,12 +976,11 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   const speed = page.getByLabel("Playback speed", { exact: true });
   await expect(speed).toHaveValue("100");
   await expect(speed.getByRole("option")).toHaveCount(6);
-  const details = page.getByRole("button", { name: "Show narration details" });
-  await expect(details).toHaveAttribute("aria-expanded", "false");
-  await details.click();
-  const hide = page.getByRole("button", { name: "Hide narration details" });
-  await expect(hide).toHaveAttribute("aria-expanded", "true");
-  await hide.click();
+  await expect(
+    page.locator(
+      '[data-narration-action="details-toggle"], .product-narration-detail',
+    ),
+  ).toHaveCount(0);
   await expect(page.locator(".product-narration")).toHaveAttribute(
     "data-narration-phase",
     "idle",
@@ -1500,8 +1496,7 @@ test("MAF-11 completed short tail preserves the heard position and restarts expl
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(1);
-  await page.locator('[data-narration-action="details-toggle"]').click();
-  await page.locator('[data-narration-action="visible-passage"]').click();
+  await page.locator('[data-narration-action="play"]').click();
   await expect
     .poll(() => page.evaluate(() => Reflect.get(globalThis, "__rnb").service))
     .toBe(2);
@@ -1916,7 +1911,10 @@ test("VUC-01 Resume follow then Stop and fresh Play uses the visible heard passa
   await page.locator('[data-narration-action="play"]').click();
   try {
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
-    await settleFrames();
+    await expect(narration).toHaveAttribute(
+      "data-narration-command-to-audible-ms",
+      /\d/,
+    );
     await page.locator('[data-narration-action="pause"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "paused");
     await settleFrames();
@@ -2611,8 +2609,11 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
   const narration = page.locator(".product-narration");
   await page.locator('[data-narration-action="play"]').click();
   await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  await expect(narration).toHaveAttribute(
+    "data-narration-command-to-audible-ms",
+    /\d/,
+  );
   await page.locator('[data-narration-action="pause"]').click();
-  await page.locator('[data-narration-action="details-toggle"]').click();
   await expect
     .poll(() =>
       page.evaluate(() => Reflect.get(globalThis, "__rnb").prepared.length),
@@ -2643,7 +2644,14 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
       busy ? "busy" : "available",
     );
   };
+  await expect(visible).toHaveCount(0);
+  const reader = page.locator(".reader-viewport");
+  // Focusing the leaf after scrolling would bring this long paragraph's
+  // first line back into view and end the inspection.
   await leaf.focus();
+  await reader.hover();
+  await page.mouse.wheel(0, 460);
+  await expect(visible).toBeEnabled();
   await checkCompatibility(true);
   await expect(leaf).toBeDisabled();
   await expect(leaf).toBeFocused();
@@ -2759,9 +2767,7 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
   const summary = narration.locator(
     '.product-narration-summary [aria-live="polite"]',
   );
-  await expect(summary).toContainText(
-    /Narration paused.*Check again in Settings/i,
-  );
+  await expect(summary).toContainText(/Narration paused.*Retry in Settings/i);
   await expect(resume).toBeDisabled();
   const stop = narration.getByRole("button", { name: "Stop", exact: true });
   await expect(stop).toBeEnabled();
@@ -2771,7 +2777,7 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
     state.busyProbe = false;
     state.deferProbe = true;
   });
-  const recheck = await openDiagnostics(settings);
+  const recheck = voiceRecheck(settings);
   await recheck.click();
   await expect(narration).toHaveAttribute(
     "data-narration-availability",
@@ -2792,13 +2798,11 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
   ).toEqual([services, stoppedCalls]);
   // The fixture deliberately caps retained observations at sixteen entries.
   await page.setViewportSize({ width: 720, height: 520 });
-  await page.locator(".reader-viewport").evaluate(async (element) => {
-    element.scrollTop = 0;
-    element.dispatchEvent(new Event("scroll"));
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  });
+  await expect(visible).toHaveCount(0);
+  await reader.hover();
+  await page.mouse.wheel(0, -20_000);
+  await expect(visible).toBeEnabled();
+  await expect(page.locator(".reader-return-spoken")).toHaveCount(0);
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").prepared.length = 0;
   });
@@ -2964,7 +2968,7 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     Reflect.get(globalThis, "__rnb").busyProbe = true;
   });
   {
-    const retry = await openDiagnostics(settings);
+    const retry = voiceRecheck(settings);
     await retry.click();
     await expect(retry).toBeEnabled();
     const message = settings.locator(".hardware-compatibility-selected");
@@ -2985,20 +2989,12 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
       const state = Reflect.get(globalThis, "__rnb");
       state.deferProbe = true;
     });
-    await settings
-      .getByRole("button", {
-        name: "Check compatibility again",
-        exact: true,
-      })
-      .click();
-    await expect(
-      settings.getByRole("button", { name: "Check compatibility again" }),
-    ).toBeDisabled();
-    const summary = settings.getByText("Narration diagnostics", {
-      exact: true,
-    });
+    const recheck = voiceRecheck(settings);
+    await recheck.click();
+    await expect(recheck).toBeDisabled();
+    const theme = settings.locator('input[name="theme"]:checked');
     const about = settings.getByText("About", { exact: true });
-    await summary.focus();
+    await theme.focus();
     await page.keyboard.press("Tab");
     await expect(about).toBeFocused();
     await page.keyboard.press("Tab");
@@ -3008,12 +3004,10 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     await page.keyboard.press("Shift+Tab");
     await expect(about).toBeFocused();
     await page.keyboard.press("Shift+Tab");
-    await expect(summary).toBeFocused();
+    await expect(theme).toBeFocused();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").releaseProbe());
-    await expect(
-      settings.getByRole("button", { name: "Check compatibility again" }),
-    ).toBeEnabled();
+    await expect(recheck).toBeEnabled();
     await expect(
       settings.locator(".hardware-compatibility").first(),
     ).toHaveAttribute("data-compatibility-profile", /piper/);
@@ -3303,7 +3297,7 @@ for (const persistent of [false, true])
       "Cancellation is still pending. Check compatibility in Settings once it finishes.";
     await expect(narration).toContainText(guidance);
     await expect(status).toHaveText(guidance);
-    const recheck = await openDiagnostics(settings);
+    const recheck = voiceRecheck(settings);
     await recheck.click();
     await expect
       .poll(() =>
@@ -3328,9 +3322,7 @@ for (const persistent of [false, true])
       await expect(page.locator('[data-narration-action="play"]')).toHaveCount(
         0,
       );
-      await expect(
-        settings.getByRole("button", { name: "Check compatibility again" }),
-      ).toBeEnabled();
+      await expect(recheck).toBeEnabled();
       await expect(status).toHaveText(guidance);
       expect(
         await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
@@ -3518,7 +3510,6 @@ test("keeps prepared navigation and closes real Chromium audio contexts through 
     ),
   });
   const narration = page.locator(".product-narration");
-  await page.locator('[data-narration-action="details-toggle"]').click();
   for (const rate of ["100", "75", "100"]) {
     await page.getByLabel("Playback speed", { exact: true }).selectOption(rate);
     await page.locator('[data-narration-action="play"]').click();
@@ -3790,7 +3781,6 @@ test(
       buffer: await terminalChapterBuffer(),
     });
     await page.getByLabel("Playback speed", { exact: true }).selectOption("75");
-    const details = page.locator('[data-narration-action="details-toggle"]');
     await page.locator('[data-narration-action="play"]').click();
     const narration = page.locator(".product-narration");
     const observation = () =>
@@ -3857,9 +3847,7 @@ test(
       await expect.poll(savedAnchor).toBe(0);
       const target = action === "visible" ? 0 : 2;
       if (action === "visible") {
-        await details.click();
-        await page.locator('[data-narration-action="visible-passage"]').click();
-        await details.click();
+        await page.locator('[data-narration-action="play"]').click();
       } else {
         await page.locator(".semantic-document p").nth(target).hover();
         await page.locator(".paragraph-leaf").click();
@@ -4795,8 +4783,6 @@ for (const geometry of [
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     if (!playing) await page.locator('[data-narration-action="pause"]').click();
-    if (geometry !== "controlled-missing-range")
-      await page.locator('[data-narration-action="details-toggle"]').click();
     const next = page.locator('[data-narration-action="next-passage"]');
     await expect(next).toBeEnabled();
     const before = await page.evaluate(() => {
@@ -4925,7 +4911,6 @@ for (const geometry of [
             "The requested passage could not be placed. Choose a visible passage to continue.",
           ),
         ).toBeVisible();
-        await page.locator('[data-narration-action="details-toggle"]').click();
         const availableScroll = await viewport.evaluate(
           (element) =>
             element.scrollHeight - element.clientHeight - element.scrollTop,
@@ -5139,7 +5124,6 @@ for (const intent of ["playing boundary", "paused leaf"] as const) {
     });
     await openAuditPassages(page, 3, true);
     const narration = page.locator(".product-narration");
-    await page.locator('[data-narration-action="details-toggle"]').click();
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     await expect

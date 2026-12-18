@@ -1,5 +1,4 @@
 .product-narration {
-  position: relative;
   flex: none;
   min-width: 0;
   background: var(--reader-surface);
@@ -14,7 +13,6 @@
     );
   align-items: center;
   column-gap: 0.75rem;
-  /* Fit the timing line within the minimum height so Stop keeps the reader stable. */
   padding: 0.45rem 1.25rem;
   min-height: 4.85rem;
   max-height: 42dvh;
@@ -38,9 +36,6 @@
   height: 24px;
   color: var(--reader-link);
 }
-.product-narration-info {
-  min-width: 0;
-}
 .product-narration-status {
   gap: 0.5rem;
 }
@@ -48,12 +43,6 @@
   font-size: 0.81rem;
   line-height: 1.32;
   color: var(--reader-text-muted);
-}
-.product-narration-timing {
-  min-width: 0;
-  font-size: 0.8rem;
-  color: var(--reader-text-muted);
-  font-variant-numeric: tabular-nums;
 }
 .product-narration select {
   cursor: pointer;
@@ -74,7 +63,28 @@
   /* Retain the primary action's space between Stop and the next Play.
      A transient resize here would restore the previous visual locator. */
   min-height: 3rem;
-  max-width: 17rem;
+  max-width: 20rem;
+}
+/* Keep the transport on one row and let long action labels wrap instead. */
+.product-narration-compact-actions:not(
+  :has(
+    [data-narration-action="play-available"],
+    [data-narration-action="recover"]
+  )
+) {
+  flex-wrap: nowrap;
+}
+.product-narration-compact-actions button {
+  flex-shrink: 0;
+}
+.app-shell
+  .product-narration-compact-actions
+  :is(
+    [data-narration-action="visible-passage"],
+    [data-narration-action="stop"]
+  ) {
+  flex-shrink: 1;
+  line-height: 1.16;
 }
 
 .product-narration-compact-actions
@@ -94,8 +104,10 @@
   width: 1.5rem;
   height: 1.5rem;
 }
-.product-narration-compact-actions
+.app-shell
+  .product-narration-compact-actions
   :is(
+    [data-narration-action="visible-passage"],
     [data-narration-action="recover"],
     [data-narration-action="play-available"]
   ) {
@@ -107,9 +119,6 @@
   justify-content: end;
   gap: 1rem;
 }
-.app-shell .product-narration-tools button[aria-expanded="true"] {
-  border-color: currentColor;
-}
 .product-narration-volume {
   gap: 0.6rem;
 }
@@ -120,6 +129,9 @@
   height: var(--target);
   margin: 0;
   cursor: pointer;
+}
+.product-narration-notices:empty {
+  display: none;
 }
 .product-narration-notices {
   grid-column: 1/-1;
@@ -135,48 +147,4 @@
 }
 .product-narration-error {
   color: var(--reader-error);
-}
-.product-narration-detail {
-  position: absolute;
-  bottom: 100%;
-  inset-inline-end: 0.65rem;
-  z-index: 5;
-  width: min(30rem, calc(100% - 1.3rem));
-  max-height: min(22rem, 32dvh);
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--reader-border);
-  border-radius: 0.8rem;
-  background: var(--reader-surface);
-  box-shadow: 0 0.4rem 1.7rem #071c1226;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.app-shell .product-narration-detail:focus-visible {
-  outline-offset: -3px;
-}
-.adaptive-preparation,
-.adaptive-preparation-status,
-.adaptive-preparation-loaded {
-  display: grid;
-  gap: 0.4rem;
-}
-.adaptive-preparation h3 {
-  font:
-    1.35rem Georgia,
-    serif;
-}
-.adaptive-preparation-status {
-  color: var(--reader-link);
-}
-.product-narration-navigation {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  margin-top: 0.6rem;
-}
-.product-narration-navigation button:not(.semantic-internal-link) {
-  color: var(--reader-link);
-  border-color: var(--reader-border);
-  font-weight: 600;
 }

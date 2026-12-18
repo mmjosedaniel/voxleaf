@@ -66,8 +66,8 @@ before running setup.
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
-The folder opens a different book. **Aa** opens text size, spacing and
-width. Under **Settings → Appearance**, select **System**, **Light** or
+The folder opens a different book. Use **Settings → Reading** for text size,
+spacing and width. Under **Settings → Appearance**, select **System**, **Light** or
 **Dark**, or switch the interface between English and Spanish. The book and
 voice keep their own languages. Earlier Alpha packages may have the controls
 above the text and a separate **Device compatibility** section. Those
@@ -76,10 +76,8 @@ packages may reset narration as soon as you select the reset button.
 **Focus mode** keeps the chapter, book position and playback actions in
 view. Choose **Exit focus mode** or press Escape. If a panel is open,
 Escape dismisses a pending reset confirmation or closes the open panel
-first. The percentage follows the text in view. The
-time in the bottom player shows how much audio is ready. The goal is how
-much to keep ready ahead of the voice. Open the ellipsis for preparation
-details. Close with the X or Escape.
+first. The percentage follows the text in view. The bottom player tells you
+when narration starts, pauses, needs more audio or finishes.
 
 ## Listen with Piper
 
@@ -93,11 +91,11 @@ details. Close with the X or Escape.
 | To… | Do this |
 | --- | --- |
 | Look back while listening | Scroll through the book. Playback continues at the original passage. |
-| Find the voice after scrolling away | Select **Return to spoken passage**. Playback continues or stays paused. |
+| Find the voice after scrolling away | Select **Return to narration**. Playback continues or stays paused. |
 | Start at a paragraph | Select the leaf beside it. Narration starts there even if you paused. Clicking the text leaves playback unchanged. |
 | Take a break | Press **Pause**, then **Resume** to continue listening where you paused. |
 | Cancel before the voice starts | Press **Cancel start** while VoxLeaf prepares audio. |
-| Start where you scrolled while paused | Select **Show narration details**, then **Start narration at visible passage**. **Resume** alone returns to where you paused. |
+| Start where you scrolled during playback or pause | Select **Read from here**. This replaces your listening target. |
 | Move while paused | Change chapters or use the passage buttons beside **Resume**. Press **Resume** to hear the new passage. |
 | Stop and choose another passage | **Stop** cancels a pending restart even if the page is still moving. Scroll to the passage you want and press **Play**. |
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |
@@ -107,9 +105,8 @@ details. Close with the X or Escape.
 of speech ready. Loading the voice and preparing the first passage can
 take longer. A shorter ending plays as soon as it is ready.
 
-**Why can the player show more than 15 seconds ready?** When fewer than
-15 seconds remain, VoxLeaf prepares the next passage, if there is one.
-It adds the whole passage, so you may see **20 s ready · goal 15 s ahead**.
+**What if audio runs low?** VoxLeaf prepares the next passage automatically
+when fewer than 15 seconds remain.
 
 If 2 seconds or less remain and the next passage is still needed, a warning
 appears. Playback continues. If the audio runs out, VoxLeaf resumes with
@@ -123,11 +120,11 @@ if VoxLeaf reports a partial reset.
 
 ### Piper requirements
 
-Expand **Settings → Narration → Narration diagnostics**. The device check
-compares your PC with the requirements for both voices. Look for **Voice
-available** under the selected voice to confirm that VoxLeaf can use it.
-The player shows **Ready** when you can start. These are
-the minimum resources needed to start narration. Keep the listed space
+Open **Settings → Narration**. Look for **Voice available** under the
+selected voice. If a check fails, follow the guidance there and select
+**Retry**. To run a fresh check on an available voice, select **Check
+compatibility again**. The player shows **Ready** when you can start.
+The table lists the minimum resources needed for narration. Keep the listed space
 free after installation on the drive that holds your Windows **Local App
 Data** folder (`%LOCALAPPDATA%`).
 
@@ -142,10 +139,10 @@ Data** folder (`%LOCALAPPDATA%`).
 | --- | --- |
 | Setup cannot install WebView2 | Check your Internet connection and run setup again. If the PC must stay offline, run Microsoft's WebView2 Evergreen Standalone Installer for x64 first. |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
-| **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Open the Windows app and check the selected voice in **Settings → Narration**. For a device warning, expand **Narration diagnostics**, free resources and select **Check compatibility again**. |
+| **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Check the selected voice in **Settings → Narration**. For a device warning, address the requirement shown and select **Retry**. |
 | Voice not configured | Select another voice. If the problem persists in the installed app, [repair or replace the installation](#repair-or-replace-a-version). |
 | “Your reading position could not be saved” | You can keep reading or listening. If you reopen the book, you may return to an earlier passage. The notice clears when VoxLeaf saves a position successfully. |
-| A narration check failed, timed out or was cancelled | If another check is running, wait for it to finish. Open **Settings → Narration → Narration diagnostics**, select **Check compatibility again**, then press **Play** when available. |
+| A narration check failed, timed out or was cancelled | Wait for any running check to finish. Select **Retry** in **Settings → Narration**, then press **Play** when available. |
 | A previous narration check did not confirm cleanup in time | You can keep reading or open another book. The warning clears when the old check finishes. Starting the same voice again may take longer while VoxLeaf finishes reading its files. |
 | “Narration could not be stopped” | Restart VoxLeaf before playing another book. |
 | The highlight moves but I hear nothing | Check **Volume** in the narration bar and your Windows audio output. At 0% the voice is silent. Each newly opened book starts at 100%. |

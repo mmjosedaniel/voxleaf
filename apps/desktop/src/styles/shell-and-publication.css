@@ -80,16 +80,14 @@ p {
 }
 .app-shell button,
 .app-shell select,
-.file-picker-button,
-.hardware-compatibility summary {
+.file-picker-button {
   cursor: pointer;
   font: inherit;
   color: inherit;
 }
 .app-shell button:not(.semantic-internal-link),
 .file-picker-button,
-.app-shell select,
-.hardware-compatibility summary {
+.app-shell select {
   min-height: var(--target);
   min-width: var(--target);
   border-radius: 0.55rem;
@@ -114,9 +112,7 @@ p {
   opacity: 0.48;
 }
 .app-shell :focus-visible,
-.file-picker-button:focus-within,
-.hardware-compatibility summary:focus,
-.hardware-compatibility button:focus {
+.file-picker-button:has(input:focus-visible) {
   outline: 2px solid var(--reader-focus);
   outline-offset: 1px;
 }
@@ -288,12 +284,6 @@ p {
   font-size: 0.81rem;
   color: var(--reader-text-muted);
   line-height: 1.4;
-}
-.application-bar .reader-appearance-trigger {
-  font:
-    1.35rem Georgia,
-    serif;
-  letter-spacing: -0.04em;
 }
 .application-bar-actions {
   display: flex;

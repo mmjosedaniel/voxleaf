@@ -257,8 +257,9 @@ continue bounded production for that identity. Completion during Pause
 releases the finished unit without starting its successor. While paused,
 moving to a [neighboring passage](decisions/ADR-0073-passage-continuity-and-placement-outcomes.md)
 or another chapter changes the target for Resume. Selecting the leaf beside
-a paragraph or **Start narration at visible passage** requests playback
-immediately.
+a paragraph or **Read from here** requests playback immediately.
+[Return to narration](decisions/ADR-0090-simplified-reader-interface.md)
+only moves the viewport to the spoken range.
 
 The [coordinator](../../apps/desktop/src/tts/product-narration-coordinator.ts)
 can notify listeners while it stops the previous run. Before registering

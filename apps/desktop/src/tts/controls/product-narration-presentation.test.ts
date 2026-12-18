@@ -70,7 +70,7 @@ describe("product narration presentation", () => {
         true,
       ),
     ).toBe(
-      "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.",
+      "Could not finish stopping narration. Retry in Settings or restart VoxLeaf.",
     );
     expect(
       playerAvailabilityMessage(
@@ -122,9 +122,9 @@ describe("product narration presentation", () => {
       expect(message).toBe(
         {
           checking: "Checking voice…",
-          failed: "Voice check failed. Retry in Narration diagnostics.",
-          unknown: "Voice check inconclusive. Retry in Narration diagnostics.",
-          busy: "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.",
+          failed: "Voice check failed. Retry in Settings.",
+          unknown: "Voice check inconclusive. Retry in Settings.",
+          busy: "Another compatibility check is in progress. Retry in Settings when it finishes.",
         }[status],
       );
     }
@@ -180,9 +180,7 @@ describe("product narration presentation", () => {
     );
     expect(
       playerAvailabilityMessage(missing, spanish, true, false, "settings"),
-    ).toBe(
-      "Voice not configured. Choose another voice or retry in Narration diagnostics.",
-    );
+    ).toBe("Voice not configured. Choose another voice or retry.");
     expect(
       playerAvailabilityMessage(
         { ...current, serviceState: "stopping" },

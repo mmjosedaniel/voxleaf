@@ -253,7 +253,7 @@ describe("reader Settings dialog", () => {
     expect(first.listeners.size).toBe(0);
     expect(hardware.listeners.size).toBe(0);
     subject.rerenderSettings({ open: true });
-    expect(screen.getByText("Narration diagnostics")).toBeInTheDocument();
+    expect(screen.queryByText("Narration diagnostics")).toBeNull();
     expect(first.listeners.size).toBe(1);
     expect(hardware.listeners.size).toBe(1);
     act(() => first.publish({ ...first.observe(), availability: "available" }));
@@ -270,6 +270,7 @@ describe("reader Settings dialog", () => {
     );
     act(() => first.publish({ ...first.observe(), availability: "checking" }));
     expect(screen.getByText(/Voice not configured/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
     subject.rerenderSettings({ open: true, narrationCoordinator: undefined });
     expect(second.listeners.size).toBe(0);
     expect(screen.getByText("Checking voice…")).toBeVisible();
@@ -317,9 +318,7 @@ describe("reader Settings dialog", () => {
       status: "failed" as const,
     };
     act(() => first.publish(failed));
-    expect(
-      screen.getByText("Voice check failed. Retry in Narration diagnostics."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Voice check failed.")).toBeInTheDocument();
     subject.rerenderSettings({
       hardwareCompatibility:
         second as unknown as HardwareProfileCompatibilityCoordinator,
@@ -328,9 +327,7 @@ describe("reader Settings dialog", () => {
     expect(second.listeners.size).toBe(1);
     act(() => second.publish(failed));
     act(() => first.publish({ ...failed, status: "checking", profiles: [] }));
-    expect(
-      screen.getByText("Voice check failed. Retry in Narration diagnostics."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Voice check failed.")).toBeInTheDocument();
     expect(subject.checkCompatibility).not.toHaveBeenCalled();
     expect(second.check).not.toHaveBeenCalled();
     subject.unmount();
@@ -347,7 +344,6 @@ describe("reader Settings dialog", () => {
     const dialog = screen.getByRole("dialog");
     const close = screen.getByRole("button", { name: "Close Settings" });
     const summary = within(dialog).getByText("About");
-    fireEvent.click(within(dialog).getByText("Narration diagnostics"));
     expect(
       screen.getByRole("button", { name: "Check compatibility again" }),
     ).toBeDisabled();
@@ -358,7 +354,7 @@ describe("reader Settings dialog", () => {
     expect(summary).toHaveFocus();
   });
 
-  it("groups diagnostics in Narration and keeps playback speed in the compact bar", () => {
+  it("keeps manual recheck in Narration and keeps playback speed in the compact bar", () => {
     renderSettings();
     const dialog = screen.getByRole("dialog", { name: "Settings" });
     expect(
@@ -369,6 +365,10 @@ describe("reader Settings dialog", () => {
     expect(
       within(dialog).queryByText(/Quick start|Prepared playback/),
     ).toBeNull();
+    expect(dialog).not.toHaveAttribute("aria-describedby");
+    expect(
+      within(dialog).getByRole("button", { name: "Check compatibility again" }),
+    ).toBeDisabled();
     expect(within(dialog).queryByLabelText("Prepared audio target")).toBeNull();
     expect(within(dialog).getByLabelText("Text size")).toHaveValue("standard");
     expect(within(dialog).getByRole("radio", { name: "System" })).toBeChecked();
@@ -425,10 +425,9 @@ describe("reader Settings dialog", () => {
     });
     await hardwareCompatibility.ensureChecked();
     const subject = renderSettings({ hardwareCompatibility });
-    fireEvent.click(screen.getByText("Narration diagnostics"));
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Check compatibility again",
+        name: "Retry",
       }),
     );
 

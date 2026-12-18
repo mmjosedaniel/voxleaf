@@ -4,7 +4,7 @@ import process from "node:process";
 const FIXED_INVARIANT_CODES = new Set([
   "action-contract",
   "cleanup-compact-visible",
-  "cleanup-detail-collapsed",
+  "cleanup-status-visible",
   "cleanup-highlight-cleared",
   "cleanup-leaf-bounded",
   "cleanup-leaf-inactive",

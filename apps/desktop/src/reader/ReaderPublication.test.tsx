@@ -33,9 +33,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type {
-  ActiveVisualLocatorEnvironment,
-  VisualLocatorRect,
+import {
+  ActiveVisualLocatorTracker,
+  type ActiveVisualLocatorEnvironment,
+  type VisualLocatorRect,
 } from "./active-visual-locator";
 import type { ReaderReflowEnvironment } from "./reader-reflow-restoration";
 import { DEFAULT_READER_PREFERENCES } from "./reader-preferences";
@@ -50,10 +51,11 @@ import {
   buildMinimalEpubFixture,
   minimalPackageDocument,
 } from "@voxleaf/epub/testing";
-import type {
-  ReaderNarrationSource,
-  SegmentHighlightEnvironment,
-  SegmentHighlightRect,
+import {
+  SegmentHighlightController,
+  type ReaderNarrationSource,
+  type SegmentHighlightEnvironment,
+  type SegmentHighlightRect,
 } from "./segment-highlight-controller";
 import { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
 import { INITIAL_OPERATIONAL_RECOVERY_SNAPSHOT_V1 } from "../tts/operational-recovery";
@@ -278,11 +280,8 @@ function narrationSnapshot(
             phase,
             readyMs: phase === "playing" ? 15_000 : 0,
             targetMs: phase === "preparing" ? 3_000 : 15_000,
-            estimatedWaitMs: undefined,
             lowBuffer: false,
-            allRemainingAudioReady: false,
             resourceCeilingReached: false,
-            pauseContinuesPreparation: false,
             canPause: phase === "playing",
             canResume: phase === "paused",
             canStop:
@@ -290,7 +289,6 @@ function narrationSnapshot(
               phase === "preparing" ||
               phase === "paused",
             volumePercent: 100,
-            playbackRate: 1,
             selectedPlaybackRatePercent: 100,
             activePlaybackRatePercent: null,
             pendingPlaybackRatePercent: null,
@@ -2067,7 +2065,7 @@ describe("navigable publication reader", () => {
         name: "Publication reading viewport",
       });
       const action = () =>
-        screen.queryByRole("button", { name: "Return to spoken passage" });
+        screen.queryByRole("button", { name: "Return to narration" });
       const range = env.highlighted;
       expect(action()).toBeNull();
       env.range = { top: -60, bottom: -44 };
@@ -2091,8 +2089,10 @@ describe("navigable publication reader", () => {
       env.range = { top: 120, bottom: 140 };
       fireEvent.scroll(viewport);
       expect(action()).toBeInTheDocument();
+      if (phase === "paused") action()!.focus();
       act(() => narration.stop());
       expect(action()).toBeNull();
+      expect(phase === "paused" ? viewport : focusOwner).toHaveFocus();
     },
   );
 
@@ -2299,6 +2299,31 @@ describe("navigable publication reader", () => {
       "chapter-navigation",
     );
     expect(storageWrite).not.toHaveBeenCalled();
+  });
+
+  it("interrupts pending follow when scrollend precedes the only scroll event", () => {
+    const roots = vi.spyOn(ActiveVisualLocatorTracker.prototype, "setRoot");
+    const inspection = vi.spyOn(
+      SegmentHighlightController.prototype,
+      "manualInspection",
+    );
+    const { container } = render(
+      <ReaderPublicationContent
+        publication={createPublication()}
+        visualLocatorEnvironment={new ManualVisualLocatorEnvironment()}
+      />,
+    );
+    const viewport = container.querySelector<HTMLElement>(".reader-viewport")!;
+    const tracker = roots.mock.contexts.at(-1) as ActiveVisualLocatorTracker;
+    // Supply the trusted intent directly. Synthetic key presses are ignored.
+    tracker.noteManualScrollIntent();
+    viewport.scrollTop = 25;
+    fireEvent(viewport, new Event("scrollend"));
+    expect(inspection).toHaveBeenCalledOnce();
+    fireEvent.scroll(viewport);
+    viewport.scrollTop = 50;
+    fireEvent.scroll(viewport);
+    expect(inspection).toHaveBeenCalledOnce();
   });
 
   it("reports the actual viewport during narration without input classification", () => {

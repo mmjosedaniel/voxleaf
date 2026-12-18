@@ -361,8 +361,9 @@ export class ActiveVisualLocatorTracker {
   #suspensionDepth = 0;
   #dirty = false;
   #closed = false;
-  #manualScroll: { readonly top: number; readonly expires: number } | undefined;
-  #manualSamplePending = false;
+  #manualScroll:
+    { top: number; readonly expires?: number; direction?: number } | undefined;
+  #manualSampleTop: number | undefined;
 
   public constructor(
     publication: OpenedPublication,
@@ -395,27 +396,35 @@ export class ActiveVisualLocatorTracker {
     if (this.#root === undefined || this.#closed) return;
     this.#manualScroll = {
       top: this.#root.scrollTop,
-      expires: untilPointerRelease
-        ? Number.POSITIVE_INFINITY
-        : performance.now() + 500,
+      ...(untilPointerRelease ? {} : { expires: performance.now() + 500 }),
     };
   }
 
   public clearManualScrollIntent(preserveMeasuredSample = false): void {
     this.#manualScroll = undefined;
-    if (!preserveMeasuredSample) this.#manualSamplePending = false;
+    if (!preserveMeasuredSample) this.#manualSampleTop = undefined;
   }
 
   public admitManualScrollMovement(): boolean {
     const intent = this.#manualScroll;
     if (intent === undefined || this.#root === undefined) return false;
-    if (performance.now() > intent.expires) {
-      this.#manualScroll = undefined;
-      return false;
+    const top = this.#root.scrollTop;
+    if (top === intent.top) return false;
+    // A single keypress can animate past the initial passage over many frames.
+    // Only a held scrollbar can change direction without a new input.
+    if (intent.expires !== undefined) {
+      const direction = Math.sign(top - intent.top);
+      if (
+        performance.now() > intent.expires ||
+        (intent.direction !== undefined && direction !== intent.direction)
+      ) {
+        this.clearManualScrollIntent();
+        return false;
+      }
+      intent.direction = direction;
     }
-    if (this.#root.scrollTop === intent.top) return false;
-    this.#manualScroll = undefined;
-    this.#manualSamplePending = true;
+    intent.top = top;
+    this.#manualSampleTop = top;
     return true;
   }
 
@@ -523,7 +532,7 @@ export class ActiveVisualLocatorTracker {
       this.#suspensionDepth -= 1;
       if (
         this.#suspensionDepth === 0 &&
-        (options.requestSample !== false || this.#manualSamplePending)
+        (options.requestSample !== false || this.#manualSampleTop !== undefined)
       ) {
         this.requestSample();
       }
@@ -583,8 +592,13 @@ export class ActiveVisualLocatorTracker {
   }
 
   #sample(root: HTMLElement): void {
-    const measuredManual = this.#manualSamplePending;
-    this.#manualSamplePending = false;
+    // The compositor can advance between scroll and the animation frame.
+    // Revalidate a pending movement against the same live gesture.
+    const measuredManual =
+      this.#manualSampleTop !== undefined &&
+      (this.#manualSampleTop === root.scrollTop ||
+        this.admitManualScrollMovement());
+    this.#manualSampleTop = undefined;
     const viewport = this.#environment.viewportRect(root);
     if (viewport === undefined) {
       return;

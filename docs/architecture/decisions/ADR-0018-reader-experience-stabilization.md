@@ -5,6 +5,8 @@
 Accepted and implemented. This amends [ADR-0017](ADR-0017-segment-level-reader-narration-synchronization.md) for passive navigation.
 The original desktop and packaged WebView2 checks were supplemented by
 manual testing on the reference host.
+[ADR-0090](ADR-0090-simplified-reader-interface.md) supersedes the detail panel and
+loaded-duration display below. The highlight, leaf and viewport rules still apply.
 
 ## Context
 

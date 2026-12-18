@@ -49,7 +49,7 @@ your saved place.
 2. Use **Next chapter** for Spanish and **Previous chapter** for English.
    Choose **Contents** and select **Una mañana tranquila**
    to return to the Spanish chapter.
-3. Open **Aa** and change the text size or theme. Try **Interface language**
+3. Open **Settings** and change the text size or theme. Try **Interface language**
    under **Appearance**. The text of the book keeps its original language.
    Close Settings and choose **Focus mode**. Scroll to a passage you can
    recognize, check the percentage and press Escape.
@@ -91,8 +91,8 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
    passage. Check for **Voice available** under the selected voice.
 3. Close Settings and press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
-   select **Return to spoken passage**. The voice stays paused until you
-   press **Resume**.
+   select **Return to narration**. The voice stays paused until you
+   press **Resume**. To start at a new location, scroll and select **Read from here**.
 4. Press **Stop**. For the sample, choose **Contents** →
    **Una mañana tranquila**. Select Spanish in the bottom player and
    press **Play** to listen to the Spanish passage.
@@ -100,7 +100,7 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
    return to your saved passage. Press **Play** to listen again.
 
 If Play stays disabled, check the message beneath the selected voice.
-Expand **Narration diagnostics** for the device requirements and a retry.
+Address any device warning and select **Retry** in **Settings → Narration**.
 See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
 When switching chapters, change the narration language yourself if needed.
 

@@ -9,14 +9,7 @@ import {
 } from "react";
 
 import { type HardwareProfileCompatibilityCoordinator } from "../hardware-profile-compatibility";
-import type {
-  HardwareProfileMatchV1,
-  HardwareProfileRejectionReasonV1,
-} from "../hardware-profile-matcher";
-import {
-  PIPER_ENGLISH_CPU_PROFILE_ID,
-  PIPER_SPANISH_CPU_PROFILE_ID,
-} from "../hardware-profile-registry";
+import type { HardwareProfileRejectionReasonV1 } from "../hardware-profile-matcher";
 import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
@@ -61,27 +54,6 @@ const REASON_MESSAGES: Readonly<
   precision: "The required local numeric precision is not available.",
   "device-class": "The available device class is not compatible.",
 });
-
-function voiceName(profile: HardwareProfileMatchV1): string {
-  switch (profile.profileId) {
-    case PIPER_SPANISH_CPU_PROFILE_ID:
-      return "Davefx";
-    case PIPER_ENGLISH_CPU_PROFILE_ID:
-      return "Joe";
-    default:
-      return "Piper";
-  }
-}
-
-function profileState(profile: HardwareProfileMatchV1): string {
-  if (profile.state === "compatible") {
-    return "Compatible";
-  }
-  if (profile.state === "unknown") {
-    return "Compatibility not established";
-  }
-  return "Unavailable";
-}
 
 export function HardwareCompatibilityControls({
   coordinator,
@@ -143,6 +115,14 @@ export function HardwareCompatibilityControls({
   const message =
     handoffMessage ??
     playerAvailabilityMessage(narration, snapshot, true, pending, "settings");
+  const retry =
+    snapshot.languagePreferenceStatus === "unavailable" ||
+    (!checking && snapshot.status !== "compatible") ||
+    (narration !== undefined &&
+      narration.language === snapshot.language &&
+      narration.profileId === snapshot.activeProfileId &&
+      narration.availability !== "available" &&
+      narration.availability !== "checking");
   return (
     <div
       className="hardware-compatibility"
@@ -184,6 +164,12 @@ export function HardwareCompatibilityControls({
         aria-atomic="true"
       >
         {t(message)}
+        {!pending &&
+        !handoffMessage &&
+        snapshot.reason !== undefined &&
+        (snapshot.status === "unknown" || snapshot.status === "unavailable")
+          ? ` ${t(REASON_MESSAGES[snapshot.reason])}`
+          : null}
       </p>
       {pending ? (
         <p role="status" aria-live="polite">
@@ -201,7 +187,7 @@ export function HardwareCompatibilityControls({
       {snapshot.languagePreferenceStatus === "unavailable" ? (
         <p role="status">
           {t(
-            "Language preference storage is unavailable. Retry in Narration diagnostics.",
+            "Language preference storage is unavailable. Retry to check again.",
           )}
         </p>
       ) : !snapshot.canPersistLanguage ? (
@@ -213,41 +199,14 @@ export function HardwareCompatibilityControls({
               )}
         </p>
       ) : null}
-      <details>
-        <summary>{t("Narration diagnostics")}</summary>
-        <p>
-          {t(
-            "Piper runs on the CPU. These results show device requirements only.",
-          )}
-        </p>
-        {!checking &&
-          snapshot.status !== "busy" &&
-          snapshot.profiles.length > 0 && (
-            <ul aria-label={t("Device compatibility")}>
-              {snapshot.profiles.map((profile) => (
-                <li
-                  key={profile.profileId}
-                  data-profile-id={profile.profileId}
-                  data-profile-state={profile.state}
-                  data-profile-reason={profile.reason ?? "none"}
-                >
-                  <strong>{voiceName(profile)}</strong>
-                  <span>{t(profileState(profile))}</span>
-                  {profile.reason !== undefined && (
-                    <p>{t(REASON_MESSAGES[profile.reason])}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        <button
-          type="button"
-          disabled={checking || pending}
-          onClick={(event) => void recheck(event.currentTarget)}
-        >
-          {t("Check compatibility again")}
-        </button>
-      </details>
+      <button
+        type="button"
+        data-narration-action="recheck"
+        disabled={checking || pending}
+        onClick={(event) => void recheck(event.currentTarget)}
+      >
+        {t(retry ? "Retry" : "Check compatibility again")}
+      </button>
       <button
         ref={resetButton}
         type="button"

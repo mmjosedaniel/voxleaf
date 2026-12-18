@@ -3,15 +3,11 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   Settings: "Ajustes",
   "Close Settings": "Cerrar ajustes",
   "Reader preferences": "Preferencias de lectura",
-  "Reading preferences": "Preferencias de lectura",
-  "Reading and narration choices stay on this device.":
-    "Las preferencias de lectura y narración se guardan en este dispositivo.",
   "Open a book": "Abrir un libro",
   "Open another book": "Abrir otro libro",
   Reading: "Lectura",
   Appearance: "Apariencia",
   Narration: "Narración",
-  "Device compatibility": "Compatibilidad del equipo",
   About: "Acerca de",
   "Text size": "Tamaño del texto",
   "Line spacing": "Interlineado",
@@ -144,7 +140,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Narrating this paragraph": "Narrando este párrafo",
   "Start narration at the beginning of the saved paragraph":
     "Escuchar desde el inicio del párrafo guardado",
-  "Return to spoken passage": "Volver al pasaje narrado",
+  "Return to narration": "Volver a la narración",
   "Focus mode": "Modo concentración",
   "Exit focus mode": "Salir del modo concentración",
   "Enter focus mode": "Entrar en modo concentración",
@@ -154,7 +150,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   English: "Inglés",
   Spanish: "Español",
   "Local narration": "Narración local",
-  "Narration details": "Detalles de narración",
   Play: "Reproducir",
   Stop: "Detener",
   Pause: "Pausar",
@@ -162,16 +157,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Cancel start": "Cancelar inicio",
   "Play available audio": "Reproducir el audio disponible",
   "Restart local narration": "Reintentar narración local",
-  "Show narration details": "Mostrar detalles de narración",
-  "Hide narration details": "Ocultar detalles de narración",
   "Narration volume": "Volumen de la narración",
   Volume: "Volumen",
   "Playback speed": "Velocidad de reproducción",
   "Narration playback controls": "Controles de reproducción",
-  "Narration passage navigation": "Navegación por pasajes",
   "Previous narration passage": "Pasaje anterior",
   "Next narration passage": "Pasaje siguiente",
-  "Start narration at visible passage": "Escuchar desde el pasaje visible",
+  "Read from here": "Leer desde aquí",
   "The preceding passage is not available in the prepared sequence.":
     "El pasaje anterior no está disponible en el audio preparado.",
   "The following passage is not available in the prepared sequence.":
@@ -183,8 +175,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "The selected local narration profile is available.":
     "La voz seleccionada está disponible.",
   "Checking the selected local narration profile.": "Comprobando la voz…",
-  "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.":
-    "Hay una comprobación en curso. Cuando termine, reintenta en Ajustes → Diagnóstico de narración.",
+  "Another compatibility check is in progress. Retry in Settings when it finishes.":
+    "Hay una comprobación en curso. Cuando termine, vuelve a intentarlo en Ajustes.",
+  "Another compatibility check is in progress. Retry when it finishes.":
+    "Hay una comprobación en curso. Cuando termine, vuelve a intentarlo.",
+  "The narration check was cancelled.": "Se canceló la comprobación de la voz.",
+  "The narration check timed out.":
+    "La comprobación de la voz tardó demasiado.",
   "The narration check was cancelled. Check compatibility in Settings to try again.":
     "Se canceló la comprobación. Vuelve a comprobar la compatibilidad en Ajustes.",
   "The narration check failed. Check compatibility in Settings to try again.":
@@ -206,8 +203,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "La cancelación sigue en curso. Comprueba la compatibilidad en Ajustes cuando termine.",
   "Local narration is safely contained.":
     "La narración se detuvo de forma segura.",
-  "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.":
-    "No se pudo detener la narración. Reintenta en Diagnóstico de narración o reinicia VoxLeaf.",
+  "Could not finish stopping narration. Retry in Settings or restart VoxLeaf.":
+    "No se pudo detener la narración. Vuelve a intentarlo en Ajustes o reinicia VoxLeaf.",
   "Local narration compatibility changed.":
     "Cambió la compatibilidad de la voz.",
   "Local narration failed.": "Falló la narración.",
@@ -255,13 +252,10 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "Una versión más reciente guardó la velocidad. Usa una versión compatible para cambiarla.",
   "Audio is running low and may briefly buffer.":
     "Queda poco audio. La reproducción podría interrumpirse un momento.",
-  "Audio is generated only on this device and kept in bounded memory.":
-    "El audio se genera en este equipo y se conserva temporalmente en memoria.",
-  "Audio is running low. Playback may pause while local speech catches up.":
-    "Queda poco audio. La reproducción podría pausarse mientras se prepara más.",
+  "Memory limit reached. Play the available audio to continue.":
+    "Se alcanzó el límite de memoria. Reproduce el audio disponible para continuar.",
   "Preparation paused at the in-memory limit.":
     "Preparación en pausa por el límite de memoria.",
-  "All remaining audio is ready.": "Todo el audio restante está listo.",
   "Narration language": "Idioma de narración",
   "Reset narration settings": "Restablecer ajustes de narración",
   "Applying narration settings. Existing settings remain available.":
@@ -275,13 +269,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "El ajuste de idioma guardado supera el límite permitido.",
   "A newer saved language preference is preserved and cannot be changed by this version.":
     "Esta versión no puede modificar el idioma guardado por una versión más reciente.",
-  "Narration diagnostics": "Diagnóstico de narración",
-  "Piper runs on the CPU. These results show device requirements only.":
-    "Piper utiliza la CPU. Estos resultados solo indican si el equipo cumple los requisitos.",
-  "Language preference storage is unavailable. Retry in Narration diagnostics.":
-    "No se pudo leer el idioma guardado. Reintenta en Diagnóstico de narración.",
-  "Reading choices stay on this device.":
-    "Los ajustes de lectura se guardan en este dispositivo.",
+  Retry: "Reintentar",
+  "Language preference storage is unavailable. Retry to check again.":
+    "No se pudo leer el idioma guardado. Vuelve a intentarlo.",
   "This stops playback and restores English narration and 1× speed.":
     "Se detendrá la reproducción. Se restaurarán la narración en inglés y la velocidad de 1×.",
   Cancel: "Cancelar",
@@ -312,9 +302,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "La aceleración local necesaria no está disponible.",
   "The available device class is not compatible.":
     "El tipo de equipo no es compatible.",
-  Compatible: "Compatible",
-  "Compatibility not established": "Compatibilidad sin determinar",
-  Unavailable: "No disponible",
   "Interface language changed for this session only.":
     "El idioma de la interfaz solo se cambió para esta sesión.",
   "Read and listen to your EPUBs.": "Lee y escucha tus EPUB.",
@@ -328,16 +315,21 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "Abre la aplicación de Windows para escuchar.",
   "Voice unavailable. Check compatibility in Settings.":
     "Voz no disponible. Comprueba la compatibilidad en Ajustes.",
-  "Device requirements not met. See Narration diagnostics.":
-    "El equipo no cumple los requisitos. Consulta Diagnóstico de narración.",
-  "Voice check failed. Retry in Narration diagnostics.":
-    "Falló la comprobación de la voz. Reintenta en Diagnóstico de narración.",
-  "Voice check inconclusive. Retry in Narration diagnostics.":
-    "No se pudo verificar la voz. Reintenta en Diagnóstico de narración.",
+  "Device requirements not met. Check Settings.":
+    "El equipo no cumple los requisitos. Revisa los ajustes.",
+  "Device requirements not met.": "El equipo no cumple los requisitos.",
+  "Voice check failed. Retry in Settings.":
+    "Falló la comprobación de la voz. Vuelve a intentarlo en Ajustes.",
+  "Voice check failed.": "Falló la comprobación de la voz.",
+  "Voice check inconclusive. Retry in Settings.":
+    "No se pudo verificar la voz. Vuelve a intentarlo en Ajustes.",
+  "Voice check inconclusive.": "No se pudo verificar la voz.",
+  "Voice unavailable. Choose another voice or retry.":
+    "Voz no disponible. Elige otra voz o vuelve a intentarlo.",
   "Voice not configured. Choose another voice or check Settings.":
     "Voz sin configurar. Elige otra voz o revisa los ajustes.",
-  "Voice not configured. Choose another voice or retry in Narration diagnostics.":
-    "Voz sin configurar. Elige otra voz o vuelve a intentarlo en Diagnóstico de narración.",
+  "Voice not configured. Choose another voice or retry.":
+    "Voz sin configurar. Elige otra voz o vuelve a intentarlo.",
   "Voice available": "Voz disponible",
   "Checking voice…": "Comprobando la voz…",
   Ready: "Todo listo",

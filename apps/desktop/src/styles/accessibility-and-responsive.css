@@ -6,12 +6,11 @@
   :is(
     .application-bar-actions,
     .shell-open-controls,
-    .reader-appearance-trigger,
     .publication-header,
     .reader-chapter-controls,
     .shell-brand
   ),
-.app-shell[data-focus-mode] .product-narration-tools > :not(button),
+.app-shell[data-focus-mode] .product-narration-tools,
 .app-shell[data-focus-mode] .product-narration-summary > :is(svg),
 .app-shell[data-focus-mode] .player-language {
   display: none;
@@ -100,21 +99,13 @@
   }
   .product-narration-summary {
     grid-column: 1/-1;
+    min-height: var(--target);
   }
   .product-narration-status {
     gap: 0.4rem;
   }
   .product-narration-compact-actions {
     justify-content: start;
-  }
-  .product-narration-info {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    flex: 1;
-  }
-  .product-narration-timing {
-    margin-inline-start: auto;
   }
 }
 .application-bar-reader {
@@ -171,36 +162,9 @@
   .reader-progress span + span::before {
     display: none;
   }
-  .product-narration-info {
-    /* Keep the reader stable across Play, Stop and longer durations. */
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: center;
-    gap: 0 0.4rem;
-    min-height: 3rem;
-  }
-  .product-narration-status {
-    display: contents;
-  }
-  .player-language {
-    grid-row: 1 / span 2;
-  }
-  .product-narration-phase,
-  .product-narration-timing {
-    grid-column: 2;
+  .product-narration-phase {
     font-size: 0.8rem;
     line-height: 1.25;
-  }
-  .product-narration-phase {
-    align-self: end;
-  }
-  .product-narration-status:only-child .product-narration-phase {
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-  .product-narration-timing {
-    align-self: start;
-    margin-inline-start: 0;
   }
   .product-narration-compact-actions {
     max-width: 100%;
@@ -228,19 +192,6 @@
   }
   .product-narration-summary > svg {
     display: none;
-  }
-  .product-narration-compact-actions:has(
-    [data-narration-action="recover"],
-    [data-narration-action="play-available"]
-  ) {
-    max-width: 100%;
-  }
-  .product-narration-detail {
-    max-height: min(28dvh, 20rem);
-    padding: 0.6rem 0.75rem;
-  }
-  .adaptive-preparation h3 {
-    font-size: 1.15rem;
   }
   .reader-toolbar {
     padding-inline: 0.4rem;
@@ -275,9 +226,6 @@
     flex-wrap: wrap;
     min-height: 0;
   }
-  .product-narration-detail {
-    max-height: 25dvh;
-  }
   .product-narration-compact {
     max-height: 41dvh;
   }
@@ -291,13 +239,6 @@
   }
   .product-narration-tools {
     gap: 0.5rem;
-  }
-  .reader-settings-header p {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
   }
   .reader-settings-header {
     padding-block: 0.25rem;
@@ -323,15 +264,14 @@
     text-decoration-color: HighlightText;
   }
   .app-shell :focus-visible,
-  .reader-toc:focus,
-  .file-picker-button:focus-within {
+  .settings-choices label:has(:focus-visible),
+  .file-picker-button:has(input:focus-visible) {
     outline-color: Highlight;
   }
   .app-shell button,
   .app-shell select,
   .reader-toc,
   .reader-settings-dialog,
-  .product-narration-detail,
   .file-picker-button {
     border: 1px solid ButtonText;
   }

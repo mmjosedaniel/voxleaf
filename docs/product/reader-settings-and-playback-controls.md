@@ -11,7 +11,7 @@ you can read and navigate. The narration bar appears in the
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
 | Pause, move or resume | [Playback actions](#playback-actions) |
-| Understand how much audio is ready | [Startup and buffering](#startup-and-buffering) |
+| Understand startup and low audio warnings | [Startup and buffering](#startup-and-buffering) |
 | Slow down the voice | [Playback speed](#playback-speed) in the narration bar |
 
 The [MVP](mvp.md#target-acceptance-criteria) defines the requirements.
@@ -31,17 +31,17 @@ disables **Open a book**. Restart VoxLeaf before opening another book.
 If an import is interrupted, use the retry action when offered.
 
 Once the book is ready, the [application bar](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
-shows the title, author, **Contents**, a folder for **Open a book**, **Aa**,
+shows the title, author, **Contents**, a folder for **Open a book**,
 **Focus mode** and **Settings**. The bottom player reserves its own space.
 **Contents** opens a panel over the book. Choosing an entry navigates.
 On large displays the chapter arrows sit beside the reading column.
 On narrow screens they move into the chapter bar.
-**Aa** opens the same Settings dialog with focus on text size.
+Use the **Settings** gear to change the text size, spacing, width or theme.
 
 **Focus mode** keeps the chapter, book position, contents, playback,
 warnings and recovery available. Use **Exit focus mode** or Escape to restore
-the full controls. Escape dismisses Settings, contents and narration details
-in that order before leaving focus mode.
+the full controls. Escape dismisses a reset confirmation, Settings or
+Contents before leaving focus mode.
 
 When checking book replacement, verify that the previous narrator and
 service finish shutting down. Old diagnostics, saves, compatibility results
@@ -57,7 +57,7 @@ when the reader is empty.
 can differ. Scrolling during narration leaves the highlight on the spoken
 passage and keeps your listening progress intact.
 
-Choose **Return to spoken passage** when the confirmed highlight has
+Choose **Return to narration** when the confirmed highlight has
 scrolled out of view. This moves the view and keeps the current audio,
 selection, pause state and listening checkpoint. The percentage follows
 the settled visual position. It counts Unicode code points before that
@@ -115,13 +115,16 @@ below 800 CSS pixels at the default text size. Keep one reading column on
 narrow screens and let playback actions wrap without horizontal scrolling.
 
 - Use a titled dialog with a visible **Close Settings** action. Contain focus,
-  include disclosure summaries even when their actions are disabled and
-  support Escape. Return focus to the button that opened it, **Settings** or **Aa**.
+  include **About** in keyboard navigation and support Escape. Return focus
+  to the **Settings** gear.
   A delayed chapter change cannot pull focus out of the dialog.
 - Avoid nested focus traps. **Back to table of contents** focuses the panel
   even when it is already open. Closing the panel or selecting a destination
   returns focus to the trigger while navigation is pending. Successful
-  navigation then focuses its destination.
+  navigation then focuses its destination. Pointer opening moves focus into
+  Contents without outlining the panel. Keyboard focus stays visible even
+  with forced colors. When a player action disappears, keep keyboard focus
+  on an available control unless the reader has already moved elsewhere.
 - Moving keyboard focus into the reading viewport, including through Skip,
   closes the contents overlay. Preparing text direction preserves article
   focus. Automatic following and highlighting preserve keyboard focus and
@@ -142,7 +145,7 @@ change playback, preferences or reading position.
 | --- | --- |
 | Reading | Text size, line spacing and content width |
 | Appearance | Interface language and the System, Light or Dark theme |
-| Narration | Voice and status, expandable **Narration diagnostics** and reset |
+| Narration | Voice, current status, recheck and reset |
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
 
 In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
@@ -150,7 +153,7 @@ a brief note below the book explains where to listen. The preview leaves
 narration preferences untouched. Reading, appearance and interface language
 remain available. About explains that the book stays on the device.
 
-Under **Aa → Content width**, **Standard** and **Wide** give the text more
+Under **Settings → Reading → Content width**, **Standard** and **Wide** give the text more
 room as the window grows beyond 1024 CSS pixels at the default font size.
 Both have a maximum line width. Choose **Narrow** to keep a shorter column
 even when the window is maximized.
@@ -172,13 +175,12 @@ The reader never detects or translates the passage language.
 Settings shows **Voice available** when both the device check and native
 configuration match the selected voice. The idle player says **Ready**.
 **Checking voice…** can appear while a new selection settles. If the voice
-is missing, choose the other voice or retry in **Narration diagnostics**.
+is missing, choose the other voice or select **Retry** after correcting the cause.
 See [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable)
 if it stays unavailable.
-If a check fails, expand **Narration diagnostics** and select **Check
-compatibility again**. The list compares each voice's device requirements.
-A compatible device can still lack the voice files. Opening Settings or
-expanding a section runs no additional checks.
+Select **Retry** after a failed or inconclusive check. A device warning
+identifies the requirement to check. A compatible device can still lack the
+voice files. Opening Settings runs no additional checks.
 
 A language change invalidates previous work and waits for safe cleanup.
 A late check cannot overwrite the new choice. Earlier voice IDs are ignored.
@@ -186,8 +188,8 @@ After checking CPU, memory and storage, check runtime availability once
 for an eligible voice on each completed language change or full reset.
 **Check compatibility again** requests its own check. A new **Play** checks
 the voice again and the native service verifies the package at launch.
-If the voice is unavailable, continue reading and use **Check compatibility
-again** after correcting the cause. A healthy loaded voice may continue
+If the voice is unavailable, continue reading and use **Retry** after
+correcting the cause. A healthy loaded voice may continue
 during an inconclusive recheck. Starting a new session needs a successful
 check and an explicit playback action.
 
@@ -213,7 +215,7 @@ device reports and failure details out of preferences.
 - Preserve newer and oversized narration preferences. Check size before
   parsing or allocating an unbounded copy, including during reset. Disable
   affected choices independently. Retry reading the language preference with
-  **Check compatibility again**. A temporary speed save failure still allows a session
+  **Retry**. A temporary speed save failure still allows a session
   speed change. A protected speed preference preserves the current and
   pending playback speeds.
 - A confirmed reset blocks book replacement, Play and conflicting
@@ -228,16 +230,12 @@ device reports and failure details out of preferences.
 
 ## Narration controls
 
-Use the narration bar for playback, speed and volume. It shows the selected
-language, playback status and how much audio is ready. Use the buttons beside
-Pause or Resume for adjacent prepared passages. Select the ellipsis
-(**Show narration details**) for preparation details and
-**Start narration at visible passage**.
-On small screens, Tab into the panel to scroll it. Select the X or press
-Escape to close it and return to the toggle. The **Local narration** and
-**Narration details** regions have distinct names for landmark navigation.
-Closing the details must keep warnings, errors and recovery actions
-visible without moving the main controls unexpectedly.
+Use the narration bar for the voice language, playback, speed and volume.
+It announces state changes and keeps warnings, failures and recovery actions
+in reach. The buttons beside Pause or Resume move between prepared passages.
+When browsing, choose whether to return to the voice or start at the passage
+you see. The [reader interface decision](../architecture/decisions/ADR-0090-simplified-reader-interface.md)
+explains which controls stay available in focus mode.
 
 ### Playback actions
 
@@ -250,7 +248,8 @@ visible without moving the main controls unexpectedly.
 | **Stop** | Keeps your last heard position and clears the Resume target. A pending passage change cannot restart speech. The next **Play** starts at the visible passage. |
 | **Play available audio** | Starts with the audio already prepared when the buffer is full and the target cannot be reached. |
 | **Restart local narration** | When offered after a recoverable failure, retries once from the last heard checkpoint. If audio never started, it uses the original starting point even if you scrolled away. |
-| **Start narration at visible passage** | Starts at the visible passage, even while paused. To start at a specific paragraph, select the leaf beside it. |
+| **Read from here** | Starts at the settled visible passage, replacing the playing or paused target. For a particular paragraph, select the leaf beside it. |
+| **Return to narration** | Brings the confirmed highlight back into view. Playback continues or stays paused. |
 | **Previous narration passage** and **Next narration passage** | Move one passage within the prepared sequence. An unavailable neighbor does not necessarily mean the book has ended. |
 
 Set **Volume** to 0% to silence playback. The level stays the same for
@@ -284,7 +283,7 @@ newly opened book starts at 100%.
   notice until that check finishes. Once playback and the service are
   contained, a different book can open while the notice is visible. A
   check of the same installation may wait for the old read to return.
-  Use **Check compatibility again** after a failed check. Keep an admitted
+  Use **Retry** after a failed check. Keep an admitted
   loaded voice and its passage control in place during an inconclusive
   recheck. A new start still requires successful verification.
 - Disable restart during an unresolved or failed compatibility check or
@@ -313,17 +312,12 @@ Switch **Cancel start** to **Stop** on confirmed playback.
   next request is due just after 5 seconds of listening.
 - Warn at 2 seconds or less when more audio is needed and keep playing.
   If the reserve runs out, resume at 3 seconds or a complete shorter ending.
-  Estimate startup and recovery against that same threshold using
-  [timings from the current run](../architecture/performance-budget.md#startup-latency).
   Voluntary Pause allows bounded preparation. Resume can use retained audio
   immediately.
-- Show playable audio in whole seconds rounded down. For example,
-  **20 s ready · goal 15 s ahead** means that the latest complete passage
-  took the reserve above the goal. Playback continues as the reserve falls.
-  During startup or buffering, show the amount needed to start or resume.
-  When the whole remainder is ready, say so instead of asking the reader
-  to wait for a longer target. These durations are separate from the wait
-  estimate and the percentage of the book in view.
+- Show the playback state and any action needed. Keep reserve measurements
+  internal. Measure [time to first confirmed output](../architecture/performance-budget.md#startup-latency)
+  separately from the amount of playable audio at startup. The book
+  percentage tracks the visual position.
 
 ## Playback speed
 

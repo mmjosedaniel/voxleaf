@@ -7,109 +7,13 @@ import type {
   AdaptiveBufferPlaybackState,
   AdaptiveBufferSchedulerObservation,
 } from "./adaptive-buffer-scheduler";
-import { minimumSourceSampleFramesForEffectiveListeningMillisecondsV3 } from "./narration-playback-rate";
-
-const ESTIMATE_OBSERVATION_LIMIT = 8;
-
-export type AdaptivePreparationErrorCode =
-  "invalid-estimate-observation" | "invalid-ui-state";
 
 export class AdaptivePreparationError extends Error {
-  public readonly code: AdaptivePreparationErrorCode;
+  public readonly code = "invalid-ui-state";
 
-  public constructor(code: AdaptivePreparationErrorCode) {
+  public constructor() {
     super("Adaptive preparation operation failed.");
     this.name = "AdaptivePreparationError";
-    this.code = code;
-  }
-}
-
-export interface AdaptivePreparationTimingObservation {
-  readonly elapsedMs: number;
-  readonly acceptedSampleFrames: number;
-}
-
-function isPositiveSafeInteger(value: number): boolean {
-  return Number.isSafeInteger(value) && value > 0;
-}
-
-function divideRoundUp(numerator: bigint, denominator: bigint): bigint {
-  return (numerator + denominator - 1n) / denominator;
-}
-
-/**
- * Keeps only content-free completed production timings. No narration text,
- * segment identity, model output, or audio payload enters this owner.
- */
-export class AdaptivePreparationEstimator {
-  readonly #observations: AdaptivePreparationTimingObservation[] = [];
-
-  public record(observation: AdaptivePreparationTimingObservation): void {
-    if (
-      !isPositiveSafeInteger(observation.elapsedMs) ||
-      !isPositiveSafeInteger(observation.acceptedSampleFrames)
-    ) {
-      throw new AdaptivePreparationError("invalid-estimate-observation");
-    }
-    this.#observations.push(Object.freeze({ ...observation }));
-    if (this.#observations.length > ESTIMATE_OBSERVATION_LIMIT) {
-      this.#observations.shift();
-    }
-  }
-
-  public estimate(
-    scheduler: Pick<
-      AdaptiveBufferSchedulerObservation,
-      | "serviceState"
-      | "playbackRateState"
-      | "targetBufferMs"
-      | "effectiveListeningDurationMs"
-    >,
-  ): number | undefined {
-    const targetMs = scheduler.targetBufferMs;
-    const readyMs = scheduler.effectiveListeningDurationMs;
-    if (
-      !isPositiveSafeInteger(targetMs) ||
-      !Number.isSafeInteger(readyMs) ||
-      readyMs < 0
-    ) {
-      throw new AdaptivePreparationError("invalid-estimate-observation");
-    }
-    if (
-      this.#observations.length === 0 ||
-      (scheduler.serviceState !== "ready" &&
-        scheduler.serviceState !== "generating")
-    ) {
-      return undefined;
-    }
-    if (readyMs >= targetMs) return 0;
-
-    // Already queued audio can span rates. Only new audio uses the selected rate.
-    const remainingSampleFrames =
-      minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-        targetMs - readyMs,
-        scheduler.playbackRateState.selectedRatePercent,
-      );
-    const totals = this.#observations.reduce(
-      (result, observation) => ({
-        elapsedMs: result.elapsedMs + BigInt(observation.elapsedMs),
-        sampleFrames:
-          result.sampleFrames + BigInt(observation.acceptedSampleFrames),
-      }),
-      { elapsedMs: 0n, sampleFrames: 0n },
-    );
-    const estimatedWaitMs = divideRoundUp(
-      BigInt(remainingSampleFrames) * totals.elapsedMs,
-      totals.sampleFrames,
-    );
-    if (estimatedWaitMs > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw new AdaptivePreparationError("invalid-estimate-observation");
-    }
-    return Number(estimatedWaitMs);
-  }
-
-  public reset(): void {
-    this.#observations.splice(0);
   }
 }
 
@@ -128,16 +32,12 @@ export interface AdaptivePreparationUiState {
   readonly phase: AdaptivePreparationUiPhase;
   readonly readyMs: number;
   readonly targetMs: number;
-  readonly estimatedWaitMs: number | undefined;
   readonly lowBuffer: boolean;
-  readonly allRemainingAudioReady: boolean;
   readonly resourceCeilingReached: boolean;
-  readonly pauseContinuesPreparation: boolean;
   readonly canPause: boolean;
   readonly canResume: boolean;
   readonly canStop: boolean;
   readonly volumePercent: number;
-  readonly playbackRate: number;
   readonly selectedPlaybackRatePercent: number;
   readonly activePlaybackRatePercent: number | null;
   readonly pendingPlaybackRatePercent: number | null;
@@ -146,7 +46,6 @@ export interface AdaptivePreparationUiState {
 
 export interface AdaptivePreparationUiInput {
   readonly scheduler: AdaptiveBufferSchedulerObservation;
-  readonly estimatedWaitMs?: number;
   readonly intentionalBoundaryWait?: boolean;
   readonly volumePercent?: number;
   readonly hasUnfinishedAudioSection?: boolean;
@@ -193,48 +92,26 @@ export function createAdaptivePreparationUiState(
       ADAPTIVE_BUFFER_AUTHORITY_V1.playback.maximumVolumePercent ||
     sourceReadyMs !== input.scheduler.playableDurationMs ||
     (targetMs !== PIPER_BUFFER_THRESHOLDS.playbackGateMs &&
-      targetMs !== PIPER_BUFFER_THRESHOLDS.reserveMs) ||
-    (input.estimatedWaitMs !== undefined &&
-      (!Number.isSafeInteger(input.estimatedWaitMs) ||
-        input.estimatedWaitMs < 0))
+      targetMs !== PIPER_BUFFER_THRESHOLDS.reserveMs)
   ) {
-    throw new AdaptivePreparationError("invalid-ui-state");
+    throw new AdaptivePreparationError();
   }
   const phase = phaseFrom(
     input.scheduler.playbackState,
     input.intentionalBoundaryWait ?? false,
   );
-  const nextAction = input.scheduler.nextAction;
-  const pauseContinuesPreparation =
-    phase === "paused" &&
-    !(
-      nextAction.kind === "none" &&
-      ["backpressure", "complete", "failed", "invalidated"].includes(
-        nextAction.reason,
-      )
-    );
-  const allRemainingAudioReady =
-    input.scheduler.rangeComplete &&
-    input.scheduler.pendingSegmentCount === 0 &&
-    input.scheduler.resourceSnapshot.activeNarrationPreparations === 0 &&
-    input.scheduler.resourceSnapshot.activeSyntheses === 0 &&
-    input.scheduler.playableSampleFrames > 0;
 
   return Object.freeze({
     phase,
     readyMs,
     targetMs,
-    estimatedWaitMs: input.estimatedWaitMs,
     lowBuffer: input.scheduler.lowBuffer,
-    allRemainingAudioReady,
     resourceCeilingReached: isResourceCeilingReached(input.scheduler),
-    pauseContinuesPreparation,
     canPause: phase === "playing" || phase === "intentional-wait",
     canResume: phase === "paused",
     canPlayAvailableAudio: input.scheduler.canPlayAvailableAudio === true,
     canStop: !["complete", "failed", "stopped"].includes(phase),
     volumePercent,
-    playbackRate: input.scheduler.playbackRateState.selectedRatePercent / 100,
     selectedPlaybackRatePercent:
       input.scheduler.playbackRateState.selectedRatePercent,
     activePlaybackRatePercent:

@@ -8,7 +8,6 @@ import {
   effectiveListeningMillisecondsFromSampleFramesV3,
   initialNarrationPlaybackRateStateV3,
   isNarrationPlaybackRatePercentV3,
-  minimumSourceSampleFramesForEffectiveListeningMillisecondsV3,
   narrationPlaybackRateForPercentV3,
   NARRATION_PLAYBACK_RATES_V3,
   selectNarrationPlaybackRateV3,
@@ -54,12 +53,6 @@ describe("narration playback rate", () => {
         denominator: 100,
       });
       expect(
-        minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-          15_000,
-          percent,
-        ),
-      ).toBe(reserveSourceFrames);
-      expect(
         effectiveListeningMillisecondsFromSampleFramesV3(
           reserveSourceFrames - 1,
           percent,
@@ -78,14 +71,9 @@ describe("narration playback rate", () => {
         ),
       ).toBe(maximumEffectiveListeningMs);
     }
-
-    // One millisecond at 95% needs 22.8 source frames, rounded up.
-    expect(
-      minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(1, 95),
-    ).toBe(23);
   });
 
-  it("rejects unsupported rates and out-of-bounds frames and durations", () => {
+  it("rejects unsupported rates and out-of-bounds frames", () => {
     for (const invalid of [
       undefined,
       null,
@@ -113,14 +101,6 @@ describe("narration playback rate", () => {
     ]) {
       expect(() =>
         effectiveListeningMillisecondsFromSampleFramesV3(invalid, 100),
-      ).toThrow(RangeError);
-    }
-    for (const invalid of [0, 0.5, 1_800_001, Number.NaN]) {
-      expect(() =>
-        minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-          invalid,
-          100,
-        ),
       ).toThrow(RangeError);
     }
   });
