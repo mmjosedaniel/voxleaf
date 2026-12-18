@@ -9,16 +9,16 @@ Record them together so that measurements remain comparable.
 
 | Decision | Target |
 | --- | --- |
-| Quick start | About 15 seconds of contiguous playable audio |
-| Prepared playback | The selected 1, 2, 5 or 10 minutes |
-| Low-water warning | Cross from above to at most 10 seconds while more audio is needed |
-| Automatic refill | 1 minute |
+| Startup and automatic recovery after an underrun | 3 seconds of contiguous playable audio |
+| Rolling reserve | Request the next complete unit strictly below 15 seconds. Allow overshoot. |
+| Low-water warning | At or below 2 seconds during playback while more audio is needed |
 | Additional wait once the start target is met | 0 seconds |
 | Involuntary buffering during sustained reading | At most 5 seconds per minute |
 | Cancellation acknowledgement | Target below 500 ms |
 | Stale audio after invalidation | 0 frames played |
 
-For startup and refill, use the [complete shorter remainder](decisions/ADR-0004-start-after-audio-lead.md#decision)
+For [startup and recovery](decisions/ADR-0089-automatic-piper-buffering.md), use the
+[complete shorter remainder](decisions/ADR-0004-start-after-audio-lead.md#decision)
 when the end of the requested range is known and all its remaining valid
 audio is ready. A temporarily empty text queue cannot establish completion.
 If capacity alone blocks further production below target, the user can

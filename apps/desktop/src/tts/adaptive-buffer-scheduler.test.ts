@@ -18,7 +18,6 @@ import {
   type AdaptiveBufferAudioUnit,
   type AdaptiveBufferPreparedSegment,
   type AdaptiveBufferSchedulerObservation,
-  type AdaptiveBufferStartMode,
 } from "./adaptive-buffer-scheduler";
 import type { PlaybackTransitionPauseMs } from "./playback-transition-policy";
 import type { NarrationPlaybackRatePercentV3 } from "./narration-playback-rate";
@@ -120,13 +119,11 @@ function renderWhilePlaying(
 
 function makeReadyScheduler(
   clock: ManualClock,
-  mode: AdaptiveBufferStartMode = { kind: "quick" },
   playbackRatePercent: NarrationPlaybackRatePercentV3 = 100,
 ): AdaptiveBufferScheduler {
   const scheduler = new AdaptiveBufferScheduler(
     clock,
     IDENTITY,
-    mode,
     playbackRatePercent,
   );
   expect(scheduler.observe().nextAction).toEqual({ kind: "start-service" });
@@ -156,11 +153,7 @@ function synthesize(scheduler: AdaptiveBufferScheduler, unit: OwnedUnit): void {
 }
 
 it("RCF-20 floors the summed effective duration once", () => {
-  const scheduler = makeReadyScheduler(
-    createManualClock(0),
-    { kind: "quick" },
-    75,
-  );
+  const scheduler = makeReadyScheduler(createManualClock(0), 75);
   prepare(scheduler, [segment(1), segment(2)], true);
   synthesize(scheduler, ownedUnit(segment(1).segmentId, 2));
   synthesize(scheduler, ownedUnit(segment(2).segmentId, 2));
@@ -170,24 +163,16 @@ it("RCF-20 floors the summed effective duration once", () => {
 });
 
 it.each([
-  ["quick", -1],
-  ["quick", 0],
-  ["quick", 1],
-  ["prepared", -1],
-  ["prepared", 0],
-  ["prepared", 1],
+  ["startup", -1],
+  ["startup", 0],
+  ["startup", 1],
   ["refill", -1],
   ["refill", 0],
   ["refill", 1],
 ] as const)(
   "DCR-24 %s exact threshold at frame neighbor %s",
   (phase, delta) => {
-    const scheduler = makeReadyScheduler(
-      createManualClock(0),
-      phase === "prepared"
-        ? { kind: "prepared", targetMs: 60_000 }
-        : { kind: "quick" },
-    );
+    const scheduler = makeReadyScheduler(createManualClock(0));
     const warmup = phase === "refill" ? 1 : 0;
     prepare(
       scheduler,
@@ -198,13 +183,7 @@ it.each([
       renderWhilePlaying(scheduler, 360_000);
       expect(scheduler.observe().playbackState).toBe("buffering");
     }
-    const scale = phase === "quick" ? 1 : 4;
-    const counts = [
-      81_946 * scale,
-      86_529 * scale,
-      93_313 * scale,
-      98_212 * scale + delta,
-    ];
+    const counts = [16_399, 17_301, 18_663, 19_637 + delta];
     for (const [index, frames] of counts.entries()) {
       const base = ownedUnit(segment(index + warmup + 1).segmentId, 1);
       synthesize(scheduler, {
@@ -218,7 +197,7 @@ it.each([
       });
     }
     expect(scheduler.observe()).toMatchObject({
-      effectiveListeningDurationMs: 15_000 * scale - (delta < 0 ? 1 : 0),
+      effectiveListeningDurationMs: 3_000 - (delta < 0 ? 1 : 0),
       playbackState:
         delta < 0 ? (warmup ? "buffering" : "preparing") : "playing",
     });
@@ -232,7 +211,7 @@ it.each([-1, 0, 1])(
   (neighbor) => {
     const scheduler = makeReadyScheduler(createManualClock(0));
     prepare(scheduler, [segment(1), segment(2)]);
-    for (const [index, frames] of [180_011, 179_989 + neighbor].entries()) {
+    for (const [index, frames] of [36_011, 35_989 + neighbor].entries()) {
       const original = ownedUnit(segment(index + 1).segmentId, 1);
       synthesize(scheduler, {
         ...original,
@@ -245,7 +224,7 @@ it.each([-1, 0, 1])(
       });
     }
     expect(scheduler.observe().effectiveListeningDurationMs).toBe(
-      neighbor < 0 ? 14_999 : 15_000,
+      neighbor < 0 ? 2_999 : 3_000,
     );
     expect(scheduler.observe().playbackState).toBe(
       neighbor < 0 ? "preparing" : "playing",
@@ -255,7 +234,7 @@ it.each([-1, 0, 1])(
     scheduler.selectPlaybackRatePercent(75);
     renderWhilePlaying(scheduler, 11);
     expect(scheduler.observe().effectiveListeningDurationMs).toBe(
-      Math.floor(180_000 / 24 + (179_989 + neighbor) / 18),
+      Math.floor(36_000 / 24 + (35_989 + neighbor) / 18),
     );
     scheduler.invalidate();
     scheduler.releaseDiscardedAudioUnits(2);
@@ -301,11 +280,7 @@ describe("adaptive buffer scheduler", () => {
   ] as const)(
     "VAF H8 completes truthful %i-percent PCM with %i frames",
     (rate, frames) => {
-      const scheduler = makeReadyScheduler(
-        createManualClock(0),
-        { kind: "quick" },
-        rate,
-      );
+      const scheduler = makeReadyScheduler(createManualClock(0), rate);
       const original = ownedUnit(segment(1).segmentId, 1);
       const unit = {
         ...original,
@@ -337,53 +312,44 @@ describe("adaptive buffer scheduler", () => {
       });
     },
   );
-  it.each([60_000, 120_000, 300_000, 600_000] as const)(
-    "B01 preserves the %i target and permits capacity escape at startup and refill",
-    (targetMs) => {
-      const scheduler = makeReadyScheduler(createManualClock(0), {
-        kind: "prepared",
-        targetMs,
-      });
-      expect(scheduler.playAvailableAudio()).toBe(false);
-      for (let index = 1; index <= 256; index += 1) {
-        const prepared = segment(index);
-        prepare(scheduler, [prepared]);
-        expect(scheduler.playAvailableAudio()).toBe(false);
-        synthesize(scheduler, ownedUnit(prepared.segmentId, 100));
-      }
-      expect(scheduler.playAvailableAudio()).toBe(true);
-      renderWhilePlaying(scheduler, 256 * 2_400);
-      expect(scheduler.observe().playbackState).toBe("buffering");
-      expect(scheduler.playAvailableAudio()).toBe(false);
-      for (let index = 257; index <= 512; index += 1) {
-        const prepared = segment(index);
-        prepare(scheduler, [prepared]);
-        synthesize(scheduler, ownedUnit(prepared.segmentId, 100));
-      }
-      expect(scheduler.observe().canPlayAvailableAudio).toBe(true);
-      expect(scheduler.playAvailableAudio()).toBe(true);
-      expect(scheduler.observe().targetBufferMs).toBe(targetMs);
-      scheduler.invalidate();
-      expect(scheduler.playAvailableAudio()).toBe(false);
-      scheduler.releaseDiscardedAudioUnits(256);
-      assertWithinAuthority(scheduler.observe());
-    },
-  );
-
-  it("B01 offers an explicit escape when 256 short units cannot reach the requested target", () => {
-    const scheduler = makeReadyScheduler(createManualClock(0), {
-      kind: "prepared",
-      targetMs: 600_000,
-    });
+  it("B01 permits capacity escape at startup and refill", () => {
+    const scheduler = makeReadyScheduler(createManualClock(0));
+    expect(scheduler.playAvailableAudio()).toBe(false);
     for (let index = 1; index <= 256; index += 1) {
       const prepared = segment(index);
       prepare(scheduler, [prepared]);
-      synthesize(scheduler, ownedUnit(prepared.segmentId, 2_000));
+      expect(scheduler.playAvailableAudio()).toBe(false);
+      synthesize(scheduler, ownedUnit(prepared.segmentId, 10));
+    }
+    expect(scheduler.playAvailableAudio()).toBe(true);
+    renderWhilePlaying(scheduler, 256 * 240);
+    expect(scheduler.observe().playbackState).toBe("buffering");
+    expect(scheduler.playAvailableAudio()).toBe(false);
+    for (let index = 257; index <= 512; index += 1) {
+      const prepared = segment(index);
+      prepare(scheduler, [prepared]);
+      synthesize(scheduler, ownedUnit(prepared.segmentId, 10));
+    }
+    expect(scheduler.observe().canPlayAvailableAudio).toBe(true);
+    expect(scheduler.playAvailableAudio()).toBe(true);
+    expect(scheduler.observe().targetBufferMs).toBe(15_000);
+    scheduler.invalidate();
+    expect(scheduler.playAvailableAudio()).toBe(false);
+    scheduler.releaseDiscardedAudioUnits(256);
+    assertWithinAuthority(scheduler.observe());
+  });
+
+  it("B01 offers an explicit escape when 256 short units cannot reach the requested target", () => {
+    const scheduler = makeReadyScheduler(createManualClock(0));
+    for (let index = 1; index <= 256; index += 1) {
+      const prepared = segment(index);
+      prepare(scheduler, [prepared]);
+      synthesize(scheduler, ownedUnit(prepared.segmentId, 10));
     }
     expect(scheduler.observe()).toMatchObject({
       playbackState: "preparing",
-      effectiveListeningDurationMs: 512_000,
-      targetBufferMs: 600_000,
+      effectiveListeningDurationMs: 2_560,
+      targetBufferMs: 3_000,
       retainedAudioUnitCount: 256,
       nextAction: { kind: "none", reason: "backpressure" },
       canPlayAvailableAudio: true,
@@ -391,7 +357,7 @@ describe("adaptive buffer scheduler", () => {
     expect(scheduler.playAvailableAudio()).toBe(true);
     expect(scheduler.observe()).toMatchObject({
       playbackState: "playing",
-      targetBufferMs: 600_000,
+      targetBufferMs: 15_000,
       retainedAudioUnitCount: 256,
       canPlayAvailableAudio: false,
     });
@@ -400,51 +366,43 @@ describe("adaptive buffer scheduler", () => {
     scheduler.selectPlaybackRatePercent(100);
     expect(scheduler.observe()).toMatchObject({
       playbackState: "playing",
-      effectiveListeningDurationMs: 512_000,
+      effectiveListeningDurationMs: 2_560,
       playbackRateState: { activeRatePercent: null },
     });
-    renderWhilePlaying(scheduler, 48_000);
+    renderWhilePlaying(scheduler, 240);
     expect(scheduler.observe()).toMatchObject({
       retainedAudioUnitCount: 255,
       nextAction: { kind: "prepare-narration" },
     });
     const next = segment(257);
     prepare(scheduler, [next]);
-    synthesize(scheduler, ownedUnit(next.segmentId, 2_000));
+    synthesize(scheduler, ownedUnit(next.segmentId, 10));
     assertWithinAuthority(scheduler.observe());
     scheduler.pausePlayback();
     expect(scheduler.playAvailableAudio()).toBe(false);
   });
 
   it("uses effective listening lead while retaining source-frame authority", () => {
-    const scheduler = makeReadyScheduler(
-      createManualClock(0),
-      { kind: "quick" },
-      75,
-    );
+    const scheduler = makeReadyScheduler(createManualClock(0), 75);
     const prepared = segment(1);
     prepare(scheduler, [prepared]);
-    synthesize(scheduler, ownedUnit(prepared.segmentId, 11_249));
+    synthesize(scheduler, ownedUnit(prepared.segmentId, 2_249));
     expect(scheduler.observe()).toMatchObject({
       playbackState: "preparing",
-      playableDurationMs: 11_249,
-      effectiveListeningDurationMs: 14_998,
+      playableDurationMs: 2_249,
+      effectiveListeningDurationMs: 2_998,
       resourceSnapshot: {
-        audioSampleFrames: sampleFramesFromPlayableMilliseconds(11_249),
+        audioSampleFrames: sampleFramesFromPlayableMilliseconds(2_249),
       },
     });
 
-    const schedulerAtThreshold = makeReadyScheduler(
-      createManualClock(0),
-      { kind: "quick" },
-      75,
-    );
+    const schedulerAtThreshold = makeReadyScheduler(createManualClock(0), 75);
     prepare(schedulerAtThreshold, [prepared]);
-    synthesize(schedulerAtThreshold, ownedUnit(prepared.segmentId, 11_250));
+    synthesize(schedulerAtThreshold, ownedUnit(prepared.segmentId, 2_250));
     expect(schedulerAtThreshold.observe()).toMatchObject({
       playbackState: "playing",
-      playableDurationMs: 11_250,
-      effectiveListeningDurationMs: 15_000,
+      playableDurationMs: 2_250,
+      effectiveListeningDurationMs: 3_000,
     });
   });
 
@@ -453,7 +411,7 @@ describe("adaptive buffer scheduler", () => {
     const first = segment(1);
     const second = segment(2);
     prepare(scheduler, [first, second], true);
-    const firstUnit = ownedUnit(first.segmentId, 15_000);
+    const firstUnit = ownedUnit(first.segmentId, 12_000);
     synthesize(scheduler, firstUnit);
     synthesize(scheduler, ownedUnit(second.segmentId, 15_000));
 
@@ -461,7 +419,7 @@ describe("adaptive buffer scheduler", () => {
     scheduler.selectPlaybackRatePercent(85);
     scheduler.selectPlaybackRatePercent(75);
     expect(scheduler.observe()).toMatchObject({
-      effectiveListeningDurationMs: 35_000,
+      effectiveListeningDurationMs: 32_000,
       playbackRateState: {
         selectedRatePercent: 75,
         activeRatePercent: 100,
@@ -578,7 +536,7 @@ describe("adaptive buffer scheduler", () => {
     renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(15_000));
     clock.advanceBy(32);
     for (const prepared of segments.slice(1, 5)) {
-      synthesize(scheduler, ownedUnit(prepared.segmentId, 15_000));
+      synthesize(scheduler, ownedUnit(prepared.segmentId, 750));
     }
     clock.advanceBy(100);
     expect(scheduler.observe()).toMatchObject({
@@ -587,7 +545,7 @@ describe("adaptive buffer scheduler", () => {
       activeRefillIndex: 1,
       initialPlaybackLeadMs: 15_000,
     });
-    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(60_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(3_000));
     expect(scheduler.observe().lastCompletedRefill).toEqual({
       index: 1,
       elapsedMs: 132,
@@ -607,24 +565,24 @@ describe("adaptive buffer scheduler", () => {
     });
   });
 
-  it("starts quick playback only from contiguous complete units and fills toward one minute", () => {
+  it("starts playback only from contiguous complete units and fills toward the reserve", () => {
     const scheduler = makeReadyScheduler(createManualClock(0));
     prepare(scheduler, [segment(1), segment(2), segment(3)]);
 
-    const first = ownedUnit(segment(1).segmentId, 11_280);
+    const first = ownedUnit(segment(1).segmentId, 1_280);
     synthesize(scheduler, first);
     expect(scheduler.observe()).toMatchObject({
       playbackState: "preparing",
-      playableDurationMs: 11_280,
-      targetBufferMs: 15_000,
+      playableDurationMs: 1_280,
+      targetBufferMs: 3_000,
     });
 
-    const second = ownedUnit(segment(2).segmentId, 14_880);
+    const second = ownedUnit(segment(2).segmentId, 1_880);
     synthesize(scheduler, second);
     expect(scheduler.observe()).toMatchObject({
       playbackState: "playing",
-      playableDurationMs: 26_160,
-      targetBufferMs: 60_000,
+      playableDurationMs: 3_160,
+      targetBufferMs: 15_000,
       nextAction: {
         kind: "synthesize",
         segmentId: segment(3).segmentId,
@@ -651,28 +609,28 @@ describe("adaptive buffer scheduler", () => {
     assertWithinAuthority(scheduler.observe());
   });
 
-  it("continues bounded quick-mode generation while playback alone is paused", () => {
+  it("continues bounded generation while playback alone is paused", () => {
     const scheduler = makeReadyScheduler(createManualClock(0));
     prepare(scheduler, [segment(1), segment(2), segment(3), segment(4)]);
 
-    synthesize(scheduler, ownedUnit(segment(1).segmentId, 15_000));
+    synthesize(scheduler, ownedUnit(segment(1).segmentId, 4_000));
     expect(scheduler.observe().playbackState).toBe("playing");
     scheduler.pausePlayback();
     expect(scheduler.observe()).toMatchObject({
       playbackState: "paused",
-      targetBufferMs: 60_000,
+      targetBufferMs: 15_000,
       nextAction: {
         kind: "synthesize",
         segmentId: segment(2).segmentId,
       },
     });
 
-    synthesize(scheduler, ownedUnit(segment(2).segmentId, 15_000));
-    synthesize(scheduler, ownedUnit(segment(3).segmentId, 15_000));
-    synthesize(scheduler, ownedUnit(segment(4).segmentId, 15_000));
+    synthesize(scheduler, ownedUnit(segment(2).segmentId, 4_000));
+    synthesize(scheduler, ownedUnit(segment(3).segmentId, 4_000));
+    synthesize(scheduler, ownedUnit(segment(4).segmentId, 4_000));
     expect(scheduler.observe()).toMatchObject({
       playbackState: "paused",
-      playableDurationMs: 60_000,
+      playableDurationMs: 16_000,
       nextAction: { kind: "none", reason: "backpressure" },
     });
 
@@ -680,34 +638,55 @@ describe("adaptive buffer scheduler", () => {
     expect(scheduler.observe().playbackState).toBe("playing");
   });
 
-  it("honors prepared targets and starts a shorter complete remaining range", () => {
-    const preparedScheduler = makeReadyScheduler(createManualClock(0), {
-      kind: "prepared",
-      targetMs: 60_000,
+  it("requests whole units strictly below 15 seconds and warns only at or below two seconds", () => {
+    const scheduler = makeReadyScheduler(createManualClock(0));
+    prepare(scheduler, [segment(1), segment(2), segment(3)]);
+    const first = ownedUnit(segment(1).segmentId, 20_000);
+    synthesize(scheduler, first);
+    renderWhilePlaying(scheduler, 120_000);
+    expect(scheduler.observe()).toMatchObject({
+      effectiveListeningDurationMs: 15_000,
+      nextAction: { kind: "none", reason: "backpressure" },
     });
-    prepare(preparedScheduler, [segment(1), segment(2), segment(3)]);
-    synthesize(preparedScheduler, ownedUnit(segment(1).segmentId, 20_000));
-    synthesize(preparedScheduler, ownedUnit(segment(2).segmentId, 20_000));
-    expect(preparedScheduler.observe().playbackState).toBe("preparing");
-    synthesize(preparedScheduler, ownedUnit(segment(3).segmentId, 20_000));
-    expect(preparedScheduler.observe()).toMatchObject({
+    renderWhilePlaying(scheduler, 1);
+    expect(scheduler.observe().nextAction).toEqual({
+      kind: "synthesize",
+      segmentId: segment(2).segmentId,
+    });
+    const second = ownedUnit(segment(2).segmentId, 20_000);
+    synthesize(scheduler, second);
+    expect(scheduler.observe()).toMatchObject({
+      effectiveListeningDurationMs: 34_999,
+      nextAction: { kind: "none", reason: "backpressure" },
+    });
+    renderWhilePlaying(scheduler, 359_999);
+    expect(first.releaseCount).toBe(1);
+    renderWhilePlaying(scheduler, 431_999);
+    expect(scheduler.observe().lowBuffer).toBe(false);
+    renderWhilePlaying(scheduler, 1);
+    expect(scheduler.observe()).toMatchObject({
+      lowBuffer: true,
       playbackState: "playing",
-      playableDurationMs: 60_000,
     });
+    scheduler.invalidate();
+    scheduler.releaseDiscardedAudioUnits(1);
+    expect(second.releaseCount).toBe(1);
+  });
 
+  it("starts a shorter complete remaining range", () => {
     const shortScheduler = makeReadyScheduler(createManualClock(0));
     prepare(shortScheduler, [segment(4), segment(5)], true);
-    synthesize(shortScheduler, ownedUnit(segment(4).segmentId, 5_000));
+    synthesize(shortScheduler, ownedUnit(segment(4).segmentId, 1_000));
     expect(shortScheduler.observe().playbackState).toBe("preparing");
-    synthesize(shortScheduler, ownedUnit(segment(5).segmentId, 5_000));
+    synthesize(shortScheduler, ownedUnit(segment(5).segmentId, 1_000));
     expect(shortScheduler.observe()).toMatchObject({
       playbackState: "playing",
-      playableDurationMs: 10_000,
+      playableDurationMs: 2_000,
       rangeComplete: true,
     });
     renderWhilePlaying(
       shortScheduler,
-      sampleFramesFromPlayableMilliseconds(10_000),
+      sampleFramesFromPlayableMilliseconds(2_000),
     );
     expect(shortScheduler.observe()).toMatchObject({
       playbackState: "complete",
@@ -715,29 +694,25 @@ describe("adaptive buffer scheduler", () => {
     });
   });
 
-  it("five-pass 3.2 rechecks Prepared lead before allocating the first unit", () => {
-    const scheduler = makeReadyScheduler(
-      createManualClock(0),
-      { kind: "prepared", targetMs: 60_000 },
-      75,
-    );
+  it("five-pass 3.2 rechecks startup lead before allocating the first unit", () => {
+    const scheduler = makeReadyScheduler(createManualClock(0), 75);
     const segments = [segment(1), segment(2), segment(3), segment(4)];
     prepare(scheduler, segments);
-    const units = segments.map(({ segmentId }) => ownedUnit(segmentId, 15_000));
+    const units = segments.map(({ segmentId }) => ownedUnit(segmentId, 750));
     try {
       for (const unit of units.slice(0, 3)) synthesize(scheduler, unit);
       expect(scheduler.observe()).toMatchObject({
         playbackState: "playing",
-        playableDurationMs: 45_000,
-        effectiveListeningDurationMs: 60_000,
+        playableDurationMs: 2_250,
+        effectiveListeningDurationMs: 3_000,
         playbackRateState: { activeRatePercent: null },
       });
 
       scheduler.selectPlaybackRatePercent(100);
       expect(scheduler.observe()).toMatchObject({
         playbackState: "preparing",
-        playableDurationMs: 45_000,
-        effectiveListeningDurationMs: 45_000,
+        playableDurationMs: 2_250,
+        effectiveListeningDurationMs: 2_250,
         retainedAudioUnitCount: 3,
         nextAction: { kind: "synthesize", segmentId: segments[3]!.segmentId },
       });
@@ -787,7 +762,7 @@ describe("adaptive buffer scheduler", () => {
     const scheduler = makeReadyScheduler(clock);
     prepare(scheduler, [segment(1), segment(2), segment(3)]);
     const first = ownedUnit(segment(1).segmentId, 8_000);
-    const second = ownedUnit(segment(2).segmentId, 8_000);
+    const second = ownedUnit(segment(2).segmentId, 6_000);
     synthesize(scheduler, first);
     synthesize(scheduler, second);
     const activeSegmentId = scheduler.beginSynthesis();
@@ -870,14 +845,10 @@ describe("adaptive buffer scheduler", () => {
       resourceSnapshot: emptyResources(),
       nextAction: { kind: "none", reason: "invalidated" },
     });
-    const replacement = new AdaptiveBufferScheduler(
-      clock,
-      {
-        sessionId: "session:replacement",
-        generationId: "generation:replacement",
-      },
-      { kind: "quick" },
-    );
+    const replacement = new AdaptiveBufferScheduler(clock, {
+      sessionId: "session:replacement",
+      generationId: "generation:replacement",
+    });
     expect(replacement.observe()).toMatchObject({
       observedAtMs: 500,
       serviceState: "stopped",
@@ -904,7 +875,7 @@ describe("adaptive buffer scheduler", () => {
     const scheduler = makeReadyScheduler(clock);
     prepare(scheduler, [segment(1), segment(2), segment(3), segment(4)]);
     synthesize(scheduler, ownedUnit(segment(1).segmentId, 8_000));
-    synthesize(scheduler, ownedUnit(segment(2).segmentId, 8_000));
+    synthesize(scheduler, ownedUnit(segment(2).segmentId, 1_000));
     expect(scheduler.observe().playbackState).toBe("playing");
 
     clock.advanceBy(5_000);
@@ -912,7 +883,7 @@ describe("adaptive buffer scheduler", () => {
     renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(8_000));
     expect(scheduler.observe()).toMatchObject({
       playbackState: "playing",
-      playableDurationMs: 9_000,
+      playableDurationMs: 2_000,
       lowBuffer: true,
     });
 
@@ -923,7 +894,7 @@ describe("adaptive buffer scheduler", () => {
       serviceState: "failed",
       playbackState: "playing",
     });
-    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(9_000));
+    renderWhilePlaying(scheduler, sampleFramesFromPlayableMilliseconds(2_000));
     expect(scheduler.observe()).toMatchObject({
       serviceState: "failed",
       playbackState: "failed",
@@ -936,9 +907,9 @@ describe("adaptive buffer scheduler", () => {
     const second = runReferenceTrace(REFERENCE_QWEN_RTF);
 
     expect(second).toEqual(first);
-    expect(first.initialPlayableMs).toBe(15_000);
-    expect(first.playbackBeforeBufferingMs).toBeGreaterThanOrEqual(45_000);
-    expect(first.playbackBeforeBufferingMs).toBeLessThanOrEqual(49_000);
+    expect(first.initialPlayableMs).toBe(3_000);
+    expect(first.playbackBeforeBufferingMs).toBeGreaterThanOrEqual(8_000);
+    expect(first.playbackBeforeBufferingMs).toBeLessThanOrEqual(10_000);
     expect(first.lowWaterObserved).toBe(true);
     expect(first.maximumObservedResourcesAccepted).toBe(true);
   });
@@ -948,7 +919,7 @@ describe("adaptive buffer scheduler", () => {
 
     expect(trace.playbackBeforeBufferingMs).toBe(120_000);
     expect(trace.finalState).toBe("playing");
-    expect(trace.maximumPlayableMs).toBeLessThanOrEqual(60_000);
+    expect(trace.maximumPlayableMs).toBeLessThanOrEqual(15_250);
     expect(trace.maximumObservedResourcesAccepted).toBe(true);
   });
 });

@@ -400,11 +400,11 @@ export function createPlaybackChecks({
       driver,
       priorPlaybackIndex,
     );
-    let quickMetrics;
+    let playbackMetrics;
     if (depletionObservation.kind === "depleted") {
       setStage("adaptive exact-host refill");
     }
-    const [refillMs, quickResourceWorkingSetBytes] = await Promise.all([
+    const [refillMs, playbackWorkingSetBytes] = await Promise.all([
       depletionObservation.kind === "depleted"
         ? observeAdaptiveRefill(driver, depletionObservation.observation)
         : null,
@@ -418,7 +418,7 @@ export function createPlaybackChecks({
         "Native synchronized narration proof failed.",
       );
       await delay(500);
-      quickMetrics = await driver.execute(
+      playbackMetrics = await driver.execute(
         `const owner = document.querySelector(".product-narration");
          return owner === null ? null : {
            bufferingMs: Number(
@@ -436,29 +436,29 @@ export function createPlaybackChecks({
          };`,
       );
       assert(
-        quickMetrics?.bufferingMs > 0 &&
-          quickMetrics.intentionalWaitMs >= 0 &&
-          quickMetrics.playbackMs > 0 &&
-          quickMetrics.underruns > 0,
+        playbackMetrics?.bufferingMs > 0 &&
+          playbackMetrics.intentionalWaitMs >= 0 &&
+          playbackMetrics.playbackMs > 0 &&
+          playbackMetrics.underruns > 0,
         "Native synchronized narration proof failed.",
       );
     } else {
-      quickMetrics = depletionObservation.observation;
+      playbackMetrics = depletionObservation.observation;
       assert(
-        quickMetrics.bufferingMs === 0 &&
-          quickMetrics.intentionalWaitMs >= 0 &&
-          quickMetrics.playbackMs > 0 &&
+        playbackMetrics.bufferingMs === 0 &&
+          playbackMetrics.intentionalWaitMs >= 0 &&
+          playbackMetrics.playbackMs > 0 &&
           (depletionObservation.kind === "range-complete" ||
-            quickMetrics.playbackMs >= 60_000) &&
-          quickMetrics.underruns === 0,
+            playbackMetrics.playbackMs >= 60_000) &&
+          playbackMetrics.underruns === 0,
         "Native synchronized narration proof failed.",
       );
     }
     return {
       depletionObservation,
       refillMs,
-      quickResourceWorkingSetBytes,
-      quickMetrics,
+      playbackWorkingSetBytes,
+      playbackMetrics,
     };
   }
 

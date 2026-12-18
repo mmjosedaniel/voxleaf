@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted for Quick start. [ADR-0015](ADR-0015-bounded-adaptive-qwen-demo-buffering.md) adds explicit Prepared targets.
+Accepted for the playable lead and complete-tail rule. [ADR-0089](ADR-0089-automatic-piper-buffering.md)
+replaces the duration below for Piper. [ADR-0015](ADR-0015-bounded-adaptive-qwen-demo-buffering.md) records the demo targets.
 [ADR-0040](ADR-0040-select-repository-wsola-for-boundary-deferred-playback.md) applies effective listening duration. [Play available audio](ADR-0057-reader-acquisition-correctness.md#capacity-escape)
 covers a full buffer below target when production cannot progress.
 

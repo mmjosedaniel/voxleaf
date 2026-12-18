@@ -32,8 +32,10 @@ Distinguish shipped, tested and planned behavior.
 - Invalidate stale work before cancelling it. Preserve Stop, start cancellation,
   seeking, chapter and voice changes, book closure and session replacement.
   Playback-only pause may continue bounded work for the same identity.
-- Quick start targets about 15 seconds of playable audio. Prepared uses the
-  selected 1, 2, 5 or 10 minutes. Apply the [complete-tail rule](docs/architecture/decisions/ADR-0004-start-after-audio-lead.md#decision).
+- [Piper](docs/architecture/decisions/ADR-0089-automatic-piper-buffering.md) starts and recovers
+  from underruns at 3 seconds of effective audio. Request a whole unit below
+  15 seconds and warn at 2 seconds or less if more audio is needed. Apply
+  the [complete-tail rule](docs/architecture/decisions/ADR-0004-start-after-audio-lead.md#decision).
   Measure underruns against the MVP allowance of five seconds per minute.
 - Preserve semantic EPUB locators and audible progress. Passive scrolling
   never seeks, restarts or cancels narration. Read the [terminology](docs/product/glossary.md)

@@ -34,12 +34,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "El procesamiento del EPUB y la narración se realizan en tu equipo. El audio se mantiene temporalmente en memoria y no se guarda por defecto.",
   "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.":
     "Para desinstalar VoxLeaf, abre Aplicaciones instaladas en la configuración de Windows. Puedes elegir si quieres eliminar tus preferencias y posiciones de lectura.",
-  "The saved startup preference is too large to change.":
-    "El ajuste de inicio guardado supera el límite permitido.",
-  "The saved startup preference uses a newer version. Use a compatible VoxLeaf version to change it.":
-    "El ajuste de inicio se guardó en una versión más reciente. Usa una versión compatible para cambiarlo.",
-  "The startup preference could not be applied. Review the current value and try again.":
-    "No se pudo aplicar el ajuste de inicio. Revisa el valor e inténtalo de nuevo.",
   "Appearance settings could not be saved or read. Your current appearance applies to this session.":
     "No se pudieron leer o guardar los ajustes de apariencia. Los cambios se mantienen durante esta sesión.",
   "Appearance settings were saved by a newer version and cannot be overwritten.":
@@ -261,14 +255,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "Una versión más reciente guardó la velocidad. Usa una versión compatible para cambiarla.",
   "Audio is running low and may briefly buffer.":
     "Queda poco audio. La reproducción podría interrumpirse un momento.",
-  "How should playback start?": "¿Cómo quieres iniciar la reproducción?",
-  "Quick start": "Inicio rápido",
-  "Begin after about 15 seconds of audio is ready.":
-    "Empieza cuando haya unos 15 segundos de audio listo.",
-  "Prepared playback": "Reproducción preparada",
-  "Choose how much audio to prepare before playback.":
-    "Elige cuánto audio preparar antes de escuchar.",
-  "Prepared audio target": "Audio que quieres preparar",
   "Audio is generated only on this device and kept in bounded memory.":
     "El audio se genera en este equipo y se conserva temporalmente en memoria.",
   "Audio is running low. Playback may pause while local speech catches up.":
@@ -296,8 +282,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "No se pudo leer el idioma guardado. Reintenta en Diagnóstico de narración.",
   "Reading choices stay on this device.":
     "Los ajustes de lectura se guardan en este dispositivo.",
-  "This stops playback and restores English narration, Quick start and 1× speed.":
-    "Se detendrá la reproducción. Se restaurarán la narración en inglés, el inicio rápido y la velocidad de 1×.",
+  "This stops playback and restores English narration and 1× speed.":
+    "Se detendrá la reproducción. Se restaurarán la narración en inglés y la velocidad de 1×.",
   Cancel: "Cancelar",
   "Confirm reset": "Confirmar restablecimiento",
   "The compatibility report version is not supported.":

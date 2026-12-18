@@ -22,10 +22,10 @@ material. The Windows core packages two CPU voices. The native host
 [checks resources](../architecture/tts-support-matrix-v2.md) and verifies the packaged files before use.
 
 **Start from playable audio.** The service generates short segments ahead of
-playback. Quick start targets about 15 seconds of actual audio, with a rule for
-a shorter complete ending. A user who prefers a longer cushion can select
-Prepared. [Bounded buffering](../architecture/adaptive-buffer-authority-v1.md)
-limits memory and wasted work when listening stops.
+playback. The [automatic buffer](../architecture/decisions/ADR-0089-automatic-piper-buffering.md)
+allows playback with 3 seconds of audio or a complete shorter ending.
+Below 15 seconds of unplayed audio, the reader requests the next whole
+unit. This limits work discarded when the listener moves to another passage.
 
 **Keep listening position independent of layout.** Reflow changes page
 boundaries. A stable text location lets the [reader and audio](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md)

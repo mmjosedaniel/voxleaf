@@ -74,10 +74,13 @@ Keep them out of storage, logs, diagnostics, metrics, snapshots and URLs.
 ## Startup and pauses
 
 **Initial audio lead** is the playable duration ready when listening starts.
-The **preparation target** is the requested lead. **Quick start** targets
-about 15 seconds. **Prepared playback** lets the user choose 1, 2, 5 or 10
-minutes. Both allow a shorter complete remainder. Time spent waiting for
-generation is measured separately.
+The [automatic Piper policy](../architecture/decisions/ADR-0089-automatic-piper-buffering.md)
+starts or recovers from an underrun with 3 seconds of effective listening
+time or a complete shorter remainder. The **rolling reserve** includes the
+unplayed portion of the current unit and all contiguous queued audio.
+Request another whole unit below 15 seconds. Warn at 2 seconds or less
+if playback still needs more audio. Measure elapsed time to first output
+separately.
 
 | Event | What happens |
 | --- | --- |

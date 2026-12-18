@@ -1,11 +1,11 @@
 import {
   ADAPTIVE_BUFFER_AUTHORITY_V1,
+  PIPER_BUFFER_THRESHOLDS,
   playableMillisecondsFromSampleFrames,
 } from "./adaptive-buffer-authority";
 import type {
   AdaptiveBufferPlaybackState,
   AdaptiveBufferSchedulerObservation,
-  AdaptiveBufferStartMode,
 } from "./adaptive-buffer-scheduler";
 import { minimumSourceSampleFramesForEffectiveListeningMillisecondsV3 } from "./narration-playback-rate";
 
@@ -68,10 +68,7 @@ export class AdaptivePreparationEstimator {
       | "effectiveListeningDurationMs"
     >,
   ): number | undefined {
-    const targetMs =
-      scheduler.playbackState === "buffering"
-        ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
-        : scheduler.targetBufferMs;
+    const targetMs = scheduler.targetBufferMs;
     const readyMs = scheduler.effectiveListeningDurationMs;
     if (
       !isPositiveSafeInteger(targetMs) ||
@@ -132,7 +129,6 @@ export type AdaptivePreparationUiPhase =
 
 export interface AdaptivePreparationUiState {
   readonly canPlayAvailableAudio?: boolean;
-  readonly mode: AdaptiveBufferStartMode;
   readonly phase: AdaptivePreparationUiPhase;
   readonly readyMs: number;
   readonly targetMs: number;
@@ -153,7 +149,6 @@ export interface AdaptivePreparationUiState {
 }
 
 export interface AdaptivePreparationUiInput {
-  readonly mode: AdaptiveBufferStartMode;
   readonly scheduler: AdaptiveBufferSchedulerObservation;
   readonly estimatedWaitMs?: number;
   readonly intentionalBoundaryWait?: boolean;
@@ -201,10 +196,8 @@ export function createAdaptivePreparationUiState(
     volumePercent >
       ADAPTIVE_BUFFER_AUTHORITY_V1.playback.maximumVolumePercent ||
     sourceReadyMs !== input.scheduler.playableDurationMs ||
-    (input.mode.kind === "quick" &&
-      targetMs !== ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.quickStartMs &&
-      targetMs !== ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs) ||
-    (input.mode.kind === "prepared" && input.mode.targetMs !== targetMs) ||
+    (targetMs !== PIPER_BUFFER_THRESHOLDS.playbackGateMs &&
+      targetMs !== PIPER_BUFFER_THRESHOLDS.reserveMs) ||
     (input.estimatedWaitMs !== undefined &&
       (!Number.isSafeInteger(input.estimatedWaitMs) ||
         input.estimatedWaitMs < 0))
@@ -229,10 +222,9 @@ export function createAdaptivePreparationUiState(
     input.scheduler.pendingSegmentCount === 0 &&
     input.scheduler.resourceSnapshot.activeNarrationPreparations === 0 &&
     input.scheduler.resourceSnapshot.activeSyntheses === 0 &&
-    readyMs > 0;
+    input.scheduler.playableSampleFrames > 0;
 
   return Object.freeze({
-    mode: Object.freeze({ ...input.mode }),
     phase,
     readyMs,
     targetMs,

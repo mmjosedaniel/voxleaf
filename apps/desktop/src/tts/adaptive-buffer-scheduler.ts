@@ -2,7 +2,7 @@ import { decodeLocatorRangeV1, type LocatorRangeV1 } from "@voxleaf/shared";
 
 import {
   ADAPTIVE_BUFFER_AUTHORITY_V1,
-  createAdaptiveBufferThresholds,
+  PIPER_BUFFER_THRESHOLDS,
   evaluateAdaptiveBufferResources,
   playableMillisecondsFromSampleFrames,
   type AdaptiveBufferResourceSnapshot,
@@ -46,13 +46,6 @@ export interface AdaptiveBufferWorkIdentity {
   readonly sessionId: string;
   readonly generationId: string;
 }
-
-export type AdaptiveBufferStartMode =
-  | Readonly<{ kind: "quick" }>
-  | Readonly<{
-      kind: "prepared";
-      targetMs: (typeof ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.preparedTargetMs)[number];
-    }>;
 
 export interface AdaptiveBufferPreparedSegment {
   readonly incomingSceneBreak?: boolean;
@@ -198,18 +191,6 @@ function assertClock(clock: AdaptiveBufferSchedulerClock): void {
   }
 }
 
-function initialTargetMs(mode: AdaptiveBufferStartMode): number {
-  return mode.kind === "quick"
-    ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.quickStartMs
-    : mode.targetMs;
-}
-
-function continuingTargetMs(mode: AdaptiveBufferStartMode): number {
-  return mode.kind === "quick"
-    ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
-    : mode.targetMs;
-}
-
 function emptyResources(): AdaptiveBufferResourceSnapshot {
   return {
     audioSampleFrames: 0,
@@ -322,7 +303,6 @@ export function canReserveAdaptiveBufferServiceUnit(
 
 export class AdaptiveBufferScheduler {
   readonly #clock: AdaptiveBufferSchedulerClock;
-  readonly #mode: AdaptiveBufferStartMode;
   #identity: AdaptiveBufferWorkIdentity | undefined;
   #serviceState: AdaptiveBufferServiceState = "stopped";
   #playbackState: AdaptiveBufferPlaybackState = "preparing";
@@ -346,24 +326,14 @@ export class AdaptiveBufferScheduler {
   public constructor(
     clock: AdaptiveBufferSchedulerClock,
     identity: AdaptiveBufferWorkIdentity,
-    mode: AdaptiveBufferStartMode,
     playbackRatePercent: NarrationPlaybackRatePercentV3 = 100,
   ) {
     assertClock(clock);
     if (identity.sessionId.length === 0 || identity.generationId.length === 0) {
       throw new AdaptiveBufferSchedulerError("invalid-state");
     }
-    if (
-      mode.kind === "prepared" &&
-      !ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.preparedTargetMs.includes(
-        mode.targetMs,
-      )
-    ) {
-      throw new AdaptiveBufferSchedulerError("invalid-state");
-    }
     this.#clock = clock;
     this.#identity = Object.freeze({ ...identity });
-    this.#mode = Object.freeze({ ...mode });
     if (playbackRatePercent !== 100) {
       this.#playbackRateState = selectNarrationPlaybackRateV3(
         this.#playbackRateState,
@@ -375,7 +345,7 @@ export class AdaptiveBufferScheduler {
   public observe(): AdaptiveBufferSchedulerObservation {
     assertClock(this.#clock);
     const playableSampleFrames = this.#playableSampleFrames();
-    const effectiveListeningDurationMs = this.#effectiveListeningDurationMs();
+    const effectiveMs = this.#effectiveListeningDurationMs();
     const targetBufferMs = this.#targetBufferMs();
     return Object.freeze({
       observedAtMs: this.#clock.nowMs,
@@ -384,7 +354,7 @@ export class AdaptiveBufferScheduler {
       playableSampleFrames,
       playableDurationMs:
         playableMillisecondsFromSampleFrames(playableSampleFrames),
-      effectiveListeningDurationMs,
+      effectiveListeningDurationMs: Math.floor(effectiveMs),
       initialPlaybackLeadMs: this.#initialPlaybackLeadMs,
       bufferingMs:
         this.#bufferingMs +
@@ -400,17 +370,8 @@ export class AdaptiveBufferScheduler {
       targetBufferMs,
       lowBuffer:
         this.#playbackState === "playing" &&
-        !(
-          this.#rangeComplete &&
-          this.#pendingSegments.length === 0 &&
-          this.#activeSynthesis === undefined &&
-          playableSampleFrames > 0
-        ) &&
-        effectiveListeningDurationMs <=
-          Math.min(
-            ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.lowWaterMarkMs,
-            targetBufferMs,
-          ),
+        !this.#allAudioProduced() &&
+        effectiveMs <= PIPER_BUFFER_THRESHOLDS.lowWaterMarkMs,
       rangeComplete: this.#rangeComplete,
       pendingSegmentCount: this.#pendingSegments.length,
       retainedAudioUnitCount:
@@ -700,7 +661,9 @@ export class AdaptiveBufferScheduler {
         : "after-complete-unit-ended-before-successor-start",
     );
     this.#activePlaybackSequence = current.sequence;
-    this.#initialPlaybackLeadMs ??= this.#effectiveListeningDurationMs();
+    this.#initialPlaybackLeadMs ??= Math.floor(
+      this.#effectiveListeningDurationMs(),
+    );
     this.#initialPlaybackCommitted ||= this.#playbackState === "playing";
     this.#automaticRefillPending = false;
     return this.#playbackRateState.activeRatePercent!;
@@ -898,11 +861,7 @@ export class AdaptiveBufferScheduler {
     }
     if (
       this.#playbackState === "complete" ||
-      (this.#rangeComplete &&
-        this.#pendingSegments.length === 0 &&
-        this.#activeSynthesis === undefined &&
-        this.#resources.activeNarrationPreparations === 0 &&
-        this.#playableSampleFrames() === 0)
+      (this.#allAudioProduced() && this.#playableSampleFrames() === 0)
     ) {
       return Object.freeze({ kind: "none", reason: "complete" });
     }
@@ -944,16 +903,24 @@ export class AdaptiveBufferScheduler {
   }
 
   #targetBufferMs(): number {
-    // Quick can already refill while the player prepares its first allocation.
-    return this.#initialPlaybackCommitted ||
-      this.#playbackState === "playing" ||
-      this.#playbackState === "paused"
-      ? continuingTargetMs(this.#mode)
-      : initialTargetMs(this.#mode);
+    return this.#playbackState === "playing" || this.#playbackState === "paused"
+      ? PIPER_BUFFER_THRESHOLDS.reserveMs
+      : PIPER_BUFFER_THRESHOLDS.playbackGateMs;
+  }
+
+  #allAudioProduced(): boolean {
+    return (
+      this.#rangeComplete &&
+      this.#pendingSegments.length === 0 &&
+      this.#activeSynthesis === undefined &&
+      this.#resources.activeNarrationPreparations === 0
+    );
   }
 
   #shouldProduce(): boolean {
-    return this.#effectiveListeningDurationMs() < this.#targetBufferMs();
+    return (
+      this.#effectiveListeningDurationMs() < PIPER_BUFFER_THRESHOLDS.reserveMs
+    );
   }
 
   #canReserveServiceUnit(): boolean {
@@ -991,17 +958,15 @@ export class AdaptiveBufferScheduler {
       }
     }
     if (activeRatePercent === null || activeFrames === 0) {
-      return Math.floor(
-        (futureFrames * 100_000) / (sampleRateHz * selectedRatePercent),
-      );
+      return (futureFrames * 100_000) / (sampleRateHz * selectedRatePercent);
     }
     // At most 43,200,000 retained frames at rates <= 100 keep the
-    // numerator below 2^53. Divide and floor only after combining both rates.
-    return Math.floor(
+    // numerator below 2^53. Divide only after combining both rates.
+    return (
       (100_000 *
         (activeFrames * selectedRatePercent +
           futureFrames * activeRatePercent)) /
-        (sampleRateHz * activeRatePercent * selectedRatePercent),
+      (sampleRateHz * activeRatePercent * selectedRatePercent)
     );
   }
 
@@ -1102,11 +1067,7 @@ export class AdaptiveBufferScheduler {
       return;
     }
     if (playableFrames === 0) {
-      if (
-        this.#rangeComplete &&
-        this.#pendingSegments.length === 0 &&
-        this.#activeSynthesis === undefined
-      ) {
+      if (this.#allAudioProduced()) {
         this.#setPlaybackState("complete");
         this.#playbackRateState = Object.freeze({
           ...this.#playbackRateState,
@@ -1131,25 +1092,9 @@ export class AdaptiveBufferScheduler {
     // A complete nonempty tail is playable even when its truthful displayed
     // duration rounds below one millisecond. Frames remain the authority.
     if (
-      this.#rangeComplete &&
-      this.#pendingSegments.length === 0 &&
-      this.#activeSynthesis === undefined &&
-      effectiveListeningDurationMs === 0
+      this.#allAudioProduced() ||
+      effectiveListeningDurationMs >= PIPER_BUFFER_THRESHOLDS.playbackGateMs
     ) {
-      this.#setPlaybackState("playing");
-      return;
-    }
-    const target = createAdaptiveBufferThresholds(
-      this.#initialPlaybackCommitted
-        ? ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.refillResumeMs
-        : initialTargetMs(this.#mode),
-      this.#rangeComplete &&
-        this.#pendingSegments.length === 0 &&
-        this.#activeSynthesis === undefined
-        ? effectiveListeningDurationMs
-        : undefined,
-    );
-    if (effectiveListeningDurationMs >= target.targetBufferMs) {
       this.#setPlaybackState("playing");
     } else if (this.#automaticRefillPending) {
       this.#setPlaybackState("buffering");

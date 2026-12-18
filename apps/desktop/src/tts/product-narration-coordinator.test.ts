@@ -26,10 +26,6 @@ import {
 import { ProductNarrationControls } from "./controls/ProductNarrationControls";
 
 import {
-  createWebStorageNarrationStartPreferenceRepository,
-  type NarrationStartPreferenceRepository,
-} from "../persistence/narration-start-preference";
-import {
   createWebStorageNarrationPlaybackPreferenceRepository,
   type NarrationPlaybackPreferenceRepository,
 } from "../persistence/narration-playback-preference";
@@ -219,7 +215,8 @@ class FakeServiceClient implements ProductNarrationServiceClient {
   public readonly startedProfiles: Array<string | undefined> = [];
   public readonly startedLanguages: Array<"es" | "en" | undefined> = [];
   public shutdownCount = 0;
-  public synthesisSampleFrames = 360_000;
+  // Four seconds clears startup but still admits successors under the rolling reserve.
+  public synthesisSampleFrames = 96_000;
   public synthesisElapsedMs = 1_000;
   public blockSynthesis = false;
   public releaseCount = 0;
@@ -854,7 +851,6 @@ function createHarness(
     readonly blockSynthesis?: boolean;
     readonly prepareNarration?: OpenedPublication["prepareNarration"];
     readonly profileCompatibility?: ProductNarrationProfileCompatibility;
-    readonly startPreferenceRepository?: NarrationStartPreferenceRepository;
     readonly playbackPreferenceRepository?: NarrationPlaybackPreferenceRepository;
     readonly serviceClient?: ProductNarrationServiceClient;
     readonly publication?: OpenedPublication;
@@ -900,16 +896,6 @@ function createHarness(
         intervals.splice(index, 1);
       }
     },
-    startPreferenceRepository:
-      options.startPreferenceRepository ??
-      Object.freeze({
-        read: vi.fn(async () => ({
-          status: "missing" as const,
-          selection: Object.freeze({ kind: "quick" as const }),
-        })),
-        write: vi.fn(async () => ({ status: "saved" as const })),
-        reset: vi.fn(async () => ({ status: "saved" as const })),
-      }),
     playbackPreferenceRepository:
       options.playbackPreferenceRepository ??
       Object.freeze({
@@ -1197,11 +1183,6 @@ describe("product narration coordinator", () => {
       });
       try {
         await coordinator.checkAvailability();
-        if (prefix > 0)
-          await coordinator.setSelection({
-            kind: "prepared",
-            targetMs: 600_000,
-          });
         coordinator.start();
         for (let index = 0; index < prefix; index += 1) {
           await vi.waitFor(() =>
@@ -1744,14 +1725,16 @@ describe("product narration coordinator", () => {
   });
 
   it.each([
-    [100, 7_000, 4_000],
-    [75, 5_000, 3_000],
+    [100, 500, 1_500],
+    // At 0.75× the first 2 s of source provide 2,666 ms. Producing the
+    // missing 334 ms at this rate takes 125.25 ms, rounded up.
+    [75, 126, 1_125],
   ] as const)(
-    "RAF-05 automatic refill estimates its one-minute threshold at %i percent",
+    "RAF-05 automatic refill estimates its three-second gate at %i percent",
     async (rate, initialWaitMs, refillWaitMs) => {
       const { coordinator, client, backend, clock, intervals } = createHarness({
         result: completeSegments(
-          Array.from({ length: 16 }, (_, index) =>
+          Array.from({ length: 10 }, (_, index) =>
             preparedSegment(
               "Synthetic passage.",
               sourceRange(index * 12, (index + 1) * 12),
@@ -1760,8 +1743,8 @@ describe("product narration coordinator", () => {
         ),
       });
       try {
+        client.synthesisSampleFrames = 48_000;
         await coordinator.checkAvailability();
-        await coordinator.setSelection({ kind: "prepared", targetMs: 120_000 });
         await coordinator.setPlaybackRatePercent(rate);
         coordinator.start();
         await settleUntil(
@@ -1769,13 +1752,15 @@ describe("product narration coordinator", () => {
         );
         expect(coordinator.observe().state).toMatchObject({
           phase: "preparing",
-          targetMs: 120_000,
+          targetMs: 3_000,
           estimatedWaitMs: initialWaitMs,
         });
         await settleUntil(
           () => coordinator.observe().state?.phase === "playing",
         );
-        expect(coordinator.observe().state?.estimatedWaitMs).toBe(0);
+        await settleUntil(
+          () => coordinator.observe().state?.estimatedWaitMs === 0,
+        );
         client.blockSynthesis = true;
         for (
           let index = 0;
@@ -1789,7 +1774,7 @@ describe("product narration coordinator", () => {
         }
         expect(coordinator.observe().state).toMatchObject({
           phase: "buffering",
-          targetMs: 120_000,
+          targetMs: 3_000,
           estimatedWaitMs: refillWaitMs,
         });
       } finally {
@@ -1797,156 +1782,123 @@ describe("product narration coordinator", () => {
       }
     },
   );
-  it.each(["startup", "speed"] as const)(
-    "NSL-04 pending Quick reset survives Settings close/reopen and protects %s",
-    async (edit) => {
-      const values = new Map<string, string>();
-      const storage = {
-        getItem: (key: string) => values.get(key) ?? null,
-        setItem: (key: string, value: string) => {
-          values.set(key, value);
+  it("NSL-04 pending reset protects speed after Settings closes", async () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    };
+    const playback = createWebStorageNarrationPlaybackPreferenceRepository(
+      () => storage,
+    );
+    const { coordinator, client } = createHarness({
+      playbackPreferenceRepository: playback,
+    });
+    const hardware = new HardwareProfileCompatibilityCoordinator();
+    vi.spyOn(hardware, "observe").mockReturnValue({
+      ...hardware.observe(),
+      status: "compatible",
+    });
+    vi.spyOn(hardware, "ensureChecked").mockResolvedValue(hardware.observe());
+    vi.spyOn(hardware, "resetLanguage").mockResolvedValue(true);
+    const publication = {
+      ...createPublication(async () => completeResult()),
+      defaultStartLocator: START_LOCATOR,
+    };
+    vi.stubGlobal("isTauri", true);
+    const view = render(
+      createElement(App, {
+        openFlow: {
+          publication: undefined,
+          open: async () => ({ status: "ready" as const, publication }),
+          close: async () => ({ status: "closed" as const }),
         },
-      };
-      const start = createWebStorageNarrationStartPreferenceRepository(
-        () => storage,
-      );
-      const playback = createWebStorageNarrationPlaybackPreferenceRepository(
-        () => storage,
-      );
-      const { coordinator, client } = createHarness({
-        startPreferenceRepository: start,
-        playbackPreferenceRepository: playback,
-      });
-      const hardware = new HardwareProfileCompatibilityCoordinator();
-      vi.spyOn(hardware, "observe").mockReturnValue({
-        ...hardware.observe(),
-        status: "compatible",
-      });
-      vi.spyOn(hardware, "ensureChecked").mockResolvedValue(hardware.observe());
-      vi.spyOn(hardware, "resetLanguage").mockResolvedValue(true);
-      const publication = {
-        ...createPublication(async () => completeResult()),
-        defaultStartLocator: START_LOCATOR,
-      };
-      vi.stubGlobal("isTauri", true);
-      const view = render(
-        createElement(App, {
-          openFlow: {
-            publication: undefined,
-            open: async () => ({ status: "ready" as const, publication }),
-            close: async () => ({ status: "closed" as const }),
-          },
-          readerPositionRepository: createWebStorageReaderPositionRepository({
-            storage: () => storage,
-          }),
-          narrationStartPreferenceRepository: start,
-          narrationPlaybackPreferenceRepository: playback,
-          hardwareCompatibilityCoordinator: hardware,
-          createNarrationCoordinator: () => coordinator,
-          ReadyPublicationContent: () => null,
+        readerPositionRepository: createWebStorageReaderPositionRepository({
+          storage: () => storage,
         }),
-      );
-      let release!: () => void;
-      const barrier = new Promise<void>((resolve) => {
-        release = resolve;
+        narrationPlaybackPreferenceRepository: playback,
+        hardwareCompatibilityCoordinator: hardware,
+        createNarrationCoordinator: () => coordinator,
+        ReadyPublicationContent: () => null,
+      }),
+    );
+    let release!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const shutdown = client.shutdown.bind(client);
+    const stopSpy = vi
+      .spyOn(client, "shutdown")
+      .mockImplementation(async () => {
+        await barrier;
+        return shutdown();
       });
-      const shutdown = client.shutdown.bind(client);
-      const stopSpy = vi
-        .spyOn(client, "shutdown")
-        .mockImplementation(async () => {
-          await barrier;
-          return shutdown();
+    try {
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText("Open a book"), {
+          target: {
+            files: [
+              new File(["synthetic"], "synthetic.epub", {
+                type: "application/epub+zip",
+              }),
+            ],
+          },
         });
-      try {
-        await act(async () => {
-          fireEvent.change(screen.getByLabelText("Open a book"), {
-            target: {
-              files: [
-                new File(["synthetic"], "synthetic.epub", {
-                  type: "application/epub+zip",
-                }),
-              ],
-            },
-          });
-        });
-        await act(async () => {
-          await coordinator.checkAvailability();
-          coordinator.start();
-          await settleUntil(
-            () => coordinator.observe().state?.phase === "playing",
-          );
-        });
-        fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-        fireEvent.click(
-          screen.getByRole("button", { name: "Reset narration settings" }),
+      });
+      await act(async () => {
+        await coordinator.checkAvailability();
+        coordinator.start();
+        await settleUntil(
+          () => coordinator.observe().state?.phase === "playing",
         );
-        expect(stopSpy).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Reset narration settings" }),
+      );
+      expect(stopSpy).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
+      await act(async () => {
+        await settleUntil(() => stopSpy.mock.calls.length > 0);
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
+      let accepted = false;
+      const speed = screen.getByRole("combobox", {
+        name: "Playback speed",
+      });
+      if (!(speed as HTMLSelectElement).disabled) {
+        fireEvent.change(speed, { target: { value: "75" } });
         await act(async () => {
-          await settleUntil(() => stopSpy.mock.calls.length > 0);
+          await Promise.resolve();
         });
-        fireEvent.click(screen.getByRole("button", { name: "Close Settings" }));
-        let accepted = false;
-        if (edit === "startup") {
-          fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-          const prepared = screen.getByRole("radio", {
-            name: /Prepared playback/,
-          });
-          if (
-            !(prepared as HTMLInputElement).disabled &&
-            !prepared.closest("fieldset:disabled")
-          ) {
-            fireEvent.click(prepared);
-            await act(async () => {
-              await Promise.resolve();
-            });
-            accepted = coordinator.observe().selection.kind === "prepared";
-          }
-        } else {
-          const speed = screen.getByRole("combobox", {
-            name: "Playback speed",
-          });
-          if (!(speed as HTMLSelectElement).disabled) {
-            fireEvent.change(speed, { target: { value: "75" } });
-            await act(async () => {
-              await Promise.resolve();
-            });
-            accepted = coordinator.observe().playbackRatePercent === 75;
-          }
-        }
-        // If a competing edit is accepted, reset must preserve it. Blocking the
-        // edit while reset owns cleanup is also a valid outcome.
-        await act(async () => {
-          release();
-          await settleUntil(
-            () =>
-              hardware.resetLanguage !== undefined &&
-              coordinator.observe().availability !== "checking",
-          );
-        });
-        if (edit === "startup") {
-          const expected = accepted
-            ? { kind: "prepared", targetMs: 60_000 }
-            : { kind: "quick" };
-          expect(coordinator.observe().selection).toEqual(expected);
-          expect((await start.read()).selection).toEqual(expected);
-        } else {
-          expect(coordinator.observe().playbackRatePercent).toBe(
-            accepted ? 75 : 100,
-          );
-          expect((await playback.read()).playbackRatePercent).toBe(
-            accepted ? 75 : 100,
-          );
-        }
-      } finally {
-        release();
-        view.unmount();
-        vi.unstubAllGlobals();
-        await coordinator.close();
-        vi.restoreAllMocks();
+        accepted = coordinator.observe().playbackRatePercent === 75;
       }
-    },
-  );
+      // If a competing edit is accepted, reset must preserve it. Blocking the
+      // edit while reset owns cleanup is also a valid outcome.
+      await act(async () => {
+        release();
+        await settleUntil(
+          () =>
+            hardware.resetLanguage !== undefined &&
+            coordinator.observe().availability !== "checking",
+        );
+      });
+      expect(coordinator.observe().playbackRatePercent).toBe(
+        accepted ? 75 : 100,
+      );
+      expect((await playback.read()).playbackRatePercent).toBe(
+        accepted ? 75 : 100,
+      );
+    } finally {
+      release();
+      view.unmount();
+      vi.unstubAllGlobals();
+      await coordinator.close();
+      vi.restoreAllMocks();
+    }
+  });
 
   it("CAF-R4b.2 mixed-rate readiness does not attribute the whole duration to the selected rate", async () => {
     const { coordinator } = createHarness();
@@ -1966,86 +1918,6 @@ describe("product narration coordinator", () => {
       await coordinator.close();
     }
   });
-
-  it.each([
-    ["quick", "success"],
-    ["prepared", "success"],
-    ["quick", "failure"],
-    ["quick", "close"],
-  ] as const)(
-    "NSL-03 Stop contains Prepared-120000 before %s write (%s)",
-    async (mode, outcome) => {
-      const values = new Map<string, string>();
-      const setItem = vi.fn((key: string, value: string) => {
-        values.set(key, value);
-      });
-      const repository = createWebStorageNarrationStartPreferenceRepository(
-        () => ({
-          getItem: (key) => values.get(key) ?? null,
-          setItem,
-        }),
-      );
-      const original = { kind: "prepared", targetMs: 120_000 } as const;
-      const next =
-        mode === "quick"
-          ? ({ kind: "quick" } as const)
-          : ({ kind: "prepared", targetMs: 60_000 } as const);
-      await repository.write(original);
-      const { coordinator, client } = createHarness({
-        startPreferenceRepository: repository,
-      });
-      let release!: () => void;
-      const barrier = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await coordinator.checkAvailability();
-      coordinator.start();
-      await settleUntil(() => coordinator.observe().state?.phase === "playing");
-      const shutdown = client.shutdown.bind(client);
-      const stopSpy = vi
-        .spyOn(client, "shutdown")
-        .mockImplementation(async () => {
-          await barrier;
-          if (outcome === "failure")
-            throw new Error("synthetic shutdown failure");
-          return shutdown();
-        });
-      const stopping = coordinator.stop();
-      await settleUntil(() => stopSpy.mock.calls.length > 0);
-      setItem.mockClear();
-      const selection = coordinator.setSelection(next);
-      // Retain a rejected red result without an unhandled asynchronous rejection.
-      const result = selection.then(
-        (accepted) => ({ accepted }),
-        (error: unknown) => ({ error }),
-      );
-      let closing: ReturnType<typeof coordinator.close> | undefined;
-      try {
-        await Promise.resolve();
-        await Promise.resolve();
-        expect(setItem).not.toHaveBeenCalled();
-        if (outcome === "close") closing = coordinator.close();
-        release();
-        await stopping;
-        await closing;
-        expect(await result).toEqual({ accepted: outcome === "success" });
-        expect(coordinator.observe().selection).toEqual(
-          outcome === "success" ? next : original,
-        );
-        expect((await repository.read()).selection).toEqual(
-          outcome === "success" ? next : original,
-        );
-        if (outcome === "failure")
-          expect(coordinator.observe().recovery.phase).not.toBe("operational");
-      } finally {
-        release();
-        await stopping;
-        await result;
-        stopSpy.mockRestore();
-        await coordinator.close();
-      }
-    },
-  );
 
   it("CCF-C20 / RIA-03 counts short rendering and ignores time after its completion", async () => {
     const { coordinator, backend, client, clock, intervals } = createHarness();
@@ -3986,7 +3858,6 @@ describe("product narration coordinator", () => {
       await coordinator.refreshSelectedProfile();
       finish(false);
       await first;
-      await coordinator.setSelection({ kind: "quick" });
       expect(coordinator.observe()).toMatchObject({
         availability: "available",
         profileId,
@@ -4456,13 +4327,9 @@ describe("product narration coordinator", () => {
     await coordinator.close();
   });
 
-  it.each(
-    [64, 65, 112].flatMap((count) =>
-      ["prepared", "quick"].map((mode) => ({ count, mode })),
-    ),
-  )(
-    "keeps the audible successor navigable with $count segments in $mode mode",
-    async ({ count, mode }) => {
+  it.each([64, 65, 112])(
+    "keeps the audible successor navigable with %i segments",
+    async (count) => {
       const ranges = Array.from({ length: count }, (_, index) =>
         sourceRange(index * 12, (index + 1) * 12),
       );
@@ -4478,10 +4345,8 @@ describe("product narration coordinator", () => {
             : batchSegments(entries, ranges[index + entries.length]!.start);
         },
       });
-      client.synthesisSampleFrames = mode === "prepared" ? 144_000 : 14_400;
+      client.synthesisSampleFrames = 3_600;
       await coordinator.checkAvailability();
-      if (mode === "prepared")
-        await coordinator.setSelection({ kind: "prepared", targetMs: 600_000 });
       coordinator.start();
       // Yield macrotasks as well as microtasks: the pump is deliberately bounded.
       await vi.waitFor(() =>
@@ -5208,6 +5073,7 @@ describe("product narration coordinator", () => {
     const { backend, client, coordinator, prepareNarration } = createHarness({
       result: completeResult(sensitiveText),
     });
+    client.synthesisSampleFrames = 360_000;
     const audibleProgress: ProductNarrationAudibleProgressObservation[] = [];
     coordinator.subscribeAudibleProgress((observation) => {
       audibleProgress.push(observation);
@@ -5419,9 +5285,8 @@ describe("product narration coordinator", () => {
         return batchSegments([preparedSegment("Synthetic.", range)], range.end);
       },
     });
-    client.synthesisSampleFrames = 48_000;
+    client.synthesisSampleFrames = 240;
     await coordinator.checkAvailability();
-    await coordinator.setSelection({ kind: "prepared", targetMs: 600_000 });
     coordinator.start();
     try {
       for (
@@ -6322,88 +6187,43 @@ describe("product narration coordinator", () => {
     await second.coordinator.close();
   });
 
-  it("freezes quick or prepared selection while a session is active", async () => {
-    const { coordinator } = createHarness();
+  it("MAF-11 retains the heard end until the next Play", async () => {
+    const { coordinator, client, backend, intervals, prepareNarration } =
+      createHarness();
+    const heard: ProductNarrationAudibleProgressObservation[] = [];
+    coordinator.subscribeAudibleProgress((event) => heard.push(event));
     await coordinator.checkAvailability();
     coordinator.start();
     await settleUntil(() => coordinator.observe().state?.phase === "playing");
-
-    await coordinator.setSelection({ kind: "prepared", targetMs: 60_000 });
-
-    expect(coordinator.observe().selection).toEqual({ kind: "quick" });
-    await coordinator.close();
+    backend.finish();
+    for (const tick of [...intervals]) tick();
+    expect(coordinator.observe().state?.phase).toBe("complete");
+    const finalHeard = heard.at(-1);
+    expect(finalHeard).toMatchObject({
+      kind: "segment-completed",
+      sourceRange: SOURCE_RANGE,
+    });
+    try {
+      for (const tick of [...intervals]) tick();
+      expect(coordinator.observe().failure).toBeUndefined();
+      expect(client.synthesized).toHaveLength(1);
+      expect(heard.at(-1)).toBe(finalHeard);
+      coordinator.startAtVisibleLocator();
+      await settleUntil(
+        () => client.synthesized.length === 2 && backend.active !== undefined,
+      );
+      expect(coordinator.observe().state?.phase).toBe("playing");
+      expect(prepareNarration).toHaveBeenCalledTimes(2);
+    } finally {
+      await coordinator.close();
+    }
   });
 
-  it.each([60_000, 120_000, 300_000, 600_000] as const)(
-    "MAF-11 reconciles completed Prepared %s to Quick without losing the heard end or auto-playing",
-    async (targetMs) => {
-      const { coordinator, client, backend, intervals, prepareNarration } =
-        createHarness();
-      const heard: ProductNarrationAudibleProgressObservation[] = [];
-      coordinator.subscribeAudibleProgress((event) => heard.push(event));
-      await coordinator.checkAvailability();
-      expect(
-        await coordinator.setSelection({ kind: "prepared", targetMs }),
-      ).toBe(true);
-      coordinator.start();
-      await settleUntil(() => coordinator.observe().state?.phase === "playing");
-      backend.finish();
-      for (const tick of [...intervals]) tick();
-      expect(coordinator.observe().state?.phase).toBe("complete");
-      const finalHeard = heard.at(-1);
-      expect(finalHeard).toMatchObject({
-        kind: "segment-completed",
-        sourceRange: SOURCE_RANGE,
-      });
-      try {
-        const phases: Array<string | undefined> = [];
-        const unsubscribe = coordinator.subscribe(() =>
-          phases.push(coordinator.observe().state?.phase),
-        );
-        await expect(coordinator.setSelection({ kind: "quick" })).resolves.toBe(
-          true,
-        );
-        unsubscribe();
-        expect(phases.every((phase) => phase === "complete")).toBe(true);
-        expect(coordinator.observe().state).toMatchObject({
-          phase: "complete",
-          mode: { kind: "quick" },
-          targetMs: 15_000,
-        });
-        for (const tick of [...intervals]) tick();
-        expect(coordinator.observe().selection).toEqual({ kind: "quick" });
-        expect(coordinator.observe().failure).toBeUndefined();
-        expect(client.synthesized).toHaveLength(1);
-        expect(heard.at(-1)).toBe(finalHeard);
-        coordinator.startAtVisibleLocator();
-        await settleUntil(
-          () => client.synthesized.length === 2 && backend.active !== undefined,
-        );
-        expect(coordinator.observe().state?.phase).toBe("playing");
-        expect(prepareNarration).toHaveBeenCalledTimes(2);
-      } finally {
-        // Restore a coherent selection before disposing an intentionally red run.
-        await coordinator.setSelection({ kind: "prepared", targetMs });
-        await coordinator.close();
-      }
-    },
-  );
-
-  it.each(["contained", "cleanup-failed", "complete"] as const)(
-    "SPM-01 keeps saved and visible start choices coherent after %s",
+  it.each(["contained", "cleanup-failed"] as const)(
+    "SPM-01 gates speed reset on cleanup (%s)",
     async (scenario) => {
-      const prepared = { kind: "prepared", targetMs: 120_000 } as const;
-      const repository: NarrationStartPreferenceRepository = {
-        read: vi.fn(async () => ({
-          status: "ready" as const,
-          selection: prepared,
-        })),
-        write: vi.fn(async () => ({ status: "saved" as const })),
-        reset: vi.fn(async () => ({ status: "saved" as const })),
-      };
-      const { coordinator, client, backend, intervals } = createHarness({
-        startPreferenceRepository: repository,
-      });
+      const { coordinator, client, backend, intervals } = createHarness();
+      const resetPlayback = vi.spyOn(coordinator, "resetPlaybackPreference");
       await coordinator.checkAvailability();
       coordinator.start();
       await settleUntil(() => coordinator.observe().state?.phase === "playing");
@@ -6411,56 +6231,41 @@ describe("product narration coordinator", () => {
       if (scenario !== "contained")
         shutdown.mockRejectedValue(new Error("synthetic cleanup failure"));
       try {
-        if (scenario === "complete") {
-          backend.finish();
-          for (const tick of [...intervals]) tick();
-          expect(coordinator.observe().state?.phase).toBe("complete");
-          expect(await coordinator.setSelection({ kind: "quick" })).toBe(false);
-          expect(repository.write).not.toHaveBeenCalled();
-          expect(coordinator.observe().selection).toEqual(prepared);
-        } else {
-          backend.active!.callbacks.failed();
-          intervals[0]?.();
-          await settleUntil(() =>
-            ["recovery-available", "contained"].includes(
-              coordinator.observe().recovery.phase,
-            ),
+        backend.active!.callbacks.failed();
+        intervals[0]?.();
+        await settleUntil(() =>
+          ["recovery-available", "contained"].includes(
+            coordinator.observe().recovery.phase,
+          ),
+        );
+        const check = vi.fn(async () =>
+          new HardwareProfileCompatibilityCoordinator().observe(),
+        );
+        const resetting = createNarrationSettingsActions().reset({
+          hardware: { resetLanguage: async () => true, check },
+          coordinator,
+          playbackPreference: { reset: async () => ({ status: "saved" }) },
+        });
+        if (scenario === "cleanup-failed") {
+          await expect(resetting).rejects.toThrow(
+            "Narration cleanup did not complete.",
           );
-          const check = vi.fn(async () =>
-            new HardwareProfileCompatibilityCoordinator().observe(),
-          );
-          const resetting = createNarrationSettingsActions().reset({
-            hardware: { resetLanguage: async () => true, check },
-            coordinator,
-            startPreference: repository,
-            playbackPreference: { reset: async () => ({ status: "saved" }) },
-            onStartPreferenceReset: () => undefined,
-          });
-          if (scenario === "cleanup-failed") {
-            await expect(resetting).rejects.toThrow(
-              "Narration cleanup did not complete.",
-            );
-            expect(await coordinator.resetStartPreference()).toBe(false);
-          }
-          const reset = scenario === "cleanup-failed" ? false : await resetting;
-          expect(reset).toBe(scenario === "contained");
-          expect(repository.reset).toHaveBeenCalledTimes(
-            scenario === "contained" ? 1 : 0,
-          );
-          if (scenario === "contained")
-            expect(check).toHaveBeenCalledExactlyOnceWith("explicit-recheck");
-          else expect(check).not.toHaveBeenCalled();
-          expect(coordinator.observe().selection).toEqual(
-            scenario === "contained" ? { kind: "quick" } : prepared,
-          );
-          if (reset) {
-            coordinator.resetRecoveryEpisode();
-            await settleUntil(
-              () => coordinator.observe().recovery.phase === "operational",
-            );
-          }
-          expect(client.startedProfiles).toHaveLength(1);
         }
+        const reset = scenario === "cleanup-failed" ? false : await resetting;
+        expect(reset).toBe(scenario === "contained");
+        expect(resetPlayback).toHaveBeenCalledTimes(
+          scenario === "contained" ? 1 : 0,
+        );
+        if (scenario === "contained")
+          expect(check).toHaveBeenCalledExactlyOnceWith("explicit-recheck");
+        else expect(check).not.toHaveBeenCalled();
+        if (reset) {
+          coordinator.resetRecoveryEpisode();
+          await settleUntil(
+            () => coordinator.observe().recovery.phase === "operational",
+          );
+        }
+        expect(client.startedProfiles).toHaveLength(1);
       } finally {
         shutdown.mockRestore();
         await coordinator.close();
@@ -6468,126 +6273,34 @@ describe("product narration coordinator", () => {
     },
   );
 
-  it("hydrates a saved start preference before availability becomes actionable", async () => {
-    const repository: NarrationStartPreferenceRepository = {
-      read: vi.fn(async () => ({
-        status: "ready" as const,
-        selection: Object.freeze({
-          kind: "prepared" as const,
-          targetMs: 120_000 as const,
-        }),
-      })),
-      write: vi.fn(async () => ({ status: "saved" as const })),
-      reset: vi.fn(async () => ({ status: "saved" as const })),
-    };
-    const { coordinator } = createHarness({
-      startPreferenceRepository: repository,
-    });
-
-    expect(coordinator.observe()).toMatchObject({
-      availability: "checking",
-      startPreferenceStatus: "loading",
-      selection: { kind: "quick" },
-    });
-    await coordinator.checkAvailability();
-    expect(coordinator.observe()).toMatchObject({
-      availability: "available",
-      startPreferenceStatus: "ready",
-      selection: { kind: "prepared", targetMs: 120_000 },
-    });
-    expect(repository.write).not.toHaveBeenCalled();
-    await coordinator.close();
-  });
-
-  it("persists closed start choices and preserves unsupported future state", async () => {
-    const writable: NarrationStartPreferenceRepository = {
-      read: vi.fn(async () => ({
-        status: "missing" as const,
-        selection: Object.freeze({ kind: "quick" as const }),
-      })),
-      write: vi.fn(async () => ({ status: "saved" as const })),
-      reset: vi.fn(async () => ({ status: "saved" as const })),
-    };
-    const first = createHarness({ startPreferenceRepository: writable });
-    await first.coordinator.checkAvailability();
-    await expect(
-      first.coordinator.setSelection({ kind: "prepared", targetMs: 300_000 }),
-    ).resolves.toBe(true);
-    expect(writable.write).toHaveBeenCalledWith({
-      kind: "prepared",
-      targetMs: 300_000,
-    });
-    await first.coordinator.close();
-
-    const future: NarrationStartPreferenceRepository = {
-      read: vi.fn(async () => ({
-        status: "unsupported-version" as const,
-        selection: Object.freeze({ kind: "quick" as const }),
-      })),
-      write: vi.fn(async () => ({ status: "unsupported-version" as const })),
-      reset: vi.fn(async () => ({ status: "unsupported-version" as const })),
-    };
-    const second = createHarness({ startPreferenceRepository: future });
-    await second.coordinator.checkAvailability();
-    expect(second.coordinator.observe().canPersistStartPreference).toBe(false);
-    await expect(
-      second.coordinator.setSelection({ kind: "prepared", targetMs: 60_000 }),
-    ).resolves.toBe(false);
-    expect(future.write).not.toHaveBeenCalled();
-    await second.coordinator.close();
-  });
-
-  it.each([
-    ["start", "over-limit"],
-    ["start", "unsupported-version"],
-    ["speed", "over-limit"],
-    ["speed", "unsupported-version"],
-  ] as const)(
-    "F01 protects only %s at hydration (%s) and resets the 256-byte peer",
-    async (field, status) => {
+  it.each(["over-limit", "unsupported-version", "ready"] as const)(
+    "F01 protects speed at hydration (%s)",
+    async (status) => {
+      const writable = status === "ready";
       const blocked =
         status === "over-limit"
           ? "\u00e9".repeat(128) + "x"
           : '{"schemaVersion":2}';
-      const startBlocked = field === "start";
-      const start = {
-        getItem: () =>
-          startBlocked
-            ? blocked
-            : '{"schemaVersion":1,"mode":"prepared","preparedTargetMs":120000}'.padEnd(
-                256,
-              ),
-        setItem: vi.fn(),
-      };
       const speed = {
         getItem: () =>
-          startBlocked
+          writable
             ? '{"schemaVersion":1,"playbackRatePercent":85}'.padEnd(256)
             : blocked,
         setItem: vi.fn(),
       };
       const { coordinator } = createHarness({
-        startPreferenceRepository:
-          createWebStorageNarrationStartPreferenceRepository(() => start),
         playbackPreferenceRepository:
           createWebStorageNarrationPlaybackPreferenceRepository(() => speed),
       });
       try {
         await coordinator.checkAvailability();
         expect.soft(coordinator.observe()).toMatchObject({
-          startPreferenceStatus: startBlocked ? status : "ready",
-          canPersistStartPreference: !startBlocked,
-          playbackPreferenceStatus: startBlocked ? "ready" : status,
-          canPersistPlaybackPreference: startBlocked,
-          playbackRatePercent: startBlocked ? 85 : 100,
-          selection: startBlocked
-            ? { kind: "quick" }
-            : { kind: "prepared", targetMs: 120_000 },
+          playbackPreferenceStatus: writable ? "ready" : status,
+          canPersistPlaybackPreference: writable,
+          playbackRatePercent: writable ? 85 : 100,
         });
-        expect(await coordinator.resetStartPreference()).toBe(!startBlocked);
-        expect(await coordinator.resetPlaybackPreference()).toBe(startBlocked);
-        expect(start.setItem).toHaveBeenCalledTimes(startBlocked ? 0 : 1);
-        expect(speed.setItem).toHaveBeenCalledTimes(startBlocked ? 1 : 0);
+        expect(await coordinator.resetPlaybackPreference()).toBe(writable);
+        expect(speed.setItem).toHaveBeenCalledTimes(writable ? 1 : 0);
         expect(coordinator.observe().state).toBeUndefined();
       } finally {
         await coordinator.close();
@@ -6600,31 +6313,18 @@ describe("product narration coordinator", () => {
     async (status) => {
       let value: string | null = null;
       const storage = { getItem: () => value, setItem: vi.fn() };
-      const start = createWebStorageNarrationStartPreferenceRepository(
-        () => storage,
-      );
       const speed = createWebStorageNarrationPlaybackPreferenceRepository(
         () => storage,
       );
       const { coordinator } = createHarness({
-        startPreferenceRepository: start,
         playbackPreferenceRepository: speed,
       });
       try {
         await coordinator.checkAvailability();
         value =
           status === "over-limit" ? "x".repeat(257) : '{"schemaVersion":2}';
-        expect(
-          await coordinator.setSelection({
-            kind: "prepared",
-            targetMs: 60_000,
-          }),
-        ).toBe(false);
         expect(await coordinator.resetPlaybackPreference()).toBe(false);
         expect.soft(coordinator.observe()).toMatchObject({
-          selection: { kind: "quick" },
-          startPreferenceStatus: status,
-          canPersistStartPreference: false,
           playbackPreferenceStatus: status,
           canPersistPlaybackPreference: false,
         });

@@ -5,6 +5,13 @@ function sampleFrames(seconds: number): number {
   return seconds * SAMPLE_RATE_HZ;
 }
 
+// ADR-0089. The historical demo thresholds remain in its frozen specification.
+export const PIPER_BUFFER_THRESHOLDS = Object.freeze({
+  playbackGateMs: 3_000,
+  reserveMs: 15_000,
+  lowWaterMarkMs: 2_000,
+});
+
 export const ADAPTIVE_BUFFER_AUTHORITY_V1 = Object.freeze({
   authorityVersion: 1,
   audioFormat: Object.freeze({
@@ -12,15 +19,6 @@ export const ADAPTIVE_BUFFER_AUTHORITY_V1 = Object.freeze({
     channelCount: 1,
     sampleFormat: "float32-le" as const,
     bytesPerSample: BYTES_PER_SAMPLE,
-  }),
-  thresholds: Object.freeze({
-    quickStartMs: 15_000,
-    lowWaterMarkMs: 10_000,
-    refillResumeMs: 60_000,
-    preparedTargetMs: Object.freeze([
-      60_000, 120_000, 300_000, 600_000,
-    ] as const),
-    maximumBufferMs: 1_800_000,
   }),
   audioLimits: Object.freeze({
     maximumSampleFrames: sampleFrames(1_800),
@@ -90,12 +88,6 @@ export type AdaptiveBufferResourceEvaluation =
   | Readonly<{ accepted: true }>
   | Readonly<{ accepted: false; limit: AdaptiveBufferResourceLimit }>;
 
-export interface AdaptiveBufferThresholds {
-  readonly lowWaterMarkMs: number;
-  readonly targetBufferMs: number;
-  readonly maximumBufferMs: number;
-}
-
 const ACCEPTED = Object.freeze({ accepted: true as const });
 
 function rejected(
@@ -134,37 +126,6 @@ export function sampleFramesFromPlayableMilliseconds(
     throw new RangeError("Playable duration does not map to whole samples.");
   }
   return product / 1_000;
-}
-
-export function createAdaptiveBufferThresholds(
-  requestedTargetMs: number,
-  completeRemainingRangeMs?: number,
-): AdaptiveBufferThresholds {
-  const authority = ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds;
-  const allowedTargets = new Set<number>([
-    authority.quickStartMs,
-    authority.refillResumeMs,
-    ...authority.preparedTargetMs,
-  ]);
-  if (!allowedTargets.has(requestedTargetMs)) {
-    throw new RangeError("Unsupported adaptive-buffer target.");
-  }
-  if (
-    completeRemainingRangeMs !== undefined &&
-    (!isCount(completeRemainingRangeMs) || completeRemainingRangeMs === 0)
-  ) {
-    throw new RangeError("Invalid complete remaining range.");
-  }
-
-  const targetBufferMs =
-    completeRemainingRangeMs === undefined
-      ? requestedTargetMs
-      : Math.min(requestedTargetMs, completeRemainingRangeMs);
-  return Object.freeze({
-    lowWaterMarkMs: Math.min(authority.lowWaterMarkMs, targetBufferMs),
-    targetBufferMs,
-    maximumBufferMs: authority.maximumBufferMs,
-  });
 }
 
 export function evaluateAdaptiveBufferResources(

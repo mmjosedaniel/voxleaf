@@ -2,6 +2,11 @@
 
 ## Status
 
+[ADR-0089](decisions/ADR-0089-automatic-piper-buffering.md) retires startup-mode
+persistence, hydration and reset for Piper. The earlier contract below
+documents existing data. Leave the old key untouched. See the
+[current controls](../product/reader-settings-and-playback-controls.md#settings).
+
 Implemented by M010.2 Milestone 3. This authority supersedes only the default,
 persistence, hydration, and explicit-reset portions of
 [`bilingual-narration-authority-v1`](bilingual-narration-authority-v1.md).

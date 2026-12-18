@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type ReactElement,
-  type ReactNode,
   type Ref,
 } from "react";
 
@@ -30,7 +29,6 @@ export interface HardwareCompatibilityControlsProps {
   readonly coordinator: HardwareProfileCompatibilityCoordinator;
   readonly narration?: ProductNarrationSnapshot | undefined;
   readonly handoffMessage?: string | undefined;
-  readonly children?: ReactNode;
   readonly languageFailed?: boolean;
   readonly resetFailed?: boolean;
   readonly cancelResetRef?: Ref<HTMLButtonElement>;
@@ -89,7 +87,6 @@ export function HardwareCompatibilityControls({
   coordinator,
   narration,
   handoffMessage,
-  children,
   onRecoveryEpisodeReset,
   onSelectLanguage,
   onResetNarrationSettings,
@@ -216,7 +213,6 @@ export function HardwareCompatibilityControls({
               )}
         </p>
       ) : null}
-      {children}
       <details>
         <summary>{t("Narration diagnostics")}</summary>
         <p>
@@ -265,7 +261,7 @@ export function HardwareCompatibilityControls({
         <div className="settings-reset" role="group" aria-labelledby={resetId}>
           <p id={resetId}>
             {t(
-              "This stops playback and restores English narration, Quick start and 1× speed.",
+              "This stops playback and restores English narration and 1× speed.",
             )}
           </p>
           <button

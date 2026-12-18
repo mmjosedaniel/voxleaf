@@ -89,7 +89,7 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
    sample, choose **A Quiet Morning** in the table of contents.
 2. Open **Settings → Narration**. Select **English · Joe** for the first
    passage. Check for **Voice available** under the selected voice.
-3. Choose **Quick start**, close Settings and press **Play**. Follow the
+3. Close Settings and press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
    select **Return to spoken passage**. The voice stays paused until you
    press **Resume**.
@@ -104,8 +104,10 @@ Expand **Narration diagnostics** for the device requirements and a retry.
 See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
 When switching chapters, change the narration language yourself if needed.
 
-Quick start targets about 15 seconds of *playable audio*. The time you wait
-depends on the device and whether the model is already loaded.
+Playback starts with 3 seconds of *playable audio* or a complete shorter
+ending. The time you wait depends on the device and whether the model is
+already loaded. Below 15 seconds of speech remaining, VoxLeaf requests
+the next complete passage.
 
 ## Which downloads are the application?
 

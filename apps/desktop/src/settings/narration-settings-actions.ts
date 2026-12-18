@@ -1,4 +1,3 @@
-import type { NarrationStartPreferenceRepository } from "../persistence/narration-start-preference";
 import type { NarrationPlaybackPreferenceRepository } from "../persistence/narration-playback-preference";
 import type { HardwareProfileCompatibilityCoordinator } from "../tts/hardware-profile-compatibility";
 import type { NarrationLanguageV1 } from "../tts/narration-language";
@@ -27,7 +26,6 @@ type NarrationSettings = Pick<
   ProductNarrationCoordinator,
   | "stopForConfigurationChange"
   | "refreshSelectedProfile"
-  | "resetStartPreference"
   | "resetPlaybackPreference"
 > & {
   beginConfigurationChange?(): () => void;
@@ -78,41 +76,30 @@ export function createNarrationSettingsActions() {
     async reset({
       hardware,
       coordinator,
-      startPreference,
       playbackPreference,
-      onStartPreferenceReset,
     }: {
       hardware: Pick<
         HardwareProfileCompatibilityCoordinator,
         "resetLanguage" | "check"
       >;
       coordinator: NarrationSettings | undefined;
-      startPreference: Pick<NarrationStartPreferenceRepository, "reset">;
       playbackPreference: Pick<NarrationPlaybackPreferenceRepository, "reset">;
-      onStartPreferenceReset: () => void;
     }): Promise<boolean> {
       const release = coordinator?.beginConfigurationChange?.();
       try {
         await stopForConfigurationChange(coordinator);
         const languageReset = await hardware.resetLanguage();
-        const startReset =
-          coordinator === undefined
-            ? (await startPreference.reset()).status === "saved"
-            : await coordinator.resetStartPreference();
         const playbackReset =
           coordinator === undefined
             ? (await playbackPreference.reset()).status === "saved"
             : await coordinator.resetPlaybackPreference();
-        if (startReset) {
-          onStartPreferenceReset();
-        }
         if (languageReset) {
           await hardware.check("explicit-recheck");
           await coordinator?.refreshSelectedProfile({
-            resetRecovery: startReset && playbackReset,
+            resetRecovery: playbackReset,
           });
         }
-        return languageReset && startReset && playbackReset;
+        return languageReset && playbackReset;
       } finally {
         release?.();
       }

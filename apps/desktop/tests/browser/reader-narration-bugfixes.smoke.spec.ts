@@ -30,7 +30,7 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
   page,
 }) => {
   const retired = "qwen3-tts-1-7b-customvoice-cuda-bf16-aiden-en-v8";
-  await installSyntheticService(page, true, false, false, true, false, retired);
+  await installSyntheticService(page, true, false, false, false, retired);
   await page.goto("/");
   const file = {
     name: "caf-placement.epub",
@@ -189,7 +189,7 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
 test("CAF-3 over-limit Reset and appearance write rejection preserve bytes and feedback", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     for (const key of [
@@ -246,7 +246,7 @@ function fixtures() {
 test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "raf-settings.epub",
@@ -293,7 +293,7 @@ test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
     )
     .toBe(true);
   await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
+    settings.getByRole("radio", { name: "Spanish · Davefx" }),
   ).toBeDisabled();
   await closeSettings(page, settings);
   await page.evaluate(() => {
@@ -322,7 +322,7 @@ test("RAF-02 RCF-05/18 Settings remount survives failed Reset", async ({
 test("RAF-03/06/07 rejected replacement clears reader and compact speed reports write failure (F01)", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   const build = (await fixtures()).buildMinimalEpubFixture;
   const open = async (body: string, name: string) =>
@@ -383,15 +383,15 @@ test("RAF-03/06/07 rejected replacement clears reader and compact speed reports 
     page.getByText(/saved playback speed preference is too large/i),
   ).toBeVisible();
   const settings = await openSettings(page);
-  const prepared = settings.getByRole("radio", { name: /Prepared playback/ });
-  await prepared.click();
-  await expect(prepared).toBeChecked();
+  const spanish = settings.getByRole("radio", { name: "Spanish · Davefx" });
+  await spanish.check();
+  await expect(spanish).toBeChecked();
   await confirmReset(settings);
   await expect(
     settings.getByText(/Not all narration settings were reset/),
   ).toBeVisible();
   await expect(
-    settings.getByRole("radio", { name: /Quick start/ }),
+    settings.getByRole("radio", { name: "English · Joe" }),
   ).toBeChecked();
   await closeSettings(page, settings);
   await expect(speed).toBeDisabled();
@@ -409,7 +409,7 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
   page,
 }) => {
   test.setTimeout(45_000);
-  await installSyntheticService(page, true, false, false, false, true);
+  await installSyntheticService(page, true, false, false, true);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-mpa.epub",
@@ -499,7 +499,7 @@ test("MPA-01/03 real worklet slow/direct/slow reuse and paused-navigation labels
 test("RCF-02/07/09 inactive incremental list placement gates Play", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   const items = Array.from(
     { length: 600 },
@@ -574,7 +574,7 @@ test(
   "VF-0136 persists trusted PageDown from a focused publication link after Stop",
   { tag: "@ci-short-stop-reopen" },
   async ({ page }) => {
-    await installSyntheticService(page, false, false, false, true);
+    await installSyntheticService(page);
     await page.setViewportSize({ width: 900, height: 650 });
     await page.goto("/");
     await page.evaluate(() => {
@@ -641,7 +641,7 @@ test(
   "RCF-17 paused manual inspection survives typography and Resume follows",
   { tag: "@ci-short-pause-resume" },
   async ({ page }) => {
-    await installSyntheticService(page, false, false, false, true);
+    await installSyntheticService(page);
     await page.setViewportSize({ width: 700, height: 500 });
     await page.goto("/");
     await page.evaluate(() => {
@@ -696,7 +696,7 @@ test(
 test("RCF-19 future idle worklet failure keeps direct audio and recovers the next rate", async ({
   page,
 }) => {
-  await installSyntheticService(page, true, true, false, true, true);
+  await installSyntheticService(page, true, true, false, true);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").naturalAudioFrames = 240_000;
@@ -772,7 +772,7 @@ test("RCF-19 future idle worklet failure keeps direct audio and recovers the nex
 test("MPA-02 injected native processorerror reaches explicit product recovery", async ({
   page,
 }) => {
-  await installSyntheticService(page, true, false, false, false, true);
+  await installSyntheticService(page, true, false, false, true);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-mpa-error.epub",
@@ -850,7 +850,7 @@ test("MPA-02 injected native processorerror reaches explicit product recovery", 
 test("N02 Busy at Play and book replacement keeps Piper until a successful recheck", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await openAuditPassages(page, 3);
   const narration = page.locator(".product-narration");
@@ -918,7 +918,7 @@ test("N02 Busy at Play and book replacement keeps Piper until a successful reche
 test("EFC-07 successful Settings recheck clears obsolete native preflight failure", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-efc-recheck.epub",
@@ -1060,7 +1060,7 @@ test("SFA-EPUB renders and narrates separate table cells and definition entries 
 test("CFR-08 checked healthy Piper label keeps the Spanish owner", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
@@ -1108,6 +1108,10 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").holdAfter = 0;
+    localStorage.setItem(
+      "voxleaf.narration.playback-preference",
+      JSON.stringify({ schemaVersion: 1, playbackRatePercent: 75 }),
+    );
   });
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-spm.epub",
@@ -1175,7 +1179,7 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       Storage.prototype.setItem = original;
     };
     Storage.prototype.setItem = function (key, value) {
-      if (key === "voxleaf.narration.start-preference")
+      if (key === "voxleaf.narration.playback-preference")
         throw new Error("synthetic denied write");
       original.call(this, key, value);
     };
@@ -1189,16 +1193,16 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   await expect(
     settings.getByRole("radio", { name: "English · Joe", exact: true }),
   ).toBeChecked();
-  await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
-  ).toBeChecked();
+  const speed = page.getByLabel("Playback speed", { exact: true });
+  await expect(speed).toHaveValue("75");
   expect(
     await page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!)
-          .mode,
+        JSON.parse(
+          localStorage.getItem("voxleaf.narration.playback-preference")!,
+        ).playbackRatePercent,
     ),
-  ).toBe("prepared");
+  ).toBe(75);
   expect(await takeChecks()).toEqual([english]);
   await expect(narration).toHaveAttribute(
     "data-narration-recovery-phase",
@@ -1206,9 +1210,7 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   );
   await page.evaluate(() => Reflect.get(globalThis, "__rnb").restoreStorage());
   await confirmReset(settings);
-  await expect(
-    settings.getByRole("radio", { name: /Quick start/ }),
-  ).toBeChecked();
+  await expect(speed).toHaveValue("100");
   await expect(
     settings.getByText(
       "Not all narration settings were reset. Review the current values and try again.",
@@ -1219,11 +1221,13 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
       JSON.parse(
         localStorage.getItem("voxleaf.narration.language-preference")!,
       ),
-      JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!),
+      JSON.parse(
+        localStorage.getItem("voxleaf.narration.playback-preference")!,
+      ),
     ]),
   ).toEqual([
     { schemaVersion: 2, language: "en" },
-    { schemaVersion: 1, mode: "quick", preparedTargetMs: 60000 },
+    { schemaVersion: 1, playbackRatePercent: 100 },
   ]);
   await expect(narration).toHaveAttribute(
     "data-narration-recovery-phase",
@@ -1231,13 +1235,6 @@ test("SPM-01/02 Settings reset completes contained recovery and reports partial 
   );
   await ready();
   expect.soft(await takeChecks()).toEqual([english]);
-  expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!)
-          .mode,
-    ),
-  ).toBe("quick");
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(1);
@@ -1279,28 +1276,57 @@ async function openNslBook(page: Page, name = "settings"): Promise<void> {
   });
 }
 
-test("NSL-03 Stop finishes containment before Prepared-120000 changes to Quick", async ({
+test("NSL-03 Stop completes before reset and never touches the old startup preference", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.name));
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
+  const legacy = JSON.stringify({
+    schemaVersion: 1,
+    mode: "prepared",
+    preparedTargetMs: 600_000,
+  });
+  await page.addInitScript((value) => {
+    const key = "voxleaf.narration.start-preference";
+    localStorage.setItem(key, value);
+    const accesses: string[] = [];
+    for (const method of ["getItem", "setItem", "removeItem"] as const) {
+      const original = Storage.prototype[method];
+      Object.defineProperty(Storage.prototype, method, {
+        configurable: true,
+        writable: true,
+        value: function (this: Storage, ...args: string[]) {
+          if (this === localStorage && args[0] === key) accesses.push(method);
+          return Reflect.apply(original, this, args);
+        },
+      });
+    }
+    Reflect.set(globalThis, "__legacyAccesses", accesses);
+  }, legacy);
   await page.goto("/");
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "voxleaf.narration.start-preference",
-      JSON.stringify({
-        schemaVersion: 1,
-        mode: "prepared",
-        preparedTargetMs: 120_000,
-      }),
-    ),
-  );
-  await openNslBook(page);
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").audioFrames = 96_000;
+  });
+  await openAuditPassages(page, 12);
+  const panel = await openSettings(page);
+  await expect(
+    panel.getByRole("radio", { name: /Prepared playback|Quick start/ }),
+  ).toHaveCount(0);
+  await expect(
+    panel.getByRole("combobox", { name: "Prepared audio target" }),
+  ).toHaveCount(0);
+  await closeSettings(page, panel);
+  const player = page.locator(".product-narration");
+  await expect(player).not.toContainText(/Quick start|Prepared:/);
   await page.locator('[data-narration-action="play"]').click();
   await expect(page.locator(".product-narration")).toHaveAttribute(
     "data-narration-phase",
     "playing",
+  );
+  await expect(player).toHaveAttribute(
+    "data-narration-initial-playback-lead-ms",
+    "4000",
   );
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").deferShutdown = true;
@@ -1312,29 +1338,36 @@ test("NSL-03 Stop finishes containment before Prepared-120000 changes to Quick",
     )
     .toBe(true);
   const settings = await openSettings(page);
-  await settings.getByRole("radio", { name: /Quick start/ }).click();
+  await confirmReset(settings);
+  await expect(
+    settings.getByRole("radio", { name: "Spanish · Davefx" }),
+  ).toBeDisabled();
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!)
-          .preparedTargetMs,
+    await page.evaluate(() =>
+      localStorage.getItem("voxleaf.narration.playback-preference"),
     ),
-  ).toBe(120_000);
+  ).toBeNull();
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.deferShutdown = false;
     state.releaseShutdown();
   });
   await expect(
-    settings.getByRole("radio", { name: /Quick start/ }),
-  ).toBeChecked();
+    settings.getByRole("radio", { name: "Spanish · Davefx" }),
+  ).toBeEnabled();
+  await closeSettings(page, settings);
   expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!)
-          .mode,
+    await page.evaluate(() => Reflect.get(globalThis, "__legacyAccesses")),
+  ).toEqual([]);
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("voxleaf.narration.start-preference"),
     ),
-  ).toBe("quick");
+  ).toBe(legacy);
+  await page.locator('[data-narration-action="play"]').click();
+  await expect(player).toHaveAttribute("data-narration-phase", "playing");
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(player).toHaveAttribute("data-narration-phase", "idle");
   expect(errors).toEqual([]);
   expect(
     await page.evaluate(() => {
@@ -1344,10 +1377,10 @@ test("NSL-03 Stop finishes containment before Prepared-120000 changes to Quick",
   ).toBe(0);
 });
 
-test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the current book", async ({
+test("CCF-C12 / NSL-04 pending Reset protects voice, compact speed, and the current book", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await openNslBook(page);
   await page.locator('[data-narration-action="play"]').click();
@@ -1382,7 +1415,7 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
   ).toBeDisabled();
   settings = await openSettings(page);
   await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
+    settings.getByRole("radio", { name: "Spanish · Davefx" }),
   ).toBeDisabled();
   await expect(
     settings.getByRole("button", { name: "Reset narration settings" }),
@@ -1392,13 +1425,13 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
     state.deferShutdown = false;
     state.releaseShutdown();
   });
-  await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
-  ).toBeEnabled();
-  await settings.getByRole("radio", { name: /Prepared playback/ }).click();
-  await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
-  ).toBeChecked();
+  const spanish = settings.getByRole("radio", { name: "Spanish · Davefx" });
+  await expect(spanish).toBeEnabled();
+  await spanish.check();
+  await expect(spanish).toBeChecked();
+  await expect(settings.locator(".hardware-compatibility-selected")).toHaveText(
+    "Voice available",
+  );
   await closeSettings(page, settings);
   await expect(bookPicker).toBeEnabled();
   await page
@@ -1410,10 +1443,11 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
   expect(
     await page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem("voxleaf.narration.start-preference")!)
-          .preparedTargetMs,
+        JSON.parse(
+          localStorage.getItem("voxleaf.narration.language-preference")!,
+        ).language,
     ),
-  ).toBe(60_000);
+  ).toBe("es");
   expect(
     await page.evaluate(
       () =>
@@ -1430,25 +1464,13 @@ test("CCF-C12 / NSL-04 pending Reset protects mode, compact speed, and the curre
   ).toBe(0);
 });
 
-test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly", async ({
+test("MAF-11 completed short tail preserves the heard position and restarts explicitly", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.name));
   await installSyntheticService(page, true);
   await page.goto("/");
-  await page.evaluate(
-    (target) =>
-      localStorage.setItem(
-        "voxleaf.narration.start-preference",
-        JSON.stringify({
-          schemaVersion: 1,
-          mode: "prepared",
-          preparedTargetMs: target,
-        }),
-      ),
-    600_000,
-  );
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-maf-completion.epub",
     mimeType: "application/epub+zip",
@@ -1469,18 +1491,8 @@ test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly
   );
   const settings = await openSettings(page);
   await expect(
-    settings.getByRole("radio", { name: /Prepared playback/ }),
+    settings.getByRole("radio", { name: "English · Joe" }),
   ).toBeChecked();
-  await expect(
-    settings.getByRole("combobox", { name: "Prepared audio target" }),
-  ).toHaveValue("600000");
-  await settings.getByRole("radio", { name: /Quick start/ }).click();
-  await expect(
-    settings.getByRole("radio", { name: /Quick start/ }),
-  ).toBeChecked();
-  await expect(
-    settings.getByRole("combobox", { name: "Prepared audio target" }),
-  ).toHaveCount(0);
   await closeSettings(page, settings);
   expect(
     await page.evaluate(() => localStorage.getItem("voxleaf.reader.positions")),
@@ -1496,12 +1508,7 @@ test("MAF-11 completed Prepared 600000 switches to Quick and restarts explicitly
   await expect(narration).toHaveAttribute("data-narration-phase", "complete");
   expect(errors).toEqual([]);
   const cleanupSettings = await openSettings(page);
-  await cleanupSettings
-    .getByRole("radio", { name: /Prepared playback/ })
-    .click();
-  await expect(
-    cleanupSettings.getByRole("radio", { name: /Prepared playback/ }),
-  ).toBeChecked();
+  await confirmReset(cleanupSettings);
   await closeSettings(page, cleanupSettings);
   await expect
     .poll(() =>
@@ -1583,7 +1590,7 @@ test("DCR-15 SAF-15 decorative ready and unavailable rasters have no Chromium im
 test("DCR-01/06/10 output and recovery cancel stay inside the active playback owner", async ({
   page,
 }) => {
-  await installSyntheticService(page, true, false, true, true);
+  await installSyntheticService(page, true, false, true);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.name));
   await page.goto("/");
@@ -1721,12 +1728,12 @@ async function wheelToParagraph(page: Page, index: number) {
 test("DCR-20 RAC-01 verified close admits C at its observed passage after A fails", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.setViewportSize({ width: 640, height: 480 });
   await page.goto("/");
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
-    state.audioFrames = 480_000;
+    state.audioFrames = 240_000;
     state.holdAfter = 1;
   });
   const open = async (book: "A" | "B" | "C") =>
@@ -1810,7 +1817,7 @@ test("DCR-20 RAC-01 verified close admits C at its observed passage after A fail
 test("PSC-03 primary Play after Stop starts at the passively inspected paragraph", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
@@ -1876,7 +1883,7 @@ test("PSC-03 primary Play after Stop starts at the passively inspected paragraph
 test("VUC-01 Resume follow then Stop and fresh Play uses the visible heard passage", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
@@ -1996,7 +2003,7 @@ for (const action of ["stop", "manual-motion", "synthetic-scroll"] as const) {
       ? "five-pass 5.1 preserves the heard checkpoint when Stop precedes follow settlement"
       : `CFR-17 arbitration before the second follow frame (${action})`,
     async ({ page }) => {
-      await installSyntheticService(page, true, false, false, true);
+      await installSyntheticService(page, true);
       await page.setViewportSize({ width: 1600, height: 900 });
       await page.goto("/");
       await page.evaluate(() => {
@@ -2378,7 +2385,7 @@ for (const action of ["stop", "manual-motion", "synthetic-scroll"] as const) {
 test("RAC-07 mid-unit Resume follows the active range once and preserves inspection", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.setViewportSize({ width: 640, height: 480 });
   await page.goto("/");
   await page.evaluate(() => {
@@ -2470,7 +2477,7 @@ test("RAC-07 mid-unit Resume follows the active range once and preserves inspect
 test("BNC-01 rejected navigation settles manual saves and requires explicit Play after compatibility", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
@@ -2587,7 +2594,7 @@ async function simulateSystemResume(page: Page): Promise<void> {
 test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll and reflow before Resume and Stop Play (N02)", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.setViewportSize({ width: 640, height: 480 });
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
@@ -2828,7 +2835,7 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
 test("CHAT-AUDIT shared fallback, hidden root, unknown language and loaded-session recheck", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
@@ -2930,7 +2937,7 @@ test("CHAT-AUDIT shared fallback, hidden root, unknown language and loaded-sessi
 test("VAF device recheck reconciles the loaded profile and traps keyboard focus while pending (N02)", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
@@ -3021,7 +3028,7 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
 test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports explicit recovery (paused=true, N02)", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
@@ -3213,15 +3220,8 @@ test("SAC-01 completed materialized narration releases chapter navigation withou
   const narration = page.locator(".product-narration");
   await expect(narration).toHaveAttribute("data-narration-phase", "complete");
   const completedSettings = await openSettings(page);
-  await completedSettings
-    .getByRole("radio", { name: /Prepared playback/ })
-    .click();
   await expect(
-    completedSettings.getByRole("radio", { name: /Prepared playback/ }),
-  ).toBeChecked();
-  await completedSettings.getByRole("radio", { name: /Quick start/ }).click();
-  await expect(
-    completedSettings.getByRole("radio", { name: /Quick start/ }),
+    completedSettings.getByRole("radio", { name: "English · Joe" }),
   ).toBeChecked();
   await closeSettings(page, completedSettings);
   const highlightText = () =>
@@ -3262,7 +3262,7 @@ for (const persistent of [false, true])
   test(`SAC-06 same-profile Recheck settles retained Stop owners (persistent=${persistent})`, async ({
     page,
   }) => {
-    await installSyntheticService(page, false, false, false, true);
+    await installSyntheticService(page);
     await page.goto("/");
     await page.evaluate(() => {
       Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
@@ -3418,20 +3418,20 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
     await expect(
       settings.getByRole("combobox", { name: label, exact: true }),
     ).toBeDisabled();
-  const prepared = settings.getByRole("radio", { name: /Prepared playback/ });
-  await expect(prepared).toBeDisabled();
   await expect(
-    settings.getByText(/saved startup preference is too large/i),
-  ).toBeVisible();
+    settings.getByText(/startup preference|Prepared playback|Quick start/i),
+  ).toHaveCount(0);
   await confirmReset(settings);
   await expect(
     settings.getByText(/Not all narration settings were reset/),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await closeSettings(page, settings);
   await expect(speed).toHaveValue("100");
   await expect(speed).toBeEnabled();
   await openSettings(page);
-  await expect(prepared).toBeDisabled();
+  await expect(
+    settings.getByRole("radio", { name: "System", exact: true }),
+  ).toBeDisabled();
   expect(
     await page.evaluate(() =>
       localStorage.getItem("voxleaf.narration.start-preference"),
@@ -3492,6 +3492,22 @@ test("keeps prepared navigation and closes real Chromium audio contexts through 
   page.on("pageerror", (error) => errors.push(error.name));
   await installSyntheticService(page);
   await page.goto("/");
+  // Hit the 256-unit cap below 3 s even at 0.75×. Give the first unit
+  // enough time to interact with the active audio context.
+  await page.evaluate(() => {
+    const state = Reflect.get(globalThis, "__rnb");
+    const native = Reflect.get(globalThis, "__TAURI_INTERNALS__");
+    const invoke = native.invoke;
+    native.invoke = (
+      command: string,
+      args?: { segment?: NarrationSegmentV1 },
+    ) => {
+      if (command === "synthesize_tts_segment" && args?.segment)
+        state.audioFrames =
+          args.segment.generationId === state.lastGeneration ? 48 : 36_000;
+      return invoke(command, args);
+    };
+  });
   const chapterDocument = `<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><title>Synthetic</title></head><body>${Array.from({ length: 320 }, (_, i) => `<p id="passage-${i}">Synthetic passage number ${i}.</p>`).join("")}</body></html>`;
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-prepared.epub",
@@ -4011,7 +4027,7 @@ async function exerciseConfirmedRendering(
   page: Page,
   rate: 100 | 75,
 ): Promise<void> {
-  await installSyntheticService(page, true, false, false, false, true);
+  await installSyntheticService(page, true, false, false, true);
   await page.addInitScript(() => {
     const Original = globalThis.AudioContext;
     const gate = {
@@ -4191,10 +4207,8 @@ async function installSyntheticService(
   naturalCompletion = false,
   holdFinalCompletion = false,
   auditWorkletFIFO = false,
-  quickStart = false,
   mpaPlayback = false,
   savedProfileId?: string,
-  preparedTargetMs = 600_000,
 ): Promise<void> {
   await page.addInitScript(
     ({
@@ -4202,10 +4216,8 @@ async function installSyntheticService(
       naturalCompletion,
       holdCompletionAt,
       auditWorkletFIFO,
-      quickStart,
       mpaPlayback,
       savedProfileId,
-      preparedTargetMs,
     }) => {
       if (!naturalCompletion || !sessionStorage.getItem("nlc-initialized"))
         localStorage.clear();
@@ -4219,15 +4231,6 @@ async function installSyntheticService(
           }),
         );
       }
-      if (!naturalCompletion && !quickStart)
-        localStorage.setItem(
-          "voxleaf.narration.start-preference",
-          JSON.stringify({
-            schemaVersion: 1,
-            mode: "prepared",
-            preparedTargetMs,
-          }),
-        );
       const observations = {
         hostReport,
         probes: 0,
@@ -4616,10 +4619,8 @@ async function installSyntheticService(
         ? terminalPassages.length
         : undefined,
       auditWorkletFIFO,
-      quickStart,
       mpaPlayback,
       savedProfileId,
-      preparedTargetMs,
     },
   );
 }
@@ -4760,7 +4761,7 @@ for (const geometry of [
   test(`${modifiedChord === undefined ? (geometry === "stopped-scrollbar-recovery" ? "VF-0034 " : "") : "VF-0063 "}CFR-02 CFR-03 PN-02 real preparation and reader placement preserve the requested passage (${geometry})`, async ({
     page,
   }) => {
-    await installSyntheticService(page, false, false, false, true);
+    await installSyntheticService(page);
     await page.setViewportSize({ width: 640, height: 480 });
     await page.goto("/");
     const playing = geometry === "stopped-playing";
@@ -5107,11 +5108,11 @@ for (const intent of ["playing boundary", "paused leaf"] as const) {
   test(`five-pass 1.1 latest chapter owns playback over a delayed ${intent}`, async ({
     page,
   }) => {
-    await installSyntheticService(page, false, false, false, true);
+    await installSyntheticService(page);
     await page.goto("/");
     await page.evaluate(() => {
       const state = Reflect.get(globalThis, "__rnb");
-      state.audioFrames = 480_000;
+      state.audioFrames = 120_000;
       state.auditSynthesisPending = 0;
       state.auditSynthesis = [];
       const native = Reflect.get(globalThis, "__TAURI_INTERNALS__");
@@ -5220,7 +5221,7 @@ for (const intent of ["playing boundary", "paused leaf"] as const) {
 test("five-pass 3.1 first failed playback recovers from the attempted visible passage", async ({
   page,
 }) => {
-  await installSyntheticService(page, true, false, false, true);
+  await installSyntheticService(page, true);
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
   await page.evaluate(() => {
@@ -5290,7 +5291,7 @@ for (const moveAgain of [false, true]) {
   test(`five-pass 4.1 cancelled recovery preserves the manual visible passage (move again=${moveAgain})`, async ({
     page,
   }) => {
-    await installSyntheticService(page, true, false, false, true, true);
+    await installSyntheticService(page, true, false, false, true);
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto("/");
     await page.evaluate(() => {
@@ -5364,23 +5365,15 @@ for (const moveAgain of [false, true]) {
   });
 }
 
-test("five-pass 3.2 rechecks Prepared lead before first source allocation", async ({
+test("five-pass 3.2 rechecks effective startup lead before first source allocation", async ({
   page,
 }) => {
-  await installSyntheticService(
-    page,
-    false,
-    false,
-    false,
-    false,
-    false,
-    undefined,
-    60_000,
-  );
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
-    state.audioFrames = 360_000;
+    // Three 750 ms units reach 3 s at 0.75×, but only 2.25 s at 1×.
+    state.audioFrames = 18_000;
     state.auditSourceStarts = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -5409,12 +5402,8 @@ test("five-pass 3.2 rechecks Prepared lead before first source allocation", asyn
     await speed.selectOption("75");
     await page.locator('[data-narration-action="play"]').click();
     await expect(narration).toHaveAttribute(
-      "data-narration-target-ms",
-      "60000",
-    );
-    await expect(narration).toHaveAttribute(
       "data-narration-accepted-sample-frames",
-      "1080000",
+      "54000",
     );
     await expect
       .poll(() =>
@@ -5435,7 +5424,7 @@ test("five-pass 3.2 rechecks Prepared lead before first source allocation", asyn
     );
     await expect(narration).toHaveAttribute(
       "data-narration-playable-ms",
-      "45000",
+      "2250",
     );
     await expect(narration).toHaveAttribute(
       "data-narration-active-rate-percent",
@@ -5483,11 +5472,11 @@ test("VF-0066 real worklet preparation cannot commit a short automatic refill", 
   page,
 }) => {
   test.setTimeout(45_000);
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
-    state.audioFrames = 360_000;
+    state.audioFrames = 72_000;
     state.auditSourceStarts = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -5501,6 +5490,7 @@ test("VF-0066 real worklet preparation cannot commit a short automatic refill", 
       const result = await invoke(command, args);
       if (command === "synthesize_tts_segment") {
         synthesis += 1;
+        if (synthesis === 1) state.audioFrames = 18_000;
         if (synthesis === 2 || synthesis === 5) {
           const slot = synthesis;
           await new Promise<void>((resolve) => {
@@ -5544,7 +5534,7 @@ test("VF-0066 real worklet preparation cannot commit a short automatic refill", 
       .toBe(true);
     await expect(narration).toHaveAttribute(
       "data-narration-playable-ms",
-      "60000",
+      "3000",
     );
     await speed.selectOption("100");
     await expect(narration).toHaveAttribute(
@@ -5553,7 +5543,7 @@ test("VF-0066 real worklet preparation cannot commit a short automatic refill", 
     );
     await expect(narration).toHaveAttribute(
       "data-narration-playable-ms",
-      "45000",
+      "2250",
     );
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").release());
     await expect
@@ -5575,7 +5565,7 @@ test("VF-0066 real worklet preparation cannot commit a short automatic refill", 
     );
     await expect(narration).toHaveAttribute(
       "data-narration-playable-ms",
-      "45000",
+      "2250",
     );
     expect(await starts()).toBe(1);
     await page.evaluate(() =>
@@ -5599,7 +5589,7 @@ for (const owner of ["pointer", "focus"] as const) {
   test(`five-pass 5.2 ${owner} leaf retains its paragraph through audible progress`, async ({
     page,
   }) => {
-    await installSyntheticService(page, true, false, false, true);
+    await installSyntheticService(page, true);
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto("/");
     await page.evaluate(() => {
@@ -5805,7 +5795,7 @@ test("five-pass 4.2 empty EPUB fragments are exact reader destinations", async (
 test("R8-06 late chapter navigation preserves Settings focus", async ({
   page,
 }) => {
-  await installSyntheticService(page, false, false, false, true);
+  await installSyntheticService(page);
   await page.goto("/");
   await page.getByLabel("Open a book").setInputFiles({
     name: "synthetic-completed-navigation.epub",

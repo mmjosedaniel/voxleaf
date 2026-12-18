@@ -4,38 +4,40 @@ import { PORTFOLIO_PLAYBACK_RATE_PERCENTS } from "../../tts-host/profiles.mjs";
 function resourcePeaks(
   resourceSamples,
   baselineWorkingSetBytes,
-  { quickResourceWorkingSetBytes },
-  { preparedWorkingSetBytes },
+  { playbackWorkingSetBytes },
+  { restartWorkingSetBytes },
   { cleanupWorkingSetBytes },
 ) {
   const peakWorkingSetBytes = Math.max(
     ...resourceSamples.map((sample) => sample.workingSetBytes),
     baselineWorkingSetBytes,
-    quickResourceWorkingSetBytes,
-    preparedWorkingSetBytes,
+    playbackWorkingSetBytes,
+    restartWorkingSetBytes,
     cleanupWorkingSetBytes,
   );
 
   return peakWorkingSetBytes;
 }
 
-function quickStartReport(
-  quickObservation,
-  { depletionObservation, refillMs, quickMetrics },
+function automaticPlaybackReport(
+  playbackObservation,
+  { depletionObservation, refillMs, playbackMetrics },
   rounded,
 ) {
   return {
-    commandToAudibleMs: quickObservation.commandToAudibleMs,
-    playableLeadAtStartMs: quickObservation.playableLeadAtStartMs,
+    commandToAudibleMs: playbackObservation.commandToAudibleMs,
+    playableLeadAtStartMs: playbackObservation.playableLeadAtStartMs,
     depletionObserved: depletionObservation.kind === "depleted",
     rangeCompleteObserved: depletionObservation.kind === "range-complete",
     bufferingObservationWallMs:
       depletionObservation.kind === "depleted" ? refillMs : 0,
     bufferingSecondsPerPlaybackMinute: rounded(
-      quickMetrics.bufferingMs / 1_000 / (quickMetrics.playbackMs / 60_000),
+      playbackMetrics.bufferingMs /
+        1_000 /
+        (playbackMetrics.playbackMs / 60_000),
     ),
-    underruns: quickMetrics.underruns,
-    intentionalWaitMs: quickMetrics.intentionalWaitMs,
+    underruns: playbackMetrics.underruns,
+    intentionalWaitMs: playbackMetrics.intentionalWaitMs,
     refillObserved: refillMs != null,
     refillMs: refillMs ?? null,
     stablePlaybackObservationMs:
@@ -60,7 +62,7 @@ export function reportAdaptiveMatrix({
   resourceSamples,
   results: {
     startup: { startupCancellationMs, startupNativePhase, startupShutdownMs },
-    quick: { quickObservation, firstHighlightProof },
+    playback: { playbackObservation, firstHighlightProof },
     leafReplacementMs,
     pauseResumeObservation,
     playbackSpeedMatrix,
@@ -69,7 +71,7 @@ export function reportAdaptiveMatrix({
     chapter: { chapterRestartMs },
     buffering,
     cancellation: { stopCleanupMs, cancellationMs, checkpointObservation },
-    prepared,
+    restart,
     terminalSceneProof,
     cleanup,
     generatedAudioFiles,
@@ -80,15 +82,15 @@ export function reportAdaptiveMatrix({
     resourceSamples,
     baselineWorkingSetBytes,
     buffering,
-    prepared,
+    restart,
     cleanup,
   );
   const {
-    preparedObservation,
+    restartObservation,
     leafStartObservation,
-    preparedWorkingSetBytes,
+    restartWorkingSetBytes,
     finalStopMs,
-  } = prepared;
+  } = restart;
   const {
     cleanupObservation,
     cleanupReaderExperience,
@@ -96,9 +98,6 @@ export function reportAdaptiveMatrix({
     cleanupWorkingSetBytes,
     cleanupResourceReleaseMs,
   } = cleanup;
-  const warmPreparedRtf = rounded(
-    preparedObservation.commandToAudibleMs / preparedObservation.playableMs,
-  );
   assert(
     synchronizationObservation.maxRetainedUnits <= 256 &&
       synchronizationObservation.maxDiscardedUnits <= 256,
@@ -108,9 +107,12 @@ export function reportAdaptiveMatrix({
     `Adaptive exact-host TTS matrix passed: ${JSON.stringify({
       profileId: ADAPTIVE_TTS_PROFILE_ID,
       language: ADAPTIVE_TTS_LANGUAGE,
-      quick: quickStartReport(quickObservation, buffering, rounded),
-      prepared: preparedObservation,
-      warmPreparedRtf,
+      playback: automaticPlaybackReport(
+        playbackObservation,
+        buffering,
+        rounded,
+      ),
+      restart: restartObservation,
       cancellationMs,
       stopCleanupMs,
       startupCancellationMs,
@@ -119,8 +121,8 @@ export function reportAdaptiveMatrix({
       audioContextLifecycle,
       processTreeWorkingSetBytes: {
         baseline: baselineWorkingSetBytes,
-        quick: buffering.quickResourceWorkingSetBytes,
-        prepared: preparedWorkingSetBytes,
+        playback: buffering.playbackWorkingSetBytes,
+        restart: restartWorkingSetBytes,
         peak: peakWorkingSetBytes,
         cleanup: cleanupWorkingSetBytes,
       },
@@ -182,7 +184,6 @@ export function reportAdaptiveMatrix({
         generatedAudioFiles,
         resourceReleaseMs: cleanupResourceReleaseMs,
       },
-      preparedOptionsAcceptedMs: [60_000, 120_000, 300_000, 600_000],
       playbackSpeed: {
         optionsAcceptedPercent: PORTFOLIO_PLAYBACK_RATE_PERCENTS,
         exactMatrix: playbackSpeedMatrix,

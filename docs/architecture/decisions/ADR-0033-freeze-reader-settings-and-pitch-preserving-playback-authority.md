@@ -9,6 +9,9 @@ The newest selection applies at the next complete unit.
 [ADR-0084](ADR-0084-close-experimental-records.md) retired the comparison code.
 See [current controls](../../product/reader-settings-and-playback-controls.md).
 
+[ADR-0089](ADR-0089-automatic-piper-buffering.md) retires the startup preference for
+Piper. Reset now restores narration language and playback speed.
+
 ## Context
 
 Before the Settings redesign, controls were distributed around the

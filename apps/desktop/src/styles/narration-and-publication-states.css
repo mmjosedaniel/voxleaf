@@ -153,10 +153,6 @@
 .app-shell .product-narration-detail:focus-visible {
   outline-offset: -3px;
 }
-.product-narration-detail .product-narration-policy {
-  margin-top: 0.4rem;
-  color: var(--reader-text-muted);
-}
 .adaptive-preparation,
 .adaptive-preparation-status,
 .adaptive-preparation-loaded {

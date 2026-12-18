@@ -91,7 +91,6 @@ function fixture() {
       return Promise.resolve("contained");
     }),
     refresh: call("refresh", undefined),
-    start: call("start", true),
     playback: call("playback", true),
     language: call("language", true),
     hardwareCheck: call(
@@ -99,16 +98,13 @@ function fixture() {
       new HardwareProfileCompatibilityCoordinator().observe(),
     ),
     languageReset: call("language-reset", true),
-    repositoryStart: call("repository-start", { status: "saved" as const }),
     repositoryPlayback: call("repository-playback", {
       status: "saved" as const,
     }),
-    notify: vi.fn(() => events.push("presentation")),
   };
   const coordinator = {
     stopForConfigurationChange: steps.stop,
     refreshSelectedProfile: steps.refresh,
-    resetStartPreference: steps.start,
     resetPlaybackPreference: steps.playback,
   };
   const hardware = {
@@ -119,9 +115,7 @@ function fixture() {
   const reset = {
     hardware,
     coordinator,
-    startPreference: { reset: steps.repositoryStart },
     playbackPreference: { reset: steps.repositoryPlayback },
-    onStartPreferenceReset: steps.notify,
   };
   const actions = createNarrationSettingsActions();
   const run = {
@@ -300,7 +294,7 @@ describe("narration settings actions", () => {
   );
 
   it.each([true, false])(
-    "reset awaits playback before presentation, language=%s",
+    "reset awaits playback before rechecking, language=%s",
     async (language) => {
       const f = fixture();
       const playback = deferred<boolean>();
@@ -308,28 +302,19 @@ describe("narration settings actions", () => {
       f.steps.playback.mockReturnValue(playback.promise);
       const pending = f.run.reset();
       await vi.waitFor(() => expect(f.steps.playback).toHaveBeenCalledOnce());
-      expect(f.steps.notify).not.toHaveBeenCalled();
+      expect(f.steps.hardwareCheck).not.toHaveBeenCalled();
       playback.resolve(false);
       await expect(pending).resolves.toBe(false);
       expect(f.events).toEqual([
         "stop",
-        "start",
-        "presentation",
         ...(language ? ["hardware-check", "refresh"] : []),
       ]);
       expect(f.steps.hardwareCheck).toHaveBeenCalledTimes(language ? 1 : 0);
-      expect(f.steps.start.mock.contexts).toEqual([f.coordinator]);
       expect(f.steps.playback.mock.contexts).toEqual([f.coordinator]);
     },
   );
 
-  it.each([
-    "languageReset",
-    "start",
-    "playback",
-    "hardwareCheck",
-    "refresh",
-  ] as const)(
+  it.each(["languageReset", "playback", "hardwareCheck", "refresh"] as const)(
     "reset propagates %s rejection at its original boundary",
     async (stage) => {
       const f = fixture();
@@ -347,14 +332,8 @@ describe("narration settings actions", () => {
       ).rejects.toBe(error);
       const expected = ["stop"];
       if (stage !== "languageReset") expected.push("language-reset");
-      if (
-        stage === "playback" ||
-        stage === "hardwareCheck" ||
-        stage === "refresh"
-      )
-        expected.push("start");
       if (stage === "hardwareCheck" || stage === "refresh")
-        expected.push("playback", "presentation");
+        expected.push("playback");
       if (stage === "refresh") expected.push("hardware-check");
       expect(f.events).toEqual(expected);
       expect(release).toHaveBeenCalledOnce();
@@ -365,31 +344,29 @@ describe("narration settings actions", () => {
     },
   );
 
-  it.each([true, false])("reset aggregates start=%s", async (start) => {
+  it.each([true, false])("reset aggregates playback=%s", async (saved) => {
     const f = fixture();
-    f.steps.start.mockResolvedValue(start);
-    await expect(f.run.reset()).resolves.toBe(start);
+    f.steps.playback.mockResolvedValue(saved);
+    await expect(f.run.reset()).resolves.toBe(saved);
     expect(f.events).toEqual([
       "stop",
       "language-reset",
-      "playback",
-      ...(start ? ["presentation"] : []),
       "hardware-check",
       "refresh",
     ]);
-    expect(f.steps.repositoryStart).not.toHaveBeenCalled();
+    expect(f.steps.refresh).toHaveBeenCalledExactlyOnceWith({
+      resetRecovery: saved,
+    });
     expect(f.steps.repositoryPlayback).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["saved", "saved", true],
-    ["unavailable", "saved", false],
-    ["saved", "unsupported-version", false],
+    ["saved", true],
+    ["unsupported-version", false],
   ] as const)(
-    "absent coordinator accepts only repository saved (start=%s, playback=%s)",
-    async (start, playback, expected) => {
+    "absent coordinator accepts only repository saved (playback=%s)",
+    async (playback, expected) => {
       const f = fixture();
-      const startPreference = { reset: vi.fn(async () => ({ status: start })) };
       const playbackPreference = {
         reset: vi.fn(async () => ({ status: playback })),
       };
@@ -397,19 +374,13 @@ describe("narration settings actions", () => {
         f.actions.reset({
           ...f.reset,
           coordinator: undefined,
-          startPreference,
           playbackPreference,
         }),
       ).resolves.toBe(expected);
-      expect(startPreference.reset.mock.contexts).toEqual([startPreference]);
       expect(playbackPreference.reset.mock.contexts).toEqual([
         playbackPreference,
       ]);
-      expect(f.events).toEqual([
-        "language-reset",
-        ...(start === "saved" ? ["presentation"] : []),
-        "hardware-check",
-      ]);
+      expect(f.events).toEqual(["language-reset", "hardware-check"]);
     },
   );
 });

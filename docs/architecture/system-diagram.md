@@ -71,7 +71,7 @@ flowchart TB
     APP --> SETTINGS
     READER <-->|"Navigation and highlight"| COORD
     CONTROLS <-->|"Actions and status"| COORD
-    SETTINGS -->|"Startup mode"| COORD
+    SETTINGS -->|"Confirmed reset"| COORD
     SETTINGS --> VOICE
     CONTROLS --> VOICE
     VOICE -->|"Stop, check, refresh"| COORD
@@ -105,17 +105,18 @@ flowchart TB
     START(["Play from a passage"]):::reader --> PREP["Prepare text with locations<br/>Reserve buffer space"]:::reader
     PREP --> SYNTH["Piper synthesizes one unit"]:::speech
     SYNTH --> QUEUE["Check the active request<br/>Queue matching audio"]:::reader
-    QUEUE -->|"Refill as needed"| PREP
-    QUEUE -->|"Ready to play"| PLAYER["Web Audio player<br/>Apply speed at unit boundaries"]:::reader
+    QUEUE -->|"Below 15 s, more text and capacity"| PREP
+    QUEUE -->|"Start or recover at 3 s or complete tail"| PLAYER["Web Audio player<br/>Apply speed at unit boundaries"]:::reader
+    PLAYER -->|"Update remaining lead"| QUEUE
     PLAYER --> DEVICE(["Audio output"]):::device
     PLAYER -->|"Audible frames"| PROGRESS["Locate the heard segment"]:::reader
     PROGRESS --> FOLLOW["Highlight and follow"]:::reader
     PROGRESS --> SAVE[("Save listening position")]:::device
 ```
 
-- **Ready to play** means the selected lead is buffered or the shorter
-  remaining audio is complete. **Quick start** targets about 15 seconds.
-  **Prepared playback** targets 1, 2, 5 or 10 minutes. When capacity alone
+- [Piper](decisions/ADR-0089-automatic-piper-buffering.md) starts or recovers with 3 seconds
+  ready or a complete shorter remainder. Warn at 2 seconds or less when
+  more audio is needed. When capacity alone
   blocks the target, the listener can choose [Play available audio](decisions/ADR-0057-reader-acquisition-correctness.md#capacity-escape).
 - The [scheduler](../../apps/desktop/src/tts/adaptive-buffer-scheduler.ts)
   reserves space in source frames and bytes and counts effective

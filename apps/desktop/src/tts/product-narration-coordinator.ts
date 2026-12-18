@@ -21,10 +21,12 @@ import {
   AdaptiveBufferScheduler,
   type AdaptiveBufferAudioUnitSource,
   type AdaptiveBufferSchedulerAction,
-  type AdaptiveBufferStartMode,
   type AdaptiveBufferWorkIdentity,
 } from "./adaptive-buffer-scheduler";
-import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "./adaptive-buffer-authority";
+import {
+  ADAPTIVE_BUFFER_AUTHORITY_V1,
+  PIPER_BUFFER_THRESHOLDS,
+} from "./adaptive-buffer-authority";
 import {
   AdaptivePreparationEstimator,
   createAdaptivePreparationUiState,
@@ -52,12 +54,6 @@ import {
   type NarrationLanguageV1,
 } from "./narration-language";
 import { isProtectedPreferenceStatus } from "../persistence/preference-envelope";
-import {
-  createWebStorageNarrationStartPreferenceRepository,
-  DEFAULT_NARRATION_START_PREFERENCE_V1,
-  type NarrationStartPreferenceReadResult,
-  type NarrationStartPreferenceRepository,
-} from "../persistence/narration-start-preference";
 import {
   createWebStorageNarrationPlaybackPreferenceRepository,
   DEFAULT_NARRATION_PLAYBACK_RATE_PERCENT_V1,
@@ -132,10 +128,6 @@ export interface ProductNarrationSnapshot {
   readonly profileCleanupPending?: boolean;
   readonly profileId: string;
   readonly language: NarrationLanguageV1;
-  readonly selection: AdaptiveBufferStartMode;
-  readonly startPreferenceStatus:
-    "loading" | NarrationStartPreferenceReadResult["status"];
-  readonly canPersistStartPreference: boolean;
   readonly playbackRatePercent: NarrationPlaybackRatePercentV3;
   readonly playbackRateFallback?: boolean;
   readonly playbackPreferenceStatus:
@@ -214,7 +206,6 @@ export interface ProductNarrationCoordinatorDependencies {
   readonly client?: ProductNarrationServiceClient;
   readonly clock?: ProductNarrationClock;
   readonly profileCompatibility?: ProductNarrationProfileCompatibility;
-  readonly startPreferenceRepository?: NarrationStartPreferenceRepository;
   readonly playbackPreferenceRepository?: NarrationPlaybackPreferenceRepository;
   readonly createPlayer?: (
     scheduler: AdaptiveBufferScheduler,
@@ -314,13 +305,6 @@ function isPreparationSuccess(
   return result.status === "batch" || result.status === "complete";
 }
 
-function isActivePhase(state: AdaptivePreparationUiState | undefined): boolean {
-  return (
-    state !== undefined &&
-    !["complete", "failed", "stopped"].includes(state.phase)
-  );
-}
-
 function isServiceStopped(service: TtsProcessClientObservation): boolean {
   return (
     service.state === "stopped" &&
@@ -372,7 +356,6 @@ export class ProductNarrationCoordinator {
   readonly #clock: ProductNarrationClock;
   readonly #profileCompatibility:
     ProductNarrationProfileCompatibility | undefined;
-  readonly #startPreferenceRepository: NarrationStartPreferenceRepository;
   readonly #playbackPreferenceRepository: NarrationPlaybackPreferenceRepository;
   readonly #createPlayer: (
     scheduler: AdaptiveBufferScheduler,
@@ -419,10 +402,6 @@ export class ProductNarrationCoordinator {
   #configurationChanges = 0;
   #profileId = PIPER_ENGLISH_CPU_PROFILE_ID;
   #language = DEFAULT_NARRATION_LANGUAGE_V2;
-  #selection: AdaptiveBufferStartMode = DEFAULT_NARRATION_START_PREFERENCE_V1;
-  #startPreferenceStatus: ProductNarrationSnapshot["startPreferenceStatus"] =
-    "loading";
-  #startPreferenceHydration: Promise<void> | undefined;
   #playbackRatePercent: NarrationPlaybackRatePercentV3 =
     DEFAULT_NARRATION_PLAYBACK_RATE_PERCENT_V1;
   #playbackPreferenceStatus: ProductNarrationSnapshot["playbackPreferenceStatus"] =
@@ -486,9 +465,6 @@ export class ProductNarrationCoordinator {
     this.#attemptedStartLocator = initialLocator;
     this.#client = dependencies.client ?? new TtsProcessClient();
     this.#profileCompatibility = dependencies.profileCompatibility;
-    this.#startPreferenceRepository =
-      dependencies.startPreferenceRepository ??
-      createWebStorageNarrationStartPreferenceRepository();
     this.#playbackPreferenceRepository =
       dependencies.playbackPreferenceRepository ??
       createWebStorageNarrationPlaybackPreferenceRepository();
@@ -681,7 +657,6 @@ export class ProductNarrationCoordinator {
     };
     await Promise.all([
       stopping,
-      this.#hydrateStartPreference(),
       this.#hydratePlaybackPreference(),
       this.#profileCompatibility?.ensureChecked?.(),
     ]);
@@ -803,100 +778,6 @@ export class ProductNarrationCoordinator {
     }
   }
 
-  public async setSelection(
-    selection: AdaptiveBufferStartMode,
-  ): Promise<boolean> {
-    return this.#changeStartPreference(selection, false);
-  }
-
-  public async resetStartPreference(): Promise<boolean> {
-    return this.#changeStartPreference(
-      DEFAULT_NARRATION_START_PREFERENCE_V1,
-      true,
-    );
-  }
-
-  async #changeStartPreference(
-    selection: AdaptiveBufferStartMode,
-    reset: boolean,
-  ): Promise<boolean> {
-    await this.#hydrateStartPreference();
-    if (
-      this.#closed ||
-      isActivePhase(this.#snapshot.state) ||
-      isProtectedPreferenceStatus(this.#startPreferenceStatus) ||
-      (!reset && this.#recovery.observe().phase !== "operational")
-    )
-      return false;
-    const release = this.beginConfigurationChange();
-    try {
-      if (this.#snapshot.state?.phase === "complete") {
-        this.#playIntent = "inactive";
-        await this.#stopActiveRun(this.#snapshot.state);
-      } else if (
-        this.#stopOperation !== undefined ||
-        this.#recoveryOperation !== undefined
-      ) {
-        // Stopped playback can still retain owners until native containment.
-        await this.#stopActiveRun();
-      }
-      if (
-        this.#closed ||
-        isActivePhase(this.#snapshot.state) ||
-        isProtectedPreferenceStatus(this.#startPreferenceStatus)
-      )
-        return false;
-      if (this.#recovery.observe().phase !== "operational") {
-        const stopped = this.#verifiedStoppedOwnership();
-        // Explicit reset may finish a contained episode, but never discard
-        // retained cleanup owners or treat a failed shutdown as containment.
-        if (
-          !reset ||
-          !stopped ||
-          this.#stopOperation !== undefined ||
-          this.#recoveryOperation !== undefined
-        )
-          return false;
-      }
-      const result = reset
-        ? await this.#startPreferenceRepository.reset()
-        : await this.#startPreferenceRepository.write(selection);
-      if (this.#closed) return false;
-      if (result.status !== "saved") {
-        if (isProtectedPreferenceStatus(result.status)) {
-          this.#startPreferenceStatus = result.status;
-          this.#publish();
-        }
-        return false;
-      }
-      this.#publishStartSelection(selection);
-      return true;
-    } finally {
-      release();
-    }
-  }
-
-  #publishStartSelection(selection: AdaptiveBufferStartMode): void {
-    this.#selection = Object.freeze({ ...selection });
-    this.#startPreferenceStatus = "ready";
-    this.#failure = undefined;
-    this.#preparationFailure = undefined;
-    this.#terminalState =
-      this.#terminalState?.phase === "complete"
-        ? Object.freeze({
-            ...this.#terminalState,
-            mode: this.#selection,
-            targetMs:
-              selection.kind === "prepared"
-                ? selection.targetMs
-                : ADAPTIVE_BUFFER_AUTHORITY_V1.thresholds.quickStartMs,
-            activePlaybackRatePercent: null,
-            pendingPlaybackRatePercent: null,
-          })
-        : undefined;
-    this.#publish();
-  }
-
   public async setPlaybackRatePercent(
     playbackRatePercent: NarrationPlaybackRatePercentV3,
   ): Promise<boolean> {
@@ -1005,35 +886,6 @@ export class ProductNarrationCoordinator {
         ...selection,
       });
     }
-  }
-
-  async #hydrateStartPreference(): Promise<void> {
-    if (this.#startPreferenceStatus !== "loading") {
-      return;
-    }
-    if (this.#startPreferenceHydration !== undefined) {
-      return this.#startPreferenceHydration;
-    }
-    const hydration = this.#startPreferenceRepository
-      .read()
-      .then((result) => {
-        if (this.#closed) {
-          return;
-        }
-        this.#selection = result.selection;
-        this.#startPreferenceStatus = result.status;
-        this.#publish();
-      })
-      .catch(() => {
-        if (this.#closed) {
-          return;
-        }
-        this.#selection = DEFAULT_NARRATION_START_PREFERENCE_V1;
-        this.#startPreferenceStatus = "unavailable";
-        this.#publish();
-      });
-    this.#startPreferenceHydration = hydration;
-    await hydration;
   }
 
   async #hydratePlaybackPreference(): Promise<void> {
@@ -1441,7 +1293,6 @@ export class ProductNarrationCoordinator {
     this.#scheduler = new AdaptiveBufferScheduler(
       this.#clock,
       identity,
-      this.#selection,
       this.#playbackRatePercent,
     );
     this.#player = this.#createPlayer(this.#scheduler);
@@ -1725,8 +1576,8 @@ export class ProductNarrationCoordinator {
     this.#preparationAbort?.abort();
     this.#preparationAbort = undefined;
     const player = this.#player;
-    // A preference-only teardown retains the final heard highlight. A stopped
-    // or absent phase would clear it before the new consistent mode is published.
+    // Preserve the paused presentation while a rejected Resume releases
+    // its player. A concurrent Stop or close can still supersede it.
     if (completedState !== undefined) this.#terminalState = completedState;
     const transition = player.close();
     this.#captureFinalMetrics(player);
@@ -1988,10 +1839,9 @@ export class ProductNarrationCoordinator {
       return undefined;
     }
     return Object.freeze({
-      mode: this.#selection,
       phase: "paused",
       readyMs: 0,
-      targetMs: state.targetMs,
+      targetMs: PIPER_BUFFER_THRESHOLDS.reserveMs,
       estimatedWaitMs: undefined,
       lowBuffer: false,
       allRemainingAudioReady: false,
@@ -2769,7 +2619,6 @@ export class ProductNarrationCoordinator {
     try {
       const player = this.#player?.observe();
       const projected = createAdaptivePreparationUiState({
-        mode: this.#selection,
         scheduler: scheduler.observe(),
         ...(player === undefined
           ? {}
@@ -2824,7 +2673,6 @@ export class ProductNarrationCoordinator {
         estimatedWaitMs = undefined;
       }
       state = createAdaptivePreparationUiState({
-        mode: this.#selection,
         scheduler,
         ...(estimatedWaitMs === undefined ? {} : { estimatedWaitMs }),
         intentionalBoundaryWait:
@@ -2843,11 +2691,6 @@ export class ProductNarrationCoordinator {
       ...(this.#overdueProfileChecks > 0 && { profileCleanupPending: true }),
       profileId: this.#profileId,
       language: this.#language,
-      selection: this.#selection,
-      startPreferenceStatus: this.#startPreferenceStatus,
-      canPersistStartPreference: !isProtectedPreferenceStatus(
-        this.#startPreferenceStatus,
-      ),
       playbackRatePercent: this.#playbackRatePercent,
       playbackRateFallback: this.#playbackRateFallback,
       playbackPreferenceStatus: this.#playbackPreferenceStatus,

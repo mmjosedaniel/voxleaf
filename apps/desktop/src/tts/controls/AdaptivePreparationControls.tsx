@@ -42,8 +42,8 @@ function primaryStatus(
   switch (state.phase) {
     case "buffering":
       return es
-        ? `Preparando más audio. Se prepararon ${ready} de 1 minuto. ${estimateText(state.estimatedWaitMs, language)}`
-        : `Playback paused while VoxLeaf generates more audio — ${ready} of 1 minute ready. ${estimateText(state.estimatedWaitMs, language)}`;
+        ? `Preparando más audio. Se prepararon ${ready} de ${target}. ${estimateText(state.estimatedWaitMs, language)}`
+        : `Playback paused while VoxLeaf generates more audio — ${ready} of ${target} ready. ${estimateText(state.estimatedWaitMs, language)}`;
     case "complete":
       return es ? "Reproducción completada." : "Playback is complete.";
     case "failed":
@@ -57,8 +57,8 @@ function primaryStatus(
     case "paused":
       if (state.pauseContinuesPreparation)
         return es
-          ? `En pausa. Preparando hasta ${target} de audio.`
-          : `Playback paused. Preparing up to ${target} of audio.`;
+          ? `En pausa. Se sigue preparando audio con una meta de ${target}.`
+          : `Playback paused. Preparing audio with a goal of ${target}.`;
       return es
         ? `En pausa. Audio preparado para ${ready}.`
         : `Playback paused. ${ready} of audio is ready.`;
