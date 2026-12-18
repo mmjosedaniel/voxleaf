@@ -320,6 +320,15 @@ async function exerciseAudibleReflow(
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.name));
   const fixture = await import("@voxleaf/epub/testing");
+  const paragraphs = Array.from({ length: 18 }, (_, i) => {
+    const sentence = `Synthetic passage ${i} contains ordinary words for controlled reader placement and audible advancement. `;
+    // Keep the image above the heard anchor but nearby after it shrinks.
+    const content =
+      delayedImage && i === 5
+        ? `${sentence.repeat(3)}<img src="../images/cover.png" alt="Synthetic delayed illustration"/>${sentence.repeat(9)}`
+        : sentence;
+    return `<p id="p${i}">${content}</p>`;
+  });
   const bytes = await fixture.buildMinimalEpubFixture({
     ...(delayedImage
       ? {
@@ -337,7 +346,7 @@ async function exerciseAudibleReflow(
           ],
         }
       : {}),
-    chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body>${Array.from({ length: 18 }, (_, i) => `<p id="p${i}">${delayedImage && i === 5 ? '<img src="../images/cover.png" alt="Synthetic delayed illustration"/>' : ""}${`Synthetic passage ${i} contains ordinary words for controlled reader placement and audible advancement. `.repeat(delayedImage && i === 5 ? 12 : 1)}</p>`).join("")}</body></html>`,
+    chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Synthetic</title></head><body>${paragraphs.join("")}</body></html>`,
   });
   const opened = await openEpubPublication(bytes);
   if (!opened.ok) throw new Error("r7-browser-fixture");

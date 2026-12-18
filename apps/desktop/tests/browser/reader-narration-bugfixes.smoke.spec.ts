@@ -2838,7 +2838,8 @@ test("CHAT-AUDIT shared fallback, hidden root, unknown language and loaded-sessi
   await installSyntheticService(page);
   await page.goto("/");
   await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").audioFrames = 360_000;
+    // Three four-second units still leave room to request the fourth.
+    Reflect.get(globalThis, "__rnb").audioFrames = 96_000;
   });
   const packageDocument =
     '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0" unique-identifier="pub-id"><metadata><dc:identifier id="pub-id">urn:synthetic:chat-audit</dc:identifier><dc:title>Synthetic audit</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">2026-07-22T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/><item id="a" href="a.bin" media-type="application/x-synthetic" fallback="chapter"/><item id="b" href="b.bin" media-type="application/x-synthetic" fallback="chapter"/><item id="hidden" href="text/hidden.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="hidden"/><itemref idref="a"/><itemref idref="b"/></spine></package>';

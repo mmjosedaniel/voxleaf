@@ -260,5 +260,38 @@ with no outstanding findings. Independent patch and integrated reviews
 returned **APPROVE**. The coordinator accepted the follow-up. The six-file
 TTS diff against `0a2d19c` had SHA-256
 `effef4e44e7971828890b80fdbc96d6c548471c5be4db39c7f647895bd9a071e`.
-The original hosted failures and these local results are separate. GitHub
-will check the follow-up commit on the same draft PR.
+The stage 5 follow-up was published as
+[`da85f5d`](https://github.com/mmjosedaniel/voxleaf/commit/da85f5d1a2c1e598f33c5bc996b6c94315a215cf).
+
+### PR #55 browser follow-up · 2026-12-18
+
+[Windows frontend on `da85f5d`](https://github.com/mmjosedaniel/voxleaf/actions/runs/50336376742/job/155277139052)
+passed all 1,130 desktop Vitest checks, then failed three of 101 Chromium
+cases. A local run of those three reproduced the first two failures.
+
+- The timing line grew the compact player beyond its minimum height. At
+  1600 × 900, Stop changed the reading viewport from 711 to 713 px. Reduced
+  vertical padding to fit that line. The viewport now stays at 713 px
+  through Pause, Resume, Stop and delayed scroll delivery.
+- CHAT-AUDIT now uses four-second synthetic units. The first three leave
+  room for a fourth request under the 15-second reserve. Both fallback
+  spine entries and the active service recheck remain covered.
+- The hosted trace showed the delayed image mounting, then returning to
+  its placeholder as it left the loading range. Moved it three sentences
+  into the same synthetic paragraph, above the seventh spoken segment.
+  The image shrank, the heard offset stayed at 607 through resize and
+  reopen, and manual movement saved a new location.
+
+In `apps/desktop`, the focused Playwright run covered the three failures,
+both CFR-17 scroll variants and the companion FSF-VF-0074 case. All six
+passed in Chromium with simulated narration. Assertions and timeouts were
+unchanged. Desktop type checking, scoped ESLint and Prettier passed.
+
+```powershell
+node node_modules/@playwright/test/cli.js test --trace on --grep 'five-pass 5.1 preserves the heard checkpoint when Stop precedes follow settlement|CHAT-AUDIT shared fallback|FSF-VF-0074 late image layout|CFR-17 arbitration before the second follow frame|FSF-VF-0074 bounded mounted Stop'
+```
+
+The same regression controller reviewed the baseline and corrected patch
+with no open findings. Independent patch review returned **APPROVE**.
+The coordinator verified the integrated Chromium journeys and traces.
+The GitHub result for the next commit is separate from this local evidence.
