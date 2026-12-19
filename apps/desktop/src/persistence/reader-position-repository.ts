@@ -8,10 +8,11 @@ import {
 import { sameBookIdentity } from "../publication/book-identity";
 import {
   READER_CONTENT_WIDTHS,
+  READER_FONT_FAMILIES,
   READER_LINE_SPACINGS,
   READER_TEXT_SCALES,
   READER_THEMES,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "../reader/reader-preferences";
 import { isRecord, type PreferenceStorage } from "./preference-envelope";
 
@@ -41,7 +42,7 @@ export type ReaderPositionReadResult =
 export type ReaderPreferencesReadResult =
   | Readonly<{
       status: "ready";
-      preferences: ReaderPreferencesV1;
+      preferences: ReaderPreferencesV2;
     }>
   | RepositoryReadFailure;
 
@@ -61,7 +62,7 @@ export interface ReaderPositionRepository {
   ): Promise<ReaderRepositoryWriteResult>;
   readPreferences(): Promise<ReaderPreferencesReadResult>;
   writePreferences(
-    preferences: ReaderPreferencesV1,
+    preferences: ReaderPreferencesV2,
   ): Promise<ReaderRepositoryWriteResult>;
 }
 
@@ -97,13 +98,15 @@ const UNSUPPORTED_VERSION_RESULT = Object.freeze({
   status: "unsupported-version" as const,
 });
 
-const READER_PREFERENCE_KEYS = Object.freeze([
+const READER_PREFERENCE_KEYS_V1 = Object.freeze([
   "schemaVersion",
   "textScale",
   "lineSpacing",
   "contentWidth",
   "theme",
 ] as const);
+
+const READER_PREFERENCE_KEYS_V2 = [...READER_PREFERENCE_KEYS_V1, "fontFamily"];
 
 function ready<Value>(value: Value): DecodeResult<Value> {
   return Object.freeze({ status: "ready", value });
@@ -214,13 +217,16 @@ function includes<const Values extends readonly string[]>(
   return typeof candidate === "string" && values.includes(candidate);
 }
 
-function decodeReaderPreferencesV1(
+function decodeReaderPreferences(
   record: unknown,
-): DecodeResult<ReaderPreferencesV1> {
+  version: 1 | 2,
+): DecodeResult<ReaderPreferencesV2> {
+  const keys =
+    version === 1 ? READER_PREFERENCE_KEYS_V1 : READER_PREFERENCE_KEYS_V2;
   if (
     !isRecord(record) ||
-    !hasExactKeys(record, READER_PREFERENCE_KEYS) ||
-    record.schemaVersion !== 1 ||
+    record.schemaVersion !== version ||
+    !hasExactKeys(record, keys) ||
     !includes(READER_TEXT_SCALES, record.textScale) ||
     !includes(READER_LINE_SPACINGS, record.lineSpacing) ||
     !includes(READER_CONTENT_WIDTHS, record.contentWidth) ||
@@ -228,10 +234,12 @@ function decodeReaderPreferencesV1(
   ) {
     return MALFORMED_RESULT;
   }
-
+  const fontFamily = version === 1 ? "georgia" : record.fontFamily;
+  if (!includes(READER_FONT_FAMILIES, fontFamily)) return MALFORMED_RESULT;
   return ready(
     Object.freeze({
-      schemaVersion: 1,
+      schemaVersion: 2,
+      fontFamily,
       textScale: record.textScale,
       lineSpacing: record.lineSpacing,
       contentWidth: record.contentWidth,
@@ -242,17 +250,17 @@ function decodeReaderPreferencesV1(
 
 function decodeAndMigrateReaderPreferences(
   input: unknown,
-): DecodeResult<ReaderPreferencesV1> {
+  mode: "read" | "write" = "read",
+): DecodeResult<ReaderPreferencesV2> {
   const version = inspectEnvelopeVersion(input);
-  if (version.status !== "ready") {
-    return version;
-  }
-
-  // Preference-envelope migration is intentionally independent from position
-  // migration and receives its own explicit version dispatch.
+  if (version.status !== "ready") return version;
   switch (version.version) {
     case 1:
-      return decodeReaderPreferencesV1(input);
+      return mode === "read"
+        ? decodeReaderPreferences(input, 1)
+        : MALFORMED_RESULT;
+    case 2:
+      return decodeReaderPreferences(input, 2);
     default:
       return UNSUPPORTED_VERSION_RESULT;
   }
@@ -288,7 +296,7 @@ function decodeSerializedPositions(
 
 function decodeSerializedPreferences(
   serialized: string,
-): DecodeResult<ReaderPreferencesV1> {
+): DecodeResult<ReaderPreferencesV2> {
   return decodeSerialized(
     serialized,
     MAX_READER_PREFERENCES_CODE_UNITS,
@@ -425,9 +433,12 @@ class WebStorageReaderPositionRepository implements ReaderPositionRepository {
   }
 
   public async writePreferences(
-    inputPreferences: ReaderPreferencesV1,
+    inputPreferences: ReaderPreferencesV2,
   ): Promise<ReaderRepositoryWriteResult> {
-    const preferences = decodeAndMigrateReaderPreferences(inputPreferences);
+    const preferences = decodeAndMigrateReaderPreferences(
+      inputPreferences,
+      "write",
+    );
     if (preferences.status !== "ready") {
       return preferences;
     }

@@ -64,6 +64,10 @@ Every nested state is decoded with `decodePersistedReadingStateV1`. Its exhausti
 
 ### Keep display preferences in a separate app-local v1 envelope
 
+[ADR-0091](ADR-0091-offline-reader-fonts.md) extends the original
+appearance envelope below with a font choice in v2. Position records
+continue to use v1.
+
 Display preferences are global for the application, not per book, and do not change `PersistedReadingStateV1`. `ReaderPreferencesV1` has exactly these required fields and closed values:
 
 | Field | Values |

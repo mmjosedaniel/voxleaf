@@ -18,7 +18,8 @@ const ALIGNMENT_TOLERANCE_PX = 0.75;
 const REQUIRED_STABLE_FRAMES = 2;
 export const MAX_REFLOW_SETTLE_FRAMES = 12;
 
-export type ReaderReflowReason = "preference" | "restoration" | "viewport";
+export type ReaderReflowReason =
+  "font" | "preference" | "restoration" | "viewport";
 export type ReaderReflowPlacement =
   "block-start" | "exact-range" | "unavailable";
 
@@ -40,8 +41,10 @@ export interface ReaderReflowEnvironment {
 }
 
 export interface ReaderReflowVisualLocator {
+  readonly manualMovementPending?: boolean;
   suspend(): (options?: ActiveVisualLocatorResumeOptions) => void;
   setCurrentLocator(locator: ReadingLocatorV1): void;
+  rebaseManualScrollIntent?(): void;
 }
 
 export interface ReaderReflowRestorerOptions {
@@ -288,7 +291,10 @@ export class ReaderReflowRestorer {
       this.#cancelViewportObservation = this.#environment.observeViewport(
         root,
         () => {
-          if (this.#pending === undefined) {
+          if (
+            this.#pending === undefined &&
+            !this.#visualLocator.manualMovementPending
+          ) {
             this.preserve(this.#currentLocator(), "viewport");
           }
         },
@@ -334,10 +340,14 @@ export class ReaderReflowRestorer {
     return true;
   }
 
-  public cancelViewportRestoration(): void {
-    // Native scrolling must win over passive resize alignment. Explicit
-    // restoration and preference transactions still own their settlement.
-    if (this.#pending?.reason === "viewport") this.cancel();
+  public cancelViewportRestoration(input: "scroll" | "grip" = "scroll"): void {
+    // Native scrolling wins over passive resizing and delayed font loads.
+    // Explicit placement transactions still own their settlement.
+    if (
+      this.#pending?.reason === "viewport" ||
+      (input === "scroll" && this.#pending?.reason === "font")
+    )
+      this.cancel();
   }
 
   public cancel(): void {
@@ -408,6 +418,8 @@ export class ReaderReflowRestorer {
     if (Math.abs(adjustment) > ALIGNMENT_TOLERANCE_PX) {
       pending.stableFrames = 0;
       this.#environment.scrollBy(root, adjustment);
+      if (pending.reason === "font" || pending.reason === "restoration")
+        this.#visualLocator.rebaseManualScrollIntent?.();
     } else {
       pending.stableFrames += 1;
       if (pending.stableFrames >= REQUIRED_STABLE_FRAMES) {

@@ -27,7 +27,12 @@ both run SHAs to the source used for the package.
 1. [Build the Windows package](setup.md#build-the-windows-package). Include
    the [third-party notices](../../services/tts/release/core/THIRD-PARTY-NOTICES.md)
    and [Piper source fulfilment](../../services/tts/release/core/PIPER-SOURCE-FULFILLMENT.md)
-   with the corresponding releases.
+   with the corresponding releases. Check the four [book font families](../architecture/decisions/ADR-0091-offline-reader-fonts.md)
+   against the [pinned manifest](../../apps/desktop/public/fonts/provenance.json).
+   Verify the eight original TTFs and four OFL notices in the built frontend.
+   Keep `provenance.json` and each family's unmodified `OFL.txt` readable
+   under `resources/notices/fonts/` in the Windows distribution. The font
+   inventory belongs to the reader and stays separate from the Piper core.
 2. Verify the [Piper core](setup.md#build-the-piper-core-payload) and run
    `pnpm.cmd inventory:release:check`. Review inventory changes, direct URL
    pins, audit scope and advisory exceptions. Run [the production audit](testing.md#focused-test-commands)

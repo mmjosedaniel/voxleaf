@@ -451,6 +451,33 @@ describe("active visual locator tracking", () => {
     }
   });
 
+  it("keeps a held scrollbar across font layout and samples only its subsequent drag", () => {
+    const block = locatedBlock(paragraph("Alpha"), 0, 5);
+    const { tracker, root, environment, elements, close } = createHarness([
+      block,
+    ]);
+    const onLocator = vi.fn();
+    tracker.setOnLocator(onLocator);
+    environment.rects.set(elements[0]!, rect(35, 55));
+    tracker.noteManualScrollIntent(true);
+    root.scrollTop = 24;
+    tracker.rebaseManualScrollIntent();
+    expect(tracker.admitManualScrollMovement()).toBe(false);
+    root.scrollTop = 64;
+    expect(tracker.admitManualScrollMovement()).toBe(true);
+    const unavailable = vi.fn();
+    environment.rects.clear();
+    tracker.requestManualPlacement(unavailable);
+    environment.flush();
+    expect(tracker.manualMovementPending).toBe(true);
+    environment.rects.set(elements[0]!, rect(35, 55));
+    environment.flush();
+    expect(unavailable).not.toHaveBeenCalled();
+    expect(onLocator).toHaveBeenCalledExactlyOnceWith(block.startLocator, true);
+    expect(tracker.manualMovementPending).toBe(false);
+    close();
+  });
+
   it("does not mark reflow or later unrelated movement after a stationary scrollbar click", () => {
     const block = locatedBlock(paragraph("Alpha"), 0, 5);
     const { tracker, root, environment, elements, close } = createHarness([

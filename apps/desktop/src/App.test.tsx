@@ -1390,7 +1390,7 @@ describe("App preference connection characterization", () => {
   );
 
   it("SAC-15 keeps future preferences protected after hydration and book open", async () => {
-    const future = '{"schemaVersion":2,"futureSetting":"preserved"}';
+    const future = '{"schemaVersion":3,"futureSetting":"preserved"}';
     window.localStorage.setItem(READER_PREFERENCES_STORAGE_KEY, future);
     const settings = observeSettings();
     render(
@@ -2819,7 +2819,8 @@ describe("desktop reader lifecycle surface", () => {
     const publication = createTestPublication("Restored reader book");
     const repository = createTestReaderPositionRepository();
     const preferences = Object.freeze({
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
+      fontFamily: "georgia" as const,
       textScale: "large" as const,
       lineSpacing: "spacious" as const,
       contentWidth: "narrow" as const,

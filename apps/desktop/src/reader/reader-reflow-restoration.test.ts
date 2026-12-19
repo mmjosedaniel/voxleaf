@@ -405,24 +405,28 @@ describe("reader reflow restoration", () => {
     expect(harness.results[0]?.reason).toBe("viewport");
   });
 
-  it("yields pending resize alignment to manual scrolling without settling a locator", () => {
-    const harness = createHarness();
+  it.each(["viewport", "font"] as const)(
+    "yields pending %s alignment to manual scrolling without settling a locator",
+    (reason) => {
+      const harness = createHarness();
 
-    harness.environment.notifyViewport();
-    expect(harness.restorer.restoring).toBe(true);
-    harness.restorer.cancelViewportRestoration();
-    harness.environment.flushAll();
+      if (reason === "viewport") harness.environment.notifyViewport();
+      else harness.restorer.preserve(locatorAt(5), reason);
+      expect(harness.restorer.restoring).toBe(true);
+      harness.restorer.cancelViewportRestoration();
+      harness.environment.flushAll();
 
-    expect(harness.restorer.restoring).toBe(false);
-    expect(harness.environment.scrollAdjustments).toEqual([]);
-    expect(harness.visualLocator.resumeCount).toBe(1);
-    expect(harness.visualLocator.currentLocator).toBeUndefined();
-    expect(harness.results).toEqual([]);
+      expect(harness.restorer.restoring).toBe(false);
+      expect(harness.environment.scrollAdjustments).toEqual([]);
+      expect(harness.visualLocator.resumeCount).toBe(1);
+      expect(harness.visualLocator.currentLocator).toBeUndefined();
+      expect(harness.results).toEqual([]);
 
-    harness.environment.notifyViewport();
-    harness.environment.flushAll();
-    expect(harness.results[0]?.reason).toBe("viewport");
-  });
+      harness.environment.notifyViewport();
+      harness.environment.flushAll();
+      expect(harness.results[0]?.reason).toBe("viewport");
+    },
+  );
 
   it.each(["preference", "restoration"] as const)(
     "does not cancel an explicit %s transaction on manual scroll intent",

@@ -143,7 +143,7 @@ change playback, preferences or reading position.
 
 | Section | Controls and information |
 | --- | --- |
-| Reading | Text size, line spacing and content width |
+| Reading | Font, text size, line spacing and content width |
 | Appearance | Interface language and the System, Light or Dark theme |
 | Narration | Voice, reset and help with voice problems |
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
@@ -152,6 +152,19 @@ In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
 a brief note below the book explains where to listen. The preview leaves
 narration preferences untouched. Reading, appearance and interface language
 remain available. About explains that the book stays on the device.
+
+Choose **Settings → Reading → Font** (**Ajustes → Lectura → Fuente**) to change
+the book text immediately. Keep **Georgia** for the system default or choose
+**Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
+The four bundled families work offline. If either face cannot load, the book
+uses the Georgia stack with system fallbacks. The interface keeps its own
+typefaces. The reader preserves your place and leaves narration running or paused.
+
+The [font preference](../architecture/decisions/ADR-0091-offline-reader-fonts.md)
+applies to all books opened in the same app profile and origin. A browser
+preview and Windows can remember different choices. Older settings retain
+their size, spacing, width and theme with Georgia. The next appearance change
+saves the new format. Resetting narration leaves these choices in place.
 
 Under **Settings → Reading → Content width**, **Standard** and **Wide** give the text more
 room as the window grows beyond 1024 CSS pixels at the default font size.
@@ -361,6 +374,7 @@ segment, even if it is already in the queue.
 ## Outside the current controls
 
 Native application menus, customizable shortcuts, persisted default volume,
-additional fonts and themes, resizable panels, settings import or export,
+custom font imports, system font browsing, additional themes, resizable
+panels, settings import or export,
 personal voice enrollment and automatic language or engine switching remain
 outside the current scope.

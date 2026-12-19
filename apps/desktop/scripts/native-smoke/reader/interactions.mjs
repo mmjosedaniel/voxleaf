@@ -41,7 +41,7 @@ export function createReaderInteractions({
          );
          preferencesPersisted =
            serialized !== null &&
-           JSON.parse(serialized)?.version === 1;
+           JSON.parse(serialized)?.schemaVersion === 2;
        } catch {
          preferencesPersisted = false;
        }
@@ -418,6 +418,15 @@ export function createReaderInteractions({
       "button.reader-settings-close",
     );
     await driver.sendKeys(closeSettingsButton, WEBDRIVER_TAB);
+    const fontControl = await driver.findElement('select[name="fontFamily"]');
+    assert(
+      (await driver.execute(
+        `return document.activeElement?.getAttribute("name") === "fontFamily" &&
+          document.activeElement.value === "georgia";`,
+      )) === true,
+      "Native reader controls did not expose the approved keyboard order.",
+    );
+    await driver.sendKeys(fontControl, WEBDRIVER_TAB);
     let textScaleControl = await driver.findElement('select[name="textScale"]');
     assert(
       (await driver.execute(
@@ -534,7 +543,9 @@ export function createReaderInteractions({
        return false;
      }
      const preferences = JSON.parse(serialized);
-     return preferences?.textScale === "extra-large" &&
+     return preferences?.schemaVersion === 2 &&
+       preferences?.fontFamily === "georgia" &&
+       preferences?.textScale === "extra-large" &&
        preferences?.lineSpacing === "spacious" &&
        preferences?.contentWidth === "narrow" &&
        preferences?.theme === "system";`,

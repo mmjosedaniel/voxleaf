@@ -15,7 +15,7 @@ import { assessSemanticDocumentRendering } from "./large-chapter-rendering";
 import {
   DEFAULT_READER_PREFERENCES,
   type ReaderPreferenceReflowIntent,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "./reader-preferences";
 
 export interface AvailableReaderTarget {
@@ -56,7 +56,7 @@ export type ReaderNavigationSettlement = (
 
 export interface ReaderNavigationCoordinatorOptions {
   readonly initialLocator?: ReadingLocatorV1;
-  readonly preferences?: ReaderPreferencesV1;
+  readonly preferences?: ReaderPreferencesV2;
 }
 
 export interface ReaderNavigationState {
@@ -69,7 +69,7 @@ export interface ReaderNavigationState {
   readonly message: string;
   readonly canGoPrevious: boolean;
   readonly canGoNext: boolean;
-  readonly preferences: ReaderPreferencesV1;
+  readonly preferences: ReaderPreferencesV2;
   readonly preferenceReflow: ReaderPreferenceReflowIntent | undefined;
 }
 
@@ -196,7 +196,7 @@ export class ReaderNavigationCoordinator {
   readonly #chapterStarts: readonly PublicationLocatedBlock[];
   readonly #targetRecords = new WeakMap<SemanticDocumentTarget, TargetRecord>();
   readonly #listeners = new Set<() => void>();
-  #preferences: ReaderPreferencesV1;
+  #preferences: ReaderPreferencesV2;
   #preferenceReflow: ReaderPreferenceReflowIntent | undefined;
   #preferenceReflowRevision = 0;
   #state: ReaderNavigationState;
@@ -309,10 +309,16 @@ export class ReaderNavigationCoordinator {
   }
 
   public setPreferences(
-    next: ReaderPreferencesV1,
+    next: ReaderPreferencesV2,
   ): ReaderPreferenceReflowIntent | undefined {
     const preference = (
-      ["textScale", "lineSpacing", "contentWidth", "theme"] as const
+      [
+        "fontFamily",
+        "textScale",
+        "lineSpacing",
+        "contentWidth",
+        "theme",
+      ] as const
     ).find((name) => this.#preferences[name] !== next[name]);
     if (preference === undefined) return undefined;
     const previous = this.#preferences;

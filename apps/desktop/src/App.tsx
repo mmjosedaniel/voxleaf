@@ -69,7 +69,7 @@ import {
   DEFAULT_READER_PREFERENCES,
   updateReaderPreference,
   type ReaderPreferenceName,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "./reader/reader-preferences";
 
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
@@ -177,7 +177,7 @@ export function App({
   const [appearance, setAppearance] = useState(() =>
     presentReaderPreferences(DEFAULT_READER_PREFERENCES, "loading"),
   );
-  const currentReaderPreferences = useRef<ReaderPreferencesV1>(
+  const currentReaderPreferences = useRef<ReaderPreferencesV2>(
     DEFAULT_READER_PREFERENCES,
   );
   const publishReaderPreferences = useCallback(

@@ -978,6 +978,29 @@ async function restoredRangeSample(page: Page): Promise<ReflowRangeSample> {
   return sample!;
 }
 
+function holdInitialReaderFrames(): void {
+  const raf = window.requestAnimationFrame;
+  const cancel = window.cancelAnimationFrame;
+  const held = new Map<number, FrameRequestCallback>();
+  let id = -1;
+  window.requestAnimationFrame = (callback) => {
+    const frame = id--;
+    held.set(frame, callback);
+    return frame;
+  };
+  window.cancelAnimationFrame = (frame) => {
+    if (frame < 0) held.delete(frame);
+    else cancel.call(window, frame);
+  };
+  Reflect.set(globalThis, "__cfrInitialFrames", held);
+  Reflect.set(globalThis, "__cfrReleaseInitialFrames", () => {
+    window.requestAnimationFrame = raf;
+    window.cancelAnimationFrame = cancel;
+    for (const callback of held.values()) raf.call(window, callback);
+    held.clear();
+  });
+}
+
 for (const order of [
   [
     ["Text size", "large"],
@@ -1013,29 +1036,10 @@ for (const order of [
             ],
           }),
         );
-        const raf = window.requestAnimationFrame;
-        const cancel = window.cancelAnimationFrame;
-        const held = new Map<number, FrameRequestCallback>();
-        let id = -1;
-        window.requestAnimationFrame = (callback) => {
-          const frame = id--;
-          held.set(frame, callback);
-          return frame;
-        };
-        window.cancelAnimationFrame = (frame) => {
-          if (frame < 0) held.delete(frame);
-          else cancel.call(window, frame);
-        };
-        Reflect.set(globalThis, "__cfrInitialFrames", held);
-        Reflect.set(globalThis, "__cfrReleaseInitialFrames", () => {
-          window.requestAnimationFrame = raf;
-          window.cancelAnimationFrame = cancel;
-          for (const callback of held.values()) raf.call(window, callback);
-          held.clear();
-        });
       },
       { key: POSITION_STORAGE_KEY, locator: initial },
     );
+    await page.evaluate(holdInitialReaderFrames);
     const file = {
       name: "synthetic-held-preferences.epub",
       mimeType: "application/epub+zip",
@@ -1077,6 +1081,97 @@ for (const order of [
     );
   });
 }
+
+test("a delayed font keeps a new manual passage and yields to the next scroll", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/fonts/literata/**", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto("/");
+  const file = {
+    name: "synthetic-delayed-font.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(await buildReflowFixture()),
+  };
+  const open = () => page.getByLabel("Open a book").setInputFiles(file);
+  await open();
+  const reader = page.locator(".semantic-reader");
+  const viewport = page.locator('[data-reader-scroll-owner="true"]');
+  const passage = () =>
+    viewport.evaluate((element, inset) => {
+      const line = element.getBoundingClientRect().top + inset;
+      return [...element.querySelectorAll(".semantic-document p")].findIndex(
+        (paragraph) => paragraph.getBoundingClientRect().bottom > line,
+      );
+    }, ACTIVE_VISUAL_LOCATOR_READING_LINE_INSET_PX);
+  const settings = await openSettings(page);
+  let scrolled: number;
+  try {
+    const requested = page.waitForRequest("**/fonts/literata/**");
+    await settings.getByLabel("Font").selectOption("literata");
+    await requested;
+    await closeSettings(page, settings);
+    await expect(reader).toHaveAttribute("data-reader-font-family", "georgia");
+    await viewport.hover();
+    await page.mouse.wheel(0, 720);
+    await expect.poll(passage).toBeGreaterThan(3);
+    scrolled = await passage();
+  } finally {
+    release();
+  }
+  await expect(reader).toHaveAttribute("data-reader-font-family", "literata");
+  await expect
+    .poll(async () => Math.abs((await passage()) - scrolled))
+    .toBeLessThanOrEqual(1);
+  await page.mouse.wheel(0, 420);
+  await expect.poll(passage).toBeGreaterThan(scrolled + 1);
+
+  // Force a recovered position on cold reopen. Its repair write must not
+  // overwrite a manual scroll made before the saved alignment runs.
+  const savedAnchor = () =>
+    page.evaluate(
+      (key) =>
+        JSON.parse(localStorage.getItem(key) ?? "null")?.states[0]?.locator
+          .anchor.anchorIndex ?? 0,
+      POSITION_STORAGE_KEY,
+    );
+  await expect.poll(savedAnchor).toBeGreaterThan(scrolled);
+  await page.evaluate((key) => {
+    const envelope = JSON.parse(localStorage.getItem(key)!);
+    envelope.states[0].locator.textOffsetCodePoints = 999_999;
+    localStorage.setItem(key, JSON.stringify(envelope));
+  }, POSITION_STORAGE_KEY);
+  await page.reload();
+  await page.evaluate(holdInitialReaderFrames);
+  await open();
+  await expect(reader).toHaveAttribute("data-reader-font-family", "literata");
+  await expect(reader).toHaveAttribute("aria-busy", "true");
+  await viewport.hover();
+  await page.mouse.wheel(0, 350);
+  await expect.poll(passage).toBeGreaterThan(1);
+  const latest = await passage();
+  await page.evaluate(() =>
+    Reflect.get(globalThis, "__cfrReleaseInitialFrames")(),
+  );
+  await expect(reader).not.toHaveAttribute("aria-busy", "true");
+  expect(await passage()).toBe(latest);
+  await expect.poll(savedAnchor).toBeLessThan(scrolled);
+  await page.reload();
+  await open();
+  await expect(reader).not.toHaveAttribute("aria-busy", "true");
+  await expect
+    .poll(async () => Math.abs((await passage()) - latest))
+    .toBeLessThanOrEqual(1);
+  await viewport.hover();
+  await page.mouse.wheel(0, 350);
+  await expect.poll(passage).toBeGreaterThan(latest + 1);
+});
 
 test("preserves one canonical passage across preferences, rapid changes, viewport resize, and zoom", async ({
   context,
@@ -1203,6 +1298,7 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
     const settings = await openSettings(page);
     let canonicalOffset: number | undefined;
     for (const [label, value] of [
+      ["Font", "literata"],
       ["Text size", "small"],
       ["Text size", "standard"],
       ["Text size", "large"],
@@ -1387,7 +1483,8 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
         textOffsetCodePoints: canonicalOffset,
         readingPreferences: {},
         displayPreferences: {
-          schemaVersion: 1,
+          schemaVersion: 2,
+          fontFamily: "literata",
           textScale: "large",
           lineSpacing: "compact",
           contentWidth: "narrow",
@@ -1409,6 +1506,11 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
       "Reading position restored.",
     );
     const restoredSettings = await openSettings(page);
+    await expect(restoredSettings.getByLabel("Font")).toHaveValue("literata");
+    await expect(page.locator(".semantic-reader")).toHaveAttribute(
+      "data-reader-font-family",
+      "literata",
+    );
     await expect(restoredSettings.getByLabel("Text size")).toHaveValue("large");
     await expect(restoredSettings.getByLabel("Line spacing")).toHaveValue(
       "compact",
@@ -1744,6 +1846,10 @@ test("operates reader landmarks, skip links, preferences, and navigation by keyb
     await expect(
       settings.getByRole("button", { name: "Close Settings" }),
     ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByLabel("Font")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(settings.getByLabel("Font")).toHaveValue("literata");
     await page.keyboard.press("Tab");
     await expect(settings.getByLabel("Text size")).toBeFocused();
     await page.keyboard.press("End");

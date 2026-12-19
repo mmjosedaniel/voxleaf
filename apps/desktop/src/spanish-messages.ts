@@ -9,6 +9,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   Appearance: "Apariencia",
   Narration: "Narración",
   About: "Acerca de",
+  Font: "Fuente",
   "Text size": "Tamaño del texto",
   "Line spacing": "Interlineado",
   "Content width": "Ancho de lectura",

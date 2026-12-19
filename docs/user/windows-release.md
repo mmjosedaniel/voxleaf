@@ -66,12 +66,20 @@ before running setup.
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
-The folder opens a different book. Use **Settings → Reading** for text size,
+The folder opens a different book. Use **Settings → Reading** for font, text size,
 spacing and width. Under **Settings → Appearance**, select **System**, **Light** or
 **Dark**, or switch the interface between English and Spanish. The book and
 voice keep their own languages. Earlier Alpha packages may have the controls
 above the text and a separate **Device compatibility** section. Those
 packages may reset narration as soon as you select the reset button.
+
+In builds with **Settings → Reading → Font**, choose **Georgia** (the default),
+**Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
+Only the book text changes. VoxLeaf remembers the choice across books and
+restarts in the same profile. Georgia uses your system fonts. The other four
+families are bundled and work offline. If a font cannot load, the book uses
+Georgia or a system fallback. Find the license for each bundled family in
+its own folder under `resources/notices/fonts/` next to the installed app.
 
 **Focus mode** keeps the chapter, book position and playback actions in
 view. Choose **Exit focus mode** or press Escape. If a panel is open,

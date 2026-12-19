@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_READER_PREFERENCES,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "../reader/reader-preferences";
 import type {
   ReaderPositionReadResult,
@@ -47,8 +47,9 @@ const SECOND_BLOCK: PublicationLocatedBlock = Object.freeze({
   startLocator: SECOND_START,
   textLengthCodePoints: createIndex(8),
 });
-const RESTORED_PREFERENCES: ReaderPreferencesV1 = Object.freeze({
-  schemaVersion: 1,
+const RESTORED_PREFERENCES: ReaderPreferencesV2 = Object.freeze({
+  schemaVersion: 2,
+  fontFamily: "georgia",
   textScale: "large",
   lineSpacing: "spacious",
   contentWidth: "narrow",

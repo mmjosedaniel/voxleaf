@@ -9703,6 +9703,247 @@
       "versionOrRevision": "1.0.23"
     },
     {
+      "artifactState": "Original variable faces embedded in the frontend",
+      "auditRef": "reader-fonts",
+      "ecosystem": "font",
+      "id": "font:atkinson-hyperlegible-next@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+      "inclusion": {
+        "processBoundary": "Desktop frontend",
+        "purpose": "Optional offline reader typeface",
+        "runtimeReachability": "Loaded on selection in the reader"
+      },
+      "integrity": {
+        "files": [
+          {
+            "bytes": 114552,
+            "path": "ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext[wght].ttf",
+            "sha256": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745",
+            "style": "normal"
+          },
+          {
+            "bytes": 123916,
+            "path": "ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic[wght].ttf",
+            "sha256": "ce9cffed32742ad2d9238c561a93220385e5934cdc02b8eb4097a50efa957dc6",
+            "style": "italic"
+          },
+          {
+            "bytes": 4431,
+            "path": "ofl/atkinsonhyperlegiblenext/OFL.txt",
+            "sha256": "aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030",
+            "style": "license"
+          }
+        ]
+      },
+      "license": {
+        "evidence": "apps/desktop/public/fonts/atkinsonhyperlegiblenext/OFL.txt",
+        "expression": "OFL-1.1",
+        "noticeOwner": "M011 release notices",
+        "redistributionStatus": "Full notice at resources/notices/fonts/atkinsonhyperlegiblenext/OFL.txt"
+      },
+      "name": "Atkinson Hyperlegible Next",
+      "ownership": {
+        "installOrStagingOwner": "VoxLeaf native release boundary",
+        "removalOwner": "VoxLeaf installer or native profile manager"
+      },
+      "platform": "Windows x64",
+      "provenance": {
+        "copyright": "Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)",
+        "directory": "atkinsonhyperlegiblenext",
+        "humanIdentityDeclared": false,
+        "id": "atkinson-hyperlegible-next",
+        "name": "Atkinson Hyperlegible Next",
+        "voiceOrModel": false,
+        "weight": [
+          200,
+          800
+        ]
+      },
+      "scope": "reader",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/atkinsonhyperlegiblenext",
+      "versionOrRevision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+    },
+    {
+      "artifactState": "Original variable faces embedded in the frontend",
+      "auditRef": "reader-fonts",
+      "ecosystem": "font",
+      "id": "font:eb-garamond@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+      "inclusion": {
+        "processBoundary": "Desktop frontend",
+        "purpose": "Optional offline reader typeface",
+        "runtimeReachability": "Loaded on selection in the reader"
+      },
+      "integrity": {
+        "files": [
+          {
+            "bytes": 851176,
+            "path": "ofl/ebgaramond/EBGaramond[wght].ttf",
+            "sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+            "style": "normal"
+          },
+          {
+            "bytes": 754468,
+            "path": "ofl/ebgaramond/EBGaramond-Italic[wght].ttf",
+            "sha256": "bba2c4499c93c9612b90b9825d32b07da52fce2fe57562a1eb6b833553f93c4e",
+            "style": "italic"
+          },
+          {
+            "bytes": 4398,
+            "path": "ofl/ebgaramond/OFL.txt",
+            "sha256": "0985066662eb755ed3683ae5482a81a9195b49ce3f7e165cc2388b3dbece7dd7",
+            "style": "license"
+          }
+        ]
+      },
+      "license": {
+        "evidence": "apps/desktop/public/fonts/ebgaramond/OFL.txt",
+        "expression": "OFL-1.1",
+        "noticeOwner": "M011 release notices",
+        "redistributionStatus": "Full notice at resources/notices/fonts/ebgaramond/OFL.txt"
+      },
+      "name": "EB Garamond",
+      "ownership": {
+        "installOrStagingOwner": "VoxLeaf native release boundary",
+        "removalOwner": "VoxLeaf installer or native profile manager"
+      },
+      "platform": "Windows x64",
+      "provenance": {
+        "copyright": "Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)",
+        "directory": "ebgaramond",
+        "humanIdentityDeclared": false,
+        "id": "eb-garamond",
+        "name": "EB Garamond",
+        "voiceOrModel": false,
+        "weight": [
+          400,
+          800
+        ]
+      },
+      "scope": "reader",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ebgaramond",
+      "versionOrRevision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+    },
+    {
+      "artifactState": "Original variable faces embedded in the frontend",
+      "auditRef": "reader-fonts",
+      "ecosystem": "font",
+      "id": "font:literata@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+      "inclusion": {
+        "processBoundary": "Desktop frontend",
+        "purpose": "Optional offline reader typeface",
+        "runtimeReachability": "Loaded on selection in the reader"
+      },
+      "integrity": {
+        "files": [
+          {
+            "bytes": 955132,
+            "path": "ofl/literata/Literata[opsz,wght].ttf",
+            "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+            "style": "normal"
+          },
+          {
+            "bytes": 902728,
+            "path": "ofl/literata/Literata-Italic[opsz,wght].ttf",
+            "sha256": "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465",
+            "style": "italic"
+          },
+          {
+            "bytes": 4389,
+            "path": "ofl/literata/OFL.txt",
+            "sha256": "8742963604cd89dc81437811a850018fc03b2bfad686d7422c8235967c87614e",
+            "style": "license"
+          }
+        ]
+      },
+      "license": {
+        "evidence": "apps/desktop/public/fonts/literata/OFL.txt",
+        "expression": "OFL-1.1",
+        "noticeOwner": "M011 release notices",
+        "redistributionStatus": "Full notice at resources/notices/fonts/literata/OFL.txt"
+      },
+      "name": "Literata",
+      "ownership": {
+        "installOrStagingOwner": "VoxLeaf native release boundary",
+        "removalOwner": "VoxLeaf installer or native profile manager"
+      },
+      "platform": "Windows x64",
+      "provenance": {
+        "copyright": "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)",
+        "directory": "literata",
+        "humanIdentityDeclared": false,
+        "id": "literata",
+        "name": "Literata",
+        "voiceOrModel": false,
+        "weight": [
+          200,
+          900
+        ]
+      },
+      "scope": "reader",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/literata",
+      "versionOrRevision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+    },
+    {
+      "artifactState": "Original variable faces embedded in the frontend",
+      "auditRef": "reader-fonts",
+      "ecosystem": "font",
+      "id": "font:source-sans-3@ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+      "inclusion": {
+        "processBoundary": "Desktop frontend",
+        "purpose": "Optional offline reader typeface",
+        "runtimeReachability": "Loaded on selection in the reader"
+      },
+      "integrity": {
+        "files": [
+          {
+            "bytes": 646340,
+            "path": "ofl/sourcesans3/SourceSans3[wght].ttf",
+            "sha256": "042fe2cc0b933e328410d7acbd0aa6a1873dca5aef81875f4bc214b08825c7b9",
+            "style": "normal"
+          },
+          {
+            "bytes": 395372,
+            "path": "ofl/sourcesans3/SourceSans3-Italic[wght].ttf",
+            "sha256": "39e3ab05ccd7cb94907c31005bb5bec1d5432f0b096a2b782976e217a540eb6c",
+            "style": "italic"
+          },
+          {
+            "bytes": 4579,
+            "path": "ofl/sourcesans3/OFL.txt",
+            "sha256": "09746787287a289323b0ec3cff4d1a4a801331b82b7207c1e186f5d26619a392",
+            "style": "license"
+          }
+        ]
+      },
+      "license": {
+        "evidence": "apps/desktop/public/fonts/sourcesans3/OFL.txt",
+        "expression": "OFL-1.1",
+        "noticeOwner": "M011 release notices",
+        "redistributionStatus": "Full notice at resources/notices/fonts/sourcesans3/OFL.txt"
+      },
+      "name": "Source Sans 3",
+      "ownership": {
+        "installOrStagingOwner": "VoxLeaf native release boundary",
+        "removalOwner": "VoxLeaf installer or native profile manager"
+      },
+      "platform": "Windows x64",
+      "provenance": {
+        "copyright": "Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries.",
+        "directory": "sourcesans3",
+        "fontCopyright": "\u00a9 2023 Adobe (http://www.adobe.com/), with Reserved Font Name \u2018Source\u2019",
+        "humanIdentityDeclared": false,
+        "id": "source-sans-3",
+        "name": "Source Sans 3",
+        "voiceOrModel": false,
+        "weight": [
+          200,
+          900
+        ]
+      },
+      "scope": "reader",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sourcesans3",
+      "versionOrRevision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
+    },
+    {
       "artifactState": "production lock closed; final bundled asset hash belongs to packaging",
       "auditRef": "production-node",
       "ecosystem": "node",

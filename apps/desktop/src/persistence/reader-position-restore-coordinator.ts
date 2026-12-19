@@ -12,7 +12,7 @@ import type {
 import { sameBookIdentity } from "../publication/book-identity";
 import {
   DEFAULT_READER_PREFERENCES,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "../reader/reader-preferences";
 import type {
   ReaderPositionReadResult,
@@ -47,7 +47,7 @@ export type RestoredReaderPosition =
 
 export interface ReadyReaderOpenRestoration {
   readonly status: "ready";
-  readonly preferences: ReaderPreferencesV1;
+  readonly preferences: ReaderPreferencesV2;
   readonly preferenceStatus: ReaderPreferencesReadResult["status"];
   readonly position: RestoredReaderPosition;
 }
@@ -60,7 +60,7 @@ export type ReaderOpenRestorationResult =
   CancelledReaderOpenRestoration | ReadyReaderOpenRestoration;
 
 interface RestoredPreferences {
-  readonly preferences: ReaderPreferencesV1;
+  readonly preferences: ReaderPreferencesV2;
   readonly status: ReaderPreferencesReadResult["status"];
 }
 
@@ -212,7 +212,7 @@ export class ReaderPositionRestoreCoordinator {
   }
 
   public setPreferences(
-    preferences: ReaderPreferencesV1,
+    preferences: ReaderPreferencesV2,
     status: ReaderPreferencesReadResult["status"] = "ready",
   ): void {
     if (!this.#closed) {

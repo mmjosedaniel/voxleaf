@@ -271,7 +271,21 @@ def test_nov23_windows_inventory_requires_unambiguous_graph(
 def test_release_component_inventory_is_complete_and_content_safe() -> None:
     inventory = json.loads(COMPONENT_INVENTORY.read_text(encoding="utf-8"))
     components = inventory["components"]
-    assert len(components) == 302
+    assert sum(component["scope"] == "core" for component in components) == 302
+    fonts = [component for component in components if component["scope"] == "reader"]
+    assert len(fonts) == 4
+    assert {component["name"] for component in fonts} == {
+        "Literata",
+        "EB Garamond",
+        "Source Sans 3",
+        "Atkinson Hyperlegible Next",
+    }
+    assert all(
+        component["auditRef"] == "reader-fonts"
+        and component["license"]["expression"] == "OFL-1.1"
+        and len(component["integrity"]["files"]) == 3
+        for component in fonts
+    )
     assert len({component["id"] for component in components}) == len(components)
     onnx = next(
         component for component in components if component["id"] == "pypi:onnxruntime@1.31.0"
@@ -315,9 +329,7 @@ def test_release_component_inventory_is_complete_and_content_safe() -> None:
         "cargo:digest@0.10.7",
         "cargo:digest@0.11.3",
     }
-    assert {component["scope"] for component in components} == {
-        "core",
-    }
+    assert {component["scope"] for component in components} == {"core", "reader"}
     required_fields = {
         "id",
         "scope",
