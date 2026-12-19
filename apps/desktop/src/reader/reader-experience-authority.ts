@@ -1,8 +1,6 @@
 export type ReaderExperiencePhase =
   "inactive" | "preparing" | "playing" | "paused" | "buffering" | "failed";
 
-export type ReaderExperienceDetailState = "closed" | "open";
-
 export type ReaderExperienceLeafState =
   "preview" | "preparing" | "audible" | "checkpoint";
 
@@ -11,8 +9,6 @@ export type ReaderExperienceHighlightState =
 
 export interface ReaderExperienceStateAuthority {
   readonly phase: ReaderExperiencePhase;
-  readonly allowedDetailStates: readonly ReaderExperienceDetailState[];
-  readonly defaultDetailState: ReaderExperienceDetailState;
   readonly retainedLeafStates: readonly ReaderExperienceLeafState[];
   readonly highlight: ReaderExperienceHighlightState;
 }
@@ -22,12 +18,9 @@ function stateAuthority(
 ): ReaderExperienceStateAuthority {
   return Object.freeze({
     ...value,
-    allowedDetailStates: Object.freeze([...value.allowedDetailStates]),
     retainedLeafStates: Object.freeze([...value.retainedLeafStates]),
   });
 }
-
-const BOTH_DETAIL_STATES = Object.freeze(["closed", "open"] as const);
 
 export const READER_EXPERIENCE_AUTHORITY_V1 = Object.freeze({
   authorityVersion: 1,
@@ -36,27 +29,6 @@ export const READER_EXPERIENCE_AUTHORITY_V1 = Object.freeze({
     nonReadyOwner: "application-page" as const,
     maximumContinuousReaderScrollOwners: 1,
     nestedReaderScrollOwners: "prohibited" as const,
-  }),
-  narrationDetail: Object.freeze({
-    states: BOTH_DETAIL_STATES,
-    readyPublicationDefault: "closed" as const,
-    collapseEffect: "presentation-only" as const,
-    compactSurface: Object.freeze([
-      "play-pause",
-      "stop",
-      "current-phase",
-      "loaded-playable-duration",
-      "buffering-or-low-water-warning",
-      "active-error-and-required-recovery",
-      "detail-expansion",
-    ] as const),
-  }),
-  loadedDuration: Object.freeze({
-    presentation: "text-only" as const,
-    progressElement: "prohibited" as const,
-    readyLabel: "Playable audio loaded" as const,
-    targetLabel: "Starts at" as const,
-    bookProgressMeaning: "none" as const,
   }),
   leaf: Object.freeze({
     presentation: "single-retargeted-contextual-control" as const,
@@ -127,43 +99,31 @@ export const READER_EXPERIENCE_AUTHORITY_V1 = Object.freeze({
 export const READER_EXPERIENCE_STATE_TABLE_V1 = Object.freeze([
   stateAuthority({
     phase: "inactive",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "checkpoint"],
     highlight: "absent",
   }),
   stateAuthority({
     phase: "preparing",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "preparing", "checkpoint"],
     highlight: "absent",
   }),
   stateAuthority({
     phase: "playing",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "audible", "checkpoint"],
     highlight: "active-segment",
   }),
   stateAuthority({
     phase: "paused",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "checkpoint"],
     highlight: "retain-last-heard",
   }),
   stateAuthority({
     phase: "buffering",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "checkpoint"],
     highlight: "retain-last-heard",
   }),
   stateAuthority({
     phase: "failed",
-    allowedDetailStates: BOTH_DETAIL_STATES,
-    defaultDetailState: "closed",
     retainedLeafStates: ["preview", "checkpoint"],
     highlight: "absent",
   }),

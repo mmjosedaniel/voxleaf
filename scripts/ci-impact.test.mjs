@@ -50,7 +50,7 @@ test("a push selects the union, including deletions and both sides of a move", (
     ["short", "apps/desktop/src/tts/adaptive-buffer-scheduler.test.ts"],
     [
       "short",
-      "apps/desktop/src/tts/controls/AdaptivePreparationControls.test.tsx",
+      "apps/desktop/src/tts/controls/ProductNarrationControls.test.tsx",
     ],
     ["short", "apps/desktop/src/tts/transport/process-client.test.ts"],
     ["short", "apps/desktop/src/reader/SemanticDocument.test.tsx"],
@@ -74,13 +74,13 @@ test("a push selects the union, including deletions and both sides of a move", (
     ["foundation", "packages/epub/src/narration/narration-normalizer.ts"],
     [
       "foundation",
-      "apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx",
+      "apps/desktop/src/tts/controls/ProductNarrationControls.tsx",
     ],
     ["foundation", "apps/desktop/src/tts/transport/process-client.ts"],
     [
       "foundation",
-      "apps/desktop/src/tts/AdaptivePreparationControls.tsx",
-      "apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx",
+      "apps/desktop/src/tts/ProductNarrationControls.tsx",
+      "apps/desktop/src/tts/controls/ProductNarrationControls.tsx",
     ],
     [
       "foundation",
@@ -89,7 +89,7 @@ test("a push selects the union, including deletions and both sides of a move", (
     ],
     [
       "full",
-      "apps/desktop/src/tts/controls/AdaptivePreparationControls.test.tsx",
+      "apps/desktop/src/tts/controls/ProductNarrationControls.test.tsx",
       "pnpm-lock.yaml",
     ],
     ["foundation", "apps/desktop/src-tauri/src/main.rs", "README.md"],

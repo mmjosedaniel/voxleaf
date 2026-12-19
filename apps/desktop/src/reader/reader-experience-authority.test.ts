@@ -32,7 +32,7 @@ const PERCEIVABLE_OBSERVATION: ReaderHighlightProofObservation = Object.freeze({
 });
 
 describe("reader experience authority v1", () => {
-  it("freezes one scroll owner, compact narration, text-only duration, and bounded leaves", () => {
+  it("freezes one scroll owner, bounded leaves and highlight requirements", () => {
     expect(READER_EXPERIENCE_AUTHORITY_V1).toEqual({
       authorityVersion: 1,
       scroll: {
@@ -40,27 +40,6 @@ describe("reader experience authority v1", () => {
         nonReadyOwner: "application-page",
         maximumContinuousReaderScrollOwners: 1,
         nestedReaderScrollOwners: "prohibited",
-      },
-      narrationDetail: {
-        states: ["closed", "open"],
-        readyPublicationDefault: "closed",
-        collapseEffect: "presentation-only",
-        compactSurface: [
-          "play-pause",
-          "stop",
-          "current-phase",
-          "loaded-playable-duration",
-          "buffering-or-low-water-warning",
-          "active-error-and-required-recovery",
-          "detail-expansion",
-        ],
-      },
-      loadedDuration: {
-        presentation: "text-only",
-        progressElement: "prohibited",
-        readyLabel: "Playable audio loaded",
-        targetLabel: "Starts at",
-        bookProgressMeaning: "none",
       },
       leaf: {
         presentation: "single-retargeted-contextual-control",
@@ -140,15 +119,13 @@ describe("reader experience authority v1", () => {
     ).toBe(true);
   });
 
-  it("has one deterministic UI row for every closed phase", () => {
+  it("has one deterministic UI row for every phase", () => {
     expect(READER_EXPERIENCE_STATE_TABLE_V1).toHaveLength(ALL_PHASES.length);
     expect(
       READER_EXPERIENCE_STATE_TABLE_V1.map((entry) => entry.phase),
     ).toEqual(ALL_PHASES);
     for (const phase of ALL_PHASES) {
       const entry = readerExperienceStateFor(phase);
-      expect(entry.allowedDetailStates).toEqual(["closed", "open"]);
-      expect(entry.defaultDetailState).toBe("closed");
       expect(entry.retainedLeafStates).toContain("preview");
       expect(entry.retainedLeafStates.length).toBeLessThanOrEqual(3);
       expect(Object.isFrozen(entry)).toBe(true);

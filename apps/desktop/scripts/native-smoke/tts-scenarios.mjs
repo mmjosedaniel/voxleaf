@@ -363,8 +363,7 @@ export function createNativeTtsScenarios({
       initialReaderExperience?.readerScrollOwnerCount !== 1 ||
       initialReaderExperience.readerScrollOwnerVisible !== true ||
       initialReaderExperience.compactVisible !== true ||
-      initialReaderExperience.detailExpanded !== false ||
-      initialReaderExperience.detailVisible !== false ||
+      initialReaderExperience.statusVisible !== true ||
       initialReaderExperience.progressBarCount !== 0 ||
       initialReaderExperience.leafCount !== 1 ||
       initialReaderExperience.leafVisible !== true ||
@@ -379,8 +378,7 @@ export function createNativeTtsScenarios({
       initialReaderExperience?.readerScrollOwnerCount === 1 &&
         initialReaderExperience.readerScrollOwnerVisible === true &&
         initialReaderExperience.compactVisible === true &&
-        initialReaderExperience.detailExpanded === false &&
-        initialReaderExperience.detailVisible === false &&
+        initialReaderExperience.statusVisible === true &&
         initialReaderExperience.progressBarCount === 0 &&
         initialReaderExperience.leafCount === 1 &&
         initialReaderExperience.leafVisible === true &&
@@ -389,47 +387,11 @@ export function createNativeTtsScenarios({
       "Native synchronized narration proof failed.",
     );
 
-    setStage("adaptive exact-host expanded reader experience");
-    const detailToggle = await driver.findElement(
-      '[data-narration-action="details-toggle"]',
-    );
-    await driver.sendKeys(detailToggle, WEBDRIVER_SPACE);
-    await waitForCondition(
-      driver,
-      `return document.querySelector(
-       '[data-narration-action="details-toggle"]',
-     )?.getAttribute("aria-expanded") === "true" &&
-       document.querySelector(".product-narration-detail")
-         ?.getClientRects().length > 0;`,
-    );
-    const expandedReaderExperience =
-      await adaptiveReaderExperienceObservation(driver);
-    assert(
-      expandedReaderExperience?.readerScrollOwnerCount === 1 &&
-        expandedReaderExperience.compactVisible === true &&
-        expandedReaderExperience.detailExpanded === true &&
-        expandedReaderExperience.detailVisible === true &&
-        expandedReaderExperience.progressBarCount === 0 &&
-        expandedReaderExperience.leafCount === 1,
-      "Native synchronized narration proof failed.",
-    );
-
     setStage("adaptive exact-host pre-inference action contract");
     const actionContractValid = await driver.execute(
-      `const narrationActions = [
-       "details-toggle",
-       "next-passage",
-       "play",
-       "previous-passage",
-       "visible-passage",
-     ];
-     const readerActions = ["next-chapter", "previous-chapter"];
-     return narrationActions.every(
-       (action) =>
-         document.querySelectorAll(
-           '[data-narration-action="' + action + '"]',
-         ).length === 1,
-     ) &&
+      `const readerActions = ["next-chapter", "previous-chapter"];
+     return !document.querySelector('[data-narration-action="details-toggle"], .product-narration-detail, .product-narration-loaded') &&
+       document.querySelectorAll('[data-narration-action="play"]').length === 1 &&
        readerActions.every(
          (action) =>
            document.querySelectorAll(
@@ -505,19 +467,7 @@ export function createNativeTtsScenarios({
         playbackRatePresentation.value === 100,
       "action-contract",
     );
-    await driver.sendKeys(detailToggle, WEBDRIVER_SPACE);
-    await waitForCondition(
-      driver,
-      `return document.querySelector(
-       '[data-narration-action="details-toggle"]',
-     )?.getAttribute("aria-expanded") === "false" &&
-       document.querySelector(".product-narration-detail") === null;`,
-    );
-    return {
-      accessibilityObservation,
-      initialReaderExperience,
-      expandedReaderExperience,
-    };
+    return { accessibilityObservation, initialReaderExperience };
   }
 
   async function exerciseAutomaticStart(driver, setStage) {
@@ -596,7 +546,7 @@ export function createNativeTtsScenarios({
         firstAudibleLeaf?.leafCount === 1 &&
         firstAudibleLeaf.leafState === "audible" &&
         firstAudibleLeaf.leafAriaCurrent === true &&
-        firstAudibleLeaf.detailExpanded === false &&
+        firstAudibleLeaf.statusVisible === true &&
         firstAudibleLeaf.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
@@ -749,28 +699,22 @@ export function createNativeTtsScenarios({
   }
 
   async function exerciseNextSegmentSeek(driver, setStage) {
-    setStage("adaptive exact-host expanded active narration");
-    const activeDetailToggle = await driver.findElement(
-      '[data-narration-action="details-toggle"]',
+    setStage("adaptive exact-host active narration controls");
+    const activeExperience = await adaptiveReaderExperienceObservation(driver);
+    const actionsVisible = await driver.execute(
+      `return ["pause", "stop", "previous-passage", "next-passage"].every(action => {
+        const controls = document.querySelectorAll('[data-narration-action="' + action + '"]');
+        return controls.length === 1 && controls[0].getClientRects().length > 0;
+      });`,
     );
-    await driver.sendKeys(activeDetailToggle, WEBDRIVER_SPACE);
-    await waitForCondition(
-      driver,
-      `return document.querySelector(
-         '[data-narration-action="details-toggle"]',
-       )?.getAttribute("aria-expanded") === "true" &&
-         document.querySelector(".product-narration-detail")
-           ?.getClientRects().length > 0;`,
-    );
-    const expandedActiveExperience =
-      await adaptiveReaderExperienceObservation(driver);
     assert(
-      expandedActiveExperience?.compactVisible === true &&
-        expandedActiveExperience.detailExpanded === true &&
-        expandedActiveExperience.detailVisible === true &&
-        expandedActiveExperience.leafState === "audible" &&
-        expandedActiveExperience.leafAriaCurrent === true &&
-        expandedActiveExperience.progressBarCount === 0,
+      actionsVisible === true &&
+        activeExperience?.compactVisible === true &&
+        activeExperience.statusVisible === true &&
+        activeExperience.readerScrollOwnerCount === 1 &&
+        activeExperience.leafState === "audible" &&
+        activeExperience.leafAriaCurrent === true &&
+        activeExperience.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
 
@@ -891,7 +835,7 @@ export function createNativeTtsScenarios({
         afterSeek.rangeValid === true &&
         nextAudibleLeaf?.leafState === "audible" &&
         nextAudibleLeaf.leafAriaCurrent === true &&
-        nextAudibleLeaf.detailExpanded === true,
+        nextAudibleLeaf.statusVisible === true,
       "Native synchronized narration proof failed.",
     );
     return { seekRestartMs, nextHighlightProof };
@@ -1158,7 +1102,7 @@ export function createNativeTtsScenarios({
         ["checkpoint", "preview"].includes(checkpointObservation.leafState) &&
         checkpointObservation.leafAriaCurrent === false &&
         checkpointObservation.compactVisible === true &&
-        checkpointObservation.detailExpanded === true &&
+        checkpointObservation.statusVisible === true &&
         checkpointObservation.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
@@ -1219,7 +1163,7 @@ export function createNativeTtsScenarios({
         leafStartObservation.leafState === "audible" &&
         leafStartObservation.leafAriaCurrent === true &&
         leafStartObservation.compactVisible === true &&
-        leafStartObservation.detailExpanded === true &&
+        leafStartObservation.statusVisible === true &&
         leafStartObservation.progressBarCount === 0,
       "Native synchronized narration proof failed.",
     );
@@ -1340,23 +1284,6 @@ export function createNativeTtsScenarios({
     rootProcessId,
     baselineWorkingSetBytes,
   ) {
-    const finalDetailToggle = await driver.findElement(
-      '[data-narration-action="details-toggle"]',
-    );
-    if (
-      await driver.execute(
-        `return document.querySelector('[data-narration-action="details-toggle"]')?.getAttribute('aria-expanded') === 'true';`,
-      )
-    ) {
-      await driver.sendKeys(finalDetailToggle, WEBDRIVER_SPACE);
-    }
-    await waitForCondition(
-      driver,
-      `return document.querySelector(
-         '[data-narration-action="details-toggle"]',
-       )?.getAttribute("aria-expanded") === "false" &&
-         document.querySelector(".product-narration-detail") === null;`,
-    );
     await waitForCondition(
       driver,
       `return CSS.highlights?.has(
@@ -1386,9 +1313,8 @@ export function createNativeTtsScenarios({
         cleanupReaderExperience?.compactVisible === true,
       ],
       [
-        "cleanup-detail-collapsed",
-        cleanupReaderExperience?.detailExpanded === false &&
-          cleanupReaderExperience?.detailVisible === false,
+        "cleanup-status-visible",
+        cleanupReaderExperience?.statusVisible === true,
       ],
       [
         "cleanup-progressbar-absent",

@@ -41,6 +41,15 @@ export function useReaderViewportInput(
     }
   }, [segmentHighlightController, visualLocatorTracker]);
 
+  const finishManualScroll = useCallback((): void => {
+    // A held thumb can pause mid-drag. Only its release ends that gesture.
+    if (releaseScrollbarGesture.current !== undefined) return;
+    // Chromium can deliver scrollend before the last (or only) scroll event.
+    // Admit that movement through the same path so it also cancels follow.
+    admitManualMovement();
+    visualLocatorTracker.clearManualScrollIntent(true);
+  }, [admitManualMovement, visualLocatorTracker]);
+
   const recordWheelIntent = useCallback(
     (event: WheelEvent): void => {
       const root = viewportRef.current;
@@ -94,8 +103,7 @@ export function useReaderViewportInput(
         root.ownerDocument.removeEventListener("pointercancel", finish, true);
         view?.removeEventListener("blur", release);
         releaseScrollbarGesture.current = undefined;
-        admitManualMovement();
-        visualLocatorTracker.clearManualScrollIntent(true);
+        finishManualScroll();
       };
       const finish = (ended: PointerEvent): void => {
         if (ended.pointerId === event.pointerId) release();
@@ -105,7 +113,7 @@ export function useReaderViewportInput(
       root.ownerDocument.addEventListener("pointercancel", finish, true);
       view?.addEventListener("blur", release);
     },
-    [admitManualMovement, reflowRestorer, viewportRef, visualLocatorTracker],
+    [finishManualScroll, reflowRestorer, viewportRef, visualLocatorTracker],
   );
   useLayoutEffect(() => () => releaseScrollbarGesture.current?.(), []);
 
@@ -117,11 +125,13 @@ export function useReaderViewportInput(
       releaseScrollbarGesture.current?.();
       previous?.removeEventListener("wheel", recordWheelIntent);
       previous?.removeEventListener("pointerdown", recordScrollbarIntent);
+      previous?.removeEventListener("scrollend", finishManualScroll);
       // Read scrollTop before Chromium can scroll on the compositor.
       element?.addEventListener("wheel", recordWheelIntent, { passive: false });
       element?.addEventListener("pointerdown", recordScrollbarIntent);
+      element?.addEventListener("scrollend", finishManualScroll);
     },
-    [recordScrollbarIntent, recordWheelIntent, viewportRef],
+    [finishManualScroll, recordScrollbarIntent, recordWheelIntent, viewportRef],
   );
 
   function onTouchMove(event: TouchEvent<HTMLDivElement>): void {

@@ -29,11 +29,6 @@
     serif;
   letter-spacing: -0.025em;
 }
-.reader-settings-header p {
-  color: var(--reader-text-muted);
-  font-size: 0.83rem;
-  margin-top: 0.25rem;
-}
 .reader-settings-content {
   min-height: 0;
   padding: 0 1.25rem 1.75rem;
@@ -161,7 +156,7 @@ input[value="dark"] + .theme-swatch {
   background: #171d1b;
 }
 @media (forced-colors: active) {
-  .reader-settings-content :focus {
+  .reader-settings-content :focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -176,22 +171,15 @@ input[value="dark"] + .theme-swatch {
   }
 }
 .reader-settings-content .hardware-compatibility-selected {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
   font-size: 0.85rem;
   margin: 0;
 }
-.reader-settings-content .hardware-compatibility-selected[data-ready="true"] {
-  color: var(--reader-link);
+.hardware-compatibility-selected:empty {
+  position: absolute;
 }
-.hardware-compatibility-selected[data-ready="true"]::before {
-  content: "";
-  width: 0.62rem;
-  height: 0.32rem;
-  border-left: 2px solid;
-  border-bottom: 2px solid;
-  transform: translateY(-0.1rem) rotate(-45deg);
+.hardware-compatibility button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 .reader-settings-content summary {
   display: flex;
@@ -218,31 +206,6 @@ input[value="dark"] + .theme-swatch {
 }
 .reader-settings-content details[open] summary::after {
   transform: rotate(45deg);
-}
-.hardware-compatibility details {
-  border-block: 1px solid var(--reader-border);
-}
-.hardware-compatibility details[open] {
-  padding-bottom: 0.9rem;
-}
-.hardware-compatibility ul {
-  padding: 0;
-  margin-block: 0.75rem;
-}
-.hardware-compatibility li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-block: 0.45rem;
-}
-.hardware-compatibility li span {
-  color: var(--reader-text-muted);
-  font-size: 0.85rem;
-}
-.reader-settings-content .hardware-compatibility li p {
-  grid-column: 1 / -1;
-  color: var(--reader-warning);
 }
 .reader-settings-content .hardware-compatibility button {
   border: 1px solid var(--reader-control);

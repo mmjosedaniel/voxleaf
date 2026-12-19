@@ -386,6 +386,89 @@ function createHarness(
 }
 
 describe("active visual locator tracking", () => {
+  it.each(["scrollbar", "animated"] as const)(
+    "tracks a %s scroll beyond a first frame on the same passage and preserves the final sample",
+    (gesture) => {
+      const first = locatedBlock(paragraph("Alpha"), 0, 5);
+      const second = locatedBlock(paragraph("Bravo"), 1, 5);
+      const { tracker, root, elements, environment, close } = createHarness(
+        [first, second],
+        { initialLocator: first.startLocator },
+      );
+      const onLocator = vi.fn();
+      tracker.setOnLocator(onLocator);
+      environment.rects.set(elements[0]!, rect(35, 55));
+      environment.rects.set(elements[1]!, rect(965, 985));
+      tracker.noteManualScrollIntent(gesture === "scrollbar");
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+      environment.flush();
+      expect(onLocator).not.toHaveBeenCalled();
+
+      root.scrollTop = 7;
+      expect(tracker.admitManualScrollMovement()).toBe(true);
+      tracker.requestSample();
+      // The compositor can advance again before the scheduled sample.
+      if (gesture === "animated") root.scrollTop = 12;
+      environment.flush();
+      expect(onLocator).toHaveBeenCalledWith(first.startLocator, true);
+
+      root.scrollTop = 929;
+      environment.rects.set(elements[0]!, rect(-894, -874));
+      environment.rects.set(elements[1]!, rect(36, 56));
+      expect(tracker.admitManualScrollMovement()).toBe(true);
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+      tracker.requestSample();
+      tracker.clearManualScrollIntent(true);
+      environment.flush();
+      expect(onLocator).toHaveBeenLastCalledWith(second.startLocator, true);
+      root.scrollTop = 950;
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+      close();
+    },
+  );
+
+  it("rejects reverse movement and never extends the original animation deadline", () => {
+    const { tracker, root, close } = createHarness([]);
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      tracker.noteManualScrollIntent();
+      now.mockReturnValue(450);
+      root.scrollTop = 2;
+      expect(tracker.admitManualScrollMovement()).toBe(true);
+      now.mockReturnValue(501);
+      root.scrollTop = 466;
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+      tracker.noteManualScrollIntent();
+      root.scrollTop = 460;
+      expect(tracker.admitManualScrollMovement()).toBe(true);
+      root.scrollTop = 465;
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+      root.scrollTop = 440;
+      expect(tracker.admitManualScrollMovement()).toBe(false);
+    } finally {
+      now.mockRestore();
+      close();
+    }
+  });
+
+  it("does not mark reflow or later unrelated movement after a stationary scrollbar click", () => {
+    const block = locatedBlock(paragraph("Alpha"), 0, 5);
+    const { tracker, root, environment, elements, close } = createHarness([
+      block,
+    ]);
+    const onLocator = vi.fn();
+    tracker.setOnLocator(onLocator);
+    tracker.noteManualScrollIntent(true);
+    environment.rects.set(elements[0]!, rect(35, 55));
+    environment.flush();
+    expect(onLocator).toHaveBeenCalledWith(block.startLocator);
+    expect(tracker.admitManualScrollMovement()).toBe(false);
+    tracker.clearManualScrollIntent(true);
+    root.scrollTop = 24;
+    expect(tracker.admitManualScrollMovement()).toBe(false);
+    close();
+  });
+
   it.each([0, 2])(
     "RPI-C1 ignores unchanged settled placement, then admits real movement to offset %s",
     (offset) => {

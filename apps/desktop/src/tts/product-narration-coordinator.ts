@@ -28,7 +28,6 @@ import {
   PIPER_BUFFER_THRESHOLDS,
 } from "./adaptive-buffer-authority";
 import {
-  AdaptivePreparationEstimator,
   createAdaptivePreparationUiState,
   type AdaptivePreparationUiState,
 } from "./adaptive-preparation";
@@ -151,6 +150,8 @@ export type ProductNarrationPlayIntent = "inactive" | "paused" | "playing";
 export interface ProductNarrationNavigationSnapshot {
   readonly canCancelRestart?: boolean;
   readonly canStart?: boolean;
+  /** Manual inspection of a passage other than the listening target. */
+  readonly browsing?: boolean;
   /** Paused navigation without a live player needs fresh admission on Resume. */
   readonly resumeRequiresStart?: boolean;
   readonly playIntent: ProductNarrationPlayIntent;
@@ -374,7 +375,6 @@ export class ProductNarrationCoordinator {
   readonly #navigationListeners = new Set<
     (request: NarrationPlacementRequest) => void
   >();
-  readonly #estimator = new AdaptivePreparationEstimator();
   readonly #recovery = new OperationalRecoveryController();
   readonly #prepared = new Map<string, PreparedSegmentEntry>();
   #pendingSceneBoundary = false;
@@ -409,6 +409,7 @@ export class ProductNarrationCoordinator {
   #playbackPreferenceHydration: Promise<void> | undefined;
   #activeLocator: ReadingLocatorV1;
   #visibleLocator: ReadingLocatorV1;
+  #browsing = false;
   #attemptedStartLocator: ReadingLocatorV1;
   #latestHeardLocator: ReadingLocatorV1 | undefined;
   #audibleRange: LocatorRangeV1 | undefined;
@@ -871,7 +872,6 @@ export class ProductNarrationCoordinator {
 
   #updateRetainedPlaybackRate(): void {
     const selection = {
-      playbackRate: this.#playbackRatePercent / 100,
       selectedPlaybackRatePercent: this.#playbackRatePercent,
     };
     if (this.#terminalState !== undefined) {
@@ -929,22 +929,27 @@ export class ProductNarrationCoordinator {
     ) {
       return;
     }
-    if (
+    const recovered =
       measuredManual &&
       (!this.#readerPlacementAvailable ||
-        this.#navigationFeedback !== undefined)
-    ) {
+        this.#navigationFeedback !== undefined);
+    if (recovered) {
       this.#readerPlacementAvailable = true;
       this.#navigationFeedback = undefined;
+    }
+    if (recovered || !sameLocator(locator, this.#visibleLocator)) {
       this.#visibleLocator = locator;
       if (this.#playIntent === "inactive") this.#activeLocator = locator;
-      this.#publish();
-      return;
     }
-    if (sameLocator(locator, this.#visibleLocator)) return;
-    this.#visibleLocator = locator;
-    if (this.#playIntent === "inactive") {
-      this.#activeLocator = locator;
+    // Only measured browsing can expose an explicit replacement. Automatic
+    // follow and Return settle on the listening target and clear it again.
+    const browsing =
+      (measuredManual || this.#browsing) &&
+      this.#playIntent !== "inactive" &&
+      !sameLocator(locator, this.#activeLocator);
+    if (recovered || browsing !== this.#browsing) {
+      this.#browsing = browsing;
+      this.#publish();
     }
   }
 
@@ -1259,6 +1264,7 @@ export class ProductNarrationCoordinator {
   #startRun(): void {
     const resuming =
       this.#playIntent === "paused" && this.#terminalState?.phase === "paused";
+    if (!resuming) this.#browsing = false;
     this.#lastStopCancellation = undefined;
     this.#pendingNavigation = undefined;
     this.#pausedNavigationState = undefined;
@@ -1268,7 +1274,6 @@ export class ProductNarrationCoordinator {
     }
     this.#terminalState = undefined;
     this.#preparationFailure = undefined;
-    this.#estimator.reset();
     this.#prepared.clear();
     this.#pendingSceneBoundary = false;
     this.#attemptedStartLocator = this.#activeLocator;
@@ -1457,6 +1462,7 @@ export class ProductNarrationCoordinator {
   }
 
   public async stop(): Promise<void> {
+    this.#browsing = false;
     this.#readerPlacementSuperseded =
       this.#readerPlacementRequest !== undefined;
     this.#playIntent = "inactive";
@@ -1810,6 +1816,7 @@ export class ProductNarrationCoordinator {
     }
     this.#activeLocator = pending.target;
     this.#visibleLocator = pending.target;
+    this.#browsing = false;
     this.#pendingNavigation = undefined;
     if (this.#recovery.observe().phase !== "operational") {
       this.#pausedNavigationState = undefined;
@@ -1842,17 +1849,13 @@ export class ProductNarrationCoordinator {
       phase: "paused",
       readyMs: 0,
       targetMs: PIPER_BUFFER_THRESHOLDS.reserveMs,
-      estimatedWaitMs: undefined,
       lowBuffer: false,
-      allRemainingAudioReady: false,
       resourceCeilingReached: false,
-      pauseContinuesPreparation: false,
       canPlayAvailableAudio: false,
       canPause: false,
       canResume: true,
       canStop: true,
       volumePercent: this.#volumePercent,
-      playbackRate: this.#playbackRatePercent / 100,
       selectedPlaybackRatePercent: this.#playbackRatePercent,
       activePlaybackRatePercent: null,
       pendingPlaybackRatePercent: null,
@@ -2291,7 +2294,6 @@ export class ProductNarrationCoordinator {
     });
     this.#activeScope = scope;
     this.#synthesisIndex += 1;
-    const startedAtMs = this.#clock.nowMs;
     this.#publish();
     if (runToken !== this.#runToken || scheduler !== this.#scheduler) return;
     const metadata = await this.#client.synthesize(entry.contract);
@@ -2304,11 +2306,6 @@ export class ProductNarrationCoordinator {
     if (outcome !== "accepted") {
       throw new Error("content-free-audio-rejection");
     }
-    const elapsedMs = Math.max(1, this.#clock.nowMs - startedAtMs);
-    this.#estimator.record({
-      elapsedMs,
-      acceptedSampleFrames: metadata.sampleCountSamples,
-    });
     this.#acceptedAudioUnitCount += 1;
     this.#acceptedAudioSampleFrames += metadata.sampleCountSamples;
   }
@@ -2633,7 +2630,6 @@ export class ProductNarrationCoordinator {
         canPause: false,
         canResume: false,
         canPlayAvailableAudio: false,
-        pauseContinuesPreparation: false,
       });
     } catch {
       return undefined;
@@ -2666,15 +2662,8 @@ export class ProductNarrationCoordinator {
       scheduler !== undefined &&
       playerObservation !== undefined
     ) {
-      let estimatedWaitMs: number | undefined;
-      try {
-        estimatedWaitMs = this.#estimator.estimate(scheduler);
-      } catch {
-        estimatedWaitMs = undefined;
-      }
       state = createAdaptivePreparationUiState({
         scheduler,
-        ...(estimatedWaitMs === undefined ? {} : { estimatedWaitMs }),
         intentionalBoundaryWait:
           playerObservation.intentionalTransitionPauseActive,
         hasUnfinishedAudioSection:
@@ -2726,6 +2715,7 @@ export class ProductNarrationCoordinator {
       }),
       navigation: Object.freeze({
         canCancelRestart: this.#pendingNavigation?.restart === true,
+        ...(this.#browsing && { browsing: true }),
         canStart:
           this.#readerPlacementAvailable &&
           !this.#readerPlacementPending &&

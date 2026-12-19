@@ -1,5 +1,6 @@
 import { useUi } from "../../ui-language";
 import {
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -9,20 +10,13 @@ import {
 } from "react";
 
 import { type HardwareProfileCompatibilityCoordinator } from "../hardware-profile-compatibility";
-import type {
-  HardwareProfileMatchV1,
-  HardwareProfileRejectionReasonV1,
-} from "../hardware-profile-matcher";
-import {
-  PIPER_ENGLISH_CPU_PROFILE_ID,
-  PIPER_SPANISH_CPU_PROFILE_ID,
-} from "../hardware-profile-registry";
+import type { HardwareProfileRejectionReasonV1 } from "../hardware-profile-matcher";
 import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "../narration-language";
 import type { ProductNarrationSnapshot } from "../product-narration-coordinator";
-import { playerAvailabilityMessage } from "./product-narration-presentation";
+import { settingsVoiceFeedback } from "./product-narration-presentation";
 import { useCoordinatorSnapshot } from "./use-coordinator-snapshot";
 
 export interface HardwareCompatibilityControlsProps {
@@ -62,27 +56,6 @@ const REASON_MESSAGES: Readonly<
   "device-class": "The available device class is not compatible.",
 });
 
-function voiceName(profile: HardwareProfileMatchV1): string {
-  switch (profile.profileId) {
-    case PIPER_SPANISH_CPU_PROFILE_ID:
-      return "Davefx";
-    case PIPER_ENGLISH_CPU_PROFILE_ID:
-      return "Joe";
-    default:
-      return "Piper";
-  }
-}
-
-function profileState(profile: HardwareProfileMatchV1): string {
-  if (profile.state === "compatible") {
-    return "Compatible";
-  }
-  if (profile.state === "unknown") {
-    return "Compatibility not established";
-  }
-  return "Unavailable";
-}
-
 export function HardwareCompatibilityControls({
   coordinator,
   narration,
@@ -98,25 +71,57 @@ export function HardwareCompatibilityControls({
 }: HardwareCompatibilityControlsProps): ReactElement {
   const { t } = useUi();
   const [selectionPending, setSelectionPending] = useState(false);
+  const [retryStage, setRetryStage] = useState<"hardware" | "voice">();
   const [failedAction, setFailedAction] = useState<"language" | "reset">();
   const [confirming, setConfirming] = useState(false);
   const resetId = useId();
   const snapshot = useCoordinatorSnapshot(coordinator);
   const pending = disabled || selectionPending;
   const checking = snapshot.status === "checking";
+  const feedback = settingsVoiceFeedback(narration, snapshot, pending);
+  const message = handoffMessage ?? feedback.message;
+  // The native voice check can outlive the hardware probe. Keep the
+  // initiating button focused but inert through both parts of a retry.
+  const retrying =
+    retryStage === "hardware" ||
+    (retryStage === "voice" &&
+      narration?.availability === "checking" &&
+      !pending);
+  if (retryStage === "voice" && !retrying) setRetryStage(undefined);
+  const showRetry = !handoffMessage && (feedback.retry || retrying);
   const canReset =
     snapshot.canPersistLanguage ||
     (snapshot.languagePreferenceStatus === "unavailable" &&
       onResetNarrationSettings !== undefined);
   const resetDisabled = pending || checking || !canReset;
   const resetButton = useRef<HTMLButtonElement>(null);
+  const selectedVoice = useRef<HTMLInputElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
+  const retryRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button) restoreFocus.current = button;
+    };
+  }, []);
   useLayoutEffect(() => {
     if (pending || checking) return;
-    // A disabled control can lose focus. Respect a reader who moved on.
-    if (document.activeElement === document.body) restoreFocus.current?.focus();
+    const previous = restoreFocus.current;
     restoreFocus.current = null;
-  }, [pending, checking]);
+    if (!previous || document.activeElement !== document.body) return;
+    if (previous.isConnected) previous.focus();
+    else if (
+      selectedVoice.current &&
+      !selectedVoice.current.matches(":disabled")
+    )
+      selectedVoice.current.focus();
+    else if (resetButton.current?.matches(":enabled"))
+      resetButton.current.focus();
+    else
+      resetButton.current
+        ?.closest('[role="dialog"]')
+        ?.querySelector<HTMLElement>(".reader-settings-close")
+        ?.focus();
+  }, [pending, checking, showRetry]);
 
   const runChange = async (
     action: "language" | "reset",
@@ -134,15 +139,16 @@ export function HardwareCompatibilityControls({
       onSelectionPendingChange?.(false);
     }
   };
-  const recheck = async (button: HTMLButtonElement) => {
-    restoreFocus.current = button;
+  const recheck = async () => {
+    if (retrying || !feedback.retry) return;
+    setRetryStage("hardware");
     const result = await coordinator.check("explicit-recheck");
-    if (result.status !== "busy") onRecoveryEpisodeReset?.();
+    if (result.status !== "busy" && result === coordinator.observe()) {
+      onRecoveryEpisodeReset?.();
+      setRetryStage("voice");
+    } else setRetryStage(undefined);
   };
 
-  const message =
-    handoffMessage ??
-    playerAvailabilityMessage(narration, snapshot, true, pending, "settings");
   return (
     <div
       className="hardware-compatibility"
@@ -156,6 +162,7 @@ export function HardwareCompatibilityControls({
           {NARRATION_LANGUAGES_V2.map(({ value, label }) => (
             <label key={value}>
               <input
+                ref={snapshot.language === value ? selectedVoice : undefined}
                 type="radio"
                 name="narration-language"
                 value={value}
@@ -179,11 +186,16 @@ export function HardwareCompatibilityControls({
       </fieldset>
       <p
         className="hardware-compatibility-selected"
-        data-ready={message === "Voice available"}
         aria-live="polite"
         aria-atomic="true"
       >
-        {t(message)}
+        {message && t(message)}
+        {!pending &&
+        !handoffMessage &&
+        snapshot.reason !== undefined &&
+        (snapshot.status === "unknown" || snapshot.status === "unavailable")
+          ? ` ${t(REASON_MESSAGES[snapshot.reason])}`
+          : null}
       </p>
       {pending ? (
         <p role="status" aria-live="polite">
@@ -199,11 +211,7 @@ export function HardwareCompatibilityControls({
         </p>
       ) : null}
       {snapshot.languagePreferenceStatus === "unavailable" ? (
-        <p role="status">
-          {t(
-            "Language preference storage is unavailable. Retry in Narration diagnostics.",
-          )}
-        </p>
+        <p role="status">{t("Language preference storage is unavailable.")}</p>
       ) : !snapshot.canPersistLanguage ? (
         <p role="status">
           {snapshot.languagePreferenceStatus === "over-limit"
@@ -213,41 +221,18 @@ export function HardwareCompatibilityControls({
               )}
         </p>
       ) : null}
-      <details>
-        <summary>{t("Narration diagnostics")}</summary>
-        <p>
-          {t(
-            "Piper runs on the CPU. These results show device requirements only.",
-          )}
-        </p>
-        {!checking &&
-          snapshot.status !== "busy" &&
-          snapshot.profiles.length > 0 && (
-            <ul aria-label={t("Device compatibility")}>
-              {snapshot.profiles.map((profile) => (
-                <li
-                  key={profile.profileId}
-                  data-profile-id={profile.profileId}
-                  data-profile-state={profile.state}
-                  data-profile-reason={profile.reason ?? "none"}
-                >
-                  <strong>{voiceName(profile)}</strong>
-                  <span>{t(profileState(profile))}</span>
-                  {profile.reason !== undefined && (
-                    <p>{t(REASON_MESSAGES[profile.reason])}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+      {showRetry && (
         <button
+          ref={retryRef}
           type="button"
-          disabled={checking || pending}
-          onClick={(event) => void recheck(event.currentTarget)}
+          data-narration-action="recheck"
+          aria-disabled={retrying}
+          tabIndex={retrying ? -1 : undefined}
+          onClick={() => void recheck()}
         >
-          {t("Check compatibility again")}
+          {t("Retry")}
         </button>
-      </details>
+      )}
       <button
         ref={resetButton}
         type="button"

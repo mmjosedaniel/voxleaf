@@ -1,12 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 
 import { ReaderIcon } from "../../ReaderIcon";
 import type {
@@ -18,14 +11,8 @@ import {
   NARRATION_LANGUAGES_V2,
   type NarrationLanguageV1,
 } from "../narration-language";
-import { AdaptivePreparationControls } from "./AdaptivePreparationControls";
 import { ADAPTIVE_BUFFER_AUTHORITY_V1 } from "../adaptive-buffer-authority";
-import {
-  compactAudioTime,
-  rateText,
-  loadedAudioStatusText,
-} from "./adaptive-preparation-presentation";
-import { useUi } from "../../ui-language";
+import { useUi, type UiLanguage } from "../../ui-language";
 import type { ProductNarrationCoordinator } from "../product-narration-coordinator";
 import {
   playerAvailabilityMessage,
@@ -52,6 +39,11 @@ const noHardware = {
   subscribe: () => () => undefined,
   observe: () => undefined,
 };
+
+function rateText(percent: number, language: UiLanguage): string {
+  const decimal = (percent / 100).toFixed(2);
+  return (language === "es" ? decimal.replace(".", ",") : decimal) + "×";
+}
 
 function PlayerLanguage({
   hardware,
@@ -103,7 +95,6 @@ export function ProductNarrationControls({
   onSelectLanguage,
   languageFailed,
 }: ProductNarrationControlsProps): ReactElement {
-  const [detailOpen, setDetailOpen] = useState(false);
   const { language, t } = useUi();
   const hardware = useCoordinatorSnapshot<
     HardwareCompatibilitySnapshotV1 | undefined
@@ -113,20 +104,6 @@ export function ProductNarrationControls({
       ? hardwareCompatibility
       : noHardware,
   );
-  const detailId = useId();
-  const detailToggle = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!detailOpen) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape") return;
-      event.preventDefault();
-      setDetailOpen(false);
-      detailToggle.current?.focus();
-    };
-    document.addEventListener("keydown", dismiss);
-    return () => document.removeEventListener("keydown", dismiss);
-  }, [detailOpen]);
   const snapshot = useCoordinatorSnapshot(coordinator);
 
   useEffect(() => {
@@ -157,7 +134,25 @@ export function ProductNarrationControls({
     snapshot.navigation.settling;
   const canCancelRestart =
     operational && snapshot.navigation.canCancelRestart === true;
-  const showStart = state === undefined && operational && !canCancelRestart;
+  const showStart =
+    (state === undefined || state.phase === "complete") &&
+    operational &&
+    !canCancelRestart;
+  const showPassages =
+    state !== undefined ||
+    snapshot.navigation.playIntent !== "inactive" ||
+    snapshot.navigation.canGoPrevious ||
+    snapshot.navigation.canGoNext;
+  // Returning to the spoken range is a separate viewport-only action.
+  // A paused navigation can have a Resume target but no live highlight.
+  const showReadHere =
+    snapshot.navigation.browsing === true &&
+    !showStart &&
+    !canCancelRestart &&
+    operational &&
+    (snapshot.navigation.playIntent === "paused" ||
+      (snapshot.navigation.playIntent === "playing" &&
+        snapshot.hasConfirmedRendering));
   const showPause = state?.canPause === true;
   const showResume = state?.canResume === true;
   const resumeBlockedByProfile =
@@ -206,7 +201,7 @@ export function ProductNarrationControls({
       status = snapshot.navigation.settling
         ? "Waiting for the passage…"
         : "Choose a readable passage to listen.";
-    else if (showStart) status = availability;
+    else if (showStart && state === undefined) status = availability;
     else if (
       state?.phase === "preparing" &&
       ["starting", "handshaking", "unloaded", "loading", "warming"].includes(
@@ -220,33 +215,34 @@ export function ProductNarrationControls({
   const placementMessage = snapshot.navigation.feedback;
   const showPlacementInStatus =
     showStart && profileReady && placementMessage !== undefined;
-  const actions = useRef<HTMLDivElement>(null);
-  const activated = useRef<HTMLButtonElement | null>(null);
+  const player = useRef<HTMLDivElement>(null);
+  const focusedControl = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    // A transport action can replace its own button. Keep keyboard focus
-    // in the player unless the reader has already moved somewhere else.
-    const previous = activated.current;
-    if (!previous || previous.isConnected) return;
-    if (document.activeElement === document.body) {
-      const next = actions.current?.querySelector<HTMLButtonElement>(
-        ".player-primary:enabled, [data-narration-action=stop]:enabled, [data-narration-action=recover]:enabled",
-      );
-      // Cleanup may temporarily remove all transport buttons.
-      if (!next && !showStart && operational) return;
-      (next ?? detailToggle.current)?.focus({ preventScroll: true });
+    // A transition can replace or disable the focused action without a click
+    // (for example, completion while Read from here has focus).
+    const previous = focusedControl.current;
+    if (!previous || (previous.isConnected && !previous.matches(":disabled")))
+      return;
+    if (
+      document.activeElement !== document.body &&
+      document.activeElement !== previous
+    ) {
+      focusedControl.current = null;
+      return;
     }
-    activated.current = null;
-  }, [
-    showStart,
-    showPause,
-    showResume,
-    canStopPlayer,
-    canRestart,
-    canCancelRestart,
-    operational,
-    profileReady,
-    blocked,
-  ]);
+    const next = player.current?.querySelector<HTMLElement>(
+      ".player-primary:enabled, [data-narration-action=stop]:enabled, [data-narration-action=recover]:enabled, [data-narration-action=play-available]:enabled",
+    );
+    // Cleanup can briefly remove every transport action before Play returns.
+    if (!next && !showStart && operational) return;
+    const shell = player.current?.closest(".app-shell");
+    const fallback = shell?.hasAttribute("data-focus-mode")
+      ? shell.querySelector<HTMLElement>(".reader-focus-mode")
+      : player.current?.querySelector<HTMLElement>(
+          "button:enabled, select:enabled",
+        );
+    (next ?? fallback)?.focus();
+  });
 
   const previousPassage = (
     <button
@@ -283,9 +279,6 @@ export function ProductNarrationControls({
       <ReaderIcon name="skipforward" />
       <span className="visually-hidden">{t("Next narration passage")}</span>
     </button>
-  );
-  const detailLabel = t(
-    detailOpen ? "Hide narration details" : "Show narration details",
   );
   return (
     <section
@@ -365,56 +358,51 @@ export function ProductNarrationControls({
         snapshot.metrics.lastPlaybackRateTransition?.activationMs
       }
     >
-      <div className="product-narration-compact">
+      <div
+        className="product-narration-compact"
+        ref={player}
+        onFocusCapture={(event) => {
+          // Language restores its own selection after a pending change.
+          focusedControl.current = event.target.matches(".player-language")
+            ? null
+            : event.target;
+        }}
+        onBlurCapture={(event) => {
+          if (event.target.isConnected && !event.target.matches(":disabled"))
+            focusedControl.current = null;
+        }}
+      >
         <div className="product-narration-summary">
           <h3 className="visually-hidden" id="product-narration-title">
             {t("Local narration")}
           </h3>
           <ReaderIcon name="wave" />
-          <div className="product-narration-info">
-            <div className="product-narration-status">
-              {hardware && onSelectLanguage ? (
-                <PlayerLanguage
-                  hardware={hardware}
-                  onSelectLanguage={onSelectLanguage}
-                  settingsPending={settingsPending}
-                />
-              ) : null}
-              <p
-                className="product-narration-phase"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                {t(showPlacementInStatus ? placementMessage : status)}
-                {showResume && operational && resumeBlockedByProfile
-                  ? ` ${t(availability)}`
-                  : null}
-              </p>
-            </div>
-            {state !== undefined && (
-              <div className="product-narration-timing">
-                <p
-                  className="product-narration-loaded"
-                  title={loadedAudioStatusText(state, language)}
-                >
-                  {compactAudioTime(state, language)}
-                </p>
-              </div>
-            )}
+          <div className="product-narration-status">
+            {hardware && onSelectLanguage ? (
+              <PlayerLanguage
+                hardware={hardware}
+                onSelectLanguage={onSelectLanguage}
+                settingsPending={settingsPending}
+              />
+            ) : null}
+            <p
+              className="product-narration-phase"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              {t(showPlacementInStatus ? placementMessage : status)}
+              {showResume && operational && resumeBlockedByProfile
+                ? ` ${t(availability)}`
+                : null}
+            </p>
           </div>
         </div>
         <div
           className="product-narration-compact-actions"
-          ref={actions}
-          onClickCapture={(event) => {
-            const target = (event.target as Element).closest("button");
-            activated.current =
-              target === document.activeElement ? target : null;
-          }}
           role="group"
           aria-label={t("Narration playback controls")}
         >
-          {state !== undefined ? previousPassage : null}
+          {showPassages ? previousPassage : null}
           {showStart ? (
             <button
               type="button"
@@ -459,7 +447,7 @@ export function ProductNarrationControls({
             </button>
           ) : null}
 
-          {state !== undefined ? nextPassage : null}
+          {showPassages ? nextPassage : null}
           {operational && state?.canPlayAvailableAudio ? (
             <button
               type="button"
@@ -484,6 +472,17 @@ export function ProductNarrationControls({
               >
                 {stopLabel}
               </span>
+            </button>
+          ) : null}
+          {showReadHere && !startupCanBeCancelled ? (
+            <button
+              type="button"
+              data-narration-action="visible-passage"
+              title={!profileReady ? t(availability) : undefined}
+              disabled={restartDisabled}
+              onClick={() => coordinator.startAtVisibleLocator()}
+            >
+              {t("Read from here")}
             </button>
           ) : null}
           {canRestart ? (
@@ -542,19 +541,6 @@ export function ProductNarrationControls({
               />
             </label>
           )}
-
-          <button
-            ref={detailToggle}
-            type="button"
-            data-narration-action="details-toggle"
-            title={detailLabel}
-            aria-expanded={detailOpen}
-            aria-controls={detailId}
-            onClick={() => setDetailOpen((open) => !open)}
-          >
-            <ReaderIcon name={detailOpen ? "close" : "more"} />
-            <span className="visually-hidden">{detailLabel}</span>
-          </button>
         </div>
         <div className="product-narration-notices">
           {!showPlacementInStatus && placementMessage !== undefined ? (
@@ -610,6 +596,15 @@ export function ProductNarrationControls({
                 : " will apply after the current audio section."}
             </p>
           ) : null}
+          {state?.canPlayAvailableAudio || state?.resourceCeilingReached ? (
+            <p className="product-narration-warning" role="status">
+              {t(
+                state.canPlayAvailableAudio && operational
+                  ? "Memory limit reached. Play the available audio to continue."
+                  : "Preparation paused at the in-memory limit.",
+              )}
+            </p>
+          ) : null}
           {state?.lowBuffer === true ? (
             <p className="product-narration-warning" role="status">
               {t("Audio is running low and may briefly buffer.")}
@@ -622,46 +617,6 @@ export function ProductNarrationControls({
           )}
         </div>
       </div>
-      {detailOpen ? (
-        <div
-          id={detailId}
-          className="product-narration-detail"
-          role="group"
-          aria-labelledby="adaptive-preparation-title"
-          tabIndex={0}
-        >
-          <AdaptivePreparationControls
-            {...(state === undefined ? {} : { state })}
-            startHint={availability}
-          />
-          <div
-            className="product-narration-navigation"
-            role="group"
-            aria-label={t("Narration passage navigation")}
-          >
-            {state === undefined ? (
-              <>
-                {previousPassage}
-                {nextPassage}
-              </>
-            ) : null}
-            <button
-              type="button"
-              data-narration-action="visible-passage"
-              title={!profileReady ? t(availability) : undefined}
-              disabled={
-                !profileReady ||
-                snapshot.navigation.canStart === false ||
-                !operational ||
-                snapshot.navigation.settling
-              }
-              onClick={() => coordinator.startAtVisibleLocator()}
-            >
-              {t("Start narration at visible passage")}
-            </button>
-          </div>
-        </div>
-      ) : null}
     </section>
   );
 }

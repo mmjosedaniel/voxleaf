@@ -43,11 +43,9 @@ is pending. The [native report](../../apps/desktop/scripts/native-smoke/tts-scen
 copies the stored value into `playableLeadAtStartMs`. Later highlights
 and refills do not change that measurement.
 
-The [wait estimate](../../apps/desktop/src/tts/adaptive-preparation.ts) uses
-up to eight completed synthesis timings from the current run. It needs at
-least one observation and a ready or generating service. Starting a new
-run clears the observations. While Piper loads, the player can show that
-it is still calculating the estimate.
+The [player](decisions/ADR-0090-simplified-reader-interface.md) reports
+startup, buffering and recovery without predicting the delay. Measure
+command-to-audible latency and playable lead independently.
 
 ### Real-time factor
 

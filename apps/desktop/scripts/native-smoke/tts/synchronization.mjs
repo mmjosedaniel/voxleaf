@@ -124,25 +124,17 @@ export function createSynchronizationProbes({
        '[data-reader-scroll-owner="true"]',
      );
      const compact = document.querySelector(".product-narration-compact");
-     const detailToggle = document.querySelector(
-       '[data-narration-action="details-toggle"]',
-     );
-     const detail =
-       detailToggle instanceof HTMLButtonElement
-         ? document.getElementById(
-             detailToggle.getAttribute("aria-controls") ?? "",
-           )
-         : null;
+     const status = compact?.querySelector('.product-narration-phase[aria-live="polite"]');
      const leaves = Array.from(document.querySelectorAll(".paragraph-leaf"));
      const leaf = leaves[0];
      return {
        compactVisible:
          compact instanceof HTMLElement &&
          compact.getClientRects().length > 0,
-       detailExpanded:
-         detailToggle?.getAttribute("aria-expanded") === "true",
-       detailVisible:
-         detail instanceof HTMLElement && detail.getClientRects().length > 0,
+       statusVisible:
+         status instanceof HTMLElement &&
+         status.getClientRects().length > 0 &&
+         status.textContent.trim().length > 0,
        leafAriaCurrent: leaf?.getAttribute("aria-current") === "true",
        leafCount: leaves.length,
        leafState:

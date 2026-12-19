@@ -118,26 +118,3 @@ export function effectiveListeningMillisecondsFromSampleFramesV3(
     (sampleFrames * 1_000 * rate.denominator) / (sampleRateHz * rate.numerator),
   );
 }
-
-export function minimumSourceSampleFramesForEffectiveListeningMillisecondsV3(
-  effectiveListeningMilliseconds: number,
-  playbackRatePercent: NarrationPlaybackRatePercentV3,
-): number {
-  const maximumEffectiveListeningMilliseconds =
-    effectiveListeningMillisecondsFromSampleFramesV3(
-      ADAPTIVE_BUFFER_AUTHORITY_V1.audioLimits.maximumSampleFrames,
-      playbackRatePercent,
-    );
-  if (
-    !Number.isSafeInteger(effectiveListeningMilliseconds) ||
-    effectiveListeningMilliseconds <= 0 ||
-    effectiveListeningMilliseconds > maximumEffectiveListeningMilliseconds
-  ) {
-    throw new RangeError("Invalid effective listening duration.");
-  }
-  const sampleRateHz = ADAPTIVE_BUFFER_AUTHORITY_V1.audioFormat.sampleRateHz;
-  return Math.ceil(
-    (effectiveListeningMilliseconds * sampleRateHz * playbackRatePercent) /
-      100_000,
-  );
-}

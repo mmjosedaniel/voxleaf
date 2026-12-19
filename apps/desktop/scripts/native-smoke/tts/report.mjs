@@ -53,11 +53,7 @@ export function reportAdaptiveMatrix({
   percentile95,
   ADAPTIVE_TTS_PROFILE_ID,
   ADAPTIVE_TTS_LANGUAGE,
-  setup: {
-    accessibilityObservation,
-    initialReaderExperience,
-    expandedReaderExperience,
-  },
+  setup: { accessibilityObservation, initialReaderExperience },
   baselineWorkingSetBytes,
   resourceSamples,
   results: {
@@ -152,15 +148,12 @@ export function reportAdaptiveMatrix({
       readerExperience: {
         oneReaderScrollOwner:
           initialReaderExperience.readerScrollOwnerCount === 1,
-        compactDefaultClosed:
+        compactStatusVisible:
           initialReaderExperience.compactVisible === true &&
-          initialReaderExperience.detailExpanded === false,
-        expandedDetailValidated:
-          expandedReaderExperience.detailExpanded === true &&
-          expandedReaderExperience.detailVisible === true,
+          initialReaderExperience.statusVisible === true &&
+          cleanupReaderExperience.statusVisible === true,
         progressBarAbsent:
           initialReaderExperience.progressBarCount === 0 &&
-          expandedReaderExperience.progressBarCount === 0 &&
           cleanupReaderExperience.progressBarCount === 0,
         firstHighlight: firstHighlightProof,
         nextHighlight: nextHighlightProof,

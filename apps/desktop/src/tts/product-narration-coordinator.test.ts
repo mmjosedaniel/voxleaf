@@ -50,7 +50,6 @@ import { createWebStorageReaderPositionRepository } from "../persistence/reader-
 import { createNarrationSettingsActions } from "../settings/narration-settings-actions";
 
 import type { AdaptiveBufferScheduler } from "./adaptive-buffer-scheduler";
-import { loadedAudioStatusText } from "./controls/adaptive-preparation-presentation";
 import { bindHardwareCompatibilityChecks } from "./hardware-compatibility-check-binding";
 import type { HardwareCompatibilitySnapshotV1 } from "./hardware-profile-compatibility";
 import {
@@ -1040,6 +1039,8 @@ describe("product narration coordinator", () => {
       vi.spyOn(hardware, "observe").mockReturnValue({
         ...hardware.observe(),
         status: "compatible",
+        activeProfileId: profileId,
+        language: "en",
       });
       const compatibility = vi
         .spyOn(hardware, "check")
@@ -1115,12 +1116,15 @@ describe("product narration coordinator", () => {
         });
         expect(shutdownRequests[1]).toEqual(shutdownRequests[0]);
         if (mode === "held") {
+          expect(coordinator.observe()).toMatchObject({
+            profileId,
+            language: "en",
+          });
           fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-          fireEvent.click(screen.getByText("Narration diagnostics"));
           await act(async () => {
             fireEvent.click(
               screen.getByRole("button", {
-                name: "Check compatibility again",
+                name: "Retry",
               }),
             );
             await settleUntil(
@@ -1730,13 +1734,11 @@ describe("product narration coordinator", () => {
   });
 
   it.each([
-    [100, 500, 1_500],
-    // At 0.75× the first 2 s of source provide 2,666 ms. Producing the
-    // missing 334 ms at this rate takes 125.25 ms, rounded up.
-    [75, 126, 1_125],
+    [100, 2_000],
+    [75, 2_666],
   ] as const)(
-    "RAF-05 automatic refill estimates its three-second gate at %i percent",
-    async (rate, initialWaitMs, refillWaitMs) => {
+    "RAF-05 automatic refill keeps the three-second gate at %i percent",
+    async (rate, firstUnitMs) => {
       const { coordinator, client, backend, clock, intervals } = createHarness({
         result: completeSegments(
           Array.from({ length: 10 }, (_, index) =>
@@ -1753,18 +1755,18 @@ describe("product narration coordinator", () => {
         await coordinator.setPlaybackRatePercent(rate);
         coordinator.start();
         await settleUntil(
-          () => coordinator.observe().state?.estimatedWaitMs !== undefined,
+          () => coordinator.observe().metrics.acceptedAudioUnitCount === 1,
         );
         expect(coordinator.observe().state).toMatchObject({
           phase: "preparing",
           targetMs: 3_000,
-          estimatedWaitMs: initialWaitMs,
+          readyMs: firstUnitMs,
         });
         await settleUntil(
           () => coordinator.observe().state?.phase === "playing",
         );
         await settleUntil(
-          () => coordinator.observe().state?.estimatedWaitMs === 0,
+          () => (coordinator.observe().state?.readyMs ?? 0) >= 15_000,
         );
         client.blockSynthesis = true;
         for (
@@ -1780,7 +1782,7 @@ describe("product narration coordinator", () => {
         expect(coordinator.observe().state).toMatchObject({
           phase: "buffering",
           targetMs: 3_000,
-          estimatedWaitMs: refillWaitMs,
+          readyMs: 0,
         });
       } finally {
         await coordinator.close();
@@ -1905,7 +1907,7 @@ describe("product narration coordinator", () => {
     }
   });
 
-  it("CAF-R4b.2 mixed-rate readiness does not attribute the whole duration to the selected rate", async () => {
+  it("CAF-R4b.2 distinguishes the active and selected rates during playback", async () => {
     const { coordinator } = createHarness();
     try {
       await coordinator.checkAvailability();
@@ -1915,10 +1917,7 @@ describe("product narration coordinator", () => {
       const state = coordinator.observe().state!;
       expect(state.activePlaybackRatePercent).toBe(100);
       expect(state.selectedPlaybackRatePercent).toBe(75);
-      expect(loadedAudioStatusText(state)).toContain(
-        "available listening time",
-      );
-      expect(loadedAudioStatusText(state)).not.toContain("ready at 0.75×");
+      expect(state.pendingPlaybackRatePercent).toBe(75);
     } finally {
       await coordinator.close();
     }
@@ -2412,7 +2411,7 @@ describe("product narration coordinator", () => {
     ["pending", "reset"],
     ["pending", "write-failure"],
   ] as const)(
-    "MPA-03 %s paused navigation keeps selection and loaded label consistent on %s",
+    "MPA-03 %s paused navigation preserves the selected rate through Resume on %s",
     async (timing, action) => {
       const repository: NarrationPlaybackPreferenceRepository = {
         read: async () => ({ status: "missing", playbackRatePercent: 100 }),
@@ -2463,15 +2462,11 @@ describe("product narration coordinator", () => {
             state: {
               phase: "paused",
               readyMs: 0,
-              playbackRate: rate / 100,
               selectedPlaybackRatePercent: rate,
               activePlaybackRatePercent: null,
               pendingPlaybackRatePercent: null,
             },
           });
-          expect(loadedAudioStatusText(coordinator.observe().state!)).toContain(
-            `0 seconds ready at ${(rate / 100).toFixed(2)}×`,
-          );
           expect(client.startedProfiles).toHaveLength(starts);
         };
         assertPaused();
@@ -2717,10 +2712,7 @@ describe("product narration coordinator", () => {
         metrics: { retainedAudioUnitCount: 0 },
         state: {
           readyMs: 0,
-          estimatedWaitMs: undefined,
-          allRemainingAudioReady: false,
           resourceCeilingReached: false,
-          pauseContinuesPreparation: false,
           canPlayAvailableAudio: false,
           canPause: false,
           canResume: true,
@@ -2768,8 +2760,10 @@ describe("product narration coordinator", () => {
       await coordinator.beginExternalNavigation("chapter-navigation");
       coordinator.settleExternalNavigation(END_LOCATOR);
       await settleUntil(() => !coordinator.observe().navigation.settling);
-      coordinator.updateVisibleLocator(START_LOCATOR);
+      expect(coordinator.observe().navigation.browsing).toBeFalsy();
+      coordinator.updateVisibleLocator(START_LOCATOR, true);
       coordinator.preserveActiveLocator(START_LOCATOR);
+      expect(coordinator.observe().navigation.browsing).toBe(true);
       for (const blocked of ["checking", "busy"] as const) {
         status = blocked;
         coordinator.resume();
@@ -5601,10 +5595,6 @@ describe("product narration coordinator", () => {
         rejectPlacement = geometry === "rejected";
         const useButtons = geometry === "stopped";
         const starts = vi.spyOn(backend, "start");
-        if (useButtons)
-          fireEvent.click(
-            screen.getByRole("button", { name: "Show narration details" }),
-          );
         await act(async () => {
           if (paused) coordinator.pause();
           if (useButtons)

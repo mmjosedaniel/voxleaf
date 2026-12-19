@@ -135,10 +135,7 @@ interface ApplicationBarProps {
   readonly onSelection: (event: ChangeEvent<HTMLInputElement>) => void;
   readonly summary: ReaderPublicationSummary | undefined;
   readonly settingsOpen: boolean;
-  readonly onOpenSettings: (
-    trigger: HTMLButtonElement,
-    reading: boolean,
-  ) => void;
+  readonly onOpenSettings: (trigger: HTMLButtonElement) => void;
   readonly contentsHost: (element: HTMLDivElement | null) => void;
   readonly focusMode: boolean;
   readonly onToggleFocus: () => void;
@@ -183,17 +180,6 @@ export function ApplicationBar({
         <>
           <button
             type="button"
-            className="reader-appearance-trigger"
-            title={t("Reading preferences")}
-            aria-label={t("Reading preferences")}
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            onClick={(event) => onOpenSettings(event.currentTarget, true)}
-          >
-            Aa
-          </button>
-          <button
-            type="button"
             className="reader-focus-mode"
             aria-label={focusLabel}
             title={focusLabel}
@@ -209,7 +195,7 @@ export function ApplicationBar({
               title={t("Settings")}
               aria-haspopup="dialog"
               aria-expanded={settingsOpen}
-              onClick={(event) => onOpenSettings(event.currentTarget, false)}
+              onClick={(event) => onOpenSettings(event.currentTarget)}
             >
               <ReaderIcon name="settings" />
               <span className="visually-hidden">{t("Settings")}</span>

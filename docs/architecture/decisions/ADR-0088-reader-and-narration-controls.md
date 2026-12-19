@@ -3,6 +3,8 @@
 ## Status
 
 Accepted for the development reader. Earlier Alpha packages retain their original UI.
+[ADR-0090](ADR-0090-simplified-reader-interface.md) supersedes the details panel
+and duration display. It names the visual return action **Return to narration**.
 
 ## Context
 

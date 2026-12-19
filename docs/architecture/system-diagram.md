@@ -142,8 +142,8 @@ for recovery after a failed move.
 | --- | --- | --- |
 | Scroll or resize | Continue the current passage. | Keep the Resume target. |
 | Previous or next passage, or change chapter | Restart at the new passage once ready. | Move the target and wait for Resume. |
-| **Return to spoken passage** | Show the confirmed highlight while playback continues. | Show the highlight and keep the paused target. |
-| Select a paragraph leaf or **Start narration at visible passage** | Start at the selected location. | Start there once ready, without pressing Resume. |
+| **Return to narration** | Show the confirmed highlight while playback continues. | Show the highlight and keep the paused target. |
+| Select a paragraph leaf or **Read from here** | Start at the selected location. | Start there once ready, without pressing Resume. |
 | **Stop** during a move | Cancel the pending restart. The reader may finish moving. | Clear the Resume target and remain silent. |
 
 ## Installation

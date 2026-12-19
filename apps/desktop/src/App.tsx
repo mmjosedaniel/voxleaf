@@ -510,7 +510,6 @@ export function App({
   ]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [readingShortcut, setReadingShortcut] = useState(false);
   const [contentsHost, setContentsHost] = useState<HTMLDivElement | null>(null);
   const [focusMode, setFocusMode] = useState(false);
 
@@ -778,9 +777,8 @@ export function App({
             summary={ready ? viewState.summary : undefined}
             focusMode={focusMode}
             onToggleFocus={() => setFocusMode((current) => !current)}
-            onOpenSettings={(trigger, reading) => {
+            onOpenSettings={(trigger) => {
               settingsButtonRef.current = trigger;
-              setReadingShortcut(reading);
               setSettingsOpen(true);
             }}
           />
@@ -811,7 +809,6 @@ export function App({
             handoffMessage={NARRATION_HANDOFF_MESSAGES[narrationHandoff]}
             languageFailed={languageFailed}
             open={ready && settingsOpen}
-            focusReading={readingShortcut}
             onClose={closeSettings}
             appearance={appearance}
             onReaderPreferenceChange={handleReaderPreferenceChange}
@@ -822,9 +819,19 @@ export function App({
             onSelectLanguage={handleNarrationLanguageSelection}
             onResetNarrationSettings={handleNarrationSettingsReset}
             narrationSettingsPending={narrationResetPending || languagePending}
-            onRecoveryEpisodeReset={() =>
-              narrationCoordinator?.resetRecoveryEpisode()
-            }
+            onRecoveryEpisodeReset={() => {
+              const recovery = narrationCoordinator?.observe().recovery;
+              // An admission check may unblock the player's one restart.
+              // Keep that attempt and its listening position intact.
+              if (
+                recovery?.canRecover &&
+                recovery.action !== "select-compatible-profile"
+              ) {
+                void narrationCoordinator?.refreshSelectedProfile();
+              } else {
+                narrationCoordinator?.resetRecoveryEpisode();
+              }
+            }}
           />
         </section>
       </main>

@@ -162,10 +162,6 @@ export function createReaderCorrections({
       await driver.findElement('[data-narration-action="pause"]'),
       WEBDRIVER_SPACE,
     );
-    await driver.sendKeys(
-      await driver.findElement('[data-narration-action="details-toggle"]'),
-      WEBDRIVER_SPACE,
-    );
     await driver.execute(`
       const rangeRect = Range.prototype.getBoundingClientRect;
       const rangeRects = Range.prototype.getClientRects;

@@ -14,12 +14,16 @@ export const NARRATION_HANDOFF_MESSAGES = {
 } as const;
 export type NarrationHandoff = keyof typeof NARRATION_HANDOFF_MESSAGES;
 
-const BUSY_VOICE_MESSAGE =
-  "Another compatibility check is in progress. Check again in Settings → Narration diagnostics when it finishes.";
+function busyVoiceMessage(settings: boolean): string {
+  return settings
+    ? "Another compatibility check is in progress. Retry when it finishes."
+    : "Another compatibility check is in progress. Retry in Settings when it finishes.";
+}
 
 export function productNarrationAvailabilityMessage(
   availability: ProductNarrationSnapshot["availability"],
   profileId: string,
+  settings = false,
 ): string | undefined {
   switch (availability) {
     case "available":
@@ -33,13 +37,19 @@ export function productNarrationAvailabilityMessage(
     case "checking":
       return "Checking the selected local narration profile.";
     case "busy":
-      return BUSY_VOICE_MESSAGE;
+      return busyVoiceMessage(settings);
     case "check-cancelled":
-      return "The narration check was cancelled. Check compatibility in Settings to try again.";
+      return settings
+        ? "The narration check was cancelled."
+        : "The narration check was cancelled. Check compatibility in Settings to try again.";
     case "check-failed":
-      return "The narration check failed. Check compatibility in Settings to try again.";
+      return settings
+        ? "Voice check failed."
+        : "The narration check failed. Check compatibility in Settings to try again.";
     case "check-timeout":
-      return "The narration check timed out. Check compatibility in Settings to try again.";
+      return settings
+        ? "The narration check timed out."
+        : "The narration check timed out. Check compatibility in Settings to try again.";
     case "unavailable":
       return "The selected local narration profile is not configured on this device.";
   }
@@ -77,7 +87,7 @@ function interruptionMessage(
       if (snapshot.serviceState === "stopping")
         return "Cancellation is still pending. Check compatibility in Settings once it finishes.";
       if (snapshot.recovery.failureCode === "cleanup-failed")
-        return "Could not finish stopping narration. Retry in Narration diagnostics or restart VoxLeaf.";
+        return "Could not finish stopping narration. Retry in Settings or restart VoxLeaf.";
       return "Local narration is safely contained.";
     case "operational":
       break;
@@ -179,41 +189,109 @@ export function productNarrationFailureMessage(
   return "Local narration cleanup is in progress.";
 }
 
-// Hardware admission and the native voice check settle independently.
-// Only apply a native result to the selection that produced it.
+type VoiceSnapshot = Pick<
+  ProductNarrationSnapshot,
+  "availability" | "profileId" | "language"
+> &
+  Partial<NarrationInterruption>;
+
+type HardwareSnapshot = Pick<
+  HardwareCompatibilitySnapshotV1,
+  "language" | "status" | "activeProfileId" | "reason"
+> &
+  Partial<
+    Pick<
+      HardwareCompatibilitySnapshotV1,
+      "profiles" | "languagePreferenceStatus"
+    >
+  >;
+
+interface VoiceFeedback {
+  readonly message: string | undefined;
+  readonly retry: boolean;
+}
+
 export function playerAvailabilityMessage(
-  snapshot:
-    | (Pick<
-        ProductNarrationSnapshot,
-        "availability" | "profileId" | "language"
-      > &
-        Partial<NarrationInterruption>)
-    | undefined,
-  hardware:
-    | (Pick<
-        HardwareCompatibilitySnapshotV1,
-        "language" | "status" | "activeProfileId" | "reason"
-      > &
-        Partial<Pick<HardwareCompatibilitySnapshotV1, "profiles">>)
-    | undefined,
+  snapshot: VoiceSnapshot | undefined,
+  hardware: HardwareSnapshot | undefined,
   desktop: boolean,
   pending = false,
-  context: "player" | "settings" = "player",
 ): string {
   if (!desktop) return "Open the Windows app to listen.";
-  if (pending || hardware?.status === "checking") return "Checking voice…";
-  if (hardware?.status === "busy") return BUSY_VOICE_MESSAGE;
+  return voiceFeedback(snapshot, hardware, pending, false).message ?? "Ready";
+}
+
+export function settingsVoiceFeedback(
+  snapshot: VoiceSnapshot | undefined,
+  hardware: HardwareSnapshot,
+  pending = false,
+): VoiceFeedback {
+  const feedback = voiceFeedback(snapshot, hardware, pending, true);
+  // Never compete with active cleanup or a restart already in progress.
+  if (!feedback.retry || !snapshot) return feedback;
+  const phase = snapshot.recovery?.phase;
+  // After a held Cancel times out, the last published service state can
+  // remain "stopping" even after the native shutdown receipt arrives.
+  const retry =
+    phase === "contained" ||
+    phase === "unavailable" ||
+    ((phase === undefined ||
+      phase === "operational" ||
+      phase === "recovery-available") &&
+      snapshot.serviceState !== "stopping");
+  return { message: feedback.message, retry };
+}
+
+// Hardware admission and the native voice check settle independently.
+// Only apply a native result to the selection that produced it.
+function voiceFeedback(
+  snapshot: VoiceSnapshot | undefined,
+  hardware: HardwareSnapshot | undefined,
+  pending: boolean,
+  settings: boolean,
+): VoiceFeedback {
+  const checking = { message: "Checking voice…", retry: false };
+  if (pending || hardware?.status === "checking") return checking;
+  // The same probe also reads the saved language. That read can recover
+  // even if this device can never admit the selected voice.
+  const retryStorage =
+    settings && hardware?.languagePreferenceStatus === "unavailable";
+  if (hardware?.status === "busy")
+    return { message: busyVoiceMessage(settings), retry: true };
   if (hardware?.status === "failed")
-    return "Voice check failed. Retry in Narration diagnostics.";
+    return {
+      message: settings
+        ? "Voice check failed."
+        : "Voice check failed. Retry in Settings.",
+      retry: true,
+    };
   if (hardware?.status === "unknown" || hardware?.status === "unavailable") {
     // The aggregate can be unknown because of the other voice.
     const selected = hardware.profiles?.find((profile) =>
       profileSupportsNarrationLanguageV1(profile.profileId, hardware.language),
     );
-    if (hardware.status === "unknown" && selected?.state !== "incompatible")
-      return "Voice check inconclusive. Retry in Narration diagnostics.";
+    const reason = selected?.reason ?? hardware.reason;
+    const inconclusive =
+      hardware.status === "unknown" && selected?.state !== "incompatible";
+    const retry =
+      retryStorage ||
+      reason === "available-ram" ||
+      reason === "application-volume-storage" ||
+      reason === "probe-incomplete" ||
+      (inconclusive &&
+        reason !== "contract-version" &&
+        reason !== "registry-entry-invalid" &&
+        reason !== "evidence-invalid");
+    if (inconclusive)
+      return {
+        message:
+          settings || !retry
+            ? "Voice check inconclusive."
+            : "Voice check inconclusive. Retry in Settings.",
+        retry,
+      };
     if (
-      hardware.reason &&
+      reason &&
       [
         "operating-system",
         "architecture",
@@ -224,11 +302,22 @@ export function playerAvailabilityMessage(
         "provider",
         "precision",
         "device-class",
-      ].includes(hardware.reason)
+      ].includes(reason)
     )
-      return "Device requirements not met. See Narration diagnostics.";
-    return "Voice unavailable. Check compatibility in Settings.";
+      return {
+        message: settings
+          ? "Device requirements not met."
+          : "Device requirements not met. Check Settings.",
+        retry,
+      };
+    return {
+      message: settings
+        ? "Voice unavailable. Choose another voice."
+        : "Voice unavailable. Check compatibility in Settings.",
+      retry,
+    };
   }
+  if (snapshot?.availability === "checking") return checking;
   if (
     !snapshot ||
     (hardware &&
@@ -238,36 +327,49 @@ export function playerAvailabilityMessage(
           snapshot.profileId,
           hardware.language,
         )))
-  )
-    return "Checking voice…";
-  switch (snapshot.availability) {
-    case "available":
-      return (
-        interruptionMessage(snapshot) ??
-        (context === "settings" ? "Voice available" : "Ready")
-      );
-    case "checking":
-      return "Checking voice…";
-    case "unavailable":
-      // An unverified Stop also blocks this voice until cleanup succeeds.
-      if (
-        (snapshot.recovery && snapshot.recovery.phase !== "operational") ||
-        snapshot.serviceState === "stopping"
-      ) {
-        const interruption = interruptionMessage(snapshot);
-        if (interruption) return interruption;
-      }
-      if (!hardware)
-        return "Voice unavailable. Check compatibility in Settings.";
-      return context === "settings"
-        ? "Voice not configured. Choose another voice or retry in Narration diagnostics."
-        : "Voice not configured. Choose another voice or check Settings.";
-    default:
-      return (
-        productNarrationAvailabilityMessage(
-          snapshot.availability,
-          snapshot.profileId,
-        ) ?? "Check compatibility in Settings to try again."
-      );
+  ) {
+    // A failed preference read can select the default language while the
+    // player still owns the previous voice. Only the storage error is current.
+    return retryStorage ? { message: undefined, retry: true } : checking;
   }
+  const phase = snapshot.recovery?.phase;
+  const awaitingRestart =
+    phase === "recovery-available" &&
+    snapshot.recovery?.action !== "select-compatible-profile";
+  const interrupted =
+    (phase !== undefined && phase !== "operational" && !awaitingRestart) ||
+    snapshot.serviceState === "stopping";
+  if (
+    snapshot.availability === "available" ||
+    (interrupted && (settings || snapshot.availability === "unavailable"))
+  ) {
+    return {
+      message: interruptionMessage(snapshot),
+      retry:
+        retryStorage ||
+        interrupted ||
+        (!awaitingRestart && snapshot.failure === "tts-profile-unavailable"),
+    };
+  }
+  if (snapshot.availability === "unavailable") {
+    if (!hardware)
+      return {
+        message: "Voice unavailable. Check compatibility in Settings.",
+        retry: true,
+      };
+    return {
+      message: settings
+        ? "Voice not configured. Choose another voice or retry."
+        : "Voice not configured. Choose another voice or check Settings.",
+      retry: true,
+    };
+  }
+  return {
+    message: productNarrationAvailabilityMessage(
+      snapshot.availability,
+      snapshot.profileId,
+      settings,
+    ),
+    retry: true,
+  };
 }

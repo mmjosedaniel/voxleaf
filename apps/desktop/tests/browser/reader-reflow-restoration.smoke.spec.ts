@@ -1315,7 +1315,12 @@ test("preserves one canonical passage across preferences, rapid changes, viewpor
       forcedColors: "active",
       reducedMotion: "reduce",
     });
-    await focusOwner.focus();
+    // The pointer selected Dark. Return by keyboard to exercise :focus-visible.
+    await page.keyboard.press("Shift+Tab");
+    await expect(settings.getByLabel("Interface language")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(focusOwner).toBeFocused();
+    await expect(focusOwner).toBeChecked();
     const accessibleMediaState = await page
       .locator(".semantic-reader")
       .evaluate((reader) => ({
