@@ -819,9 +819,19 @@ export function App({
             onSelectLanguage={handleNarrationLanguageSelection}
             onResetNarrationSettings={handleNarrationSettingsReset}
             narrationSettingsPending={narrationResetPending || languagePending}
-            onRecoveryEpisodeReset={() =>
-              narrationCoordinator?.resetRecoveryEpisode()
-            }
+            onRecoveryEpisodeReset={() => {
+              const recovery = narrationCoordinator?.observe().recovery;
+              // An admission check may unblock the player's one restart.
+              // Keep that attempt and its listening position intact.
+              if (
+                recovery?.canRecover &&
+                recovery.action !== "select-compatible-profile"
+              ) {
+                void narrationCoordinator?.refreshSelectedProfile();
+              } else {
+                narrationCoordinator?.resetRecoveryEpisode();
+              }
+            }}
           />
         </section>
       </main>

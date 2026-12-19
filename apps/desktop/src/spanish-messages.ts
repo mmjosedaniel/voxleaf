@@ -264,14 +264,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     "No se restablecieron todos los ajustes de narración. Revisa los valores y vuelve a intentarlo.",
   "The narration selection could not be applied. Review the current values and try again.":
     "No se pudo aplicar la voz elegida. Revisa los ajustes y vuelve a intentarlo.",
-  "Check compatibility again": "Volver a comprobar compatibilidad",
   "The saved language preference is too large to change.":
     "El ajuste de idioma guardado supera el límite permitido.",
   "A newer saved language preference is preserved and cannot be changed by this version.":
     "Esta versión no puede modificar el idioma guardado por una versión más reciente.",
   Retry: "Reintentar",
-  "Language preference storage is unavailable. Retry to check again.":
-    "No se pudo leer el idioma guardado. Vuelve a intentarlo.",
+  "Language preference storage is unavailable.":
+    "No se pudo leer el idioma guardado.",
   "This stops playback and restores English narration and 1× speed.":
     "Se detendrá la reproducción. Se restaurarán la narración en inglés y la velocidad de 1×.",
   Cancel: "Cancelar",
@@ -324,13 +323,12 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Voice check inconclusive. Retry in Settings.":
     "No se pudo verificar la voz. Vuelve a intentarlo en Ajustes.",
   "Voice check inconclusive.": "No se pudo verificar la voz.",
-  "Voice unavailable. Choose another voice or retry.":
-    "Voz no disponible. Elige otra voz o vuelve a intentarlo.",
+  "Voice unavailable. Choose another voice.":
+    "Voz no disponible. Elige otra voz.",
   "Voice not configured. Choose another voice or check Settings.":
     "Voz sin configurar. Elige otra voz o revisa los ajustes.",
   "Voice not configured. Choose another voice or retry.":
     "Voz sin configurar. Elige otra voz o vuelve a intentarlo.",
-  "Voice available": "Voz disponible",
   "Checking voice…": "Comprobando la voz…",
   Ready: "Todo listo",
   "Starting voice…": "Iniciando la voz…",
@@ -339,9 +337,6 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Waiting for the passage…": "Buscando el pasaje…",
   "Preparing audio…": "Preparando audio…",
   "Buffering…": "Cargando audio…",
-  "Check compatibility in Settings to try again.":
-    "Comprueba la compatibilidad en Ajustes para reintentar.",
-  "Checking compatibility…": "Comprobando compatibilidad…",
   "The required local numeric precision is not available.":
     "El dispositivo no admite la precisión numérica necesaria.",
   "Reading section unavailable": "Sección de lectura no disponible",

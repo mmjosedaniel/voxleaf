@@ -1,6 +1,7 @@
 # ExecPlan EXP-0031 — Simplify the reader interface and improve reading comfort
 
-**Completed locally.** Branch `codex/exp-0031-simplify-reader-interface` starts at
+**Completed.** [PR #56](https://github.com/mmjosedaniel/voxleaf/pull/56)
+uses branch `codex/exp-0031-simplify-reader-interface` starting at
 [`251016a`](https://github.com/mmjosedaniel/voxleaf/commit/251016ab76dd71c78376b49288f1c206305d3a99)
 after [EXP-0030](EXP-0030-automatic-piper-buffering.md).
 
@@ -242,3 +243,90 @@ diff from HEAD and new paths with contents, excluding plan records.
 The final test window exited and its isolated profile, build output and
 Vite cache were removed. Evidence stays local. At acceptance the
 implementation was unstaged for review on the original branch.
+
+### PR #56 and the keyboard correction
+
+The seven-stage implementation was published as `a4c16a4`. Its first Windows
+browser run passed 100 of 101 cases. The forced-colors case expected a
+keyboard ring after a pointer click. In `9a1fd04` the test moves away with
+Shift+Tab and back with Tab, verifies that Dark remains selected and then
+checks the outline. All five checks passed for that commit, including
+[101 of 101 Windows browser cases](https://github.com/mmjosedaniel/voxleaf/actions/runs/50392050586/job/155472333142)
+in [Foundation checks](https://github.com/mmjosedaniel/voxleaf/actions/runs/50392050586)
+and the separate [dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/50392050531).
+Those results belong to the base of the following change.
+
+### Follow-up to stage 4 on PR #56
+
+- [x] Check the clean shared branch, upstream and draft head at `9a1fd04`.
+  Trace the selected voice, native checks, recovery and storage states,
+  keyboard destinations, test selectors and host consumers before editing.
+- [x] Keep the selected radio and reset action in healthy Settings. Remove
+  the redundant confirmation, permanent check button and their bilingual
+  copy and styles. Preserve the live announcement of problems without a
+  blank row. The idle player still owns **Ready**. Opening the dialog
+  requests no new checks. The reading-only browser preview stays unchanged.
+- [x] Offer **Retry** for recoverable causes. Protect in-flight work and
+  ignore a replaced result. Repeated failure keeps focus on the action.
+  When it disappears, restore focus to the selected voice or an enabled
+  fallback only if the reader has not moved elsewhere.
+- [x] Align [ADR-0090](../../architecture/decisions/ADR-0090-simplified-reader-interface.md),
+  the [reading routes](../../README.md#task-reading-routes),
+  [reader controls](../../product/reader-settings-and-playback-controls.md),
+  [Windows guide](../../user/windows-release.md#piper-requirements),
+  [troubleshooting](../../development/troubleshooting.md#compatibility-is-unknown-failed-or-unavailable),
+  [support matrix](../../architecture/tts-support-matrix-v2.md#piper-on-cpu)
+  and [walkthrough](../../portfolio/try-voxleaf.md#desktop-narration-walkthrough).
+  The buffering route describes automatic preparation without promising
+  visible reserve figures. No changes to Piper, persistence or packaging.
+
+The same regression reviewer compared the base and both candidates.
+The initial patch and regression reviews identified two combinations.
+A temporary preference read failure still needs a retry on a permanently
+incompatible host. A blocked one-time restart needs a fresh check without
+resetting the recovery episode. Three targeted checks reproduced the gaps.
+The revised flow checks the saved language independently and refreshes the
+selected profile while a restart is pending. Only the player's explicit
+restart uses the attempt. Held Cancel and failed Stop cleanup keep their
+existing recovery path.
+
+**Verification and limits**
+
+- The first selection passed 66 Vitest and eight Chromium cases. After the
+  findings, all 14 affected Vitest cases passed, including EXP-0016 F01
+  through the button, VF-0093, superseded checks and focus ownership.
+  Five targeted Chromium cases passed on the correction. EFC-07 covers
+  opening without probes, a failed automatic check, an unconfigured voice,
+  bilingual keyboard retry, focus and Play. VAF covers navigation during
+  a pending retry. Both SAC-06 variants cover retained Stop ownership.
+  R8-08 now covers Busy, failed voice configuration and a successful check
+  with no extra service before the single explicit restart, followed by Stop.
+  Reused N02 Busy at Play, CCF-C12 and RAF-04 for unchanged paths.
+- Integrated review found one more storage case. With Davefx selected, a
+  temporary read failure at Play made the device check fall back to Joe.
+  A new Chromium case reproduced the missing action. Settings now allows a
+  fresh read without presenting the stale voice result. Nine affected
+  Vitest cases and two Chromium cases passed, including VF-0044. Retry
+  restored and focused Davefx without starting a service. The next Play
+  started Davefx and Stop returned to idle. These targeted runs overlap.
+- Isolated Windows WebView2 at 960 × 900 with the synthetic bilingual EPUB
+  showed English Settings with Joe selected and no redundant row. Play
+  rendered audio and highlighted the passage. Stop released the service
+  and enabled Play. This muted healthy journey preceded the exceptional
+  state corrections and remains applicable. No listening assessment.
+- Chromium at 320 × 480 used the simulated desktop bridge, a failed probe
+  and Spanish controls. Enter returned focus to the selected voice, then
+  Play and Stop succeeded before the separate fallback fix. No real voice
+  files were changed. Both captures stay under `tmp/evidence/EXP-0031/`,
+  outside Git.
+  No full local suite, installer or benchmark.
+- Desktop TypeScript, scoped ESLint and Prettier, 229 local links including
+  146 anchors, evidence retention and whitespace checks passed. The test
+  window exited. Its temporary profile, build and Vite cache were removed.
+  The SHA-256 prefix of the binary diff from `9a1fd04` excluding plan
+  records was `5729a12f239a`. There were no new tracked inputs.
+- The independent patch and integrated reviewers returned APPROVE after
+  rechecking the corrections. The regression reviewer confirmed the same
+  candidate with no outstanding findings. The coordinator accepted this
+  follow-up for publication on the existing PR. The PR links the checks
+  for the published revision separately from the keyboard correction.

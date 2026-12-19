@@ -145,7 +145,7 @@ change playback, preferences or reading position.
 | --- | --- |
 | Reading | Text size, line spacing and content width |
 | Appearance | Interface language and the System, Light or Dark theme |
-| Narration | Voice, current status, recheck and reset |
+| Narration | Voice, reset and help with voice problems |
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
 
 In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
@@ -172,24 +172,23 @@ The bottom player uses the same choice and shows the language.
 English is the first-use default. The language stays selected across chapters.
 The reader never detects or translates the passage language.
 
-Settings shows **Voice available** when both the device check and native
-configuration match the selected voice. The idle player says **Ready**.
-**Checking voice…** can appear while a new selection settles. If the voice
-is missing, choose the other voice or select **Retry** after correcting the cause.
-See [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable)
-if it stays unavailable.
-Select **Retry** after a failed or inconclusive check. A device warning
-identifies the requirement to check. A compatible device can still lack the
-voice files. Opening Settings runs no additional checks.
+Opening Settings runs no additional checks. You may see **Checking voice…**
+while a selection settles. Once the device and voice checks pass, the radio
+button shows your choice and the idle player says **Ready**.
+
+If a check fails, follow the guidance below the voices. **Retry** appears
+when another check can help, for example after freeing memory or restoring
+missing files. A compatible PC can still lack a voice. Choose the other
+voice or see [voice setup](../development/troubleshooting.md#narration-controls-are-unavailable).
+After a successful keyboard retry, focus returns to the selected voice
+unless you have already moved to another control.
 
 A language change invalidates previous work and waits for safe cleanup.
 A late check cannot overwrite the new choice. Earlier voice IDs are ignored.
 After checking CPU, memory and storage, check runtime availability once
 for an eligible voice on each completed language change or full reset.
-**Check compatibility again** requests its own check. A new **Play** checks
-the voice again and the native service verifies the package at launch.
-If the voice is unavailable, continue reading and use **Retry** after
-correcting the cause. A healthy loaded voice may continue
+Each new **Play** checks the voice again and the native service verifies
+the package at launch. A healthy loaded voice may continue
 during an inconclusive recheck. Starting a new session needs a successful
 check and an explicit playback action.
 
@@ -214,8 +213,9 @@ device reports and failure details out of preferences.
   finishes after replacement.
 - Preserve newer and oversized narration preferences. Check size before
   parsing or allocating an unbounded copy, including during reset. Disable
-  affected choices independently. Retry reading the language preference with
-  **Retry**. A temporary speed save failure still allows a session
+  affected choices independently. If reading the saved language fails
+  temporarily, **Retry** checks it again even on an incompatible device.
+  A temporary speed save failure still allows a session
   speed change. A protected speed preference preserves the current and
   pending playback speeds.
 - A confirmed reset blocks book replacement, Play and conflicting
@@ -283,11 +283,13 @@ newly opened book starts at 100%.
   notice until that check finishes. Once playback and the service are
   contained, a different book can open while the notice is visible. A
   check of the same installation may wait for the old read to return.
-  Use **Retry** after a failed check. Keep an admitted
+  Use **Retry** when offered after a failed check. Keep an admitted
   loaded voice and its passage control in place during an inconclusive
   recheck. A new start still requires successful verification.
 - Disable restart during an unresolved or failed compatibility check or
   unavailable placement without consuming the [recovery attempt](mvp.md#reliability).
+  If a voice problem blocks restart, **Retry** in Settings can check the
+  voice again. Only **Restart local narration** uses the attempt.
   Cancelling an explicit recovery start never grants another attempt.
 
 ### Startup and buffering

@@ -88,8 +88,8 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 1. Choose **Open a book**, select your EPUB and navigate to a passage. In the
    sample, choose **A Quiet Morning** in the table of contents.
 2. Open **Settings → Narration**. Select **English · Joe** for the first
-   passage. Check for **Voice available** under the selected voice.
-3. Close Settings and press **Play**. Follow the
+   passage.
+3. Close Settings. When the player says **Ready**, press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
    select **Return to narration**. The voice stays paused until you
    press **Resume**. To start at a new location, scroll and select **Read from here**.
@@ -99,8 +99,8 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 5. Press **Stop**, close VoxLeaf and reopen the same EPUB. Check that you
    return to your saved passage. Press **Play** to listen again.
 
-If Play stays disabled, check the message beneath the selected voice.
-Address any device warning and select **Retry** in **Settings → Narration**.
+If Play stays disabled, look for a warning in **Settings → Narration**.
+Address the cause and select **Retry** if offered.
 See [voice troubleshooting](../development/troubleshooting.md#narration-controls-are-unavailable).
 When switching chapters, change the narration language yourself if needed.
 

@@ -171,22 +171,15 @@ input[value="dark"] + .theme-swatch {
   }
 }
 .reader-settings-content .hardware-compatibility-selected {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
   font-size: 0.85rem;
   margin: 0;
 }
-.reader-settings-content .hardware-compatibility-selected[data-ready="true"] {
-  color: var(--reader-link);
+.hardware-compatibility-selected:empty {
+  position: absolute;
 }
-.hardware-compatibility-selected[data-ready="true"]::before {
-  content: "";
-  width: 0.62rem;
-  height: 0.32rem;
-  border-left: 2px solid;
-  border-bottom: 2px solid;
-  transform: translateY(-0.1rem) rotate(-45deg);
+.hardware-compatibility button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.48;
 }
 .reader-settings-content summary {
   display: flex;

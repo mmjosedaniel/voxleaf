@@ -257,7 +257,10 @@ describe("reader Settings dialog", () => {
     expect(first.listeners.size).toBe(1);
     expect(hardware.listeners.size).toBe(1);
     act(() => first.publish({ ...first.observe(), availability: "available" }));
-    expect(screen.getByText("Voice available")).toBeVisible();
+    expect(screen.queryByText(/Voice available|Checking voice/)).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Retry|Check compatibility again/ }),
+    ).toBeNull();
     subject.rerenderSettings({
       open: true,
       narrationCoordinator: secondCoordinator,
@@ -274,6 +277,7 @@ describe("reader Settings dialog", () => {
     subject.rerenderSettings({ open: true, narrationCoordinator: undefined });
     expect(second.listeners.size).toBe(0);
     expect(screen.getByText("Checking voice…")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     subject.rerenderSettings({
       open: true,
       narrationCoordinator: secondCoordinator,
@@ -334,6 +338,92 @@ describe("reader Settings dialog", () => {
     expect(second.listeners.size).toBe(0);
   });
 
+  it.each(["retry", "elsewhere"])(
+    "restores focus only for the retiring Retry action (focus on %s)",
+    async (focus) => {
+      const hardware = hardwareSource();
+      hardware.publish({
+        ...hardware.observe(),
+        status: "compatible",
+        activeProfileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+      });
+      const voice = narrationSource();
+      voice.publish({ ...voice.observe(), availability: "check-failed" });
+      const view = renderSettings({
+        hardwareCompatibility:
+          hardware as unknown as HardwareProfileCompatibilityCoordinator,
+        narrationCoordinator: voice as unknown as ProductNarrationCoordinator,
+      });
+      hardware.check.mockResolvedValue(hardware.observe());
+      view.onRecoveryEpisodeReset.mockImplementation(() =>
+        voice.publish({ ...voice.observe(), availability: "checking" }),
+      );
+      const retry = screen.getByRole("button", { name: "Retry" });
+      const selected = screen.getByRole("radio", { name: "English · Joe" });
+      const theme = screen.getByRole("radio", { name: "Dark" });
+      retry.focus();
+      await act(async () => {
+        fireEvent.click(retry);
+      });
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute("aria-disabled", "true");
+      expect(selected).toBeEnabled();
+      act(() =>
+        voice.publish({ ...voice.observe(), availability: "check-timeout" }),
+      );
+      expect(retry).toHaveFocus();
+      expect(retry).toHaveAttribute("aria-disabled", "false");
+      await act(async () => {
+        fireEvent.click(retry);
+      });
+      if (focus === "elsewhere") theme.focus();
+      act(() =>
+        voice.publish({ ...voice.observe(), availability: "available" }),
+      );
+      expect(retry).not.toBeInTheDocument();
+      expect(focus === "elsewhere" ? theme : selected).toHaveFocus();
+      expect(hardware.check).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("offers Retry for a storage failure without resetting recovery from a superseded probe", async () => {
+    const hardware = hardwareSource();
+    const failed = {
+      ...hardware.observe(),
+      status: "compatible",
+      activeProfileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+      languagePreferenceStatus: "unavailable",
+      canPersistLanguage: false,
+    } as const;
+    hardware.publish(failed);
+    const voice = narrationSource();
+    voice.publish({ ...voice.observe(), availability: "available" });
+    const view = renderSettings({
+      hardwareCompatibility:
+        hardware as unknown as HardwareProfileCompatibilityCoordinator,
+      narrationCoordinator: voice as unknown as ProductNarrationCoordinator,
+    });
+    expect(
+      screen.getByText(/language preference storage is unavailable/i),
+    ).toBeVisible();
+    hardware.check.mockResolvedValue(failed);
+    const retry = screen.getByRole("button", { name: "Retry" });
+    retry.focus();
+    await act(async () => {
+      fireEvent.click(retry);
+      hardware.publish({
+        ...failed,
+        languagePreferenceStatus: "unsupported-version",
+      });
+    });
+    expect(view.onRecoveryEpisodeReset).not.toHaveBeenCalled();
+    expect(retry).not.toBeInTheDocument();
+    expect(screen.getByText(/newer saved language preference/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Close Settings" }),
+    ).toHaveFocus();
+  });
+
   it("VAF H7 traps forward and reverse Tab at the last summary while checking", async () => {
     const hardware = hardwareSource();
     hardware.publish({ ...hardware.observe(), status: "checking" });
@@ -345,7 +435,10 @@ describe("reader Settings dialog", () => {
     const close = screen.getByRole("button", { name: "Close Settings" });
     const summary = within(dialog).getByText("About");
     expect(
-      screen.getByRole("button", { name: "Check compatibility again" }),
+      screen.queryByRole("button", { name: /Retry|Check compatibility again/ }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Reset narration settings" }),
     ).toBeDisabled();
     summary.focus();
     fireEvent.keyDown(summary, { key: "Tab" });
@@ -354,7 +447,7 @@ describe("reader Settings dialog", () => {
     expect(summary).toHaveFocus();
   });
 
-  it("keeps manual recheck in Narration and keeps playback speed in the compact bar", () => {
+  it("keeps recheck out of initial checks and playback speed in the compact bar", () => {
     renderSettings();
     const dialog = screen.getByRole("dialog", { name: "Settings" });
     expect(
@@ -367,8 +460,10 @@ describe("reader Settings dialog", () => {
     ).toBeNull();
     expect(dialog).not.toHaveAttribute("aria-describedby");
     expect(
-      within(dialog).getByRole("button", { name: "Check compatibility again" }),
-    ).toBeDisabled();
+      within(dialog).queryByRole("button", {
+        name: /Retry|Check compatibility again/,
+      }),
+    ).toBeNull();
     expect(within(dialog).queryByLabelText("Prepared audio target")).toBeNull();
     expect(within(dialog).getByLabelText("Text size")).toHaveValue("standard");
     expect(within(dialog).getByRole("radio", { name: "System" })).toBeChecked();

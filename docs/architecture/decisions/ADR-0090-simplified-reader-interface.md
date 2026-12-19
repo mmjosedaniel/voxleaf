@@ -28,10 +28,13 @@ that range independently of start eligibility. Passive scrolling leaves playback
 and the Resume target alone. Keep explicit navigation, paragraph leaf activation
 and the heard checkpoint rules.
 
-Use the Settings gear for appearance, language and voice preferences. Give
-guidance and a manual recheck beside the selected voice. Opening Settings
-does not run another probe. Keep save failures visible and explain privacy
-in About.
+Use the Settings gear for appearance, language and voice preferences.
+The selected radio identifies the voice. Keep readiness in the player.
+Show guidance beside the voices when needed and offer **Retry** only for
+recoverable problems. When that action disappears, return keyboard focus
+to the selected voice if the reader still had focus on **Retry**. Opening
+Settings does not run another probe. Keep save failures visible and explain
+privacy in About.
 
 Give dark prose and quotations the same foreground. Retain the quote border,
 italics and indentation and the underlined speech highlight. Preserve keyboard

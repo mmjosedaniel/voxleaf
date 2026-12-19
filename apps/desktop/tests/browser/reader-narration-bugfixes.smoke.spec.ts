@@ -129,10 +129,10 @@ test("VF-0044 DCR-03/23 CCF-C02 restores placement and settles language before P
   await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
   await spanish.check();
   await expect(profile).toHaveAttribute("data-compatibility-profile", /davefx/);
-  await expect(status).toHaveText("Voice available");
+  await expect(status).toBeEmpty();
   await english.check();
   await expect(profile).toHaveAttribute("data-compatibility-profile", /joe/);
-  await expect(status).toHaveText("Voice available");
+  await expect(status).toBeEmpty();
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
   ).toBe(0);
@@ -927,33 +927,47 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
       }),
     ),
   });
+  const play = page.locator('[data-narration-action="play"]');
+  await expect(play).toBeEnabled();
+  const checks = () =>
+    page.evaluate(() => {
+      const state = Reflect.get(globalThis, "__rnb");
+      return [state.probes, state.profileChecks.length];
+    });
+  const beforeOpen = await checks();
+  await openSettings(page);
+  const settings = page.getByRole("dialog");
+  const recheck = voiceRecheck(settings);
+  const status = settings.locator(".hardware-compatibility-selected");
+  await expect(status).toBeEmpty();
+  await expect(status).not.toBeVisible();
+  await expect(recheck).toHaveCount(0);
+  expect(await checks()).toEqual(beforeOpen);
   await page.evaluate(() => {
     Reflect.get(globalThis, "__rnb").failProbe = true;
   });
-  const settings = await openSettings(page);
-  const dialog = page.getByRole("dialog");
-  const recheck = voiceRecheck(dialog);
-  await expect(recheck).toHaveAccessibleName("Check compatibility again");
-  const status = dialog.locator(".hardware-compatibility-selected");
-  await recheck.click();
+  await simulateSystemResume(page);
   await expect(status).toContainText("Voice check failed.");
   await expect(recheck).toHaveAccessibleName("Retry");
-  await expect(recheck).toBeFocused();
+  await expect(
+    settings.getByRole("button", { name: "Close Settings" }),
+  ).toBeFocused();
   await page.evaluate(() => {
     const state = Reflect.get(globalThis, "__rnb");
     state.failProbe = false;
     state.configurationAvailable = false;
   });
-  await recheck.click();
+  await recheck.press("Enter");
   await expect(status).toHaveText(
     "Voice not configured. Choose another voice or retry.",
   );
-  await expect(status).toHaveAttribute("data-ready", "false");
+  await expect(recheck).toBeFocused();
+  await expect(status).toHaveAttribute("aria-live", "polite");
   await expect(page.locator(".product-narration-phase")).toContainText(
     "Voice not configured.",
   );
   await expect(page.locator('[data-narration-action="play"]')).toBeDisabled();
-  const ui = dialog.locator('select[name="interfaceLanguage"]');
+  const ui = settings.locator('select[name="interfaceLanguage"]');
   await ui.selectOption("es");
   await expect(status).toHaveText(/Voz sin configurar.*otra voz/);
   await expect(recheck).toHaveAccessibleName("Reintentar");
@@ -961,13 +975,16 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
     Reflect.get(globalThis, "__rnb").configurationAvailable = true;
   });
   await recheck.press("Enter");
-  await expect(status).toHaveText("Voz disponible");
-  await expect(status).toHaveAttribute("aria-live", "polite");
-  await expect(status).toHaveAttribute("data-ready", "true");
+  await expect(status).toBeEmpty();
+  await expect(recheck).toHaveCount(0);
+  await expect(
+    settings.locator('input[name="narration-language"]:checked'),
+  ).toBeFocused();
   const phase = page.locator(".product-narration-phase");
   await expect(phase).toHaveText("Todo listo");
   await ui.selectOption("en");
-  await expect(status).toHaveText("Voice available");
+  await expect(status).toBeEmpty();
+  await expect(recheck).toHaveCount(0);
   await expect(phase).toHaveText("Ready");
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
@@ -992,6 +1009,70 @@ test("EFC-07 successful Settings recheck clears obsolete native preflight failur
   );
   await page.locator('[data-narration-action="stop"]').click();
 });
+
+test("Settings restores the selected voice after a language read failure at Play", async ({
+  page,
+}) => {
+  await installSyntheticService(page);
+  await page.goto("/");
+  await openNslBook(page, "language-read");
+  const player = page.locator(".product-narration");
+  const play = page.locator('[data-narration-action="play"]');
+  await page
+    .getByRole("combobox", { name: "Narration language" })
+    .selectOption("es");
+  await expect(player).toHaveAttribute("data-narration-profile", /davefx/);
+  await expect(play).toBeEnabled();
+  await page.evaluate(() => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (
+        this === localStorage &&
+        key === "voxleaf.narration.language-preference"
+      ) {
+        Storage.prototype.getItem = read;
+        throw new DOMException("Synthetic read failure", "SecurityError");
+      }
+      return read.call(this, key);
+    };
+  });
+  await play.click();
+  await expect(player).toHaveAttribute(
+    "data-narration-recovery-phase",
+    "recovery-available",
+  );
+  const settings = await openSettings(page);
+  const spanish = settings.getByRole("radio", { name: "Spanish · Davefx" });
+  await expect(spanish).toBeDisabled();
+  await expect(
+    settings.getByText(/Language preference storage is unavailable/),
+  ).toBeVisible();
+  await expect(settings.locator(".hardware-compatibility")).toHaveAttribute(
+    "data-compatibility-profile",
+    /joe/,
+  );
+  await expect(
+    settings.locator(".hardware-compatibility-selected"),
+  ).toBeEmpty();
+  const retry = voiceRecheck(settings);
+  await expect(retry).toBeEnabled();
+  await retry.press("Enter");
+  await expect(spanish).toBeChecked();
+  await expect(spanish).toBeFocused();
+  await expect(retry).toHaveCount(0);
+  await closeSettings(page, settings);
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(0);
+  await play.click();
+  await expect(player).toHaveAttribute("data-narration-phase", "playing");
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").startedProfile),
+  ).toContain("davefx");
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(player).toHaveAttribute("data-narration-phase", "idle");
+});
+
 test("SFA-EPUB renders and narrates separate table cells and definition entries in order", async ({
   page,
 }) => {
@@ -1425,9 +1506,10 @@ test("CCF-C12 / NSL-04 pending Reset protects voice, compact speed, and the curr
   await expect(spanish).toBeEnabled();
   await spanish.check();
   await expect(spanish).toBeChecked();
-  await expect(settings.locator(".hardware-compatibility-selected")).toHaveText(
-    "Voice available",
-  );
+  await expect(
+    settings.locator(".hardware-compatibility-selected"),
+  ).toBeEmpty();
+  await expect(voiceRecheck(settings)).toHaveCount(0);
   await closeSettings(page, settings);
   await expect(bookPicker).toBeEnabled();
   await page
@@ -2969,7 +3051,8 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
   });
   {
     const retry = voiceRecheck(settings);
-    await retry.click();
+    await expect(retry).toHaveCount(0);
+    await simulateSystemResume(page);
     await expect(retry).toBeEnabled();
     const message = settings.locator(".hardware-compatibility-selected");
     await expect(message).toHaveText(
@@ -3007,7 +3090,8 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     await expect(theme).toBeFocused();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     await page.evaluate(() => Reflect.get(globalThis, "__rnb").releaseProbe());
-    await expect(recheck).toBeEnabled();
+    await expect(recheck).toHaveCount(0);
+    await expect(theme).toBeFocused();
     await expect(
       settings.locator(".hardware-compatibility").first(),
     ).toHaveAttribute("data-compatibility-profile", /piper/);
@@ -3080,11 +3164,26 @@ test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports exp
     /another compatibility check is in progress/i,
   );
   await expect(restart).toBeDisabled();
+  const settings = await openSettings(page);
+  const retry = voiceRecheck(settings);
+  await expect(retry).toBeEnabled();
   await page.evaluate(() => {
-    Reflect.get(globalThis, "__rnb").busyProbe = false;
+    const state = Reflect.get(globalThis, "__rnb");
+    state.busyProbe = false;
+    state.configurationAvailable = false;
   });
-  await simulateSystemResume(page);
+  await retry.click();
+  await expect(
+    settings.locator(".hardware-compatibility-selected"),
+  ).toContainText("Voice not configured.");
+  await expect(restart).toBeDisabled();
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").configurationAvailable = true;
+  });
+  await retry.press("Enter");
   await expect(restart).toBeEnabled();
+  await expect(retry).toHaveCount(0);
+  await closeSettings(page, settings);
   await expect(narration).toHaveAttribute(
     "data-narration-recovery-phase",
     "recovery-available",
@@ -3121,6 +3220,9 @@ test("R8-08 / CHAT-AUDIT failed synthesis removes dead controls and supports exp
   });
   await restart.click();
   await expect(narration).toHaveAttribute("data-narration-phase", "playing");
+  expect(
+    await page.evaluate(() => Reflect.get(globalThis, "__rnb").service),
+  ).toBe(previousServices + 1);
   await page.locator('[data-narration-action="stop"]').click();
   await expect(narration).toHaveAttribute("data-narration-phase", "idle");
 });
@@ -3332,7 +3434,8 @@ for (const persistent of [false, true])
         "data-narration-recovery-phase",
         "operational",
       );
-      await expect(status).toHaveText("Voice available");
+      await expect(status).toBeEmpty();
+      await expect(recheck).toHaveCount(0);
       await closeSettings(page, settings);
       await expect(
         page.locator('[data-narration-action="play"]'),

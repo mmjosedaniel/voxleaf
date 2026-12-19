@@ -1039,6 +1039,8 @@ describe("product narration coordinator", () => {
       vi.spyOn(hardware, "observe").mockReturnValue({
         ...hardware.observe(),
         status: "compatible",
+        activeProfileId: profileId,
+        language: "en",
       });
       const compatibility = vi
         .spyOn(hardware, "check")
@@ -1114,11 +1116,15 @@ describe("product narration coordinator", () => {
         });
         expect(shutdownRequests[1]).toEqual(shutdownRequests[0]);
         if (mode === "held") {
+          expect(coordinator.observe()).toMatchObject({
+            profileId,
+            language: "en",
+          });
           fireEvent.click(screen.getByRole("button", { name: "Settings" }));
           await act(async () => {
             fireEvent.click(
               screen.getByRole("button", {
-                name: "Check compatibility again",
+                name: "Retry",
               }),
             );
             await settleUntil(

@@ -49,9 +49,9 @@ the book or development voice files are on another drive.
 The [profile registry](../../apps/desktop/src/tts/hardware-profile-registry.ts)
 and [memory and storage margins](../../apps/desktop/src/tts/hardware-profile-authority.ts)
 supply the values used by the [compatibility check](../../apps/desktop/src/tts/hardware-profile-matcher.ts).
-Open **Settings → Narration**. After freeing resources, select **Retry**.
-Use **Check compatibility again** for an available voice. Confirm the
-selected voice's status after the device and runtime checks finish.
+Open **Settings → Narration** to check for warnings. After freeing
+resources, select **Retry** if offered. When the device and runtime
+checks pass, the warning clears and the idle player shows **Ready**.
 
 A healthy loaded session can continue during an inconclusive recheck.
 A fresh start requires successful admission. The release host verifies

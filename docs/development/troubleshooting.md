@@ -112,7 +112,7 @@ A PC can qualify for one voice but lack the resources for the other.
 | --- | --- | --- |
 | Browser demo | Speech needs the native host. | Open the sample in the [desktop loop](setup.md#run-the-reader-from-source). |
 | Development desktop | Check the [Piper core and all three voice files](setup.md#piper-on-cpu). Any [manual setting](setup.md#manual-profile-settings) disables detection for that language, even if the other two variables are missing. | Relaunch with `pnpm.cmd dev:desktop`, select the matching language and check whether Play becomes available. |
-| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check the [selected voice status](../user/windows-release.md#troubleshooting) for each language. |
+| Installed package | Both voices are bundled. Development environment variables have no effect. | Try [both passages](../portfolio/try-voxleaf.md#desktop-narration-walkthrough) and check for [voice warnings](../user/windows-release.md#troubleshooting) in each language. |
 
 In a development build, both Piper voices require the [release-core interpreter](setup.md#piper-on-cpu).
 The [native supervisor](../../apps/desktop/src-tauri/src/tts_service_supervisor.rs)
@@ -136,10 +136,10 @@ Omitting the filter requests both Piper profiles.
 ### Compatibility is unknown, failed or unavailable
 
 Open a book and check the selected voice in **Settings → Narration**.
-The message below the voice identifies problems with the check or the selected voice.
+If a check needs attention, guidance appears below the voices.
 
 - **Checking voice…** means the current selection has no settled result yet.
-- A failed or inconclusive check can be retried. Wait for any busy check to finish.
+- Wait for any busy check to finish. Use **Retry** if offered after a failure.
 - A device warning points to the resource or platform requirement to check.
 - **Voice not configured** can appear even on a compatible PC. Check the
   [files for the active voice](setup.md#piper-on-cpu) in development or
@@ -149,8 +149,8 @@ Compare the result with the [requirements for the selected voice](../architectur
 If available RAM is low, close other memory-intensive applications.
 For a storage warning, check the drive containing `%LOCALAPPDATA%`.
 Moving the EPUB to another drive may leave the warning unchanged.
-Select **Retry**. For an available voice, use **Check compatibility again**.
-The desktop rechecks the host
+After freeing resources, select **Retry** if offered. Once the warning
+clears, close Settings and press **Play**. The desktop rechecks the host
 and runtime before starting the child. Never edit stored preferences or
 bypass those checks. Changing the narration language can select a matching
 Piper voice. Check the active profile before pressing **Play**.

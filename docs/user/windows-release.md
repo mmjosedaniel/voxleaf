@@ -120,10 +120,9 @@ if VoxLeaf reports a partial reset.
 
 ### Piper requirements
 
-Open **Settings → Narration**. Look for **Voice available** under the
-selected voice. If a check fails, follow the guidance there and select
-**Retry**. To run a fresh check on an available voice, select **Check
-compatibility again**. The player shows **Ready** when you can start.
+Choose a voice in **Settings → Narration**. The player shows **Ready**
+when you can start. If a check fails, follow the message below the voices.
+After fixing the problem, select **Retry** if it appears.
 The table lists the minimum resources needed for narration. Keep the listed space
 free after installation on the drive that holds your Windows **Local App
 Data** folder (`%LOCALAPPDATA%`).
@@ -139,7 +138,7 @@ Data** folder (`%LOCALAPPDATA%`).
 | --- | --- |
 | Setup cannot install WebView2 | Check your Internet connection and run setup again. If the PC must stay offline, run Microsoft's WebView2 Evergreen Standalone Installer for x64 first. |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
-| **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Check the selected voice in **Settings → Narration**. For a device warning, address the requirement shown and select **Retry**. |
+| **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Check **Settings → Narration** for a warning. Compare your PC with the [voice requirements](#piper-requirements). After freeing memory or disk space, select **Retry** if offered. |
 | Voice not configured | Select another voice. If the problem persists in the installed app, [repair or replace the installation](#repair-or-replace-a-version). |
 | “Your reading position could not be saved” | You can keep reading or listening. If you reopen the book, you may return to an earlier passage. The notice clears when VoxLeaf saves a position successfully. |
 | A narration check failed, timed out or was cancelled | Wait for any running check to finish. Select **Retry** in **Settings → Narration**, then press **Play** when available. |

@@ -9,6 +9,7 @@ import {
   productNarrationAvailabilityMessage,
   productNarrationFailureMessage,
   productNarrationPhaseMessage,
+  settingsVoiceFeedback,
 } from "./product-narration-presentation";
 
 type PhaseSnapshot = Parameters<typeof productNarrationPhaseMessage>[0];
@@ -171,16 +172,18 @@ describe("product narration presentation", () => {
       playerAvailabilityMessage({ ...voice, language: "es" }, spanish, true),
     ).toBe("Checking voice…");
     expect(playerAvailabilityMessage(current, spanish, true)).toBe("Ready");
-    expect(
-      playerAvailabilityMessage(current, spanish, true, false, "settings"),
-    ).toBe("Voice available");
+    expect(settingsVoiceFeedback(current, spanish)).toEqual({
+      message: undefined,
+      retry: false,
+    });
     const missing = { ...current, availability: "unavailable" } as const;
     expect(playerAvailabilityMessage(missing, spanish, true)).toBe(
       "Voice not configured. Choose another voice or check Settings.",
     );
-    expect(
-      playerAvailabilityMessage(missing, spanish, true, false, "settings"),
-    ).toBe("Voice not configured. Choose another voice or retry.");
+    expect(settingsVoiceFeedback(missing, spanish)).toEqual({
+      message: "Voice not configured. Choose another voice or retry.",
+      retry: true,
+    });
     expect(
       playerAvailabilityMessage(
         { ...current, serviceState: "stopping" },
@@ -339,5 +342,223 @@ describe("product narration presentation", () => {
         },
       }),
     ).toBe("Local narration cleanup is in progress.");
+  });
+});
+
+describe("Settings voice feedback", () => {
+  const voice = {
+    language: "en",
+    profileId: PIPER_ENGLISH_CPU_PROFILE_ID,
+    availability: "available",
+  } as const;
+  const hardware = {
+    language: "en",
+    activeProfileId: voice.profileId,
+    status: "compatible",
+    reason: undefined,
+  } as const;
+  it("keeps pending and stale selections quiet until the matching check settles", () => {
+    for (const feedback of [
+      settingsVoiceFeedback(voice, hardware, true),
+      settingsVoiceFeedback(undefined, hardware),
+      settingsVoiceFeedback({ ...voice, availability: "checking" }, hardware),
+      settingsVoiceFeedback(
+        { ...voice, language: "es", availability: "check-failed" },
+        hardware,
+      ),
+      settingsVoiceFeedback(voice, {
+        ...hardware,
+        activeProfileId: PIPER_SPANISH_CPU_PROFILE_ID,
+      }),
+      settingsVoiceFeedback(voice, { ...hardware, status: "checking" }),
+    ])
+      expect(feedback).toEqual({ message: "Checking voice…", retry: false });
+  });
+
+  it("can recover storage without presenting a different voice's stale result", () => {
+    const oldVoice = {
+      language: "es",
+      profileId: PIPER_SPANISH_CPU_PROFILE_ID,
+      availability: "check-failed",
+    } as const;
+    const fallback = {
+      ...hardware,
+      languagePreferenceStatus: "unavailable",
+    } as const;
+    expect(settingsVoiceFeedback(oldVoice, fallback)).toEqual({
+      message: undefined,
+      retry: true,
+    });
+    expect(playerAvailabilityMessage(oldVoice, fallback, true)).toBe(
+      "Checking voice…",
+    );
+    expect(
+      settingsVoiceFeedback({ ...oldVoice, availability: "checking" }, fallback)
+        .retry,
+    ).toBe(false);
+    expect(
+      settingsVoiceFeedback(
+        {
+          ...oldVoice,
+          recovery: { phase: "verifying-cleanup", action: undefined },
+        },
+        fallback,
+      ).retry,
+    ).toBe(false);
+  });
+
+  it("offers Retry for failed checks and temporary storage errors, preserving protected preferences", () => {
+    for (const availability of [
+      "check-failed",
+      "check-timeout",
+      "check-cancelled",
+      "busy",
+      "unavailable",
+    ] as const) {
+      const feedback = settingsVoiceFeedback(
+        { ...voice, availability },
+        hardware,
+      );
+      expect(feedback.message).toBeTruthy();
+      expect(feedback.retry).toBe(true);
+    }
+    for (const status of ["failed", "unknown", "busy"] as const)
+      expect(
+        settingsVoiceFeedback(undefined, { ...hardware, status }).retry,
+      ).toBe(true);
+    for (const languagePreferenceStatus of [
+      "unavailable",
+      "unsupported-version",
+      "over-limit",
+    ] as const)
+      expect(
+        settingsVoiceFeedback(voice, { ...hardware, languagePreferenceStatus }),
+      ).toEqual({
+        message: undefined,
+        retry: languagePreferenceStatus === "unavailable",
+      });
+  });
+
+  it("distinguishes recoverable resource pressure from permanent incompatibility", () => {
+    const lowMemory = {
+      ...hardware,
+      status: "unavailable",
+      activeProfileId: undefined,
+      reason: "total-ram",
+      languagePreferenceStatus: "unavailable",
+    } as const;
+    expect(settingsVoiceFeedback(voice, lowMemory)).toEqual({
+      message: "Device requirements not met.",
+      retry: true,
+    });
+    expect(settingsVoiceFeedback(voice, lowMemory, true).retry).toBe(false);
+    for (const reason of [
+      "available-ram",
+      "application-volume-storage",
+      "operating-system",
+      "architecture",
+      "total-ram",
+    ] as const) {
+      expect(
+        settingsVoiceFeedback(undefined, {
+          ...hardware,
+          status: "unavailable",
+          reason,
+        }),
+      ).toEqual({
+        message: "Device requirements not met.",
+        retry:
+          reason === "available-ram" || reason === "application-volume-storage",
+      });
+    }
+    for (const reason of [
+      "contract-version",
+      "registry-entry-invalid",
+      "evidence-invalid",
+      "probe-incomplete",
+    ] as const)
+      expect(
+        settingsVoiceFeedback(undefined, {
+          ...hardware,
+          status: "unknown",
+          reason,
+        }),
+      ).toEqual({
+        message: "Voice check inconclusive.",
+        retry: reason === "probe-incomplete",
+      });
+  });
+
+  it("keeps Stop containment recoverable after cleanup and leaves the single restart with the player", () => {
+    const contained = {
+      ...voice,
+      availability: "unavailable",
+      recovery: {
+        phase: "contained",
+        action: undefined,
+        failureCode: "cleanup-failed",
+      },
+    } as const;
+    expect(
+      settingsVoiceFeedback({ ...voice, serviceState: "stopping" }, hardware)
+        .retry,
+    ).toBe(false);
+    expect(
+      settingsVoiceFeedback(
+        { ...contained, serviceState: "stopping" },
+        hardware,
+      ).retry,
+    ).toBe(true);
+    expect(
+      settingsVoiceFeedback(
+        { ...contained, serviceState: "stopped" },
+        hardware,
+      ),
+    ).toEqual({
+      message:
+        "Could not finish stopping narration. Retry in Settings or restart VoxLeaf.",
+      retry: true,
+    });
+    for (const phase of [
+      "invalidating",
+      "releasing",
+      "verifying-cleanup",
+      "containing-service",
+      "recovering",
+      "contained",
+      "unavailable",
+    ] as const) {
+      const feedback = settingsVoiceFeedback(
+        { ...voice, recovery: { phase, action: undefined } },
+        hardware,
+      );
+      expect(feedback.message).toBeTruthy();
+      expect(feedback.retry).toBe(
+        phase === "contained" || phase === "unavailable",
+      );
+    }
+    for (const action of [
+      "explicit-service-restart",
+      "explicit-playback-reinitialize",
+      "select-compatible-profile",
+    ] as const) {
+      const recovery = { phase: "recovery-available", action } as const;
+      expect(
+        settingsVoiceFeedback({ ...voice, recovery }, hardware).retry,
+      ).toBe(action === "select-compatible-profile");
+      expect(
+        settingsVoiceFeedback(
+          { ...voice, recovery },
+          { ...hardware, status: "busy" },
+        ).retry,
+      ).toBe(true);
+      if (action !== "select-compatible-profile")
+        expect(
+          settingsVoiceFeedback(
+            { ...voice, recovery, availability: "check-timeout" },
+            hardware,
+          ),
+        ).toEqual({ message: "The narration check timed out.", retry: true });
+    }
   });
 });
