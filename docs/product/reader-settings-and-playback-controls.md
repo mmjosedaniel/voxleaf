@@ -156,9 +156,12 @@ remain available. About explains that the book stays on the device.
 Choose **Settings → Reading → Font** (**Ajustes → Lectura → Fuente**) to change
 the book text immediately. Keep **Georgia** for the system default or choose
 **Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
-The four bundled families work offline. If either face cannot load, the book
-uses the Georgia stack with system fallbacks. The interface keeps its own
-typefaces. The reader preserves your place and leaves narration running or paused.
+The four bundled families work offline. If either face fails to load or the
+request times out, the book uses the Georgia stack with system fallbacks.
+An accessible note under **Font** explains the fallback. The chosen family
+stays selected. Choosing another font clears the note and lets you reselect
+the original family to retry. The interface keeps its own typefaces. The
+reader preserves your place and leaves narration running or paused.
 
 The [font preference](../architecture/decisions/ADR-0091-offline-reader-fonts.md)
 applies to all books opened in the same app profile and origin. A browser

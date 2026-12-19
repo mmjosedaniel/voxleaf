@@ -47,6 +47,7 @@ export interface ReaderSettingsDialogProps {
   readonly languageFailed?: boolean;
   readonly onClose: () => void;
   readonly appearance: ReaderPreferencePresentation;
+  readonly readerFontFallback?: boolean;
   readonly onReaderPreferenceChange: (
     preference: ReaderPreferenceName,
     value: string,
@@ -102,6 +103,7 @@ export function ReaderSettingsDialog({
   languageFailed = false,
   onClose,
   appearance,
+  readerFontFallback = false,
   onReaderPreferenceChange,
   hardwareCompatibility,
   narrationCoordinator,
@@ -234,6 +236,7 @@ export function ReaderSettingsDialog({
             <h3 id={`${titleId}-reading`}>{t("Reading")}</h3>
             <ReaderReadingSettingsControls
               disabled={readerControlsDisabled}
+              readerFontFallback={readerFontFallback}
               preferences={appearance.preferences}
               onChange={onReaderPreferenceChange}
             />

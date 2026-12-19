@@ -10,6 +10,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   Narration: "Narración",
   About: "Acerca de",
   Font: "Fuente",
+  "This font couldn’t load. The book is using the default font.":
+    "No se pudo cargar esta fuente. El libro usa la fuente predeterminada.",
   "Text size": "Tamaño del texto",
   "Line spacing": "Interlineado",
   "Content width": "Ancho de lectura",

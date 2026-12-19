@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
 import type { ActiveVisualLocatorTracker } from "./active-visual-locator";
 import {
@@ -20,8 +20,10 @@ export function useReaderFont(
     requested === "georgia" ||
     typeof document === "undefined" ||
     !document.fonts;
+  // Returning to a previously failed family starts a fresh attempt.
+  const attempt = useMemo(() => ({ requested }), [requested]);
   const [loaded, setLoaded] = useState<{
-    requested: ReaderFontFamily;
+    attempt: typeof attempt;
     family: ReaderFontFamily;
   }>();
   useLayoutEffect(() => {
@@ -36,7 +38,7 @@ export function useReaderFont(
         frame = requestAnimationFrame(() => apply(next, attempts + 1));
         return;
       }
-      setLoaded({ requested, family: next });
+      setLoaded({ attempt, family: next });
     };
     let expired = false;
     const timeout = window.setTimeout(() => {
@@ -68,7 +70,7 @@ export function useReaderFont(
       window.clearTimeout(timeout);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [requested, system, tracker]);
+  }, [attempt, requested, system, tracker]);
   if (system) return "georgia";
-  return loaded?.requested === requested ? loaded.family : undefined;
+  return loaded?.attempt === attempt ? loaded.family : undefined;
 }

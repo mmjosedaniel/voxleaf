@@ -86,6 +86,10 @@
 .reader-preference select {
   width: 100%;
 }
+.reader-settings-content .reader-font-fallback {
+  color: var(--reader-warning);
+  margin-block: -0.25rem 0.25rem;
+}
 .settings-choices {
   display: flex;
   flex-wrap: wrap;

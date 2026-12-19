@@ -59,6 +59,58 @@ function locatedBlock(
 }
 
 describe("semantic DOM range mapping", () => {
+  it("keeps projected word separators selectable outside link buttons at the same offsets", async () => {
+    const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
+    const result = await openEpubPublication(
+      await buildMinimalEpubFixture({
+        chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><body><p id="dest">A😀
+          <a href="#dest"><em dir="rtl"><strong>אב</strong></em></a><a href="#dest">!</a> <a href="#dest"><code>x</code></a><a href="#dest">&#160;y</a><code><a href="#dest">  z</a></code></p></body></html>`,
+      }),
+    );
+    if (!result.ok) throw new Error(result.detail);
+    const publication = result.publication;
+    try {
+      const located = publication.locators[0]!;
+      const mapper = new SemanticDomRangeMapper();
+      render(
+        <SemanticDocumentContent
+          document={publication.documents.find(
+            ({ location }) => location.kind === "spine",
+          )!}
+          locatedBlocks={publication.locators}
+          domRangeMapper={mapper}
+          targetAvailability={() => ({ status: "available" })}
+          onActivateTarget={vi.fn()}
+        />,
+      );
+      const links = screen.getAllByRole("button");
+      expect(links.map((link) => link.textContent)).toEqual([
+        "אב",
+        "!",
+        "x",
+        "\u00a0y",
+        "  z",
+      ]);
+      expect(links[0]).toHaveAccessibleName("אב");
+      expect(links[0]!.previousSibling?.nodeValue).toBe(" ");
+      expect(links[2]!.previousSibling?.nodeValue).toBe(" ");
+      expect(mapper.rangeBetween(located, 2, 3)?.toString()).toBe(" ");
+      expect(
+        mapper
+          .rangeBetween(located, 0, located.textLengthCodePoints)
+          ?.toString(),
+      ).toBe("A😀 אב! x\u00a0y  z");
+      for (let offset = 0; offset <= located.textLengthCodePoints; offset++) {
+        expect(
+          mapper.positionFor(mapper.rangeFor(located, offset)!)
+            ?.textOffsetCodePoints,
+        ).toBe(offset);
+      }
+    } finally {
+      await publication.close();
+    }
+  });
+
   it.each([
     ["small", ""],
     ["a", ""],

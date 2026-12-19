@@ -9753,10 +9753,7 @@
         "id": "atkinson-hyperlegible-next",
         "name": "Atkinson Hyperlegible Next",
         "voiceOrModel": false,
-        "weight": [
-          200,
-          800
-        ]
+        "weight": [200, 800]
       },
       "scope": "reader",
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/atkinsonhyperlegiblenext",
@@ -9813,10 +9810,7 @@
         "id": "eb-garamond",
         "name": "EB Garamond",
         "voiceOrModel": false,
-        "weight": [
-          400,
-          800
-        ]
+        "weight": [400, 800]
       },
       "scope": "reader",
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/ebgaramond",
@@ -9873,10 +9867,7 @@
         "id": "literata",
         "name": "Literata",
         "voiceOrModel": false,
-        "weight": [
-          200,
-          900
-        ]
+        "weight": [200, 900]
       },
       "scope": "reader",
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/literata",
@@ -9934,10 +9925,7 @@
         "id": "source-sans-3",
         "name": "Source Sans 3",
         "voiceOrModel": false,
-        "weight": [
-          200,
-          900
-        ]
+        "weight": [200, 900]
       },
       "scope": "reader",
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/sourcesans3",

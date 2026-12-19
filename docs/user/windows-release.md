@@ -77,9 +77,12 @@ In builds with **Settings → Reading → Font**, choose **Georgia** (the defaul
 **Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
 Only the book text changes. VoxLeaf remembers the choice across books and
 restarts in the same profile. Georgia uses your system fonts. The other four
-families are bundled and work offline. If a font cannot load, the book uses
-Georgia or a system fallback. Find the license for each bundled family in
-its own folder under `resources/notices/fonts/` next to the installed app.
+families are bundled and work offline. If a font fails to load or takes
+too long, a note under **Font** explains that the book is using the default
+font. VoxLeaf keeps your choice. To try again, select another font and then
+reselect the original one. Find each license in its family folder and the
+source information in `provenance.json` under `resources/notices/fonts/`
+next to the installed app.
 
 **Focus mode** keeps the chapter, book position and playback actions in
 view. Choose **Exit focus mode** or press Escape. If a panel is open,

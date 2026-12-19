@@ -1,5 +1,5 @@
 import { useUi } from "../ui-language";
-import type { ChangeEvent, ReactElement } from "react";
+import { useId, type ChangeEvent, type ReactElement } from "react";
 
 import {
   READER_FONT_FAMILIES,
@@ -47,6 +47,7 @@ interface ReaderSettingsSectionProps {
 }
 
 interface PreferenceSelectProps {
+  readonly describedBy?: string | undefined;
   readonly label: string;
   readonly name: ReaderPreferenceName;
   readonly options: readonly ReaderPreferenceOption[];
@@ -55,6 +56,7 @@ interface PreferenceSelectProps {
 }
 
 function PreferenceSelect({
+  describedBy,
   label,
   name,
   options,
@@ -69,7 +71,12 @@ function PreferenceSelect({
   return (
     <label className="reader-preference">
       <span>{t(label)}</span>
-      <select name={name} value={value} onChange={handleChange}>
+      <select
+        name={name}
+        value={value}
+        onChange={handleChange}
+        aria-describedby={describedBy}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {t(option.label)}
@@ -82,10 +89,14 @@ function PreferenceSelect({
 
 export function ReaderReadingSettingsControls({
   disabled = false,
+  readerFontFallback = false,
   preferences,
   onChange,
-}: ReaderSettingsSectionProps): ReactElement {
+}: ReaderSettingsSectionProps & {
+  readonly readerFontFallback?: boolean;
+}): ReactElement {
   const { t } = useUi();
+  const fontStatusId = useId();
   return (
     <fieldset className="reader-preferences" disabled={disabled}>
       <legend>{t("Reading")}</legend>
@@ -93,10 +104,16 @@ export function ReaderReadingSettingsControls({
         <PreferenceSelect
           label="Font"
           name="fontFamily"
+          describedBy={readerFontFallback ? fontStatusId : undefined}
           options={FONT_OPTIONS}
           value={preferences.fontFamily}
           onChange={onChange}
         />
+        {readerFontFallback && (
+          <p id={fontStatusId} role="status" className="reader-font-fallback">
+            {t("This font couldn’t load. The book is using the default font.")}
+          </p>
+        )}
         <PreferenceSelect
           label="Text size"
           name="textScale"

@@ -167,6 +167,7 @@ export interface ReadyPublicationContentProps {
   readonly publication: OpenedPublication;
   readonly initialPreferences?: ReaderPreferencesV2;
   readonly preferences?: ReaderPreferencesV2;
+  readonly onFontFallbackChange?: (fallback: boolean) => void;
   readonly initialLocator?: ReadingLocatorV1;
   readonly restoreInitialLocator?: boolean;
   readonly onActiveLocatorChange?: (
@@ -239,6 +240,7 @@ export function ReaderPublicationContent({
   publication,
   initialPreferences = DEFAULT_READER_PREFERENCES,
   preferences,
+  onFontFallbackChange,
   initialLocator,
   restoreInitialLocator = false,
   onActiveLocatorChange,
@@ -357,6 +359,13 @@ export function ReaderPublicationContent({
     requestedPreferences.fontFamily,
     visualLocatorTracker,
   );
+  const fontFallback =
+    requestedPreferences.fontFamily !== "georgia" && loadedFont === "georgia";
+  useLayoutEffect(() => {
+    if (!fontFallback || !onFontFallbackChange) return;
+    onFontFallbackChange(true);
+    return () => onFontFallbackChange(false);
+  }, [fontFallback, onFontFallbackChange]);
   const initialFontPlacement = useRef<"loading" | "aligning" | undefined>(
     initialRestorationRequired && loadedFont === undefined
       ? "loading"

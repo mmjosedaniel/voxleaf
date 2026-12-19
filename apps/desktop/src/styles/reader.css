@@ -526,6 +526,7 @@
 
 button.semantic-internal-link {
   cursor: pointer;
+  white-space: inherit;
 }
 
 [aria-disabled="true"].semantic-internal-link {

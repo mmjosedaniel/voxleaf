@@ -42,6 +42,9 @@ for transitive code, native permissions, install scripts, licences, network
 behavior and size. Update the rationale when the direct dependencies change.
 Use the [inventory builder](../../scripts/release_inventory.py) for generated
 records and run the applicable [release checks](release-security-and-distribution.md#minimum-distributable-mvp).
+Run `pnpm.cmd inventory:release` and `pnpm.cmd inventory:release:check` after
+installing the locked workspace dependencies. Both commands use the same
+workspace Prettier version as the formatting check.
 
 ## Shipped application dependencies
 

@@ -775,7 +775,20 @@ def main() -> int:
             parser.error("--capture-python-licenses requires at least one --python")
         capture_python_licenses(args.python)
         return 0
-    rendered = json.dumps(build_inventory(), indent=2, sort_keys=True) + "\n"
+    # Use the workspace formatter for both generation and byte-for-byte checks.
+    rendered = subprocess.run(
+        [
+            "node",
+            "node_modules/prettier/bin/prettier.cjs",
+            "--stdin-filepath",
+            str(INVENTORY_PATH),
+        ],
+        cwd=REPOSITORY_ROOT,
+        input=json.dumps(build_inventory(), indent=2, sort_keys=True),
+        stdout=subprocess.PIPE,
+        check=True,
+        encoding="utf-8",
+    ).stdout
     if args.write:
         INVENTORY_PATH.write_text(rendered, encoding="utf-8", newline="\n")
         return 0

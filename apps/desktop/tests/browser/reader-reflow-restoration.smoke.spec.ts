@@ -1082,6 +1082,66 @@ for (const order of [
   });
 }
 
+test("only the failed font shows a localized fallback and keeps the selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/fonts/literata/**", async (route) => {
+    await gate;
+    await route.abort("failed");
+  });
+  await page.goto("/");
+  await page.getByLabel("Open a book").setInputFiles({
+    name: "synthetic-font-fallback.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(await buildReflowFixture()),
+  });
+  const reader = page.locator(".semantic-reader");
+  const settings = await openSettings(page);
+  const font = settings.getByRole("combobox", { name: "Font", exact: true });
+  await font.selectOption("eb-garamond");
+  await expect(reader).toHaveAttribute(
+    "data-reader-font-family",
+    "eb-garamond",
+  );
+  await font.focus();
+  try {
+    const requested = page.waitForRequest("**/fonts/literata/**");
+    await font.selectOption("literata");
+    await requested;
+    await expect(font).toHaveAccessibleDescription("");
+  } finally {
+    release();
+  }
+  await expect(font).toHaveAccessibleDescription(/using the default font/);
+  await expect(font).toBeFocused();
+  await expect(font).toHaveValue("literata");
+  await expect(reader).toHaveAttribute("data-reader-font-family", "georgia");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key) ?? "null")?.fontFamily,
+        PREFERENCE_STORAGE_KEY,
+      ),
+    )
+    .toBe("literata");
+  await settings.locator('select[name="interfaceLanguage"]').selectOption("es");
+  const fuente = page.getByRole("combobox", { name: "Fuente", exact: true });
+  await expect(fuente).toHaveAccessibleDescription(/fuente predeterminada/);
+  await fuente.selectOption("source-sans-3");
+  await expect(fuente).toHaveAccessibleDescription("");
+  await expect(reader).toHaveAttribute(
+    "data-reader-font-family",
+    "source-sans-3",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a delayed font keeps a new manual passage and yields to the next scroll", async ({
   page,
 }) => {

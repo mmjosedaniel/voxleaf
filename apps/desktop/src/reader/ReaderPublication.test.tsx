@@ -2719,6 +2719,52 @@ describe("navigable publication reader", () => {
     }
   });
 
+  it("retires a timed-out fallback before retrying the same font", async () => {
+    const original = Object.getOwnPropertyDescriptor(document, "fonts");
+    const releases: (() => void)[] = [];
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        load: () =>
+          new Promise((resolve) => releases.push(() => resolve([{}]))),
+      },
+    });
+    vi.useFakeTimers();
+    try {
+      const publication = createPublication();
+      const onFontFallbackChange = vi.fn();
+      const reader = (fontFamily: "literata" | "georgia") => (
+        <ReaderPublicationContent
+          publication={publication}
+          preferences={{ ...DEFAULT_READER_PREFERENCES, fontFamily }}
+          onFontFallbackChange={onFontFallbackChange}
+          reflowEnvironment={new ManualReaderReflowEnvironment()}
+        />
+      );
+      const view = render(reader("literata"));
+      expect(onFontFallbackChange).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(onFontFallbackChange).toHaveBeenCalledExactlyOnceWith(true);
+      view.rerender(reader("georgia"));
+      view.rerender(reader("literata"));
+      await act(async () =>
+        releases.splice(0, 2).forEach((release) => release()),
+      );
+      expect(onFontFallbackChange.mock.calls).toEqual([[true], [false]]);
+      const root = view.container.querySelector(".semantic-reader");
+      expect(root).toHaveAttribute("data-reader-font-family", "georgia");
+      await act(async () => releases.forEach((release) => release()));
+      expect(root).toHaveAttribute("data-reader-font-family", "literata");
+      expect(onFontFallbackChange).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      if (original) Object.defineProperty(document, "fonts", original);
+      else Reflect.deleteProperty(document, "fonts");
+    }
+  });
+
   it("keeps appearance controls outside the viewport and applies controlled layout tokens without persistence", () => {
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");
     const publication = createPublication();

@@ -262,5 +262,104 @@ patch and integrated reviewers both returned APPROVE for the final candidate
 The coordinator accepted the local implementation on the plan commit
 `ad33d14812c441898f2ed267b628868469b77036`. The book's code spans keep
 their monospace typeface. An application image placeholder uses Georgia even
-when nested in a code span. The user can review the local changes with an
-empty index. No implementation commit, push, pull request or merge was made.
+when nested in a code span. Initial acceptance preceded the implementation
+commit and the pull request.
+
+### Follow-up to [PR #57](https://github.com/mmjosedaniel/voxleaf/pull/57)
+
+The initial implementation was published as `b9cf260` above the plan commit.
+This follow-up uses the same branch and draft. Its starting tree and index
+were clean. Independent plan review approved the scope. The original
+regression reviewer traced the font attempt, active publication, placement,
+reader ranges and playback before editing.
+
+1. Converge the inventory builder and pinned formatter. Both Ubuntu portable
+   and Windows frontend stopped at Prettier 3.10.2 in [run 50536107911](https://github.com/mmjosedaniel/voxleaf/actions/runs/50536107911).
+   Reproduced locally. Only four weight arrays differ, with identical JSON
+   values. Keep all existing inputs and regenerate with the owning builder.
+2. Preserve selectable whitespace at internal links. With the same synthetic
+   EPUB, both a build of `2e08129` and the PR rendered the projected U+0020
+   inside the button with zero width and zero selected characters. The
+   issue predates the font change. Keep the projection and offsets intact.
+3. Report a failed or expired font attempt next to Font, scoped to the
+   current reader and choice. Retain the preference and verify recovery.
+4. Build once with the verified Piper core in a short isolated copy.
+   The original checkout exceeds the NSIS path limit (261 vs 259).
+   Keep its historical package receipt intact. Inspect the private artifact,
+   distinguish installation from extraction, then verify the published
+   commit and hosted checks. Run only checks relevant to these changes.
+
+#### Follow-up results
+
+- Generation and byte comparison now share the workspace's pinned Prettier
+  through the existing inventory builder. Regenerated with
+  `pnpm.cmd inventory:release`. Its check, Python lint and format, and
+  Prettier 3.10.2 passed. Parsed inventory equality against `b9cf260`
+  confirmed all 306 records and their values. Only the layout of the four
+  weight ranges changed. No dependency, font, license, hash or formatter
+  exclusion changed.
+- The projector already emits a word separator. A native HTML button
+  collapses it at the start of its own line. The renderer now places only
+  that initial projected space immediately before an actionable link.
+  The same synthetic passage in Chromium went from zero to 4.59 CSS px
+  with Georgia and 3.81 with Literata. Selection returned one space and
+  Enter navigated to the target. The range test round-tripped every
+  semantic offset including an emoji, nested direction and emphasis,
+  code, adjacent punctuation and a nonbreaking space. The EPUB, position,
+  highlighting and narration inputs are unchanged.
+- The active reader reports the effective fallback from its existing
+  two-face load. A new attempt retires old results, including a return to
+  the same choice. The [Font control](../../product/reader-settings-and-playback-controls.md)
+  keeps its accessible name and value and describes the fallback in the
+  interface language. The [Windows guide](../../user/windows-release.md)
+  explains how to retry. No alert during a normal pending load or on
+  Georgia. No new load on opening Settings.
+- Three selected Vitest cases passed (range mapping, cold placement and
+  timeout with late completion after reselecting). Four targeted Chromium
+  cases passed (inline link spacing and activation, block links, delayed
+  font with manual scrolling and reopening, and failed font recovery).
+  The new failure case uses a blocked font request at 320 × 480, checks
+  EN/ES, focus, saved choice, system fallback, a successful switch and
+  Escape. Its initial exact-label lookup timed out. It passed after using
+  the accessible combobox role and name. TypeScript, ESLint and formatting
+  passed for the affected frontend. Earlier native narration evidence above
+  covers unchanged playback paths. No new listening test, full local suite
+  or benchmark.
+- A single `pnpm.cmd package:windows:verified-core` build succeeded in
+  a short isolated copy, using the checked Piper tree and archive. The
+  application and resource inputs matched before and after packaging.
+  The local unsigned NSIS artifact was 205,476,117 bytes, SHA-256
+  `849a11099073f443ba6cd80e87135fd17be61ca7a40683273ab218c93266ceae`.
+  Its checksum and build record matched. Extraction yielded the four
+  readable OFLs, provenance, Windows guide, inventory, app notice and
+  core manifest, all matching their source bytes. The extracted binary
+  differed from the build output only at Tauri's three-byte NSIS bundle
+  marker (`UNK` to `NSS`), verified against the local Tauri platform code.
+- Ran the extracted app with an isolated WebView2 159.0.4402.55 profile,
+  960 × 720, and a synthetic book. Rendered glyphs confirmed Georgia and
+  each bundled family, including bold, italic and bold italic. Settings
+  kept Segoe UI. The internal link had a selectable 5.33 px separator
+  and activated with Enter. The eight local TTF responses returned 200
+  and matched the pinned hashes. No external HTTP(S) request was observed
+  on the app page during the check. A private helper initially counted the
+  four OFL files as additional font requests and failed its final count.
+  A separate check of the same session confirmed exactly eight expected
+  local assets and eight loaded faces. All four OFL hashes matched on disk.
+  The test instance was closed. Private receipts remain outside Git.
+- No isolated installation host was available. This was an extraction
+  and packaged runtime check. Setup, uninstall, network disconnection,
+  machine-wide traffic, signing and antivirus validation were outside it.
+  No system network settings, personal profile or historical release
+  records were changed.
+
+#### Follow-up acceptance
+
+The same regression reviewer found no regressions before and after the
+change. Independent patch and integrated reviews both returned APPROVE.
+The coordinator accepted the candidate over `b9cf260` with SHA-256
+`6f74eba2c9a26ba9dd6f875dc4ca87309f936a3a1d0abf890ba364c1cc25229d`
+for the binary Git diff excluding the plan record. Local evidence retention,
+links, privacy and whitespace checks passed. The isolated build copy and
+test profile were removed. The historical release receipt remains intact.
+The [PR checks](https://github.com/mmjosedaniel/voxleaf/pull/57/checks)
+track hosted verification separately for each pushed commit.
