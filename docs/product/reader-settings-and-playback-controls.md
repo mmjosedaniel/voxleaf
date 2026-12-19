@@ -7,7 +7,7 @@ you can read and navigate. The narration bar appears in the
 
 | I want to… | Where to go |
 | --- | --- |
-| Change the text size, width or theme | [Settings → Reading or Appearance](#settings) |
+| Change the book font, text size, width or theme | [Settings → Reading or Appearance](#settings) |
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
 | Pause, move or resume | [Playback actions](#playback-actions) |
@@ -36,7 +36,8 @@ shows the title, author, **Contents**, a folder for **Open a book**,
 **Contents** opens a panel over the book. Choosing an entry navigates.
 On large displays the chapter arrows sit beside the reading column.
 On narrow screens they move into the chapter bar.
-Use the **Settings** gear to change the text size, spacing, width or theme.
+Use the **Settings** gear to change the [book font](#book-font), text size,
+spacing, width or theme.
 
 **Focus mode** keeps the chapter, book position, contents, playback,
 warnings and recovery available. Use **Exit focus mode** or Escape to restore
@@ -153,15 +154,20 @@ a brief note below the book explains where to listen. The preview leaves
 narration preferences untouched. Reading, appearance and interface language
 remain available. About explains that the book stays on the device.
 
-Choose **Settings → Reading → Font** (**Ajustes → Lectura → Fuente**) to change
-the book text immediately. Keep **Georgia** for the system default or choose
-**Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
-The four bundled families work offline. If either face fails to load or the
-request times out, the book uses the Georgia stack with system fallbacks.
-An accessible note under **Font** explains the fallback. The chosen family
-stays selected. Choosing another font clears the note and lets you reselect
-the original family to retry. The interface keeps its own typefaces. The
-reader preserves your place and leaves narration running or paused.
+Keep current values visible during a change. Disable conflicting actions
+and announce progress during Stop and compatibility checks.
+
+### Book font
+
+Open **Settings → Reading → Font** (**Ajustes → Lectura → Fuente**).
+Georgia is the default and uses the fonts on your device. VoxLeaf includes
+**Literata**, **EB Garamond**, **Source Sans 3** and **Atkinson Hyperlegible Next**
+for offline reading. Changing the font preserves your place and keeps
+narration playing or paused. Controls and code samples keep their own fonts.
+
+If a font fails to load or takes too long, the book uses Georgia or a
+system fallback. A note under **Font** explains why. Your choice stays
+selected. You can keep reading or choose another font.
 
 The [font preference](../architecture/decisions/ADR-0091-offline-reader-fonts.md)
 applies to all books opened in the same app profile and origin. A browser
@@ -169,13 +175,12 @@ preview and Windows can remember different choices. Older settings retain
 their size, spacing, width and theme with Georgia. The next appearance change
 saves the new format. Resetting narration leaves these choices in place.
 
+### Reading width
+
 Under **Settings → Reading → Content width**, **Standard** and **Wide** give the text more
 room as the window grows beyond 1024 CSS pixels at the default font size.
 Both have a maximum line width. Choose **Narrow** to keep a shorter column
 even when the window is maximized.
-
-Keep current values visible during a change. Disable conflicting actions
-and announce progress during Stop and compatibility checks.
 
 ### Language and profile selection
 

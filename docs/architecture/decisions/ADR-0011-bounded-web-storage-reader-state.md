@@ -38,7 +38,7 @@ The repository owns only these keys:
 | Key | Value |
 | --- | --- |
 | `voxleaf.reader.positions` | One `ReadingPositionsEnvelopeV1` containing per-book logical reading state in most-recently-saved order. |
-| `voxleaf.reader.preferences` | One global app-local `ReaderPreferencesV1` envelope. |
+| `voxleaf.reader.preferences` | Global display preferences. [ADR-0091](ADR-0091-offline-reader-fonts.md) adds the book font in v2 and preserves reads of the original v1 format. |
 
 No dynamic key contains a title, author, filename, path, URL, publisher identifier, prose, markup, image data, or rendered geometry. Code outside the persistence module must not enumerate, clear, or mutate the `voxleaf.reader.` namespace.
 

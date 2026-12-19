@@ -73,22 +73,27 @@ voice keep their own languages. Earlier Alpha packages may have the controls
 above the text and a separate **Device compatibility** section. Those
 packages may reset narration as soon as you select the reset button.
 
-In builds with **Settings → Reading → Font**, choose **Georgia** (the default),
-**Literata**, **EB Garamond**, **Source Sans 3** or **Atkinson Hyperlegible Next**.
-Only the book text changes. VoxLeaf remembers the choice across books and
-restarts in the same profile. Georgia uses your system fonts. The other four
-families are bundled and work offline. If a font fails to load or takes
-too long, a note under **Font** explains that the book is using the default
-font. VoxLeaf keeps your choice. To try again, select another font and then
-reselect the original one. Find each license in its family folder and the
-source information in `provenance.json` under `resources/notices/fonts/`
-next to the installed app.
-
 **Focus mode** keeps the chapter, book position and playback actions in
 view. Choose **Exit focus mode** or press Escape. If a panel is open,
 Escape dismisses a pending reset confirmation or closes the open panel
 first. The percentage follows the text in view. The bottom player tells you
 when narration starts, pauses, needs more audio or finishes.
+
+### Choose a book font
+
+Open **Settings → Reading → Font**. Georgia is the default and uses your
+system fonts. VoxLeaf includes Literata, EB Garamond, Source Sans 3 and
+Atkinson Hyperlegible Next for offline reading. Older Alpha builds may
+lack this control.
+
+VoxLeaf remembers your choice across books and restarts in the same profile.
+Changing the book font keeps your place and leaves the menus unchanged.
+If the font cannot load or takes too long, a note under **Font** explains
+that the reader is using the default font. You can keep reading with your
+choice saved or select another font.
+
+In the installation folder, open `resources/notices/fonts/` for the source
+record (`provenance.json`) and each family's license (`OFL.txt`).
 
 ## Listen with Piper
 

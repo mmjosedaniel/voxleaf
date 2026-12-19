@@ -18,6 +18,12 @@ blocked. First launch and playback with the host disconnected were not tested.
 Both v3 and v4 identify version `0.1.0`. The Alpha scope excludes replacing
 one with the other. Verify an upgrade at the next version increase.
 
+The [EXP-0032 package check](../plans/completed/EXP-0032-offline-reader-fonts.md#packaged-fonts)
+verified all four bundled families and their licenses in an extracted
+Windows package. The app loaded all eight font files locally. This check
+did not run setup, repair or uninstall. See [the Windows guide](../user/windows-release.md#choose-a-book-font)
+for the license locations.
+
 ## Minimum distributable MVP
 
 Before distribution, require successful [full Foundation and Release audit

@@ -1,8 +1,12 @@
 # ExecPlan EXP-0032 — Choose a book font offline
 
-**Completed locally.** Branch `codex/exp-0032-offline-reader-fonts` starts at
+**Completed.** [PR #57](https://github.com/mmjosedaniel/voxleaf/pull/57)
+uses branch `codex/exp-0032-offline-reader-fonts` starting at
 [`2e08129`](https://github.com/mmjosedaniel/voxleaf/commit/2e08129556c85745191375bbe53e8e1afc06a413)
 after [EXP-0031](EXP-0031-simplify-reader-interface.md).
+
+See the [reader guide](../../product/reader-settings-and-playback-controls.md#book-font),
+[packaged font checks](#packaged-fonts) and [final verification](#final-verification).
 
 ## Outcome and scope
 
@@ -135,7 +139,7 @@ and Spanish glyphs, and copyright. The manifest retains both Adobe notices.
 The original OFL files include trailing spaces and Adobe uses CRLF. Keep
 these bytes unchanged across checkouts. See [ADR-0091](../../architecture/decisions/ADR-0091-offline-reader-fonts.md).
 
-### Implementation and verification
+### Initial implementation and verification
 
 The logic and presentation owners handed off sequentially. The coordinator
 integrated the browser coverage, guide updates, verification and fixes.
@@ -152,8 +156,8 @@ publish. Paragraph actions use the same layout revision as the reader.
   manifest and all 12 upstream SHA-256 values. Checked the five loose
   notice inputs and destinations in the release config. The exact Windows
   checks (`node apps/desktop/scripts/windows-release.mjs check --require-core`
-  and the selected resource-closure test) passed. No installer was built,
-  installed or exercised.
+  and the selected resource-closure test) passed. The later
+  [package check](#packaged-fonts) covered the extracted executable.
 - Regenerated with `pnpm.cmd inventory:release`. Its `:check` command and
   `test_release_component_inventory_is_complete_and_content_safe` passed.
   Compared the full previous inventory with the new one excluding the four
@@ -254,7 +258,7 @@ Georgia defeated the previous pending selection. Local captures include
 `preview-lectura-320x480.png`. The isolated instance was closed and the
 temporary profile, Rust target and Vite cache removed.
 
-### Acceptance
+### Initial acceptance
 
 The same regression reviewer confirmed the CSS follow-up and the independent
 patch and integrated reviewers both returned APPROVE for the final candidate
@@ -267,9 +271,10 @@ commit and the pull request.
 
 ### Follow-up to [PR #57](https://github.com/mmjosedaniel/voxleaf/pull/57)
 
-The initial implementation was published as `b9cf260` above the plan commit.
-This follow-up uses the same branch and draft. Its starting tree and index
-were clean. Independent plan review approved the scope. The original
+The initial implementation was published as
+[`b9cf260`](https://github.com/mmjosedaniel/voxleaf/commit/b9cf260468090f0a7cef9736a215382514abc2fe).
+The follow-up started on the same branch with a clean tree and index.
+Independent plan review approved the scope. The original
 regression reviewer traced the font attempt, active publication, placement,
 reader ranges and playback before editing.
 
@@ -309,11 +314,11 @@ reader ranges and playback before editing.
   highlighting and narration inputs are unchanged.
 - The active reader reports the effective fallback from its existing
   two-face load. A new attempt retires old results, including a return to
-  the same choice. The [Font control](../../product/reader-settings-and-playback-controls.md)
+  the same choice. The [Font control](../../product/reader-settings-and-playback-controls.md#book-font)
   keeps its accessible name and value and describes the fallback in the
-  interface language. The [Windows guide](../../user/windows-release.md)
-  explains how to retry. No alert during a normal pending load or on
-  Georgia. No new load on opening Settings.
+  interface language. The [Windows guide](../../user/windows-release.md#choose-a-book-font)
+  explains how to keep reading or choose another family. No alert during
+  a normal pending load or on Georgia. No new load on opening Settings.
 - Three selected Vitest cases passed (range mapping, cold placement and
   timeout with late completion after reselecting). Four targeted Chromium
   cases passed (inline link spacing and activation, block links, delayed
@@ -325,6 +330,9 @@ reader ranges and playback before editing.
   passed for the affected frontend. Earlier native narration evidence above
   covers unchanged playback paths. No new listening test, full local suite
   or benchmark.
+
+#### Packaged fonts
+
 - A single `pnpm.cmd package:windows:verified-core` build succeeded in
   a short isolated copy, using the checked Piper tree and archive. The
   application and resource inputs matched before and after packaging.
@@ -361,5 +369,19 @@ The coordinator accepted the candidate over `b9cf260` with SHA-256
 for the binary Git diff excluding the plan record. Local evidence retention,
 links, privacy and whitespace checks passed. The isolated build copy and
 test profile were removed. The historical release receipt remains intact.
-The [PR checks](https://github.com/mmjosedaniel/voxleaf/pull/57/checks)
-track hosted verification separately for each pushed commit.
+
+## Final verification
+
+[`818d55a`](https://github.com/mmjosedaniel/voxleaf/commit/818d55a8682566c50706df8169b02bd7a97bab90)
+fixed inventory formatting, preserved selectable spaces before internal
+links and added the English and Spanish font fallback notice. All five
+checks passed on that commit. The four [Foundation jobs](https://github.com/mmjosedaniel/voxleaf/actions/runs/50541745561)
+included [105 passing Windows browser tests](https://github.com/mmjosedaniel/voxleaf/actions/runs/50541745561/job/155950937415).
+The [production dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/50541745600)
+also passed. See [PR checks](https://github.com/mmjosedaniel/voxleaf/pull/57/checks)
+for the latest revision.
+
+The browser check covered switching to a working family after a failed load.
+The same-family check used a simulated timeout. Recovery of the same family
+after a failed request remains unverified. The [Windows release checklist](../../development/release-security-and-distribution.md#minimum-distributable-mvp)
+covers installation, repair and removal before distribution.
