@@ -501,6 +501,24 @@ describe("reader Settings dialog", () => {
 
   it("routes a changed reading control through the existing preference boundary", () => {
     const subject = renderSettings();
+    const font = screen.getByRole("combobox", { name: "Font" });
+    expect(font).toHaveValue("georgia");
+    expect(
+      within(font)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Georgia",
+      "Literata",
+      "EB Garamond",
+      "Source Sans 3",
+      "Atkinson Hyperlegible Next",
+    ]);
+    fireEvent.change(font, { target: { value: "eb-garamond" } });
+    expect(subject.onReaderPreferenceChange).toHaveBeenCalledWith(
+      "fontFamily",
+      "eb-garamond",
+    );
     fireEvent.change(screen.getByLabelText("Content width"), {
       target: { value: "wide" },
     });

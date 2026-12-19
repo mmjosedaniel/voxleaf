@@ -18,6 +18,7 @@ PYTHON_LICENSE_PATH = RELEASE_ROOT / "python-license-evidence.json"
 CORE_LOCK = RELEASE_ROOT / "core" / "uv.lock"
 CARGO_LOCK = REPOSITORY_ROOT / "apps" / "desktop" / "src-tauri" / "Cargo.lock"
 PNPM_LOCK = REPOSITORY_ROOT / "pnpm-lock.yaml"
+FONT_ROOT = REPOSITORY_ROOT / "apps" / "desktop" / "public" / "fonts"
 AUDIT_POLICY = RELEASE_ROOT / "audit-policy.json"
 
 _PYTHON_312_TAGS = ("py312", "py3", *(f"py3{minor}" for minor in range(11, -1, -1)))
@@ -658,6 +659,68 @@ def _core_distribution_artifacts() -> list[dict[str, Any]]:
     ]
 
 
+def _reader_fonts() -> list[dict[str, Any]]:
+    manifest = json.loads((FONT_ROOT / "provenance.json").read_text(encoding="utf-8"))
+    revision = manifest["revision"]
+    if (
+        manifest["schemaVersion"] != 1
+        or manifest["repository"] != "https://github.com/google/fonts"
+        or not re.fullmatch(r"[a-f0-9]{40}", revision)
+    ):
+        raise ValueError("Expected pinned Google Fonts provenance")
+    components = []
+    expected = {"provenance.json"}
+    for family in manifest["families"]:
+        directory = family["directory"]
+        if not re.fullmatch(r"[a-z0-9]+", directory) or sorted(
+            item["style"] for item in family["files"]
+        ) != ["italic", "license", "normal"]:
+            raise ValueError("Expected two variable faces and one licence per family")
+        for item in family["files"]:
+            name = Path(item["path"]).name
+            relative = f"{directory}/{name}"
+            if (
+                item["path"] != f"ofl/{relative}"
+                or relative in expected
+                or not (
+                    name == "OFL.txt"
+                    if item["style"] == "license"
+                    else name.endswith(".ttf")
+                )
+                or (FONT_ROOT / relative).stat().st_size != item["bytes"]
+                or _sha256(FONT_ROOT / relative) != item["sha256"]
+            ):
+                raise ValueError(f"Invalid reader font asset: {relative}")
+            expected.add(relative)
+        component = _component(
+            component_id=f"font:{family['id']}@{revision}",
+            scope="reader",
+            ecosystem="font",
+            name=family["name"],
+            version=revision,
+            source=f"{manifest['repository']}/tree/{revision}/ofl/{directory}",
+            license_expression="OFL-1.1",
+            license_evidence=f"apps/desktop/public/fonts/{directory}/OFL.txt",
+            integrity={"files": family["files"]},
+            purpose="Optional offline reader typeface",
+            process_boundary="Desktop frontend",
+            audit_ref="reader-fonts",
+            artifact_state="Original variable faces embedded in the frontend",
+            redistribution_status=f"Full notice at resources/notices/fonts/{directory}/OFL.txt",
+            runtime_reachability="Loaded on selection in the reader",
+        )
+        component["provenance"].update(
+            {k: v for k, v in family.items() if k != "files"}
+        )
+        components.append(component)
+    actual = {
+        p.relative_to(FONT_ROOT).as_posix() for p in FONT_ROOT.rglob("*") if p.is_file()
+    }
+    if actual != expected:
+        raise ValueError("Reader font files differ from provenance")
+    return components
+
+
 def build_inventory() -> dict[str, Any]:
     licenses = _python_licenses()
     audit_policy = json.loads(AUDIT_POLICY.read_text(encoding="utf-8"))
@@ -667,6 +730,7 @@ def build_inventory() -> dict[str, Any]:
         *_uv_components(licenses),
         *_model_artifacts(),
         *_core_distribution_artifacts(),
+        *_reader_fonts(),
     ]
     components.sort(key=lambda component: cast(str, component["id"]))
     return {
@@ -711,7 +775,20 @@ def main() -> int:
             parser.error("--capture-python-licenses requires at least one --python")
         capture_python_licenses(args.python)
         return 0
-    rendered = json.dumps(build_inventory(), indent=2, sort_keys=True) + "\n"
+    # Use the workspace formatter for both generation and byte-for-byte checks.
+    rendered = subprocess.run(
+        [
+            "node",
+            "node_modules/prettier/bin/prettier.cjs",
+            "--stdin-filepath",
+            str(INVENTORY_PATH),
+        ],
+        cwd=REPOSITORY_ROOT,
+        input=json.dumps(build_inventory(), indent=2, sort_keys=True),
+        stdout=subprocess.PIPE,
+        check=True,
+        encoding="utf-8",
+    ).stdout
     if args.write:
         INVENTORY_PATH.write_text(rendered, encoding="utf-8", newline="\n")
         return 0

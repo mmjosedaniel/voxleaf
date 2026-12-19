@@ -1,9 +1,11 @@
 import { useUi } from "../ui-language";
-import type { ChangeEvent, ReactElement } from "react";
+import { useId, type ChangeEvent, type ReactElement } from "react";
 
-import type {
-  ReaderPreferenceName,
-  ReaderPreferencesV1,
+import {
+  READER_FONT_FAMILIES,
+  READER_FONT_LABELS,
+  type ReaderPreferenceName,
+  type ReaderPreferencesV2,
 } from "./reader-preferences";
 
 interface ReaderPreferenceOption {
@@ -11,6 +13,11 @@ interface ReaderPreferenceOption {
   readonly value: string;
 }
 
+const FONT_OPTIONS: readonly ReaderPreferenceOption[] =
+  READER_FONT_FAMILIES.map((value) => ({
+    value,
+    label: READER_FONT_LABELS[value],
+  }));
 const TEXT_SCALE_OPTIONS: readonly ReaderPreferenceOption[] = Object.freeze([
   Object.freeze({ value: "small", label: "Small" }),
   Object.freeze({ value: "standard", label: "Standard" }),
@@ -35,11 +42,12 @@ const THEME_OPTIONS: readonly ReaderPreferenceOption[] = Object.freeze([
 
 interface ReaderSettingsSectionProps {
   readonly disabled?: boolean;
-  readonly preferences: ReaderPreferencesV1;
+  readonly preferences: ReaderPreferencesV2;
   readonly onChange: (preference: ReaderPreferenceName, value: string) => void;
 }
 
 interface PreferenceSelectProps {
+  readonly describedBy?: string | undefined;
   readonly label: string;
   readonly name: ReaderPreferenceName;
   readonly options: readonly ReaderPreferenceOption[];
@@ -48,6 +56,7 @@ interface PreferenceSelectProps {
 }
 
 function PreferenceSelect({
+  describedBy,
   label,
   name,
   options,
@@ -62,7 +71,12 @@ function PreferenceSelect({
   return (
     <label className="reader-preference">
       <span>{t(label)}</span>
-      <select name={name} value={value} onChange={handleChange}>
+      <select
+        name={name}
+        value={value}
+        onChange={handleChange}
+        aria-describedby={describedBy}
+      >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {t(option.label)}
@@ -75,14 +89,31 @@ function PreferenceSelect({
 
 export function ReaderReadingSettingsControls({
   disabled = false,
+  readerFontFallback = false,
   preferences,
   onChange,
-}: ReaderSettingsSectionProps): ReactElement {
+}: ReaderSettingsSectionProps & {
+  readonly readerFontFallback?: boolean;
+}): ReactElement {
   const { t } = useUi();
+  const fontStatusId = useId();
   return (
     <fieldset className="reader-preferences" disabled={disabled}>
       <legend>{t("Reading")}</legend>
       <div className="reader-preference-grid">
+        <PreferenceSelect
+          label="Font"
+          name="fontFamily"
+          describedBy={readerFontFallback ? fontStatusId : undefined}
+          options={FONT_OPTIONS}
+          value={preferences.fontFamily}
+          onChange={onChange}
+        />
+        {readerFontFallback && (
+          <p id={fontStatusId} role="status" className="reader-font-fallback">
+            {t("This font couldn’t load. The book is using the default font.")}
+          </p>
+        )}
         <PreferenceSelect
           label="Text size"
           name="textScale"

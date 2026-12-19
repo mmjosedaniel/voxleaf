@@ -34,6 +34,15 @@ const PIPER_CORE_RESOURCE =
   "../../../services/tts/release/core/dist/voxleaf-piper-core-v1/";
 
 const EXPECTED_RESOURCES = Object.freeze({
+  "../public/fonts/provenance.json": "resources/notices/fonts/provenance.json",
+  "../public/fonts/literata/OFL.txt":
+    "resources/notices/fonts/literata/OFL.txt",
+  "../public/fonts/ebgaramond/OFL.txt":
+    "resources/notices/fonts/ebgaramond/OFL.txt",
+  "../public/fonts/sourcesans3/OFL.txt":
+    "resources/notices/fonts/sourcesans3/OFL.txt",
+  "../public/fonts/atkinsonhyperlegiblenext/OFL.txt":
+    "resources/notices/fonts/atkinsonhyperlegiblenext/OFL.txt",
   "../../../LICENSE": "resources/notices/VOXLEAF-MIT.txt",
   "../../../docs/user/windows-release.md": "resources/docs/WINDOWS-RELEASE.md",
   "../../../services/tts/release/component-inventory-v1.json":

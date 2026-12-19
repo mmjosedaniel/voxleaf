@@ -27,6 +27,7 @@ export function useReaderViewportInput(
   visualLocatorTracker: ActiveVisualLocatorTracker,
   reflowRestorer: ReaderReflowRestorer,
   segmentHighlightController: SegmentHighlightController,
+  onManualMovement: () => void,
 ) {
   const releaseScrollbarGesture = useRef<(() => void) | undefined>(undefined);
   const recordManualScrollIntent = useCallback((): void => {
@@ -36,10 +37,11 @@ export function useReaderViewportInput(
 
   const admitManualMovement = useCallback((): void => {
     if (visualLocatorTracker.admitManualScrollMovement()) {
+      onManualMovement();
       segmentHighlightController.manualInspection();
       visualLocatorTracker.requestSample();
     }
-  }, [segmentHighlightController, visualLocatorTracker]);
+  }, [onManualMovement, segmentHighlightController, visualLocatorTracker]);
 
   const finishManualScroll = useCallback((): void => {
     // A held thumb can pause mid-drag. Only its release ends that gesture.
@@ -96,7 +98,7 @@ export function useReaderViewportInput(
         return;
       releaseScrollbarGesture.current?.();
       visualLocatorTracker.noteManualScrollIntent(true);
-      reflowRestorer.cancelViewportRestoration();
+      reflowRestorer.cancelViewportRestoration("grip");
       const view = root.ownerDocument.defaultView;
       const release = (): void => {
         root.ownerDocument.removeEventListener("pointerup", finish, true);

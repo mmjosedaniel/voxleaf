@@ -7,19 +7,19 @@ import type {
   ReaderRepositoryWriteResult,
 } from "../persistence/reader-position-repository";
 import type { ReaderPositionRestoreCoordinator } from "../persistence/reader-position-restore-coordinator";
-import type { ReaderPreferencesV1 } from "../reader/reader-preferences";
+import type { ReaderPreferencesV2 } from "../reader/reader-preferences";
 
 type ReaderPreferenceStatus = "loading" | ReaderPreferencesReadResult["status"];
 
 export interface ReaderPreferencePresentation {
-  readonly preferences: ReaderPreferencesV1;
+  readonly preferences: ReaderPreferencesV2;
   readonly status: ReaderPreferenceStatus;
   readonly canPersist: boolean;
   readonly saveFailed?: true;
 }
 
 export function presentReaderPreferences(
-  preferences: ReaderPreferencesV1,
+  preferences: ReaderPreferencesV2,
   status: ReaderPreferenceStatus,
 ): ReaderPreferencePresentation {
   return { preferences, status, canPersist: status !== "unsupported-version" };
@@ -27,7 +27,7 @@ export function presentReaderPreferences(
 
 export function applyReaderPreferenceWrite(
   restorer: Pick<ReaderPositionRestoreCoordinator, "setPreferences">,
-  preferences: ReaderPreferencesV1,
+  preferences: ReaderPreferencesV2,
   result: ReaderRepositoryWriteResult,
 ): ReaderPreferencePresentation {
   const status = result.status === "saved" ? "ready" : result.status;
@@ -48,7 +48,7 @@ interface PreferenceHydrationOptions {
     ReaderPositionRestoreCoordinator,
     "setPreferences"
   >;
-  readonly defaultReaderPreferences: ReaderPreferencesV1;
+  readonly defaultReaderPreferences: ReaderPreferencesV2;
   readonly setReaderPreferencePresentation: (
     presentation: ReaderPreferencePresentation,
   ) => void;

@@ -1,3 +1,62 @@
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata/Literata[opsz,wght].ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/fonts/literata/Literata-Italic[opsz,wght].ttf") format("truetype");
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond[wght].ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("/fonts/ebgaramond/EBGaramond-Italic[wght].ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/fonts/sourcesans3/SourceSans3[wght].ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/fonts/sourcesans3/SourceSans3-Italic[wght].ttf") format("truetype");
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext[wght].ttf")
+    format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic[wght].ttf")
+    format("truetype");
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 .semantic-reader {
   --reader-font-size: 1.1875rem;
   --reader-line-height: 1.67;
@@ -156,6 +215,22 @@
   width: auto;
   margin-inline-end: auto;
 }
+.semantic-reader[data-reader-font-family="literata"] {
+  --reader-font-family: "Literata", Georgia;
+}
+
+.semantic-reader[data-reader-font-family="eb-garamond"] {
+  --reader-font-family: "EB Garamond", Georgia;
+}
+
+.semantic-reader[data-reader-font-family="source-sans-3"] {
+  --reader-font-family: "Source Sans 3", Georgia;
+}
+
+.semantic-reader[data-reader-font-family="atkinson-hyperlegible-next"] {
+  --reader-font-family: "Atkinson Hyperlegible Next", Georgia;
+}
+
 .semantic-reader[data-reader-text-scale="small"] {
   --reader-font-size: 0.95rem;
 }
@@ -331,11 +406,18 @@
 .semantic-document {
   max-width: 100%;
   color: light-dark(#222925, #f5f6f5);
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--reader-font-family, Georgia), "Times New Roman", serif;
   font-size: var(--reader-font-size);
   line-height: var(--reader-line-height);
   overflow-wrap: anywhere;
   word-break: normal;
+}
+
+/* Reader notices inside the article retain their original UI typeface. */
+.reader-chapter-too-large,
+.semantic-document > [role="status"],
+.semantic-raster-placeholder {
+  font-family: Georgia, "Times New Roman", serif;
 }
 
 .reader-chapter-too-large {
@@ -444,6 +526,7 @@
 
 button.semantic-internal-link {
   cursor: pointer;
+  white-space: inherit;
 }
 
 [aria-disabled="true"].semantic-internal-link {

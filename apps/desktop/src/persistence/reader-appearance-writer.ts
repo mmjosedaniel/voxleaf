@@ -1,4 +1,4 @@
-import type { ReaderPreferencesV1 } from "../reader/reader-preferences";
+import type { ReaderPreferencesV2 } from "../reader/reader-preferences";
 import type {
   ReaderPositionRepository,
   ReaderRepositoryWriteResult,
@@ -6,10 +6,10 @@ import type {
 
 type AppearanceWrite = {
   revision: number;
-  preferences: ReaderPreferencesV1;
+  preferences: ReaderPreferencesV2;
 };
 type AppearanceWriteReport = (
-  preferences: ReaderPreferencesV1,
+  preferences: ReaderPreferencesV2,
   result: ReaderRepositoryWriteResult,
 ) => void;
 
@@ -33,7 +33,7 @@ export class ReaderAppearanceWriter {
   }
 
   public enqueue(
-    preferences: ReaderPreferencesV1,
+    preferences: ReaderPreferencesV2,
     report: AppearanceWriteReport,
   ): void {
     if (this.#closed) return;

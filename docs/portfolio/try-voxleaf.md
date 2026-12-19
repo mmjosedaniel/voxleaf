@@ -49,8 +49,9 @@ your saved place.
 2. Use **Next chapter** for Spanish and **Previous chapter** for English.
    Choose **Contents** and select **Una mañana tranquila**
    to return to the Spanish chapter.
-3. Open **Settings** and change the text size or theme. Try **Interface language**
-   under **Appearance**. The text of the book keeps its original language.
+3. In **Settings → Reading**, [choose a book font](../product/reader-settings-and-playback-controls.md#book-font)
+   or change the text size. Try **Interface language** under **Appearance**.
+   The text of the book keeps its original language.
    Close Settings and choose **Focus mode**. Scroll to a passage you can
    recognize, check the percentage and press Escape.
 4. Reload the page, choose **Open a book** and select the same file.

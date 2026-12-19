@@ -364,6 +364,8 @@ export class ActiveVisualLocatorTracker {
   #manualScroll:
     { top: number; readonly expires?: number; direction?: number } | undefined;
   #manualSampleTop: number | undefined;
+  #manualPlacement:
+    { remaining: number; onUnavailable: () => void } | undefined;
 
   public constructor(
     publication: OpenedPublication,
@@ -392,6 +394,19 @@ export class ActiveVisualLocatorTracker {
     return this.#suspensionDepth > 0;
   }
 
+  public get manualMovementPending(): boolean {
+    return this.#manualSampleTop !== undefined;
+  }
+
+  public get manualScrollPending(): boolean {
+    const intent = this.#manualScroll;
+    return (
+      this.manualMovementPending ||
+      (intent !== undefined &&
+        (intent.expires === undefined || performance.now() <= intent.expires))
+    );
+  }
+
   public noteManualScrollIntent(untilPointerRelease = false): void {
     if (this.#root === undefined || this.#closed) return;
     this.#manualScroll = {
@@ -403,6 +418,24 @@ export class ActiveVisualLocatorTracker {
   public clearManualScrollIntent(preserveMeasuredSample = false): void {
     this.#manualScroll = undefined;
     if (!preserveMeasuredSample) this.#manualSampleTop = undefined;
+  }
+
+  // A held scrollbar can still move after a layout adjustment. Keep the
+  // gesture but exclude the adjustment itself from the measured distance.
+  public rebaseManualScrollIntent(): void {
+    if (this.#manualScroll && this.#root)
+      this.#manualScroll.top = this.#root.scrollTop;
+  }
+
+  // A measured movement can replace a suspended first placement. Give
+  // transiently missing geometry two more frames before releasing playback.
+  public requestManualPlacement(onUnavailable: () => void): void {
+    this.#manualPlacement ??= { remaining: 3, onUnavailable };
+    this.requestSample();
+  }
+
+  public cancelManualPlacement(): void {
+    this.#manualPlacement = undefined;
   }
 
   public admitManualScrollMovement(): boolean {
@@ -509,6 +542,15 @@ export class ActiveVisualLocatorTracker {
       }
       this.#dirty = false;
       this.#sample(root);
+      const placement = this.#manualPlacement;
+      if (placement === undefined) return;
+      if (--placement.remaining === 0) {
+        this.#manualPlacement = undefined;
+        placement.onUnavailable();
+        return;
+      }
+      this.#manualSampleTop = root.scrollTop;
+      this.requestSample();
     });
   }
 
@@ -694,11 +736,14 @@ export class ActiveVisualLocatorTracker {
       return;
     }
     this.#lastLocator = locator;
-    if (measuredManual) this.#onLocator(locator, true);
-    else this.#onLocator(locator);
+    if (measuredManual) {
+      this.#manualPlacement = undefined;
+      this.#onLocator(locator, true);
+    } else this.#onLocator(locator);
   }
 
   #teardownRoot(): void {
+    this.cancelManualPlacement();
     this.clearManualScrollIntent();
     this.#protectedPlacement = undefined;
     this.#cancelScheduledSample?.();

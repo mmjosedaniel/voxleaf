@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_READER_PREFERENCES,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "../reader/reader-preferences";
 import {
   MAX_READER_POSITION_STATES,
@@ -351,8 +351,8 @@ describe("Web Storage reader position repository", () => {
     } as unknown as PersistedReadingStateV1;
     const futurePreferences = {
       ...DEFAULT_READER_PREFERENCES,
-      schemaVersion: 2,
-    } as unknown as ReaderPreferencesV1;
+      schemaVersion: 3,
+    } as unknown as ReaderPreferencesV2;
 
     await expect(repository.writePosition(futureState)).resolves.toEqual({
       status: "unsupported-version",
@@ -392,6 +392,48 @@ describe("Web Storage reader position repository", () => {
     expect(storage.values.get(READER_POSITIONS_STORAGE_KEY)).toBe(
       serializedPositions([state]),
     );
+  });
+
+  it("migrates strict v1 in memory and saves only the next v2 edit", async () => {
+    const storage = new FakeStorage();
+    const repository = createWebStorageReaderPositionRepository({
+      storage: () => storage,
+    });
+    const previous = {
+      schemaVersion: 1,
+      textScale: "large",
+      lineSpacing: "spacious",
+      contentWidth: "wide",
+      theme: "dark",
+    } as const;
+    storage.values.set(
+      READER_PREFERENCES_STORAGE_KEY,
+      JSON.stringify(previous),
+    );
+    const migrated = {
+      ...previous,
+      schemaVersion: 2,
+      fontFamily: "georgia",
+    } as const;
+    expect(await repository.readPreferences()).toEqual({
+      status: "ready",
+      preferences: migrated,
+    });
+    expect(
+      await repository.writePreferences(
+        previous as unknown as ReaderPreferencesV2,
+      ),
+    ).toEqual({ status: "malformed" });
+    expect(storage.setItem).not.toHaveBeenCalled();
+    const edited = { ...migrated, fontFamily: "literata" } as const;
+    expect(await repository.writePreferences(edited)).toEqual({
+      status: "saved",
+    });
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+    expect(await repository.readPreferences()).toEqual({
+      status: "ready",
+      preferences: edited,
+    });
   });
 
   it("round-trips strict app-global display preferences through their fixed key", async () => {
@@ -447,7 +489,11 @@ describe("Web Storage reader position repository", () => {
       }),
     ],
     [
-      "unknown field",
+      "v1 with a v2 field",
+      JSON.stringify({ ...DEFAULT_READER_PREFERENCES, schemaVersion: 1 }),
+    ],
+    [
+      "unknown font",
       JSON.stringify({
         ...DEFAULT_READER_PREFERENCES,
         fontFamily: "Private Publisher Font",
@@ -475,7 +521,7 @@ describe("Web Storage reader position repository", () => {
   it("preserves unsupported display preferences and disables older writes", async () => {
     const storage = new FakeStorage();
     const future = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: 3,
       futureTheme: "private-future-token",
     });
     storage.values.set(READER_PREFERENCES_STORAGE_KEY, future);
@@ -537,7 +583,7 @@ describe("Web Storage reader position repository", () => {
     const unsafe = {
       ...DEFAULT_READER_PREFERENCES,
       customCss: "private publisher style",
-    } as ReaderPreferencesV1;
+    } as ReaderPreferencesV2;
 
     await expect(repository.writePreferences(unsafe)).resolves.toEqual({
       status: "malformed",

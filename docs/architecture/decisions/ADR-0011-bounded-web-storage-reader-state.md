@@ -38,7 +38,7 @@ The repository owns only these keys:
 | Key | Value |
 | --- | --- |
 | `voxleaf.reader.positions` | One `ReadingPositionsEnvelopeV1` containing per-book logical reading state in most-recently-saved order. |
-| `voxleaf.reader.preferences` | One global app-local `ReaderPreferencesV1` envelope. |
+| `voxleaf.reader.preferences` | Global display preferences. [ADR-0091](ADR-0091-offline-reader-fonts.md) adds the book font in v2 and preserves reads of the original v1 format. |
 
 No dynamic key contains a title, author, filename, path, URL, publisher identifier, prose, markup, image data, or rendered geometry. Code outside the persistence module must not enumerate, clear, or mutate the `voxleaf.reader.` namespace.
 
@@ -63,6 +63,10 @@ Before parsing, the repository rejects a positions value above that size. Before
 Every nested state is decoded with `decodePersistedReadingStateV1`. Its exhaustive shared-v1 fields remain `schemaVersion`, `bookIdentity`, `locator`, and `preferences`: identity contains only scheme/version/opaque value; locator contains only its version, repeated identity, opaque spine ID/index, structural anchor kind/version/value/index, code-point offset, and optional progression; preferences contain only an optional opaque non-path voice ID and positive playback rate. The repository then requires exact equality among the state's root identity, locator identity, lookup identity, and currently opened publication identity. For the implemented EPUB profile, the identity is SHA-256 over the exact selected bytes. A byte-modified EPUB is a different book and does not inherit state.
 
 ### Keep display preferences in a separate app-local v1 envelope
+
+[ADR-0091](ADR-0091-offline-reader-fonts.md) extends the original
+appearance envelope below with a font choice in v2. Position records
+continue to use v1.
 
 Display preferences are global for the application, not per book, and do not change `PersistedReadingStateV1`. `ReaderPreferencesV1` has exactly these required fields and closed values:
 

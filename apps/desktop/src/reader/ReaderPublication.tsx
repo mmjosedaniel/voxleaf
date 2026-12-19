@@ -36,7 +36,7 @@ import {
 import { PublicationRasterImageLoader } from "./images/publication-raster-image-loader";
 import {
   DEFAULT_READER_PREFERENCES,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "./reader-preferences";
 import {
   BROWSER_READER_REFLOW_ENVIRONMENT,
@@ -64,6 +64,7 @@ import {
 import { ParagraphLeafController } from "./paragraph-leaf-controller";
 import { ParagraphLeaf } from "./ParagraphLeaf";
 import { SemanticDomRangeMapper } from "./semantic-dom-range-mapper";
+import { useReaderFont } from "./use-reader-font";
 import { useReaderViewportInput } from "./use-reader-viewport-input";
 import { indexReadingProgress } from "./reading-progress";
 
@@ -164,8 +165,9 @@ export interface ReadyPublicationContentProps {
     reason: ReaderLocatorSettlementReason,
   ) => boolean | void;
   readonly publication: OpenedPublication;
-  readonly initialPreferences?: ReaderPreferencesV1;
-  readonly preferences?: ReaderPreferencesV1;
+  readonly initialPreferences?: ReaderPreferencesV2;
+  readonly preferences?: ReaderPreferencesV2;
+  readonly onFontFallbackChange?: (fallback: boolean) => void;
   readonly initialLocator?: ReadingLocatorV1;
   readonly restoreInitialLocator?: boolean;
   readonly onActiveLocatorChange?: (
@@ -238,6 +240,7 @@ export function ReaderPublicationContent({
   publication,
   initialPreferences = DEFAULT_READER_PREFERENCES,
   preferences,
+  onFontFallbackChange,
   initialLocator,
   restoreInitialLocator = false,
   onActiveLocatorChange,
@@ -269,7 +272,7 @@ export function ReaderPublicationContent({
     () =>
       new ReaderNavigationCoordinator(publication, {
         ...(initialLocator === undefined ? {} : { initialLocator }),
-        preferences: initialPreferences,
+        preferences: { ...initialPreferences, fontFamily: "georgia" },
       }),
   );
   const placementRevision = useRef(0);
@@ -351,6 +354,23 @@ export function ReaderPublicationContent({
       }),
   );
   useStrictModeSafeResourceCleanup(visualLocatorTracker);
+  const requestedPreferences = preferences ?? initialPreferences;
+  const loadedFont = useReaderFont(
+    requestedPreferences.fontFamily,
+    visualLocatorTracker,
+  );
+  const fontFallback =
+    requestedPreferences.fontFamily !== "georgia" && loadedFont === "georgia";
+  useLayoutEffect(() => {
+    if (!fontFallback || !onFontFallbackChange) return;
+    onFontFallbackChange(true);
+    return () => onFontFallbackChange(false);
+  }, [fontFallback, onFontFallbackChange]);
+  const initialFontPlacement = useRef<"loading" | "aligning" | undefined>(
+    initialRestorationRequired && loadedFont === undefined
+      ? "loading"
+      : undefined,
+  );
   const initialVisualLocatorResumeRef = useRef<
     ReturnType<ActiveVisualLocatorTracker["suspend"]> | undefined
   >(undefined);
@@ -367,6 +387,8 @@ export function ReaderPublicationContent({
     (settlement: ReaderInitialRestorationSettlement): void => {
       if (initialRestoration.current === "done") return;
       initialRestoration.current = "done";
+      initialFontPlacement.current = undefined;
+      visualLocatorTracker.cancelManualPlacement();
       const narration = externalCallbacks.current.narrationSource;
       if (settlement.status === "settled")
         narration?.updateVisibleLocator?.(settlement.locator);
@@ -386,7 +408,7 @@ export function ReaderPublicationContent({
       resumeAfterPlacement(initialVisualLocatorResumeRef);
       externalCallbacks.current.onInitialRestorationSettled?.(settlement);
     },
-    [coordinator],
+    [coordinator, visualLocatorTracker],
   );
   const [pendingRestoration, setPendingRestoration] = useState<
     | {
@@ -419,7 +441,7 @@ export function ReaderPublicationContent({
       const viewport =
         root === null ? undefined : environment.viewportRect(root);
       if (
-        result.reason === "preference" &&
+        (result.reason === "preference" || result.reason === "font") &&
         result.placement === "block-start"
       ) {
         const block = destinationRef.current;
@@ -442,7 +464,7 @@ export function ReaderPublicationContent({
   );
   useLayoutEffect(() => {
     reflowRestorer.setOnRestored((result) => {
-      if (result.reason === "preference") {
+      if (result.reason === "preference" || result.reason === "font") {
         if (result.placement === "unavailable") return;
         if (!result.aligned) {
           const { rect, viewport } = measurePlacement(result);
@@ -478,6 +500,10 @@ export function ReaderPublicationContent({
   );
   const getSnapshot = useCallback(() => coordinator.state, [coordinator]);
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const fontFamily = loadedFont ?? state.preferences.fontFamily;
+  useLayoutEffect(() => {
+    visualLocatorTracker.rebaseManualScrollIntent();
+  }, [state.preferences.fontFamily, visualLocatorTracker]);
   useLayoutEffect(() => {
     waitingForDestination.current = undefined;
     if (narrationSource === undefined) return;
@@ -600,18 +626,45 @@ export function ReaderPublicationContent({
     observer.observe(readerContentRoot);
     return () => observer.disconnect();
   }, [readerContentRoot, segmentHighlightController]);
+  // A cold font can arrive between the user's input and the compositor's
+  // first scroll. Yield the saved alignment only on measured movement.
+  const yieldFontPlacement = useCallback(() => {
+    reflowRestorer.cancelViewportRestoration();
+    if (initialFontPlacement.current === undefined || pendingPlacement.current)
+      return;
+    reflowRestorer.cancel();
+    resumeAfterPlacement(initialVisualLocatorResumeRef);
+    visualLocatorTracker.requestManualPlacement(() =>
+      completeInitialRestoration({
+        status: "unavailable",
+        locator: coordinator.state.activeLocator,
+      }),
+    );
+  }, [
+    completeInitialRestoration,
+    coordinator,
+    reflowRestorer,
+    visualLocatorTracker,
+  ]);
   const { bindViewportInput, onTouchMove, onKeyDown, onScroll } =
     useReaderViewportInput(
       readerViewportRef,
       visualLocatorTracker,
       reflowRestorer,
       segmentHighlightController,
+      yieldFontPlacement,
     );
   useLayoutEffect(() => {
     visualLocatorTracker.setOnLocator((locator, measuredManual) => {
       // A measured movement can recover an unavailable narrator even if the
       // locator is unchanged. App independently admits the passive save.
       if (measuredManual && pendingPlacement.current === undefined) {
+        if (initialFontPlacement.current !== undefined) {
+          // The saved offset was superseded. Only the measured position is
+          // eligible for playback and for the ordinary manual save below.
+          completeInitialRestoration({ status: "superseded", locator });
+          settlePlacement({ status: "settled", locator }, "reflow");
+        }
         setPositionRevision(coordinator.state.navigationRevision);
         externalCallbacks.current.narrationSource?.updateVisibleLocator?.(
           locator,
@@ -627,7 +680,13 @@ export function ReaderPublicationContent({
       else if (changed)
         externalCallbacks.current.onActiveLocatorChange?.(locator);
     });
-  }, [coordinator, visualLocatorTracker, segmentHighlightController]);
+  }, [
+    completeInitialRestoration,
+    coordinator,
+    settlePlacement,
+    visualLocatorTracker,
+    segmentHighlightController,
+  ]);
   useStrictModeSafeResourceCleanup(
     domRangeMapper === undefined ? ownedDomRangeMapper : undefined,
   );
@@ -722,7 +781,11 @@ export function ReaderPublicationContent({
       );
       settlePlacement(displayedPlacement(coordinator.state), "reflow");
     }
-    if (initialRestoration.current !== "waiting") return;
+    if (
+      initialRestoration.current !== "waiting" ||
+      initialFontPlacement.current === "loading"
+    )
+      return;
     initialRestoration.current = "restoring";
     if (
       !reflowRestorer.preserve(coordinator.state.activeLocator, "restoration")
@@ -740,6 +803,29 @@ export function ReaderPublicationContent({
     initialLocator,
     reflowRestorer,
     settlePlacement,
+  ]);
+  // A cold reopen must settle its exact offset on the final metrics. Leave
+  // navigation free to supersede this placement while the faces are loading.
+  useLayoutEffect(() => {
+    if (
+      !initialRestorationPending ||
+      initialFontPlacement.current !== "loading" ||
+      loadedFont === undefined
+    )
+      return;
+    if (state.preferences.fontFamily !== fontFamily) {
+      coordinator.setPreferences({ ...state.preferences, fontFamily });
+      return;
+    }
+    initialFontPlacement.current = "aligning";
+    attemptInitialRestoration();
+  }, [
+    attemptInitialRestoration,
+    coordinator,
+    fontFamily,
+    loadedFont,
+    initialRestorationPending,
+    state.preferences,
   ]);
   const setReaderViewportRef = useCallback(
     (element: HTMLDivElement | null): void => {
@@ -1154,10 +1240,24 @@ export function ReaderPublicationContent({
     [activeDomRangeMapper, projectParagraphLeafPreview],
   );
   useLayoutEffect(() => {
-    if (initialRestorationPending || preferences === undefined) return;
-    const intent = coordinator.setPreferences(preferences);
+    if (initialRestorationPending) return;
+    const intent = coordinator.setPreferences(
+      requestedPreferences.fontFamily === fontFamily
+        ? requestedPreferences
+        : { ...requestedPreferences, fontFamily },
+    );
     if (intent !== undefined) {
-      visualLocatorTracker.clearManualScrollIntent();
+      // A held scrollbar alone does not establish a new reading position.
+      if (
+        intent.preference === "fontFamily" &&
+        visualLocatorTracker.manualMovementPending &&
+        pendingPlacement.current === undefined
+      ) {
+        visualLocatorTracker.requestSample();
+        return;
+      }
+      if (intent.preference !== "fontFamily")
+        visualLocatorTracker.clearManualScrollIntent();
       const revision = coordinator.state.navigationRevision;
       if (failedPreparation.current === revision) return;
       const pendingNavigation =
@@ -1170,13 +1270,18 @@ export function ReaderPublicationContent({
       // settlement and sampling release when a passage is still settling.
       reflowRestorer.preserve(
         intent.locator,
-        pendingNavigation ? "restoration" : "preference",
+        pendingNavigation
+          ? "restoration"
+          : intent.preference === "fontFamily"
+            ? "font"
+            : "preference",
       );
     }
   }, [
     coordinator,
     initialRestorationPending,
-    preferences,
+    fontFamily,
+    requestedPreferences,
     reflowRestorer,
     visualLocatorTracker,
   ]);
@@ -1363,6 +1468,7 @@ export function ReaderPublicationContent({
     <div
       className="semantic-reader"
       data-reader-mode="continuous"
+      data-reader-font-family={state.preferences.fontFamily}
       data-reader-text-scale={state.preferences.textScale}
       data-reader-line-spacing={state.preferences.lineSpacing}
       data-reader-content-width={state.preferences.contentWidth}
@@ -1552,6 +1658,7 @@ export function ReaderPublicationContent({
                   }
                   layoutRevision={[
                     state.activeDocument.id,
+                    state.preferences.fontFamily,
                     state.preferences.textScale,
                     state.preferences.lineSpacing,
                     state.preferences.contentWidth,

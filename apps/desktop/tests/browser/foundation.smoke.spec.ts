@@ -486,6 +486,7 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       exact: true,
     });
     await expect(appearance).toBeVisible();
+    await expect(readerSettings.getByLabel("Font")).toHaveValue("georgia");
     await expect(readerSettings.getByLabel("Text size")).toHaveValue(
       "standard",
     );
@@ -653,7 +654,8 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
         }, READER_PREFERENCES_STORAGE_KEY),
       )
       .toEqual({
-        schemaVersion: 1,
+        schemaVersion: 2,
+        fontFamily: "georgia",
         textScale: "extra-large",
         lineSpacing: "spacious",
         contentWidth: "wide",

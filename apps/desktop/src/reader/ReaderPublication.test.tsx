@@ -763,7 +763,8 @@ describe("reader navigation coordinator", () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(coordinator.state.preferences).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
+      fontFamily: "georgia",
       textScale: "large",
       lineSpacing: "comfortable",
       contentWidth: "standard",
@@ -775,14 +776,16 @@ describe("reader navigation coordinator", () => {
       preference: "textScale",
       locator: OPENING_LOCATED_BLOCK.startLocator,
       previous: {
-        schemaVersion: 1,
+        schemaVersion: 2,
+        fontFamily: "georgia",
         textScale: "standard",
         lineSpacing: "comfortable",
         contentWidth: "standard",
         theme: "system",
       },
       next: {
-        schemaVersion: 1,
+        schemaVersion: 2,
+        fontFamily: "georgia",
         textScale: "large",
         lineSpacing: "comfortable",
         contentWidth: "standard",
@@ -2658,6 +2661,110 @@ describe("navigable publication reader", () => {
     expect(window.location.href).toBe(initialUrl);
   });
 
+  it("settles a cold saved passage only with the latest complete font pair", async () => {
+    const original = Object.getOwnPropertyDescriptor(document, "fonts");
+    const loads = new Map<string, () => void>();
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        load: (name: string) =>
+          new Promise((resolve) => {
+            loads.set(name, () => resolve([{}]));
+          }),
+      },
+    });
+    try {
+      const environment = new ManualReaderReflowEnvironment();
+      const settled = vi.fn();
+      const props = {
+        publication: createPublication(),
+        initialLocator: OPENING_LOCATED_BLOCK.startLocator,
+        restoreInitialLocator: true,
+        reflowEnvironment: environment,
+        onInitialRestorationSettled: settled,
+      };
+      const reader = (fontFamily: "literata" | "eb-garamond") => (
+        <ReaderPublicationContent
+          {...props}
+          preferences={{ ...DEFAULT_READER_PREFERENCES, fontFamily }}
+        />
+      );
+      const view = render(reader("literata"));
+      const content = view.container.querySelector(".semantic-reader");
+      view.rerender(reader("eb-garamond"));
+      await act(async () => {
+        loads.get('16px "EB Garamond"')!();
+      });
+      act(() => environment.flushAll());
+      expect(settled).not.toHaveBeenCalled();
+      expect(content).toHaveAttribute("data-reader-font-family", "georgia");
+      await act(async () => {
+        loads.get('italic 16px "EB Garamond"')!();
+      });
+      act(() => environment.flushAll());
+      expect(settled).toHaveBeenCalledExactlyOnceWith({
+        status: "settled",
+        locator: props.initialLocator,
+      });
+      await act(async () => {
+        loads.get('16px "Literata"')!();
+        loads.get('italic 16px "Literata"')!();
+      });
+      act(() => environment.flushAll());
+      expect(content).toHaveAttribute("data-reader-font-family", "eb-garamond");
+      expect(settled).toHaveBeenCalledTimes(1);
+    } finally {
+      if (original) Object.defineProperty(document, "fonts", original);
+      else Reflect.deleteProperty(document, "fonts");
+    }
+  });
+
+  it("retires a timed-out fallback before retrying the same font", async () => {
+    const original = Object.getOwnPropertyDescriptor(document, "fonts");
+    const releases: (() => void)[] = [];
+    Object.defineProperty(document, "fonts", {
+      configurable: true,
+      value: {
+        load: () =>
+          new Promise((resolve) => releases.push(() => resolve([{}]))),
+      },
+    });
+    vi.useFakeTimers();
+    try {
+      const publication = createPublication();
+      const onFontFallbackChange = vi.fn();
+      const reader = (fontFamily: "literata" | "georgia") => (
+        <ReaderPublicationContent
+          publication={publication}
+          preferences={{ ...DEFAULT_READER_PREFERENCES, fontFamily }}
+          onFontFallbackChange={onFontFallbackChange}
+          reflowEnvironment={new ManualReaderReflowEnvironment()}
+        />
+      );
+      const view = render(reader("literata"));
+      expect(onFontFallbackChange).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(onFontFallbackChange).toHaveBeenCalledExactlyOnceWith(true);
+      view.rerender(reader("georgia"));
+      view.rerender(reader("literata"));
+      await act(async () =>
+        releases.splice(0, 2).forEach((release) => release()),
+      );
+      expect(onFontFallbackChange.mock.calls).toEqual([[true], [false]]);
+      const root = view.container.querySelector(".semantic-reader");
+      expect(root).toHaveAttribute("data-reader-font-family", "georgia");
+      await act(async () => releases.forEach((release) => release()));
+      expect(root).toHaveAttribute("data-reader-font-family", "literata");
+      expect(onFontFallbackChange).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      if (original) Object.defineProperty(document, "fonts", original);
+      else Reflect.deleteProperty(document, "fonts");
+    }
+  });
+
   it("keeps appearance controls outside the viewport and applies controlled layout tokens without persistence", () => {
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");
     const publication = createPublication();
@@ -2683,7 +2790,8 @@ describe("navigable publication reader", () => {
       <ReaderPublicationContent
         publication={publication}
         preferences={{
-          schemaVersion: 1,
+          schemaVersion: 2,
+          fontFamily: "georgia",
           textScale: "extra-large",
           lineSpacing: "spacious",
           contentWidth: "wide",

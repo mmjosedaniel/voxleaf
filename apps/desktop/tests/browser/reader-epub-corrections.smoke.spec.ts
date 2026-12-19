@@ -11,6 +11,50 @@ async function openFixture(page: Page, chapterDocument: string) {
   });
 }
 
+test("an internal link preserves the visible, selectable separator without adding one at punctuation", async ({
+  page,
+}) => {
+  await openFixture(
+    page,
+    `<html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <h1 id="chapter-one">Opening</h1>
+      <p>See the
+        <a href="#map"><em>handwritten map</em></a>,<a href="#map">again</a>!</p>
+      <h2 id="map">Destination</h2>
+    </body></html>`,
+  );
+  const paragraph = page.locator(".semantic-document p").first();
+  const link = paragraph.getByRole("button", { name: "handwritten map" });
+  await expect(link).toBeVisible();
+  expect(await paragraph.textContent()).toBe("See the handwritten map,again!");
+  const separator = await paragraph.evaluate((element) => {
+    const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let offset = "See the".length;
+    for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
+      const length = node.textContent!.length;
+      if (offset < length) {
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const selected = selection.toString();
+        selection.removeAllRanges();
+        return { selected, width: range.getBoundingClientRect().width };
+      }
+      offset -= length;
+    }
+    throw new Error("Missing separator");
+  });
+  expect(separator.selected).toBe(" ");
+  expect(separator.width).toBeGreaterThan(0);
+  await link.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Destination" }),
+  ).toBeFocused();
+});
+
 test("VF-0135 renders block-link contents and activates the inline control", async ({
   page,
 }) => {

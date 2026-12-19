@@ -1387,6 +1387,7 @@ test("NSL-03 Stop completes before reset and never touches the old startup prefe
   });
   await openAuditPassages(page, 12);
   const panel = await openSettings(page);
+  await panel.getByLabel("Font").selectOption("eb-garamond");
   await expect(
     panel.getByRole("radio", { name: /Prepared playback|Quick start/ }),
   ).toHaveCount(0);
@@ -1432,6 +1433,7 @@ test("NSL-03 Stop completes before reset and never touches the old startup prefe
   await expect(
     settings.getByRole("radio", { name: "Spanish · Davefx" }),
   ).toBeEnabled();
+  await expect(settings.getByLabel("Font")).toHaveValue("eb-garamond");
   await closeSettings(page, settings);
   expect(
     await page.evaluate(() => Reflect.get(globalThis, "__legacyAccesses")),
@@ -1662,6 +1664,17 @@ test("DCR-15 SAF-15 decorative ready and unavailable rasters have no Chromium im
       .locator('img[alt=""]')
       .evaluate((image) => (image as HTMLImageElement).naturalWidth),
   ).toBe(1);
+
+  const notice = reader.locator(".semantic-raster-unavailable").first();
+  const uiFont = await notice.evaluate((el) => getComputedStyle(el).fontFamily);
+  const settings = await openSettings(page);
+  await settings.getByLabel("Font").selectOption("literata");
+  await closeSettings(page, settings);
+  await expect(reader.locator("p").first()).toHaveCSS(
+    "font-family",
+    /^Literata,/,
+  );
+  await expect(notice).toHaveCSS("font-family", uiFont);
 });
 
 test("DCR-01/06/10 output and recovery cancel stay inside the active playback owner", async ({
@@ -3510,7 +3523,7 @@ test("SAC-15 future appearance preferences stay protected through hydration and 
   await expect(
     settings.getByRole("radio", { name: "System", exact: true }),
   ).toBeDisabled();
-  for (const label of ["Text size", "Line spacing", "Content width"])
+  for (const label of ["Font", "Text size", "Line spacing", "Content width"])
     await expect(
       settings.getByRole("combobox", { name: label, exact: true }),
     ).toBeDisabled();
@@ -5935,7 +5948,7 @@ test("R8-06 late chapter navigation preserves Settings focus", async ({
     settings.getByRole("button", { name: "Close Settings" }),
   ).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(settings.getByLabel("Text size")).toBeFocused();
+  await expect(settings.getByLabel("Font")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
   await expect(

@@ -199,10 +199,13 @@ export function createStartupReaderChecks({
            return false;
          }
          const preferences = JSON.parse(serialized);
-         return preferences?.textScale === "extra-large" &&
+         return preferences?.schemaVersion === 2 &&
+           preferences?.fontFamily === "georgia" &&
+           preferences?.textScale === "extra-large" &&
            preferences?.lineSpacing === "spacious" &&
            preferences?.contentWidth === "narrow" &&
            preferences?.theme === "system" &&
+           reader.dataset.readerFontFamily === "georgia" &&
            reader.dataset.readerTextScale === "extra-large" &&
            reader.dataset.readerLineSpacing === "spacious" &&
            reader.dataset.readerContentWidth === "narrow" &&

@@ -136,10 +136,27 @@ function textContextAttributes(
   };
 }
 
+// The EPUB projection puts a collapsed word separator at the start of the
+// next text run. A button would trim that space at its own line boundary.
+function startsWithLinkSpace(children: readonly SemanticInline[]): boolean {
+  let first = children[0];
+  while (
+    first?.kind === "emphasis" ||
+    first?.kind === "strong" ||
+    first?.kind === "direction-span"
+  ) {
+    first = first.children[0];
+  }
+  return first?.kind === "text" && first.text.startsWith(" ");
+}
+
+type InlineWhitespace = "normal" | "literal" | "skip-link-space";
+
 function renderInlineChildren(
   children: readonly SemanticInline[],
   inherited: EffectiveTextContext,
   services: SemanticRenderServices,
+  whitespace: InlineWhitespace = "normal",
 ): ReactNode {
   return children.map((inline, index) => (
     <SemanticInlineElement
@@ -147,6 +164,9 @@ function renderInlineChildren(
       inline={inline}
       inherited={inherited}
       services={services}
+      whitespace={
+        whitespace === "skip-link-space" && index > 0 ? "normal" : whitespace
+      }
     />
   ));
 }
@@ -155,19 +175,21 @@ interface SemanticInlineElementProps {
   readonly inline: SemanticInline;
   readonly inherited: EffectiveTextContext;
   readonly services: SemanticRenderServices;
+  readonly whitespace: InlineWhitespace;
 }
 
 function SemanticInlineElement({
   inline,
   inherited,
   services,
+  whitespace,
 }: SemanticInlineElementProps): ReactNode {
   switch (inline.kind) {
     case "code": {
       const current = effectiveTextContext(inline, inherited);
       return (
         <code {...textContextAttributes(current, inherited)}>
-          {renderInlineChildren(inline.children, current, services)}
+          {renderInlineChildren(inline.children, current, services, "literal")}
         </code>
       );
     }
@@ -178,7 +200,7 @@ function SemanticInlineElement({
           {...textContextAttributes(current, inherited)}
           dir={renderedDirection(current)}
         >
-          {renderInlineChildren(inline.children, current, services)}
+          {renderInlineChildren(inline.children, current, services, whitespace)}
         </span>
       );
     }
@@ -186,7 +208,7 @@ function SemanticInlineElement({
       const current = effectiveTextContext(inline, inherited);
       return (
         <em {...textContextAttributes(current, inherited)}>
-          {renderInlineChildren(inline.children, current, services)}
+          {renderInlineChildren(inline.children, current, services, whitespace)}
         </em>
       );
     }
@@ -195,22 +217,31 @@ function SemanticInlineElement({
       const availability =
         services.targetAvailability?.(inline.target) ??
         DEFAULT_TARGET_AVAILABILITY;
-      const children = renderInlineChildren(inline.children, current, services);
       if (
         availability.status === "available" &&
         services.onActivateTarget !== undefined
       ) {
+        const separate =
+          whitespace === "normal" && startsWithLinkSpace(inline.children);
         const activate: MouseEventHandler<HTMLButtonElement> = () =>
           services.onActivateTarget?.(inline.target);
         return (
-          <button
-            type="button"
-            className="semantic-internal-link"
-            {...textContextAttributes(current, inherited)}
-            onClick={activate}
-          >
-            {children}
-          </button>
+          <>
+            {separate && " "}
+            <button
+              type="button"
+              className="semantic-internal-link"
+              {...textContextAttributes(current, inherited)}
+              onClick={activate}
+            >
+              {renderInlineChildren(
+                inline.children,
+                current,
+                services,
+                separate ? "skip-link-space" : whitespace,
+              )}
+            </button>
+          </>
         );
       }
       return (
@@ -220,7 +251,14 @@ function SemanticInlineElement({
           aria-disabled="true"
           {...textContextAttributes(current, inherited)}
         >
-          <span>{children}</span>
+          <span>
+            {renderInlineChildren(
+              inline.children,
+              current,
+              services,
+              whitespace,
+            )}
+          </span>
           <span className="visually-hidden">
             {" "}
             <LinkExplanation
@@ -254,17 +292,19 @@ function SemanticInlineElement({
       const current = effectiveTextContext(inline, inherited);
       return (
         <strong {...textContextAttributes(current, inherited)}>
-          {renderInlineChildren(inline.children, current, services)}
+          {renderInlineChildren(inline.children, current, services, whitespace)}
         </strong>
       );
     }
     case "text": {
       const current = effectiveTextContext(inline, inherited);
       const attributes = textContextAttributes(current, inherited);
+      const text =
+        whitespace === "skip-link-space" ? inline.text.slice(1) : inline.text;
       if (attributes.lang === undefined && attributes.dir === undefined) {
-        return inline.text;
+        return text;
       }
-      return <span {...attributes}>{inline.text}</span>;
+      return <span {...attributes}>{text}</span>;
     }
     default:
       return unreachable(inline);

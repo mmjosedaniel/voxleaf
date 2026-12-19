@@ -21,8 +21,9 @@ audio stays in memory.
 
 ## Features
 
-- Adjust the text size and theme. Reopen the same EPUB to pick up where
-  you left off.
+- [Choose a book font](docs/product/reader-settings-and-playback-controls.md#book-font),
+  adjust the text size and switch themes. Reopen the same EPUB to pick up
+  where you left off.
 - Listen offline with the included English and Spanish Piper voices.
 - Follow the highlighted passage, scroll back without interrupting playback
   or choose a paragraph to hear again.
@@ -52,8 +53,9 @@ Open the URL printed by Vite (usually `http://127.0.0.1:5173`). Choose
 **Open a book** and select `tmp/portfolio/voxleaf-sample.epub`.
 Use **Next chapter** to read
 **Una mañana tranquila** in Spanish and **Previous chapter** to return to
-English. Change the text size, reload and open the same file to check your
-saved place. Press Ctrl+C in PowerShell to stop the server.
+English. Choose a font under **Settings → Reading**, reload and open the same
+file to check your font and saved place. Press Ctrl+C in PowerShell to stop
+the server.
 [See the walkthrough](docs/portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample)
 if the port is busy.
 

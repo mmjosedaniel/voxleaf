@@ -69,7 +69,7 @@ import {
   DEFAULT_READER_PREFERENCES,
   updateReaderPreference,
   type ReaderPreferenceName,
-  type ReaderPreferencesV1,
+  type ReaderPreferencesV2,
 } from "./reader/reader-preferences";
 
 import { ReaderSettingsDialog } from "./settings/ReaderSettingsDialog";
@@ -177,7 +177,8 @@ export function App({
   const [appearance, setAppearance] = useState(() =>
     presentReaderPreferences(DEFAULT_READER_PREFERENCES, "loading"),
   );
-  const currentReaderPreferences = useRef<ReaderPreferencesV1>(
+  const [readerFontFallback, setReaderFontFallback] = useState(false);
+  const currentReaderPreferences = useRef<ReaderPreferencesV2>(
     DEFAULT_READER_PREFERENCES,
   );
   const publishReaderPreferences = useCallback(
@@ -727,6 +728,7 @@ export function App({
         publication={viewState.publication}
         initialPreferences={readyRestorationResult.preferences}
         preferences={appearance.preferences}
+        onFontFallbackChange={setReaderFontFallback}
         {...(readyRestorationResult.position.mode === "book-start"
           ? { restoreInitialLocator: false }
           : {
@@ -811,6 +813,7 @@ export function App({
             open={ready && settingsOpen}
             onClose={closeSettings}
             appearance={appearance}
+            readerFontFallback={readerFontFallback}
             onReaderPreferenceChange={handleReaderPreferenceChange}
             hardwareCompatibility={hardwareCompatibilityCoordinator}
             {...(narrationCoordinator === undefined

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_READER_PREFERENCES,
   READER_CONTENT_WIDTHS,
+  READER_FONT_FAMILIES,
   READER_LINE_SPACINGS,
   READER_TEXT_SCALES,
   READER_THEMES,
@@ -13,7 +14,8 @@ import {
 describe("reader preferences", () => {
   it("provides the approved frozen first-run defaults", () => {
     expect(DEFAULT_READER_PREFERENCES).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
+      fontFamily: "georgia",
       textScale: "standard",
       lineSpacing: "comfortable",
       contentWidth: "standard",
@@ -23,6 +25,7 @@ describe("reader preferences", () => {
   });
 
   it.each([
+    ["fontFamily", READER_FONT_FAMILIES],
     ["textScale", READER_TEXT_SCALES],
     ["lineSpacing", READER_LINE_SPACINGS],
     ["contentWidth", READER_CONTENT_WIDTHS],
@@ -36,7 +39,7 @@ describe("reader preferences", () => {
       );
       expect(updated).toBeDefined();
       expect(updated?.[preference]).toBe(value);
-      expect(updated?.schemaVersion).toBe(1);
+      expect(updated?.schemaVersion).toBe(2);
       expect(Object.isFrozen(updated)).toBe(true);
     }
   });
@@ -51,6 +54,7 @@ describe("reader preferences", () => {
   ])("rejects arbitrary preference input %j", (value) => {
     for (const preference of [
       "textScale",
+      "fontFamily",
       "lineSpacing",
       "contentWidth",
       "theme",

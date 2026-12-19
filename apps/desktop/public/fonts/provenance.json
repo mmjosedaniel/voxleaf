@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/google/fonts",
+  "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+  "families": [
+    {
+      "id": "literata",
+      "name": "Literata",
+      "directory": "literata",
+      "copyright": "Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)",
+      "weight": [200, 900],
+      "files": [
+        {
+          "path": "ofl/literata/Literata[opsz,wght].ttf",
+          "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+          "bytes": 955132,
+          "style": "normal"
+        },
+        {
+          "path": "ofl/literata/Literata-Italic[opsz,wght].ttf",
+          "sha256": "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465",
+          "bytes": 902728,
+          "style": "italic"
+        },
+        {
+          "path": "ofl/literata/OFL.txt",
+          "sha256": "8742963604cd89dc81437811a850018fc03b2bfad686d7422c8235967c87614e",
+          "bytes": 4389,
+          "style": "license"
+        }
+      ]
+    },
+    {
+      "id": "eb-garamond",
+      "name": "EB Garamond",
+      "directory": "ebgaramond",
+      "copyright": "Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)",
+      "weight": [400, 800],
+      "files": [
+        {
+          "path": "ofl/ebgaramond/EBGaramond[wght].ttf",
+          "sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+          "bytes": 851176,
+          "style": "normal"
+        },
+        {
+          "path": "ofl/ebgaramond/EBGaramond-Italic[wght].ttf",
+          "sha256": "bba2c4499c93c9612b90b9825d32b07da52fce2fe57562a1eb6b833553f93c4e",
+          "bytes": 754468,
+          "style": "italic"
+        },
+        {
+          "path": "ofl/ebgaramond/OFL.txt",
+          "sha256": "0985066662eb755ed3683ae5482a81a9195b49ce3f7e165cc2388b3dbece7dd7",
+          "bytes": 4398,
+          "style": "license"
+        }
+      ]
+    },
+    {
+      "id": "source-sans-3",
+      "name": "Source Sans 3",
+      "directory": "sourcesans3",
+      "copyright": "Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. All Rights Reserved. Source is a trademark of Adobe in the United States and/or other countries.",
+      "weight": [200, 900],
+      "files": [
+        {
+          "path": "ofl/sourcesans3/SourceSans3[wght].ttf",
+          "sha256": "042fe2cc0b933e328410d7acbd0aa6a1873dca5aef81875f4bc214b08825c7b9",
+          "bytes": 646340,
+          "style": "normal"
+        },
+        {
+          "path": "ofl/sourcesans3/SourceSans3-Italic[wght].ttf",
+          "sha256": "39e3ab05ccd7cb94907c31005bb5bec1d5432f0b096a2b782976e217a540eb6c",
+          "bytes": 395372,
+          "style": "italic"
+        },
+        {
+          "path": "ofl/sourcesans3/OFL.txt",
+          "sha256": "09746787287a289323b0ec3cff4d1a4a801331b82b7207c1e186f5d26619a392",
+          "bytes": 4579,
+          "style": "license"
+        }
+      ],
+      "fontCopyright": "© 2023 Adobe (http://www.adobe.com/), with Reserved Font Name ‘Source’"
+    },
+    {
+      "id": "atkinson-hyperlegible-next",
+      "name": "Atkinson Hyperlegible Next",
+      "directory": "atkinsonhyperlegiblenext",
+      "copyright": "Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)",
+      "weight": [200, 800],
+      "files": [
+        {
+          "path": "ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext[wght].ttf",
+          "sha256": "5a455d1cfa099b601ab70751bb9673e8fe1854dc4500c80e1a220d0d75e31745",
+          "bytes": 114552,
+          "style": "normal"
+        },
+        {
+          "path": "ofl/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic[wght].ttf",
+          "sha256": "ce9cffed32742ad2d9238c561a93220385e5934cdc02b8eb4097a50efa957dc6",
+          "bytes": 123916,
+          "style": "italic"
+        },
+        {
+          "path": "ofl/atkinsonhyperlegiblenext/OFL.txt",
+          "sha256": "aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030",
+          "bytes": 4431,
+          "style": "license"
+        }
+      ]
+    }
+  ]
+}

@@ -66,7 +66,7 @@ before running setup.
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
-The folder opens a different book. Use **Settings → Reading** for text size,
+The folder opens a different book. Use **Settings → Reading** for font, text size,
 spacing and width. Under **Settings → Appearance**, select **System**, **Light** or
 **Dark**, or switch the interface between English and Spanish. The book and
 voice keep their own languages. Earlier Alpha packages may have the controls
@@ -78,6 +78,22 @@ view. Choose **Exit focus mode** or press Escape. If a panel is open,
 Escape dismisses a pending reset confirmation or closes the open panel
 first. The percentage follows the text in view. The bottom player tells you
 when narration starts, pauses, needs more audio or finishes.
+
+### Choose a book font
+
+Open **Settings → Reading → Font**. Georgia is the default and uses your
+system fonts. VoxLeaf includes Literata, EB Garamond, Source Sans 3 and
+Atkinson Hyperlegible Next for offline reading. Older Alpha builds may
+lack this control.
+
+VoxLeaf remembers your choice across books and restarts in the same profile.
+Changing the book font keeps your place and leaves the menus unchanged.
+If the font cannot load or takes too long, a note under **Font** explains
+that the reader is using the default font. You can keep reading with your
+choice saved or select another font.
+
+In the installation folder, open `resources/notices/fonts/` for the source
+record (`provenance.json`) and each family's license (`OFL.txt`).
 
 ## Listen with Piper
 

@@ -148,9 +148,10 @@ for recovery after a failed move.
 
 ## Installation
 
-The installer includes both Piper voices and a small Microsoft setup
-program for WebView2. If the PC already has the WebView2 Runtime, Tauri
-uses that copy. Otherwise, setup downloads the runtime from Microsoft.
+The installer includes both Piper voices, four [book font families](decisions/ADR-0091-offline-reader-fonts.md)
+and a small Microsoft setup program for WebView2. Georgia uses the system
+fonts. If the PC already has the WebView2 Runtime, Tauri uses that copy.
+Otherwise, setup downloads the runtime from Microsoft.
 
 ```mermaid
 flowchart TB
@@ -160,7 +161,7 @@ flowchart TB
 
     SETUP["Windows x64 installer<br/>Per-user NSIS package"]:::host
     SETUP --> BOOT["WebView2 bootstrapper"]:::bundle
-    SETUP --> APP["VoxLeaf app<br/>Guide and notices"]:::bundle
+    SETUP --> APP["VoxLeaf app and book fonts<br/>Guide and notices"]:::bundle
     SETUP --> CORE["Python, Piper, both voices<br/>and source materials"]:::bundle
     BOOT -.->|"Download only if missing"| WEB["WebView2 Runtime<br/>on this PC"]:::system
     APP -->|"Uses"| WEB
@@ -200,5 +201,6 @@ distinguishes local package checks from installed behavior and publication.
 | [TTS experiments](../../benchmarks/tts/README.md#find-an-experiment) and [playback comparison](../../benchmarks/playback/boundary-deferred-v3-result.json) | Historical workloads and measured builds |
 | [Component inventory](../../services/tts/release/component-inventory-v1.json) and [Piper evidence](../../services/tts/release/core/core-package-evidence-v1.json) | Dependencies and the recorded core build |
 | [Windows installer record v4](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json) and [Alpha listening checks](../plans/completed/EXP-0024-piper-only-narration.md#local-installation-follow-up) | Installation, repair, uninstall and playback with connectivity available |
+| [Packaged book fonts](../plans/completed/EXP-0032-offline-reader-fonts.md#packaged-fonts) | Font rendering in the extracted Windows app, local files and license notices |
 | [Earlier Windows builds](../archive/multi-engine-narration.md) | Historical installation and optional delivery evidence |
 | [Source provenance](decisions/ADR-0080-standalone-source-provenance.md) | Frozen inputs and limits on historical re-derivation |

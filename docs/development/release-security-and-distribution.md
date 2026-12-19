@@ -18,6 +18,12 @@ blocked. First launch and playback with the host disconnected were not tested.
 Both v3 and v4 identify version `0.1.0`. The Alpha scope excludes replacing
 one with the other. Verify an upgrade at the next version increase.
 
+The [EXP-0032 package check](../plans/completed/EXP-0032-offline-reader-fonts.md#packaged-fonts)
+verified all four bundled families and their licenses in an extracted
+Windows package. The app loaded all eight font files locally. This check
+did not run setup, repair or uninstall. See [the Windows guide](../user/windows-release.md#choose-a-book-font)
+for the license locations.
+
 ## Minimum distributable MVP
 
 Before distribution, require successful [full Foundation and Release audit
@@ -27,7 +33,12 @@ both run SHAs to the source used for the package.
 1. [Build the Windows package](setup.md#build-the-windows-package). Include
    the [third-party notices](../../services/tts/release/core/THIRD-PARTY-NOTICES.md)
    and [Piper source fulfilment](../../services/tts/release/core/PIPER-SOURCE-FULFILLMENT.md)
-   with the corresponding releases.
+   with the corresponding releases. Check the four [book font families](../architecture/decisions/ADR-0091-offline-reader-fonts.md)
+   against the [pinned manifest](../../apps/desktop/public/fonts/provenance.json).
+   Verify the eight original TTFs and four OFL notices in the built frontend.
+   Keep `provenance.json` and each family's unmodified `OFL.txt` readable
+   under `resources/notices/fonts/` in the Windows distribution. The font
+   inventory belongs to the reader and stays separate from the Piper core.
 2. Verify the [Piper core](setup.md#build-the-piper-core-payload) and run
    `pnpm.cmd inventory:release:check`. Review inventory changes, direct URL
    pins, audit scope and advisory exceptions. Run [the production audit](testing.md#focused-test-commands)

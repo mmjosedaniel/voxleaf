@@ -28,6 +28,7 @@ release approvals and experiments apply to the versions they describe.
 - [0041 · Open a book and reader controls](ADR-0041-simplify-empty-and-ready-reader-chrome.md)
 - [0088 · Reader layout, visual position and voice controls](ADR-0088-reader-and-narration-controls.md)
 - [0090 · Reader controls and accessible narration status](ADR-0090-simplified-reader-interface.md)
+- [0091 · Offline book fonts and appearance v2](ADR-0091-offline-reader-fonts.md)
 - [0010 · Raster decoding and memory limits](ADR-0010-bounded-raster-image-decode.md) — [JPEG orientation](ADR-0066-bounded-orientation-and-silent-tail-corrections.md#jpeg-orientation) · [Source lifetime](ADR-0071-reader-checkpoint-and-image-lifetime.md#viewport-image-capacity)
 - [0069 · PNG orientation](ADR-0069-bounded-png-orientation.md)
 - [0003 · Stable reading locators](ADR-0003-stable-reading-locators.md)
