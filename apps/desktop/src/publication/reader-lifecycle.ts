@@ -1,4 +1,8 @@
 import type { OpenedPublication } from "@voxleaf/epub";
+import type {
+  LibraryToken,
+  LocalEpubSource,
+} from "../file-ingress/windows-library-file";
 
 import {
   createLocalPublicationOpenFlow,
@@ -33,6 +37,7 @@ export interface ReadyReaderState {
   readonly publication: OpenedPublication;
   readonly publicationSequence: number;
   readonly summary: ReaderPublicationSummary;
+  readonly token?: LibraryToken;
 }
 
 export interface EmptyReaderState {
@@ -42,6 +47,8 @@ export interface EmptyReaderState {
 export interface FailedReaderState {
   readonly status: "failure";
   readonly reason: ReaderFailureReason;
+  readonly expectedId?: string;
+  readonly candidate?: ReaderPublicationSummary;
 }
 
 export type ReaderLifecycleState =
@@ -58,7 +65,8 @@ export interface ReaderLifecycleOptions {
 export interface ReaderLifecycle {
   readonly state: ReaderLifecycleState;
   subscribe(listener: () => void): () => void;
-  open(file: File, expectedId?: string): Promise<void>;
+  open(file: LocalEpubSource, expectedId?: string): Promise<void>;
+  acceptCandidate(failure: FailedReaderState): void;
   closeBook(): Promise<void>;
   failRendering(): void;
   cleanup(): Promise<void>;
@@ -76,35 +84,11 @@ function failed(reason: ReaderFailureReason): FailedReaderState {
   return Object.freeze({ status: "failure", reason });
 }
 
-function ready(
-  publication: OpenedPublication,
-  publicationSequence: number,
-): ReadyReaderState {
+function summary(publication: OpenedPublication): ReaderPublicationSummary {
   return Object.freeze({
-    status: "ready",
-    publication,
-    publicationSequence,
-    summary: Object.freeze({
-      title: publication.book.metadata.title,
-      authors: Object.freeze([...publication.book.metadata.authors]),
-    }),
+    title: publication.book.metadata.title,
+    authors: Object.freeze([...publication.book.metadata.authors]),
   });
-}
-
-function stateForOpenResult(
-  result: LocalPublicationOpenResult,
-  publicationSequence: number,
-): ReaderLifecycleState {
-  switch (result.status) {
-    case "cancelled":
-      return failed("open-interrupted");
-    case "rejected":
-      return failed(result.reason);
-    case "ready":
-      return result.publication.defaultStartLocator === undefined
-        ? EMPTY_STATE
-        : ready(result.publication, publicationSequence);
-  }
 }
 
 async function closeSafely(
@@ -128,6 +112,11 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
   #state: ReaderLifecycleState = IDLE_STATE;
   #intentVersion = 0;
   #publicationSequence = 0;
+  // The open flow still owns this session while the reader compares books.
+  // Do not expose it to restoration, narration or the catalog until accepted.
+  #candidate:
+    | { publication: OpenedPublication; token: LibraryToken | undefined }
+    | undefined;
 
   public constructor(openFlow: LocalPublicationOpenFlow) {
     this.#openFlow = openFlow;
@@ -145,8 +134,9 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
     };
   }
 
-  public async open(file: File, expectedId?: string): Promise<void> {
+  public async open(file: LocalEpubSource, expectedId?: string): Promise<void> {
     const intentVersion = ++this.#intentVersion;
+    this.#candidate = undefined;
     this.setState(OPENING_STATE);
     if (intentVersion !== this.#intentVersion) return;
 
@@ -164,36 +154,82 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
       return;
     }
 
-    if (
-      expectedId !== undefined &&
-      result.status === "rejected" &&
-      result.reason === "file-read-failed"
-    ) {
-      this.setState(failed("library-file-unreadable"));
+    if (result.status !== "ready") {
+      const reason =
+        result.status === "cancelled" ? "open-interrupted" : result.reason;
+      if (expectedId === undefined || reason === "close-failed") {
+        this.setState(failed(reason));
+      } else {
+        this.setState(
+          Object.freeze({
+            status: "failure",
+            reason:
+              reason === "file-read-failed"
+                ? "library-file-unreadable"
+                : reason,
+            expectedId,
+          }),
+        );
+      }
       return;
     }
-    if (result.status === "ready") {
-      const mismatch =
-        expectedId !== undefined &&
-        result.publication.book.identity.value !== expectedId;
-      if (mismatch || result.publication.defaultStartLocator === undefined) {
-        // This attempt still owns the flow. Detach its rejected handle before
-        // awaiting cleanup; a later open must keep its own state and ownership.
-        const closed = await closeSafely(this.#openFlow);
-        if (intentVersion === this.#intentVersion) {
-          this.setState(
-            closed.status !== "closed"
-              ? failed("close-failed")
-              : mismatch
-                ? failed("book-mismatch")
-                : EMPTY_STATE,
-          );
-        }
-        return;
+
+    const { publication } = result;
+    if (publication.defaultStartLocator === undefined) {
+      const closed = await closeSafely(this.#openFlow);
+      if (intentVersion === this.#intentVersion) {
+        this.setState(
+          closed.status !== "closed"
+            ? failed("close-failed")
+            : expectedId === undefined
+              ? EMPTY_STATE
+              : Object.freeze({
+                  status: "failure",
+                  reason: "invalid-epub",
+                  expectedId,
+                }),
+        );
       }
-      this.#publicationSequence += 1;
+      return;
     }
-    this.setState(stateForOpenResult(result, this.#publicationSequence));
+
+    const token = typeof file === "string" ? file : undefined;
+    if (
+      expectedId !== undefined &&
+      publication.book.identity.value !== expectedId
+    ) {
+      this.#candidate = { publication, token };
+      this.setState(
+        Object.freeze({
+          status: "failure",
+          reason: "book-mismatch",
+          expectedId,
+          candidate: summary(publication),
+        }),
+      );
+      return;
+    }
+    this.activate(publication, token);
+  }
+
+  public acceptCandidate(failure: FailedReaderState): void {
+    const pending = this.#candidate;
+    if (this.#state !== failure || !pending || pending.publication.closed)
+      return;
+    this.#candidate = undefined;
+    this.activate(pending.publication, pending.token);
+  }
+
+  private activate(publication: OpenedPublication, token?: LibraryToken) {
+    this.setState(
+      Object.freeze({
+        status: "ready",
+        publication,
+        publicationSequence: ++this.#publicationSequence,
+        summary: summary(publication),
+        ...(token === undefined ? {} : { token }),
+      }),
+    );
   }
 
   public closeBook(): Promise<void> {
@@ -210,6 +246,7 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
     state: IdleReaderState | FailedReaderState,
   ): Promise<void> {
     const intentVersion = ++this.#intentVersion;
+    this.#candidate = undefined;
     const closing = closeSafely(this.#openFlow);
     this.setState(state);
     const result = await closing;
@@ -220,6 +257,7 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
 
   public async cleanup(): Promise<void> {
     this.#intentVersion += 1;
+    this.#candidate = undefined;
     this.#state = IDLE_STATE;
     await closeSafely(this.#openFlow);
   }

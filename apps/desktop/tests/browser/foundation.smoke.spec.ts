@@ -369,16 +369,28 @@ test("remembers a library by content across restarts, pages by title and verifie
     };
   });
   await locate(books[0]!);
-  await expect(page.locator("#open-status")).toContainText(
-    "Choose Locate EPUB to try again",
-  );
+  const dialog = page.getByRole("dialog");
+  const retry = async (name: string, file: (typeof books)[number]) => {
+    const chooser = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name, exact: true }).click();
+    await (await chooser).setFiles(file);
+  };
+  await expect(dialog).toContainText("Zorro");
+  await retry("Locate file", books[1]!);
+  await expect(dialog).toContainText("Zorro");
+  await expect(dialog).toContainText("Libro 10");
+  await expect(article).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(rows.first()).toBeFocused();
+  await locate(books[1]!);
+  await dialog.getByRole("button", { name: "Open as another book" }).click();
+  await expect(page.locator("#publication-title")).toHaveText("Libro 10");
+  await libraryButton.click();
+  await expect(counter).toContainText("9 books");
   await expect(rows.first()).toContainText("Zorro");
   await locate(books[1]!);
-  await expect(page.locator("#open-status")).toContainText(
-    "use Open a book to read this file separately",
-  );
-  await expect(rows.first()).toContainText("Zorro");
-  await locate({ ...books[0]!, name: "renamed.epub" });
+  await retry("Try again", { ...books[0]!, name: "renamed.epub" });
   await expect(article).toBeVisible();
   await expect(input).toBeFocused();
   await page.keyboard.press("Tab");

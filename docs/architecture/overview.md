@@ -66,9 +66,10 @@ for what has been verified on an installer.
 ### Opening and replacing a book
 
 The [library](decisions/ADR-0092-local-book-library.md) loads catalog
-metadata for the current profile at startup. Selecting a row routes the
-original file through the existing picker. The publication lifecycle
-checks the expected identity before making the book available. Returning
+metadata for the current profile at startup. Selecting a linked Windows
+row reads the saved location. Other rows prompt for the file. The
+publication lifecycle checks identity before activation. A different
+edition needs explicit confirmation and uses its own checkpoint. Returning
 to the library closes the session and waits for pending position writes
 before allowing a new selection.
 
@@ -96,11 +97,14 @@ before asking the reader to open the new book.
 
 ### Local file ingress
 
-The [WebView file input](decisions/ADR-0009-capability-free-local-file-ingress.md)
-grants access to the selected bytes. Check the 100 MiB input limit before
-reading, verify the result size and discard late reads. Opening a book grants
-no general filesystem access. Keep local paths out of application state,
-errors, logs and progress records.
+The [Windows picker](../../apps/desktop/src-tauri/src/library_epub.rs)
+issues a [protected reference](decisions/ADR-0093-windows-library-file-access.md)
+for one local file. The [reader adapter](../../apps/desktop/src/file-ingress/windows-library-file.ts)
+can request and cancel a bounded read. The [browser input](decisions/ADR-0009-capability-free-local-file-ingress.md)
+grants access to the selected bytes for that open. Both paths check the
+100 MiB input limit before reading, verify the result size and discard
+late reads. Keep plain paths out of the renderer, errors, logs and
+progress records.
 
 ### Secure EPUB ingestion
 

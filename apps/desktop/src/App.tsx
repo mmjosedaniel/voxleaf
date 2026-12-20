@@ -40,6 +40,11 @@ import {
   type ReaderLifecycleState,
 } from "./publication/reader-lifecycle";
 
+import {
+  canChooseLibraryFile,
+  chooseLibraryFile,
+  type LocalEpubSource,
+} from "./file-ingress/windows-library-file";
 import { useBookLibrary } from "./persistence/use-book-library";
 import { ReaderAppearanceWriter } from "./persistence/reader-appearance-writer";
 import {
@@ -490,11 +495,14 @@ export function App({
     readyRestorationResult,
   ]);
 
+  const fileIntent = useRef(0);
+  const [selectionFailed, setSelectionFailed] = useState(false);
   const applicationGeneration = useRef(0);
   useEffect(() => {
     const owner = applicationGeneration.current + 1;
     applicationGeneration.current = owner;
     return () => {
+      fileIntent.current += 1;
       narrationSelectionOperation.current += 1;
       queueMicrotask(() => {
         if (applicationGeneration.current !== owner) return;
@@ -557,6 +565,8 @@ export function App({
       pendingNarrationReset.current !== undefined
     )
       return;
+    fileIntent.current += 1;
+    setSelectionFailed(false);
     closingBook.current = true;
     setReturning(true);
     leaveReader();
@@ -571,6 +581,20 @@ export function App({
     });
   };
 
+  const openSource = (file: LocalEpubSource, expectedId?: string) => {
+    if (
+      closingBook.current ||
+      hasBlockingCloseFailure(readerLifecycle.state) ||
+      pendingNarrationReset.current !== undefined
+    )
+      return;
+
+    fileIntent.current += 1;
+    setSelectionFailed(false);
+    leaveReader();
+    void readerLifecycle.open(file, expectedId);
+  };
+
   const handleSelection = (
     event: ChangeEvent<HTMLInputElement>,
     expectedId?: string,
@@ -578,22 +602,36 @@ export function App({
     const input = event.currentTarget;
     const file = input.files?.[0];
     input.value = "";
+    if (file) openSource(file, expectedId);
+  };
 
-    // Cancelling the picker leaves the current book and narration intact.
-    if (
-      file === undefined ||
-      closingBook.current ||
-      hasBlockingCloseFailure(readerLifecycle.state) ||
-      pendingNarrationReset.current !== undefined
-    ) {
+  const chooseFile = async (expectedId?: string) => {
+    const intent = ++fileIntent.current;
+    setSelectionFailed(false);
+    const token = await chooseLibraryFile();
+    // A cancelled picker leaves the reader or comparison dialog untouched.
+    if (intent !== fileIntent.current || token === null) return;
+    if (token === "unavailable") {
+      setSelectionFailed(true);
       return;
     }
+    openSource(token, expectedId);
+  };
 
-    leaveReader();
-    void readerLifecycle.open(file, expectedId);
+  const expectedBook =
+    viewState.status === "failure" && viewState.expectedId
+      ? library.books.find((book) => book.id === viewState.expectedId)
+      : undefined;
+
+  const dismissRecovery = () => {
+    if (readerLifecycle.state !== viewState || !expectedBook) return;
+    fileIntent.current += 1;
+    setSelectionFailed(false);
+    void readerLifecycle.closeBook();
   };
 
   const handleRenderingFailure = useCallback((): void => {
+    fileIntent.current += 1;
     setFocusMode(false);
     narrationSelectionOperation.current += 1;
     readerPositionRestoreCoordinator.cancel();
@@ -812,7 +850,40 @@ export function App({
             restoration={restorationPresentation}
             openDisabled={openDisabled}
             onSelection={handleSelection}
-            library={{ ...library, returning, onReturn: returnToLibrary }}
+            library={{
+              ...library,
+              returning,
+              onReturn: returnToLibrary,
+              selectionFailed,
+              onChooseFile: canChooseLibraryFile() ? chooseFile : undefined,
+              onOpenSaved: (book) => {
+                if (book.token) openSource(book.token, book.id);
+              },
+              recovery:
+                expectedBook && viewState.status === "failure"
+                  ? {
+                      expected: expectedBook,
+                      reason: viewState.reason,
+                      ...(viewState.candidate
+                        ? { candidate: viewState.candidate }
+                        : {}),
+                    }
+                  : undefined,
+              onDismissRecovery: dismissRecovery,
+              onAcceptCandidate: () => {
+                if (viewState.status !== "failure" || !viewState.candidate)
+                  return;
+                fileIntent.current += 1;
+                setSelectionFailed(false);
+                readerLifecycle.acceptCandidate(viewState);
+              },
+              onRemove: async (id) => {
+                fileIntent.current += 1;
+                const removed = await library.onRemove(id);
+                if (removed && expectedBook?.id === id) dismissRecovery();
+                return removed;
+              },
+            }}
             settingsOpen={settingsOpen}
             contentsHost={setContentsHost}
             summary={ready ? viewState.summary : undefined}

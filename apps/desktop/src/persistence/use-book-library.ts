@@ -18,7 +18,7 @@ export function useBookLibrary(
 ) {
   const [books, setBooks] = useState<readonly LibraryBook[]>([]);
   const [warning, setWarning] = useState<
-    "unavailable" | "full" | "remove-failed" | "session-removal"
+    "unavailable" | "full" | "remove-failed" | "session-removal" | "link-failed"
   >();
   const stored = useRef(new Map<string, LibraryBook>());
   const temporary = useRef(new Map<string, LibraryBook>());
@@ -95,18 +95,28 @@ export function useBookLibrary(
 
   useEffect(() => {
     if (!opening || opening !== lifecycle.state) return;
-    const book = libraryBook(opening.publication);
+    const book: LibraryBook = {
+      ...libraryBook(opening.publication),
+      ...(opening.token ? { token: opening.token } : {}),
+    };
     void enqueue(async () => {
+      let saved;
       try {
-        if ((await bookLibrary.remember(book)) === "full") {
+        saved = await bookLibrary.remember(book);
+        if (saved === "full") {
           if (uncertain.current) await reconcile();
           setWarning("full");
           return;
         }
       } catch {
         uncertain.current = true;
-        setWarning("unavailable");
-        if (stored.current.has(book.id)) return;
+        const existing = stored.current.get(book.id);
+        setWarning(
+          existing && book.token && existing.token !== book.token
+            ? "link-failed"
+            : "unavailable",
+        );
+        if (existing) return;
         if (
           !temporary.current.has(book.id) &&
           (stored.current.size + temporary.current.size >= MAX_LIBRARY_BOOKS ||
@@ -131,7 +141,7 @@ export function useBookLibrary(
         // Another window freed a slot since our snapshot.
         uncertain.current = true;
       } else {
-        stored.current.set(book.id, book);
+        stored.current.set(book.id, saved);
         temporary.current.delete(book.id);
         displaced.current.delete(book.id);
       }

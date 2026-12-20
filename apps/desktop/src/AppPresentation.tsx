@@ -10,9 +10,14 @@ import {
   useLayoutEffect,
   useRef,
   type ChangeEvent,
+  type MouseEventHandler,
   type RefObject,
 } from "react";
-import { BookLibrary, type LibraryPresentation } from "./BookLibrary";
+import {
+  BookLibrary,
+  FILE_SELECTION_FAILED,
+  type LibraryPresentation,
+} from "./BookLibrary";
 
 import type { ReaderPreferencesReadResult } from "./persistence/reader-position-repository";
 import type { ReaderBookStartReason } from "./persistence/reader-position-restore-coordinator";
@@ -42,10 +47,8 @@ export type RestorationPresentation =
 
 const FAILURE_MESSAGE: Readonly<Record<ReaderFailureReason, string>> =
   Object.freeze({
-    "book-mismatch":
-      "That file doesn’t match the selected book. Locate the original EPUB or use Open a book to read this file separately.",
-    "library-file-unreadable":
-      "VoxLeaf couldn’t read this file. Your entry and any saved position are unchanged. Choose Locate EPUB to try again.",
+    "book-mismatch": "This EPUB doesn’t match the selected book.",
+    "library-file-unreadable": "VoxLeaf couldn’t read this file.",
     "close-failed":
       "VoxLeaf could not finish closing the EPUB. Restart VoxLeaf before opening another EPUB.",
     "file-read-failed": "VoxLeaf could not read that local file.",
@@ -193,10 +196,17 @@ export function ApplicationBar({
 
   function locateBook(id: string, trigger: HTMLButtonElement) {
     if (disabled || !picker.current) return;
+    if (library.onChooseFile) {
+      library.onChooseFile(id);
+      return;
+    }
     pendingBook.current = { id, trigger };
     activatingRow.current = true;
     try {
-      picker.current.click();
+      // Retry from a modal while the mounted file input is outside it.
+      if (library.recovery && picker.current.showPicker)
+        picker.current.showPicker();
+      else picker.current.click();
     } finally {
       activatingRow.current = false;
     }
@@ -215,7 +225,7 @@ export function ApplicationBar({
         {ready ? (
           <div className="contents-host" ref={contentsHost} />
         ) : showBooks ? null : (
-          <ShellWelcome />
+          <ShellWelcome rememberLocation={!!library.onChooseFile} />
         )}
         {summary ? <PublicationHeading summary={summary} /> : null}
         <OpenBookControl
@@ -223,9 +233,14 @@ export function ApplicationBar({
           restoration={restoration}
           disabled={disabled}
           picker={picker}
+          recovering={!!library.recovery}
           onReturn={library.onReturn}
-          onActivate={() => {
+          onActivate={(event) => {
             if (!activatingRow.current) pendingBook.current = null;
+            if (library.onChooseFile) {
+              event.preventDefault();
+              library.onChooseFile();
+            }
           }}
           onSelection={(event) => {
             const expectedId = pendingBook.current?.id;
@@ -269,18 +284,26 @@ export function ApplicationBar({
           </div>
         )}
       </header>
+      {library.selectionFailed && !library.recovery && (
+        <p className="library-warning" role="alert">
+          {t(FILE_SELECTION_FAILED)}
+        </p>
+      )}
       <BookLibrary
         library={library}
         home={home}
         picker={picker}
         disabled={disabled}
         onLocate={locateBook}
+        failureMessage={
+          library.recovery && FAILURE_MESSAGE[library.recovery.reason]
+        }
       />
     </>
   );
 }
 
-function ShellWelcome() {
+function ShellWelcome({ rememberLocation }: { rememberLocation: boolean }) {
   const { t } = useUi();
   return (
     <div className="shell-welcome">
@@ -292,7 +315,11 @@ function ShellWelcome() {
         )}
       </p>
       <p className="shell-description">
-        {t("Your book stays on this device.")}
+        {t(
+          rememberLocation
+            ? "VoxLeaf remembers book locations on this computer."
+            : "Your book stays on this device.",
+        )}
       </p>
     </div>
   );
@@ -345,6 +372,7 @@ function OpenBookControl({
   restoration,
   disabled,
   picker,
+  recovering,
   onReturn,
   onActivate,
   onSelection,
@@ -353,8 +381,9 @@ function OpenBookControl({
   readonly restoration: RestorationPresentation | undefined;
   readonly disabled: boolean;
   readonly picker: RefObject<HTMLInputElement | null>;
+  readonly recovering: boolean;
   readonly onReturn: () => void;
-  readonly onActivate: () => void;
+  readonly onActivate: MouseEventHandler<HTMLInputElement>;
   readonly onSelection: ApplicationBarProps["onSelection"];
 }) {
   const { t } = useUi();
@@ -363,7 +392,7 @@ function OpenBookControl({
       ? "open-status open-status-error"
       : "open-status";
   const showOpenStatus =
-    lifecycle.status !== "idle" && lifecycle.status !== "ready";
+    !recovering && lifecycle.status !== "idle" && lifecycle.status !== "ready";
   return (
     <div className="shell-open-controls">
       {lifecycle.status === "ready" ? (
@@ -402,9 +431,11 @@ function OpenBookControl({
         role="status"
         aria-live="polite"
       >
-        {lifecycle.status === "ready"
-          ? t(readyStatusMessage(restoration))
-          : t(statusMessage(lifecycle))}
+        {recovering
+          ? null
+          : lifecycle.status === "ready"
+            ? t(readyStatusMessage(restoration))
+            : t(statusMessage(lifecycle))}
       </p>
     </div>
   );

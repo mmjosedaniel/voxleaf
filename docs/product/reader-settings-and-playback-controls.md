@@ -7,7 +7,7 @@ you can read and navigate. The narration bar appears in the
 
 | I want to… | Where to go |
 | --- | --- |
-| Find a book I have already opened | [Library and Locate EPUB](#library) |
+| Find a book I have already opened | [Open a book from the library](#library) |
 | Change the book font, text size, width or theme | [Settings → Reading or Appearance](#settings) |
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
@@ -61,16 +61,23 @@ more than eight books. A new profile starts with the original welcome
 screen. Open books from earlier versions once to add them.
 
 Choose **Library** (**Biblioteca**) to stop narration and return to the
-list. In focus mode, first exit focus mode. Choose **Locate EPUB**
-(**Localizar EPUB**) on a row and select the original file wherever it
-is now. Moving or renaming the same EPUB keeps one entry and restores
-any saved passage. VoxLeaf checks the file contents each time.
+list. In focus mode, first exit focus mode. On Windows, click a linked
+book or press Enter to open it at your last saved place. If the row
+says **Locate EPUB**, choose the original file once to link it. The
+browser preview asks for the file each time.
 
-If you cannot find the EPUB, cancel the picker. Cancelling or choosing
-an unreadable file keeps the entry and your progress. You can try
-**Locate EPUB** again later. VoxLeaf does not scan your disk or know
-whether a missing file was deleted. If the contents changed, use
-**Open a book** to read that edition with its own position.
+If the book cannot open, choose **Locate file** (**Localizar archivo**)
+and select the same EPUB in its new location. VoxLeaf checks the contents
+before updating the link. Moving or renaming a book keeps one entry.
+If the file is missing or inaccessible, cancel to keep the entry and
+try again later. VoxLeaf does not scan your disk or assume deletion.
+
+If you choose a different EPUB, or the file at the saved location has
+changed, compare the titles and authors in the dialog. **Try again**
+(**Buscar de nuevo**) lets you select another file. **Open as another
+book** opens the displayed edition with its own progress and reuses
+its entry if you already opened it. **Cancel** returns to the library.
+All three choices keep the original book and its saved place.
 
 **Remove from library** asks for confirmation and keeps your file and
 saved position. Entries can remain after their saved positions expire.
@@ -82,10 +89,13 @@ After a storage problem, reopen a temporary book to save it. VoxLeaf
 checks the list again after a successful save or removal. The storage
 warning can remain while other books are still temporary.
 
-Anyone using this profile can see the list. The [local catalog](../architecture/decisions/ADR-0092-local-book-library.md)
-stores no EPUB copies, paths or permissions. The browser preview and
-Windows app have separate libraries. See [Windows uninstall options](../user/windows-release.md#uninstall)
-to remove the entire Windows list along with your reader settings.
+Anyone using this profile can see the list. On Windows the
+[local catalog](../architecture/decisions/ADR-0092-local-book-library.md)
+also remembers each selected file's location, protected for your Windows
+user. Removing a saved entry forgets its location. VoxLeaf keeps no EPUB
+copies. The browser preview has a separate library without locations.
+See [Windows uninstall options](../user/windows-release.md#uninstall)
+to remove the Windows list and links along with your reader settings.
 
 ### Reading position and paragraph actions
 

@@ -65,12 +65,17 @@ before running setup.
 ### Find your way around the book
 
 In builds with **Library**, use it to stop narration, close the book and
-return to the alphabetical list. VoxLeaf remembers titles and authors
-in this profile. Select **Locate EPUB** and choose the original file to
-resume, even if you moved or renamed it. If the file is missing, cancel
-and try again later. Removing an entry keeps your file and saved reading
-position. See [Library](../product/reader-settings-and-playback-controls.md#library)
-for changed files and storage problems.
+return to the alphabetical list. Click a linked book to resume. VoxLeaf
+remembers titles, authors and protected file locations in this Windows
+profile. For older entries choose **Locate EPUB** once. Use a regular
+local `.epub` file on a fixed or removable drive. If your book is on a
+network share or behind a link, select a local copy instead.
+
+If you moved or renamed the file, choose **Locate file** and select it
+again. If the contents differ, choose **Try again**, **Open as another
+book** or **Cancel**. Removing an entry forgets the location and keeps
+the EPUB and saved position. See [Library](../product/reader-settings-and-playback-controls.md#library)
+for missing files and storage problems.
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
@@ -123,7 +128,7 @@ record (`provenance.json`) and each family's license (`OFL.txt`).
 | Move while paused | Change chapters or use the passage buttons beside **Resume**. Press **Resume** to hear the new passage. |
 | Stop and choose another passage | **Stop** cancels a pending restart even if the page is still moving. Scroll to the passage you want and press **Play**. |
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |
-| Return after closing VoxLeaf | Choose **Locate EPUB** in Library or **Open a book** and select the same EPUB again. |
+| Return after closing VoxLeaf | Click the book in Library. If prompted, select the same EPUB again. |
 
 **How soon will I hear the voice?** VoxLeaf starts when it has 3 seconds
 of speech ready. Loading the voice and preparing the first passage can
@@ -195,7 +200,8 @@ Data** folder (`%LOCALAPPDATA%`).
    the confirmation page, the final checkbox selection takes precedence
    over a removal switch.
 
-Uninstalling removes the bundled Piper voices. It leaves your EPUBs and
+The library list includes saved file locations. Uninstalling removes
+the bundled Piper voices. It leaves your EPUBs and
 any voice packages downloaded separately by older versions on disk.
 The browser preview has its own storage.
 

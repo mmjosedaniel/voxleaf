@@ -7,7 +7,17 @@ import {
 } from "react";
 import { ReaderIcon } from "./ReaderIcon";
 import { sortLibraryBooks, type LibraryBook } from "./persistence/book-library";
+import type {
+  ReaderFailureReason,
+  ReaderPublicationSummary,
+} from "./publication/reader-lifecycle";
 import { useUi } from "./ui-language";
+
+interface LibraryRecovery {
+  readonly expected: LibraryBook;
+  readonly candidate?: ReaderPublicationSummary;
+  readonly reason: ReaderFailureReason;
+}
 
 export interface LibraryPresentation {
   readonly books: readonly LibraryBook[];
@@ -15,10 +25,20 @@ export interface LibraryPresentation {
   readonly returning: boolean;
   readonly onReturn: () => void;
   readonly onRemove: (id: string) => Promise<boolean>;
+  readonly onChooseFile: ((expectedId?: string) => void) | undefined;
+  readonly onOpenSaved: (book: LibraryBook) => void;
+  readonly recovery: LibraryRecovery | undefined;
+  readonly onDismissRecovery: () => void;
+  readonly onAcceptCandidate: () => void;
+  readonly selectionFailed: boolean;
 }
 
+export const FILE_SELECTION_FAILED =
+  "Couldn’t select that file. Choose an EPUB stored on this computer.";
 const PAGE_SIZE = 8;
 const warnings = {
+  "link-failed":
+    "Couldn’t save this location. You may need to locate the EPUB again.",
   full: "Your library is full. Remove an entry and open the new book again to add it.",
   unavailable:
     "Some books may be missing from the library or saved only for this session. You can still open a book.",
@@ -49,14 +69,17 @@ export function BookLibrary({
   disabled,
   picker,
   onLocate,
+  failureMessage,
 }: {
   readonly library: LibraryPresentation;
   readonly home: boolean;
   readonly disabled: boolean;
   readonly picker: RefObject<HTMLInputElement | null>;
   readonly onLocate: (id: string, trigger: HTMLButtonElement) => void;
+  readonly failureMessage: string | undefined;
 }) {
   const { language, t } = useUi();
+  const { recovery } = library;
   const books = useMemo(
     () => distinguishBooks(sortLibraryBooks(library.books, language)),
     [library.books, language],
@@ -71,6 +94,7 @@ export function BookLibrary({
   const list = useRef<HTMLUListElement>(null);
   const returning = useRef(false);
   const focusRow = useRef<number | null>(null);
+  const recoveryRow = useRef<string | null>(null);
   const blocked = disabled || removing;
 
   // Keep the page across reader sessions, but collapse an inline prompt when
@@ -80,11 +104,32 @@ export function BookLibrary({
 
   useLayoutEffect(() => {
     if (!home || library.returning) {
+      // An unlinked Windows row goes straight to the native picker. Its
+      // button unmounts only on selection, so cancellation keeps row focus.
+      if (
+        recoveryRow.current ||
+        (!home &&
+          !returning.current &&
+          document.activeElement === document.body)
+      )
+        picker.current?.focus({ preventScroll: true });
+      recoveryRow.current = null;
       returning.current = true;
       focusRow.current = null;
       return;
     }
-    if (removing) return;
+    if (recovery) {
+      recoveryRow.current = recovery.expected.id;
+      returning.current = false;
+      return;
+    }
+    if (blocked) return;
+    if (recoveryRow.current) {
+      // The original row unmounted while the file was being validated.
+      const index = books.findIndex((book) => book.id === recoveryRow.current);
+      if (index >= 0) focusRow.current = index - offset;
+      recoveryRow.current = null;
+    }
     if (returning.current) {
       returning.current = false;
       (heading.current ?? picker.current)?.focus();
@@ -95,14 +140,14 @@ export function BookLibrary({
       focusRow.current = null;
       (rows?.[index] ?? rows?.[rows.length - 1] ?? picker.current)?.focus();
     }
-  }, [home, library.returning, removing, current, picker]);
+  }, [home, library.returning, recovery, blocked, books, offset, picker]);
 
-  if (!home) return null;
   const warning = library.warning ? (
     <p role="alert" className="library-warning">
       {t(warnings[library.warning])}
     </p>
   ) : null;
+  if (!home) return library.warning === "link-failed" ? warning : null;
   if (!books.length) return warning;
 
   function goTo(next: number) {
@@ -159,13 +204,17 @@ export function BookLibrary({
       </div>
       <p>
         {t(
-          "VoxLeaf remembers titles and authors. To read a book again, locate its original EPUB.",
+          library.onChooseFile
+            ? "VoxLeaf remembers book locations on this computer. Select a book to open it."
+            : "VoxLeaf remembers titles and authors. To read a book again, locate its original EPUB.",
         )}
       </p>
       {warning}
       <ul ref={list} role="list">
         {books.slice(offset, offset + PAGE_SIZE).map((book, index) => {
           const titleId = `library-book-${index}`;
+          const linked = !!(library.onChooseFile && book.token);
+          const action = t(linked ? "Open book" : "Locate EPUB");
           const closePrompt = () => {
             setConfirm(null);
             const buttons =
@@ -187,7 +236,13 @@ export function BookLibrary({
                 className="library-locate"
                 disabled={blocked}
                 aria-labelledby={`locate-${index} ${titleId}`}
-                onClick={(event) => onLocate(book.id, event.currentTarget)}
+                onClick={(event) => {
+                  setConfirm(null);
+                  if (linked) {
+                    picker.current?.focus({ preventScroll: true });
+                    library.onOpenSaved(book);
+                  } else onLocate(book.id, event.currentTarget);
+                }}
               >
                 <ReaderIcon name="book" />
                 <span id={titleId} className="library-book">
@@ -203,9 +258,9 @@ export function BookLibrary({
                     {book.author || t("Author not provided")}
                   </bdi>
                 </span>
-                <span className="library-action" title={t("Locate EPUB")}>
-                  <ReaderIcon name="folder" />
-                  <span id={`locate-${index}`}>{t("Locate EPUB")}</span>
+                <span className="library-action" title={action}>
+                  <ReaderIcon name={linked ? "next" : "folder"} />
+                  <span id={`locate-${index}`}>{action}</span>
                 </span>
               </button>
               <button
@@ -258,6 +313,145 @@ export function BookLibrary({
           );
         })}
       </ul>
+      {recovery && (
+        <RecoveryDialog
+          library={library}
+          recovery={recovery}
+          disabled={blocked}
+          message={failureMessage}
+          onLocate={onLocate}
+          onRemove={() => {
+            const id = recovery.expected.id;
+            void remove(id, books.findIndex((book) => book.id === id) - offset);
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+function RecoveryDialog({
+  library,
+  recovery: { expected, candidate, reason },
+  disabled,
+  message,
+  onLocate,
+  onRemove,
+}: {
+  readonly library: LibraryPresentation;
+  readonly recovery: LibraryRecovery;
+  readonly disabled: boolean;
+  readonly message: string | undefined;
+  readonly onLocate: (id: string, trigger: HTMLButtonElement) => void;
+  readonly onRemove: () => void;
+}) {
+  const { t } = useUi();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const retry = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!disabled) (confirmRemove ? cancel : retry).current?.focus();
+  }, [confirmRemove, disabled]);
+
+  const title = confirmRemove
+    ? "Remove from library?"
+    : candidate
+      ? "This EPUB doesn’t match the selected book."
+      : "Couldn’t open the book";
+  const explanation = confirmRemove
+    ? "Your EPUB and reading progress will be kept."
+    : candidate
+      ? "Opening this EPUB separately keeps the original book and its progress."
+      : reason === "library-file-unreadable"
+        ? "The file may have moved, been renamed or been deleted. You may also need permission to read it."
+        : message;
+
+  return (
+    <dialog
+      className="library-recovery"
+      ref={dialog}
+      aria-labelledby="library-recovery-title"
+      aria-describedby="library-recovery-message"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!disabled) library.onDismissRecovery();
+      }}
+    >
+      <h2 id="library-recovery-title">{t(title)}</h2>
+      <p id="library-recovery-message">{explanation && t(explanation)}</p>
+      <dl>
+        <div>
+          <dt>{t("In your library")}</dt>
+          <dd>
+            <bdi dir="auto">{expected.title}</bdi>
+            <bdi dir="auto">{expected.author || t("Author not provided")}</bdi>
+          </dd>
+        </div>
+        {candidate && (
+          <div>
+            <dt>{t("Selected EPUB")}</dt>
+            <dd>
+              <bdi dir="auto">{candidate.title}</bdi>
+              <bdi dir="auto">
+                {candidate.authors.join(", ") || t("Author not provided")}
+              </bdi>
+            </dd>
+          </div>
+        )}
+      </dl>
+      {confirmRemove && library.warning === "remove-failed" ? (
+        <p role="alert">{t(warnings["remove-failed"])}</p>
+      ) : library.selectionFailed && !confirmRemove ? (
+        <p role="alert">{t(FILE_SELECTION_FAILED)}</p>
+      ) : null}
+      <div className="library-recovery-actions">
+        {!confirmRemove && (
+          <button
+            ref={retry}
+            className="library-retry"
+            type="button"
+            disabled={disabled}
+            onClick={(event) => onLocate(expected.id, event.currentTarget)}
+          >
+            <ReaderIcon name="folder" />
+            {t(candidate ? "Try again" : "Locate file")}
+          </button>
+        )}
+        {candidate ? (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={library.onAcceptCandidate}
+          >
+            {t("Open as another book")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="library-forget"
+            disabled={disabled}
+            onClick={confirmRemove ? onRemove : () => setConfirmRemove(true)}
+          >
+            {t(confirmRemove ? "Remove" : "Remove from library")}
+          </button>
+        )}
+        <button
+          type="button"
+          ref={cancel}
+          disabled={disabled}
+          onClick={library.onDismissRecovery}
+        >
+          {t("Cancel")}
+        </button>
+      </div>
+    </dialog>
   );
 }

@@ -10,6 +10,8 @@ mod diagnostics;
 #[cfg(test)]
 mod hardware_profile_authority;
 mod host_profile_detection;
+#[cfg(windows)]
+mod library_epub;
 mod sha256_hex;
 mod tts_protocol_contract;
 mod tts_protocol_probe;
@@ -34,6 +36,12 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             host_profile_detection::detect_host_profile_compatibility,
+            #[cfg(windows)]
+            library_epub::choose_library_epub,
+            #[cfg(windows)]
+            library_epub::read_library_epub,
+            #[cfg(windows)]
+            library_epub::cancel_library_epub_read,
             tts_protocol_probe::run_tts_protocol_probe,
             tts_service_supervisor::release_locked_runtime_enabled,
             tts_service_supervisor::reserve_tts_profile_check,

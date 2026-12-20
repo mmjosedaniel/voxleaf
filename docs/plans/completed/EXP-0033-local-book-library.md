@@ -7,7 +7,7 @@ when necessary and a way back from an open book. The follow-up
 includes a commit, a normal push to this branch and one draft PR against
 `main`. No merge.
 
-## Scope and decisions
+## Initial scope and decisions
 
 - Keep the first-run welcome, Open a book and interface language. On subsequent
   starts show remembered titles and authors in the current profile. Sort the
@@ -248,3 +248,138 @@ PR and available CI status. Record the merge reference only after merge.
 - Coordinator accepted the 34-file scope on `95b1829` for the authorized
   branch and draft PR. The fingerprint excludes this record as above.
   Publication and CI results are reported separately. No merge is assumed.
+
+## Follow-up — Open a book in one click
+
+The user approved local file locations, recovery actions and a commit and
+normal push on the existing draft [PR #58](https://github.com/mmjosedaniel/voxleaf/pull/58).
+The follow-up started from `a0c6bde` on the same branch.
+This supersedes the initial prohibition on retaining a file
+reference only for an EPUB chosen on Windows. The original regression
+controller traced the lifecycle, bounded reader, catalog and removal before
+editing. In an isolated WebView2 159 release profile, a synthetic file
+handle saved to IndexedDB lost its read permission across process restart.
+Permission returned to prompt and reading without it failed. A browser
+handle alone cannot guarantee one-click access on this host.
+
+1. [x] Independently review the access and consent boundary. Keep the
+   ordinary mounted input and the browser preview's manual file choice.
+   On Windows let the system picker issue an opaque, per-user protected
+   reference for one local EPUB. Read only that file on demand through
+   narrowly scoped commands with the installed Windows bindings. Never
+   accept a renderer-supplied path. No filesystem plugin, directory
+   grant, scanning, network paths, copied books, filenames in the UI,
+   extra stores, personal profiles or dependency additions.
+2. [x] Keep bounded input, cancellation, stale-result rejection and the
+   existing EPUB validator. Store the optional reference in the existing
+   catalog row after successful admission. Keep old rows usable. Remove
+   references with their listings and through the existing explicit
+   Windows cleanup. Keep exact identity and checkpoints independent.
+3. [x] Open linked rows in one click. For a missing, moved, revoked or
+   unreadable source offer Locate file, Remove with confirmation or Cancel.
+   On mismatch compare both books before activation. Offer Try again,
+   Open as another book or Cancel. Never retarget the original or transfer
+   its progress. Confirm the same candidate, reuse its own entry and
+   checkpoint, and prevent late completions after a new intent or cleanup.
+   Keep keyboard focus, both languages, narrow windows and narration.
+4. [x] Use one writer at a time for native logic, integration and UI.
+   Check only affected contracts and recovery paths, including a real
+   Windows restart with synthetic books, a changed file, cancel, removal,
+   next Play and Stop, plus relevant browser coverage. Update decisions
+   and guides. Review the exact candidate, privacy and integration before
+   committing and pushing to the same PR. Record limits accurately.
+
+### Implementation and evidence
+
+- [ADR-0093](../../architecture/decisions/ADR-0093-windows-library-file-access.md)
+  records the Windows picker, per-user Data Protection reference and
+  limits. A successful admission links the row by exact content ID.
+  Old rows still work and can be linked once. The browser uses manual
+  selection. Removing a row forgets the reference without touching the
+  EPUB or its position. The original cleanup evidence above covers the
+  unchanged catalog store. No new data directory or uninstall command.
+- An unreadable saved file can have several causes. The dialog avoids
+  claiming it was deleted. A different valid EPUB stays inactive in
+  the existing open flow until confirmed. Confirm the exact session
+  that was compared and keep its position separate. The
+  [reader guide](../../product/reader-settings-and-playback-controls.md)
+  describes reselecting, cancelling and opening a different edition.
+- In an isolated Windows release build without an installer, WebView2
+  159 and synthetic EPUBs, the system picker created a protected link.
+  After a process restart one click restored the recorded locator
+  (anchor 8, offset 132). Play produced a visible narration highlight.
+  Stop and return released the service. Playback was muted. No listening
+  quality claim. Moving the file led to recovery. Escape restored row
+  focus. Choosing another book compared both titles and authors in
+  Spanish. Cancelling the retry picker retained the comparison. Opening
+  separately preserved the first checkpoint and started the second at
+  its own beginning. Locating the renamed original restored it without
+  duplication and another process restart retained the new location.
+- With the second file removed from the disposable directory, checked
+  recovery, comparison, cancellation and confirmed removal in English
+  at 320 × 480 emulated inside WebView2. All actions fit. Reload kept
+  the first row and both saved positions. Standard runs used 960 × 720.
+  No personal files or profiles, installer, upgrade, full suite or
+  benchmark. The previous compiled cleanup test was not repeated.
+- Ten selected Vitest cases covered file ingress, drain before the next
+  open, confirmation, stale completions, replacement and return.
+  Corrected the new cancellation mock assertion to inspect the invoke
+  payload independently of optional transport arguments and reran that
+  case. Two focused Chromium cases passed for the manual library and
+  storage recovery, including retry, keyboard focus and comparison.
+  Desktop typecheck, changed frontend formatting and lint, Rust format,
+  Clippy, release inventory, links, evidence retention and whitespace
+  checks passed. The existing Vite chunk-size warning remains.
+
+### Review of one-click access
+
+- Independent plan review approved the scoped approach. A native logic
+  writer and presentation writer handed off in turn to the coordinator.
+  The original regression controller and independent patch reviewer
+  identified issues on `D77F2CCB`. A real legacy row in WebView2 had
+  lost focus after selection. A forced first write abort also produced
+  misleading text about a previous location. Fixed focus transfer and
+  made the bilingual warning accurate for both first links and retries.
+- Verify the normalized DOS destination of the open handle before reading
+  and honor cancellation even before the async read takes its slot.
+  Both focused Rust tests passed, including an unexpected destination,
+  early and active cancellation followed by another read, invalid
+  references, moved and linked files, replacement and the size limit.
+- Rebuilt the Windows release executable without bundling. Cancelling the
+  picker kept focus on the legacy row. Selection moved it to the mounted
+  input. Injecting one IndexedDB transaction abort preserved the row and
+  showed the corrected warning. Retrying cleared it. A manual input open
+  and reload retained both links. Replacing the contents at a remembered
+  path led to comparison before reader activation. Cancelling preserved the entire
+  catalog and position store. Restoring the original allowed one-click
+  reading again. No external page requests or page errors were observed.
+- The same regression controller found no remaining issues on `1A560D02`
+  and independent patch review approved it. The fingerprint covers
+  changed and new files except this live record on `a0c6bde`.
+- Integrated review identified a potential test portability issue. With
+  TEMP and TMP set to an actual 8.3 alias of the isolated directory,
+  the native file test failed because the normalized handle path was
+  longer. Canonicalize the temporary root when creating the fixture.
+  Both normal Rust cases and the affected short-path case then passed.
+  Rust formatting and Clippy passed again. The production checks and
+  test assertions are unchanged. Removed the disposable profiles and
+  test directory. Kept local screenshots outside version control.
+- The regression controller found no open issues and both independent
+  patch and integrated reviewers approved `EE354EBE`. The only delta
+  from `1A560D02` outside this record is the fixture setup. Coordinator
+  accepted the 31-file follow-up. All 30 added relative links resolved.
+  Publication and hosted check results are reported separately.
+
+### Focused commands for this follow-up
+
+From the repository root on Windows with the project toolchain installed,
+use the following filters to reproduce the automated behavior checks.
+Use a disposable WebView2 profile and synthetic books for the Windows
+journey described above. The build command produces only an executable.
+
+```powershell
+pnpm.cmd --filter @voxleaf/desktop exec vitest run src/publication/local-publication-open.test.ts src/publication/reader-lifecycle.test.ts src/App.test.tsx -t "library|stops before Reset|preserves the picker node|keeps the current ready state when the picker|blocks replacement after|drops prior metadata|connects the default browser read"
+pnpm.cmd --filter @voxleaf/desktop exec playwright test foundation.smoke.spec.ts -g "remembers a library|library recovery"
+cargo test --locked --offline --manifest-path apps/desktop/src-tauri/Cargo.toml library_epub
+pnpm.cmd --filter @voxleaf/desktop exec tauri build --no-bundle
+```

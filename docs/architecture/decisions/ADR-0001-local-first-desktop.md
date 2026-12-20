@@ -16,8 +16,9 @@ Build VoxLeaf as a desktop application with a web-based user interface and nativ
 
 Use Tauri 2 with React and TypeScript. The initial shell had one window and
 no native commands. The [desktop host](../../../apps/desktop/src-tauri/src/main.rs)
-now registers narrow commands for hardware detection, speech and optional
-packages. EPUB selection stays in the WebView under [ADR-0009](ADR-0009-capability-free-local-file-ingress.md).
+now registers narrow commands for hardware detection, speech, optional
+packages and [one selected Windows EPUB](ADR-0093-windows-library-file-access.md).
+The browser preview uses the [WebView input](ADR-0009-capability-free-local-file-ingress.md).
 Review new permissions against the local processing and privacy boundaries.
 
 See [ADR-0042](ADR-0042-freeze-mvp-release-authority.md) for packaging and the

@@ -10,7 +10,7 @@
 | --- | --- |
 | Try the reader without installing VoxLeaf | [Run the browser preview](portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample). You can read and navigate. Speech requires the Windows app. |
 | Get the Windows app | [Build the installer](development/setup.md#build-the-windows-package) or [verify and install an existing package](user/windows-release.md#install). [Identify the right download](portfolio/try-voxleaf.md#which-downloads-are-the-application). |
-| Find a book I opened earlier | [Return to the library and locate the original EPUB](product/reader-settings-and-playback-controls.md#library). |
+| Find a book I opened earlier | [Reopen a book or locate a moved EPUB](product/reader-settings-and-playback-controls.md#library). |
 | Change the book font | [Choose a font in Settings](product/reader-settings-and-playback-controls.md#book-font) or [find the bundled licenses on Windows](user/windows-release.md#choose-a-book-font). |
 | Hear my first passage | [Choose the narration language](user/windows-release.md#listen-with-piper) and [try the bilingual sample](portfolio/try-voxleaf.md#desktop-narration-walkthrough). |
 | Understand automatic narration startup and buffering | [Startup and buffering](product/reader-settings-and-playback-controls.md#startup-and-buffering) explains when playback starts, how VoxLeaf prepares speech ahead of you and how it resumes if the audio runs out. |

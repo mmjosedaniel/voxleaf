@@ -81,10 +81,12 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
   reading and speech require no network access. Never upload the book or
   persist generated audio.
 - Save bounded reading state and preferences. The [local library](../architecture/decisions/ADR-0092-local-book-library.md)
-  also remembers a content identifier, title and authors per book. Anyone
-  using the same profile can see the list.
-  Do not retain file paths, access permissions, EPUB bytes, publication prose,
-  generated speech or raw device reports. Reopening requires file selection.
+  remembers a content identifier, title and authors per book. Anyone
+  using the same profile can see the list. The Windows app can keep a
+  [protected reference](../architecture/decisions/ADR-0093-windows-library-file-access.md)
+  to the selected local EPUB for one-click reopening. The browser asks
+  for the file again. Keep plain paths, EPUB bytes, publication prose,
+  generated speech and raw device reports out of persistent reader data.
 - Keep book text, derived narration text and audio out of logs, diagnostics,
   analytics, snapshots and benchmark reports.
 

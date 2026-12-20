@@ -21,8 +21,11 @@ existing exact-byte content ID, title and joined author names. Each display
 field is limited to 1,024 Unicode code points. Replace control characters
 with spaces in the display fields only. These values can reveal
 reading history to anyone using the same profile. Keep them out of logs and
-diagnostics. The catalog holds no file handles, paths, EPUB bytes, prose,
-images, generated audio or playback state.
+diagnostics. [ADR-0093](ADR-0093-windows-library-file-access.md) adds an
+optional protected Windows location in the same record. Ignore a malformed
+reference and keep the display fields. A manual open without a location
+preserves an existing link. No migration is needed. The catalog holds no
+plain paths, file handles, EPUB bytes, prose, images, audio or playback state.
 
 The [application hook](../../../apps/desktop/src/persistence/use-book-library.ts)
 orders startup, admission and removal. Keep up to 4,096 entries per profile
@@ -56,14 +59,15 @@ Identical files share one entry even after a rename. Number indistinguishable
 editions without exposing their identifiers.
 
 **Library** closes the book, drains admitted position writes and uses
-the same narration containment as replacement. **Locate EPUB** reuses the
-mounted file input. The [lifecycle](../../../apps/desktop/src/publication/reader-lifecycle.ts)
-checks the selected identity before publication. Reject a mismatch and
-close the candidate. Use **Open a book** for a different edition. A move
-or rename leaves identical content eligible for the same checkpoint.
-Cancellation and failed reads preserve the listing and checkpoint. The
-catalog cannot detect file deletion. Never search for the file or infer
-that the reader wants to discard a listing.
+the same narration containment as replacement. Windows attempts to read
+the saved reference only on activation. Older rows and the browser preview
+require selection. The [lifecycle](../../../apps/desktop/src/publication/reader-lifecycle.ts)
+checks exact identity before activating the publication. On mismatch keep
+the validated candidate inactive while the reader compares the books.
+Confirmation activates that same candidate with its own checkpoint.
+Retry or cancellation closes the pending publication. A matching file can
+update its link after a move or rename. Keep the previous location and
+report a failed update. Never search for the file or infer deletion.
 
 ### Windows retention
 
@@ -93,9 +97,8 @@ Removing an entry leaves the original file and progress alone. Profiles
 are local to each app origin and can be cleared by the host.
 
 A separate asynchronous store permits a larger, independently bounded
-collection without rewriting the position envelope. Caching copies or
-persistent file access would retain more private data and require new
-policies for consent, removal and unavailable files. A title or filename
-alone cannot establish which edition owns a saved passage.
+collection without rewriting the position envelope. Caching copies would
+retain the book itself. A title, filename or location alone cannot
+establish which edition owns a saved passage.
 
 See the [reader guide](../../product/reader-settings-and-playback-controls.md#library).

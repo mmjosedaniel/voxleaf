@@ -1,16 +1,21 @@
 import type { OpenedPublication } from "@voxleaf/epub";
 
+import {
+  isLibraryToken,
+  type LibraryToken,
+} from "../file-ingress/windows-library-file";
 import { isRecord } from "./preference-envelope";
 
 export interface LibraryBook {
   readonly id: string;
   readonly title: string;
   readonly author: string;
+  readonly token?: LibraryToken;
 }
 
 export interface BookLibrary {
   list(): Promise<readonly LibraryBook[]>;
-  remember(book: LibraryBook): Promise<"saved" | "full">;
+  remember(book: LibraryBook): Promise<LibraryBook | "full">;
   remove(id: string): Promise<void>;
 }
 
@@ -74,6 +79,14 @@ function isLibraryBook(value: unknown): value is LibraryBook {
   );
 }
 
+// An old or malformed reference must not make an otherwise readable row
+// disappear. Only the native host can authenticate a well-formed token.
+function projectBook({ id, title, author, token }: LibraryBook): LibraryBook {
+  return isLibraryToken(token)
+    ? { id, title, author, token }
+    : { id, title, author };
+}
+
 function unavailable(): Error {
   return new Error("library-unavailable");
 }
@@ -122,27 +135,32 @@ export const bookLibrary: BookLibrary = {
     const records: unknown[] = await run("readonly", (store) =>
       store.getAll(undefined, MAX_LIBRARY_BOOKS),
     );
-    return records
-      .filter(isLibraryBook)
-      .map(({ id, title, author }) => ({ id, title, author }));
+    return records.filter(isLibraryBook).map(projectBook);
   },
   async remember(book) {
     if (!isLibraryBook(book)) throw unavailable();
-    const { id, title, author } = book;
-    let full = false;
+    const { id } = book;
+    let saved: LibraryBook | undefined;
     await run("readwrite", (store) => {
       // Requests complete in order in the same transaction, so simultaneous
       // windows cannot both claim the last free slot.
       const count = store.count();
-      const existing = store.getKey(id);
+      const existing = store.get(id);
       existing.onsuccess = () => {
-        full =
-          existing.result === undefined && count.result >= MAX_LIBRARY_BOOKS;
-        if (!full) store.put({ id, title, author });
+        const previous: unknown = existing.result;
+        if (previous === undefined && count.result >= MAX_LIBRARY_BOOKS) return;
+        // A manual input supplies no location. Preserve a previously linked
+        // copy of these same bytes in the transaction that updates its label.
+        saved = projectBook(
+          !book.token && isLibraryBook(previous) && previous.token
+            ? { ...book, token: previous.token }
+            : book,
+        );
+        store.put(saved);
       };
       return existing;
     });
-    return full ? "full" : "saved";
+    return saved ?? "full";
   },
   async remove(id) {
     if (typeof id !== "string" || !BOOK_ID.test(id)) throw unavailable();

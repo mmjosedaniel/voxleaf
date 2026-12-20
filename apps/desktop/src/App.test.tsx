@@ -1166,7 +1166,9 @@ describe("App preference connection characterization", () => {
           openFlow={createTestFlow(async (file) => ({
             status: "ready",
             publication:
-              file.name === "a.epub" ? book : createTestPublication("Book B"),
+              file instanceof File && file.name === "a.epub"
+                ? book
+                : createTestPublication("Book B"),
           }))}
           readerPositionRepository={repository}
           hardwareCompatibilityCoordinator={hardware}
@@ -3568,7 +3570,10 @@ describe("desktop reader lifecycle surface", () => {
     const replacement = createTestPublication("Replacement after reset");
     const flow = createTestFlow(async (file) => ({
       status: "ready",
-      publication: file.name === "replacement.epub" ? replacement : publication,
+      publication:
+        file instanceof File && file.name === "replacement.epub"
+          ? replacement
+          : publication,
     }));
     const narration = new ControlledNarrationCoordinator();
     const nextNarration = new ControlledNarrationCoordinator();

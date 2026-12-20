@@ -22,7 +22,8 @@ flowchart TB
     classDef external fill:#dcecff,stroke:#356aa0,color:#13253a
     classDef service fill:#ffedcd,stroke:#96611d,color:#402600
 
-    BOOK(["Local EPUB"]):::external --> READER["WebView2 reader<br/>Validate and prepare text"]:::local
+    BOOK(["Local EPUB"]):::external --> PICK["Windows picker or saved reference<br/>Bounded local read"]:::native
+    PICK --> READER["WebView2 reader<br/>Validate and prepare text"]:::local
     READER -->|"Text and locations"| COORD["Narration coordinator"]:::local
     COORD <-->|"Audio and progress"| PLAYER["Web Audio player"]:::local
     PLAYER --> AUDIO(["Audio device"]):::external
@@ -37,8 +38,8 @@ flowchart TB
 
 | Process | Responsibility |
 | --- | --- |
-| WebView2 | Validate the book, prepare text, schedule work and play bounded audio. [Shared schemas](../../packages/shared/schemas/) define the data exchanged with Rust. |
-| [Rust host](../../apps/desktop/src-tauri/src/main.rs) | Report [device resources](tts-support-matrix-v2.md#piper-on-cpu) and control the executable, environment and model paths. A single-use [ticket](overview.md#profile-and-process-ownership) lets the client cancel an obsolete profile check and await cleanup. |
+| WebView2 | Validate the book, prepare text, schedule work and play bounded audio. [Shared schemas](../../packages/shared/schemas/) define the speech data exchanged with Rust. |
+| [Rust host](../../apps/desktop/src-tauri/src/main.rs) | Select and read one [local EPUB](decisions/ADR-0093-windows-library-file-access.md), report [device resources](tts-support-matrix-v2.md#piper-on-cpu) and control the executable, environment and model paths. A single-use [ticket](overview.md#profile-and-process-ownership) lets the client cancel an obsolete profile check and await cleanup. |
 | [Python service](../development/tts-service-organization.md#runtime-and-maintainer-tooling) | Synthesize one unit at a time. The supervisor exchanges control messages and audio over [standard streams](tts-service-protocol-v1.md). No speech server listens on a network port. |
 
 ## Inside the desktop WebView
@@ -184,7 +185,7 @@ selects the bundled voice. See the Windows guide for
 | Boundary | What must hold |
 | --- | --- |
 | Device | EPUB bytes, narration text and inference stay local. WebView2 setup may need the network. |
-| Storage | Keep validated positions and bounded preferences. The separate [library](decisions/ADR-0092-local-book-library.md) holds book identifiers, titles and authors. Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
+| Storage | Keep validated positions and bounded preferences. The separate [library](decisions/ADR-0092-local-book-library.md) holds book identifiers, titles, authors and optional [Windows file references](decisions/ADR-0093-windows-library-file-access.md). Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
 | Process | The supervisor owns startup, cancellation, deadlines and child cleanup. The child retains ordinary user privileges. Process supervision provides no OS sandbox. |
 | Profile checks | Before startup, cancel the obsolete [profile check](decisions/ADR-0083-cancellable-profile-checks.md) by its ticket. A stopped service alone cannot confirm release of the installation lock. |
 | Work identity | Invalidate obsolete work before cancellation. After dispatch, use the start request or service identity. Reject late audio. Once playback and the service are contained, a new book can open while a cancelled check finishes. |
