@@ -1,7 +1,9 @@
 # ExecPlan EXP-0034 — Make paragraph narration leaves visible
 
-**Completed locally.** Branch `codex/exp-0034-visible-narration-leaves` from
-`main` at `ee0b3f6` (PR #60). Plan committed as `5755d92`.
+**Completed.** Branch `codex/exp-0034-visible-narration-leaves` from
+`main` at `ee0b3f6` (PR #60). Plan committed as `5755d92`. The initial
+implementation was published as [`27cf1da`](https://github.com/mmjosedaniel/voxleaf/commit/27cf1dad87151b99247976ac5895515f8fc39e54)
+in [PR #61](https://github.com/mmjosedaniel/voxleaf/pull/61).
 
 Readers should see where they can start listening before moving the pointer.
 Keep the text unobscured, selectable and stable. Only an explicit activation
@@ -77,7 +79,8 @@ input logic as needed. Keep one writer at a time. Use the same
   | Available | Start narration here | Escuchar desde aquí |
   | Preparing | Preparing… | Preparando… |
   | Audible | Narrating | Narrando |
-  | Saved | Restart paragraph | Reiniciar párrafo |
+  | Saved heading | Restart heading | Reiniciar encabezado |
+  | Saved paragraph | Restart paragraph | Reiniciar párrafo |
 
 - [x] Show help after about 500 ms of pointer hover and immediately for
   keyboard focus. Prefer free margin space. On narrow screens use available
@@ -232,10 +235,71 @@ installed build were outside this targeted verification.
 
 ### Acceptance
 
-Independent integrated review approved the corrected candidate. The
-coordinator checked the matched captures, the intended diff including
-new files, local references and the evidence boundary. The corrected
-implementation is accepted for local review. The only changes after
-review are this completion record, archival and relative link updates.
-The plan commit remains HEAD. Implementation, captures and tests have
-not been published.
+Independent integrated review approved the original corrected candidate.
+The coordinator checked the matched captures, the intended diff including
+new files, local references and the evidence boundary before archiving
+the plan. The implementation and tests went into PR #61. All screenshots
+and synthetic fixtures from the local verification stayed outside Git.
+
+### PR #61 follow-up — saved blocks and visible passages
+
+On `27cf1da`, a saved heading had a heading-specific accessible name but
+its help said **Restart paragraph**. Visual help now shares the same block
+type decision as the accessible name. **Start narration here** still starts
+at the chosen block. The player's **Read from view** (**Leer desde la vista**)
+starts at the settled visible passage. The actions, focus handling and
+playback logic are unchanged.
+
+#### Coverage review against `ee0b3f6`
+
+Only two new test cases were introduced. Both cover distinct risks.
+
+- Kept the mapper eligibility case. It checks that the two supported scene
+  separators and an image-only paragraph retain locators without speech
+  actions, while a one-letter paragraph is eligible.
+- Kept the compact browser case. It reproduces the observed loss of keyboard
+  focus across a scroll and covers switching between pointer and keyboard
+  in a group sharing a target. The ordinary multi-button case cannot expose
+  this failure.
+
+The canonical leaf test was renamed and adapted. Existing reader, mapper
+replacement, interaction contract, preview, paused navigation, ownership
+and native timeout cases were updated in place. The earlier counts of
+16 Vitest, seven Chromium and one Node case describe executed coverage,
+including existing cases. This follow-up adjusts the saved-heading
+assertion and the existing player queries. Removed one assertion tied to
+the spelling of generated JavaScript and two redundant initial native
+conditions. The preceding observation already verifies a single Tab stop
+and would select a current leaf ahead of the required checkpoint. Timeout
+classification, target identity and action checks remain covered. No test
+case was deleted or disabled and no unused test helper remained.
+
+#### Focused follow-up evidence
+
+With an isolated Windows development profile, WebView2 159, real Piper and
+the synthetic EPUB, the before and after captures at 1200 × 760 showed
+the corrected heading and unchanged paragraph in English and Spanish.
+The Spanish heading help also fit on one line at 320 × 480.
+At 320 × 480 the player label fit its 44 px button on two lines in Spanish
+and one in English. The leaf help and progress stayed clear of the
+controls. Opening help preserved the 240.4 px reading height, scroll
+offset and paused listening position. From the same view, the Spanish
+player action started at anchor 5 and pressing Enter on the selected leaf
+in English started at anchor 6. The highlighted block and saved position
+matched in both runs. Paired local evidence uses the `before-review-`
+and `after-review-` prefixes in the same ignored directory.
+
+Four focused Vitest cases passed across `ReaderPublication` and
+`ProductNarrationControls` (canonical leaf, PSC-01, passage controls
+and CCF-C09). The Node leaf polling test passed. The isolated WebView2
+session also passed the retained checkpoint observation and the revised
+native action check via the local adapter. The unchanged mapper and
+compact browser coverage above was reused. Desktop type checking, lint,
+formatting, relative link checks and evidence retention passed. This
+follow-up did not run the full native suite, an installer, physical touch
+or human screen reader testing.
+
+The same regression controller compared the baseline and follow-up.
+Independent patch and integrated reviews approved candidate `6ab80138abcb`
+on `27cf1da` with no open findings. The only subsequent edit records these
+results. The coordinator accepted the scope for the existing draft PR.

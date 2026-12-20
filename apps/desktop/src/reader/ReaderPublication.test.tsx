@@ -2891,7 +2891,7 @@ describe("navigable publication reader", () => {
     expect(checkpoint).not.toHaveAttribute("aria-current");
     act(() => checkpoint.blur());
     act(() => checkpoint.focus());
-    expect(help()).toHaveTextContent("Restart paragraph");
+    expect(help()).toHaveTextContent("Restart heading");
     expect(checkpoint.querySelector(".paragraph-leaf-state")).toBeNull();
     expect(
       container.querySelectorAll('.paragraph-leaf[tabindex="0"]'),

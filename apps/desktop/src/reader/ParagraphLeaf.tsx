@@ -39,20 +39,33 @@ const HELP = {
   preview: "Start narration here",
   preparing: "Preparing…",
   audible: "Narrating",
-  checkpoint: "Restart paragraph",
 };
+
+function restartLabel(block: PublicationLocatedBlock) {
+  return block.block.kind === "heading"
+    ? "Restart heading"
+    : "Restart paragraph";
+}
+
+function helpLabel(
+  snapshot: ParagraphLeafSnapshot,
+  block: PublicationLocatedBlock,
+) {
+  const state = leafStateFor(snapshot, block);
+  return state === "checkpoint" ? restartLabel(block) : HELP[state];
+}
 
 function actionName(
   t: (message: string) => string,
   block: PublicationLocatedBlock,
   state: ReaderExperienceLeafState,
 ) {
-  const heading = block.block.kind === "heading";
   const number = String(block.startLocator.anchor.anchorIndex + 1);
   if (state === "preview") {
-    return `${t("Start narration here")}, ${t(heading ? "heading" : "paragraph")} ${number}`;
+    const kind = block.block.kind === "heading" ? "heading" : "paragraph";
+    return `${t(HELP.preview)}, ${t(kind)} ${number}`;
   }
-  const restart = t(heading ? "Restart heading" : "Restart paragraph");
+  const restart = t(restartLabel(block));
   const status = t(
     state === "audible"
       ? "narrating"
@@ -361,7 +374,7 @@ export function ParagraphLeaf({
         <LeafHelp
           target={help}
           host={helpHost}
-          message={t(HELP[leafStateFor(snapshot, help.block)])}
+          message={t(helpLabel(snapshot, help.block))}
         />
       )}
     </>

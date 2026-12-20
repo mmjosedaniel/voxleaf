@@ -218,7 +218,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Narration playback controls": "Controles de reproducción",
   "Previous narration passage": "Pasaje anterior",
   "Next narration passage": "Pasaje siguiente",
-  "Read from here": "Leer desde aquí",
+  "Read from view": "Leer desde la vista",
   "The preceding passage is not available in the prepared sequence.":
     "El pasaje anterior no está disponible en el audio preparado.",
   "The following passage is not available in the prepared sequence.":

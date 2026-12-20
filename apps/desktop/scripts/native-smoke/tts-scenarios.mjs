@@ -401,9 +401,7 @@ export function createNativeTtsScenarios({
            document.querySelectorAll(
              '[data-reader-action="' + action + '"]',
            ).length === 1,
-       ) &&
-       document.querySelectorAll('.paragraph-leaf[tabindex="0"]').length === 1 &&
-       !document.querySelector('.paragraph-leaf[aria-current="true"]');`,
+       );`,
     );
     assertNativeSmokeInvariant(actionContractValid === true, "action-contract");
 

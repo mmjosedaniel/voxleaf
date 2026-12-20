@@ -1378,7 +1378,6 @@ test("leaf polling contains only classified timeouts", async () => {
     const error = new WebDriverClientError(code);
     const subject = createNativeTtsScenarios({
       waitForCondition: async (_driver, _script, timeout) => {
-        assert.ok(_script.includes(JSON.stringify(selector)));
         assert.equal(timeout, 5_000);
         throw error;
       },

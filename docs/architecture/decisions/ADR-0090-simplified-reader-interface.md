@@ -22,7 +22,7 @@ for [automatic buffering](ADR-0089-automatic-piper-buffering.md) and verificatio
 Omit reserve figures, wait estimates and the details disclosure.
 
 Play uses the settled visible passage. While browsing during playback or pause,
-**Read from here** explicitly replaces the target with the visible passage.
+**Read from view** explicitly replaces the target with the visible passage.
 **Return to narration** only reveals the confirmed spoken range. It revalidates
 that range independently of start eligibility. Passive scrolling leaves playback
 and the Resume target alone. Keep explicit navigation, paragraph leaf activation

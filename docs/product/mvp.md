@@ -41,7 +41,7 @@ criteria below describe required behavior.
    passage or select the leaf next to a specific paragraph.
 4. Follow the highlighted segment or scroll away to inspect another passage.
    **Return to narration** brings the highlight back into view.
-   **Read from here** starts at the visible passage.
+   **Read from view** starts at the visible passage.
    **Pause** keeps the listening target for **Resume**. After **Stop**, the
    next **Play** uses the visible passage. The last heard checkpoint remains
    saved until valid new progress replaces it.

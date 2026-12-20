@@ -115,9 +115,10 @@ location across indexed reading blocks, rounded down. A reading line on
 the last page can still precede the final character. See the
 [position definition](../architecture/decisions/ADR-0088-reader-and-narration-controls.md#book-position).
 
-With narration available, leaves appear in the margin beside paragraphs and
-headings. Select a leaf to start at the beginning of that block, even when
-paused. Choosing the current leaf restarts its block. Clicking or selecting
+With narration available, choose **Read from view** in the player to listen
+from the passage in view after scrolling. To start at the beginning of a
+specific paragraph or heading, select its margin leaf. Selecting the current
+leaf restarts its block. Both actions work while paused. Clicking or selecting
 text leaves playback unchanged.
 
 - **Pointer and touch.** Closely spaced lines share a leaf. Point to the
@@ -126,9 +127,10 @@ text leaves playback unchanged.
   or active leaf remains.
 - **Keyboard.** Tab enters the leaves once. Up and Down move the selection.
   Enter or Space starts the chosen passage. Tab moves on to the next control.
-- **Help.** Hover briefly or focus a leaf to see its action. Press Escape
-  to dismiss the help. A dashed ring indicates preparation, an outline
-  marks a saved location and a filled leaf marks the current spoken block.
+- **Help.** Hover briefly or focus a leaf to see **Start narration here**.
+  At a saved position the outlined leaf offers **Restart heading** or
+  **Restart paragraph**. A dashed ring indicates preparation and a filled
+  leaf marks the current spoken block. Press Escape to dismiss the help.
   Only the confirmed range gets the [synchronized highlight](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md).
 
 ### Placement and restoration
@@ -322,7 +324,7 @@ explains which controls stay available in focus mode.
 | **Stop** | Keeps your last heard position and clears the Resume target. A pending passage change cannot restart speech. The next **Play** starts at the visible passage. |
 | **Play available audio** | Starts with the audio already prepared when the buffer is full and the target cannot be reached. |
 | **Restart local narration** | When offered after a recoverable failure, retries once from the last heard checkpoint. If audio never started, it uses the original starting point even if you scrolled away. |
-| **Read from here** | Starts at the settled visible passage, replacing the playing or paused target. For a particular paragraph, select the leaf beside it. |
+| **Read from view** | Starts at the settled visible passage, replacing the playing or paused target. For a particular paragraph or heading, select the leaf beside it. |
 | **Return to narration** | Brings the confirmed highlight back into view. Playback continues or stays paused. |
 | **Previous narration passage** and **Next narration passage** | Move one passage within the prepared sequence. An unavailable neighbor does not necessarily mean the book has ended. |
 

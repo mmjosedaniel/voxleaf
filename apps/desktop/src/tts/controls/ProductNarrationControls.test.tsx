@@ -201,7 +201,7 @@ describe("product narration controls", () => {
     };
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
-    const here = screen.getByRole("button", { name: "Read from here" });
+    const here = screen.getByRole("button", { name: "Read from view" });
     expect(here).toBeDisabled();
     fireEvent.click(here);
     expect(coordinator.startAtVisibleLocator).not.toHaveBeenCalled();
@@ -436,7 +436,7 @@ describe("product narration controls", () => {
     const next = screen.getByRole("button", {
       name: "Next narration passage",
     });
-    expect(screen.queryByRole("button", { name: "Read from here" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Read from view" })).toBeNull();
     expect(group).toContainElement(previous);
     expect(group).toContainElement(next);
     expect(previous).toHaveAttribute(
@@ -630,7 +630,7 @@ describe("product narration controls", () => {
     });
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByText("Narration playing.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Read from here" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Read from view" })).toBeNull();
     expect(
       screen.getByText("Audio is running low and may briefly buffer."),
     ).toHaveAttribute("role", "status");
@@ -664,7 +664,7 @@ describe("product narration controls", () => {
     subject.rerender(<ProductNarrationControls coordinator={coordinator} />);
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(screen.getByText("Buffering…")).toBeVisible();
-    const here = screen.getByRole("button", { name: "Read from here" });
+    const here = screen.getByRole("button", { name: "Read from view" });
     here.focus();
     expect(here).toHaveFocus();
     expect(screen.queryByText(/Audio is running low/)).toBeNull();
