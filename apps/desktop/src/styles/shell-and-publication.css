@@ -38,9 +38,6 @@ p {
   color: var(--reader-text);
   color-scheme: light;
 }
-[data-reader-theme="light"] {
-  color-scheme: light;
-}
 [data-reader-theme="dark"] {
   color-scheme: dark;
 }
@@ -96,12 +93,15 @@ p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
   border: 1px solid transparent;
   gap: 0.4rem;
   padding: 0.25rem 0.4rem;
 }
-.app-shell button:not(.semantic-internal-link):enabled:hover,
+.app-shell button:not(.semantic-internal-link, .reader-toc-backdrop) {
+  background: transparent;
+}
+.app-shell
+  button:not(.semantic-internal-link, .reader-toc-backdrop):enabled:hover,
 .file-picker-button:hover,
 .app-shell select:hover {
   background-color: var(--reader-surface-muted);
@@ -112,6 +112,7 @@ p {
   opacity: 0.48;
 }
 .app-shell :focus-visible,
+.settings-choices label:has(:focus-visible),
 .file-picker-button:has(input:focus-visible) {
   outline: 2px solid var(--reader-focus);
   outline-offset: 1px;
@@ -198,23 +199,19 @@ p {
   gap: 0.65rem;
   overflow: hidden;
 }
-.file-picker-button input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: inherit;
-}
-.application-bar-empty .file-picker-button {
+.application-bar-empty .file-picker-button,
+.application-bar-library .file-picker-button {
   background: var(--reader-accent);
   color: var(--reader-on-accent);
   font-weight: 600;
+}
+.application-bar-empty .file-picker-button:hover,
+.application-bar-library .file-picker-button:hover {
+  filter: brightness(1.12);
+}
+.application-bar-empty .file-picker-button {
   min-height: 3.2rem;
   padding: 0.6rem 1.5rem;
-}
-.application-bar-empty .file-picker-button:hover {
-  filter: brightness(1.12);
 }
 .open-status {
   margin-block-start: 1rem;
@@ -242,7 +239,8 @@ p {
   align-items: center;
   min-width: 0;
 }
-.contents-host button {
+.contents-host button,
+.application-bar-reader .reader-library {
   font-size: 0.875rem;
   font-weight: 500;
 }
@@ -319,6 +317,10 @@ p {
 .shell-card > p,
 .empty-publication {
   padding: 0.5rem 1.25rem;
+}
+.reader-restoring-state,
+.shell-card > p,
+.empty-publication {
   color: var(--reader-text-muted);
 }
 .reader-restoration-notice,

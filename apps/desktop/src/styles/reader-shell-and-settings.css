@@ -123,10 +123,6 @@
   cursor: not-allowed;
   color: var(--reader-text-muted);
 }
-.settings-choices label:has(:focus-visible) {
-  outline: 2px solid var(--reader-focus);
-  outline-offset: 1px;
-}
 .settings-choices input {
   margin: 0;
   width: 1rem;
@@ -138,6 +134,8 @@
   flex-basis: 5.2rem;
   gap: 0.35rem;
 }
+/* Cover the full label after sizing the standard radio controls. */
+.file-picker-button input,
 .settings-theme input {
   position: absolute;
   inset: 0;
