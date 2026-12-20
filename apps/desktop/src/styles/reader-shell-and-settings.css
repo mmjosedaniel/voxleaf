@@ -109,7 +109,7 @@
   justify-content: center;
   line-height: 1.35;
 }
-.settings-choices label:has(:enabled:hover) {
+.settings-choices label:hover:has(input:enabled) {
   background: var(--reader-surface-muted);
 }
 .settings-choices label:has(:checked) {

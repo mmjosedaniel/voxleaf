@@ -2475,6 +2475,50 @@ for (const action of ["stop", "manual-motion", "synthetic-scroll"] as const) {
   );
 }
 
+test("keeps compact progress beside Return to narration at minimum width", async ({
+  page,
+}) => {
+  await installSyntheticService(page);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.goto("/");
+  await page.evaluate(() => {
+    Reflect.get(globalThis, "__rnb").audioFrames = 480_000;
+  });
+  await openAuditPassages(page, 12, true);
+  await page.locator('[data-narration-action="play"]').click();
+  // Pause is also available during startup, before a passage can be followed.
+  await expect
+    .poll(() =>
+      page.evaluate(() => CSS.highlights.get("voxleaf-narration-active")?.size),
+    )
+    .toBeGreaterThan(0);
+  await page.locator('[data-narration-action="pause"]').click();
+  const narration = page.locator(".product-narration");
+  await expect(narration).toHaveAttribute("data-narration-phase", "paused");
+
+  const viewport = page.locator(".reader-viewport");
+  const progress = page.locator(".reader-progress");
+  const back = page.getByRole("button", { name: "Return to narration" });
+  const top = () => viewport.evaluate((el) => el.getBoundingClientRect().top);
+  const readingTop = await top();
+  await wheelToParagraph(page, 5);
+  await expect(back).toBeInViewport();
+  const compact = progress.locator(".reader-progress-compact");
+  await expect(compact).toBeInViewport();
+  await expect(compact).toHaveText(/^1\/2 · \d+%$/);
+  await expect(progress).toMatchAriaSnapshot(
+    "- text: /Chapter 1 of 2 \\d+% of book/",
+  );
+  expect(await top()).toBe(readingTop);
+  await back.press("Enter");
+  await expect(back).toHaveCount(0);
+  await expect(viewport).toBeFocused();
+  await expect(narration).toHaveAttribute("data-narration-phase", "paused");
+  await expect(page.locator(".semantic-document p").first()).toBeInViewport();
+  await page.locator('[data-narration-action="stop"]').click();
+  await expect(narration).toHaveAttribute("data-narration-phase", "idle");
+});
+
 test("RAC-07 mid-unit Resume follows the active range once and preserves inspection", async ({
   page,
 }) => {

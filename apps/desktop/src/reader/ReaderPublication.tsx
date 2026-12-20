@@ -1440,6 +1440,13 @@ export function ReaderPublicationContent({
     state.navigationRevision,
   ]);
 
+  const chapterNumber = state.presentedChapterIndex + 1;
+  const bookPercent =
+    percent === undefined
+      ? undefined
+      : language === "es"
+        ? `${percent}\u00a0%`
+        : `${percent}%`;
   const contentsLabel = t(
     contentsOpen ? "Hide table of contents" : "Show table of contents",
   );
@@ -1485,18 +1492,24 @@ export function ReaderPublicationContent({
       <div className="reader-toolbar">
         {contentsHost ? createPortal(trigger, contentsHost) : trigger}
         <div className="reader-progress">
-          <span>
-            {language === "es"
-              ? `Capítulo ${state.presentedChapterIndex + 1} de ${progress.chapterCount}`
-              : `Chapter ${state.presentedChapterIndex + 1} of ${progress.chapterCount}`}
-          </span>
-          {percent !== undefined ? (
+          <div className="reader-progress-full">
             <span>
               {language === "es"
-                ? `${percent}\u00a0% del libro`
-                : `${percent}% of book`}
+                ? `Capítulo ${chapterNumber} de ${progress.chapterCount}`
+                : `Chapter ${chapterNumber} of ${progress.chapterCount}`}
             </span>
-          ) : null}
+            {bookPercent !== undefined ? (
+              <span>
+                {language === "es"
+                  ? `${bookPercent} del libro`
+                  : `${bookPercent} of book`}
+              </span>
+            ) : null}
+          </div>
+          <div className="reader-progress-compact" aria-hidden="true">
+            {`${chapterNumber}/${progress.chapterCount}`}
+            {bookPercent !== undefined ? ` · ${bookPercent}` : null}
+          </div>
         </div>
 
         {returnKey !== undefined &&

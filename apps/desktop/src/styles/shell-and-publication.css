@@ -30,7 +30,7 @@ p {
   --reader-on-accent: light-dark(#fff, #0f3529);
   --reader-warning: light-dark(#765000, #ebcb72);
   --reader-error: light-dark(#922d24, #ffaaa0);
-  --reader-control: light-dark(#8c9a90, #788b7f);
+  --reader-control: light-dark(#7f8e83, #788b7f);
   --brand-leaf: light-dark(#6c996b, #98cca0);
   --brand-sun: light-dark(#d6a34b, #edcb7f);
   --target: max(44px, 2.75rem);
@@ -101,9 +101,13 @@ p {
   background: transparent;
 }
 .app-shell
-  button:not(.semantic-internal-link, .reader-toc-backdrop):enabled:hover,
-.file-picker-button:hover,
-.app-shell select:hover {
+  button:not(
+    .semantic-internal-link,
+    .reader-toc-backdrop,
+    [aria-disabled="true"]
+  ):enabled:hover,
+.file-picker-button:where(:has(input:enabled)):hover,
+.app-shell select:enabled:hover {
   background-color: var(--reader-surface-muted);
 }
 .app-shell :is(button, select):disabled,
@@ -205,8 +209,8 @@ p {
   color: var(--reader-on-accent);
   font-weight: 600;
 }
-.application-bar-empty .file-picker-button:hover,
-.application-bar-library .file-picker-button:hover {
+:is(.application-bar-empty, .application-bar-library)
+  .file-picker-button:has(input:enabled):hover {
   filter: brightness(1.12);
 }
 .application-bar-empty .file-picker-button {

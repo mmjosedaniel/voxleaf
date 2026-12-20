@@ -36,7 +36,10 @@ shows the title, author, **Contents**, **Library**, a folder for **Open a book**
 **Focus mode** and **Settings**. The bottom player reserves its own space.
 **Contents** opens a panel over the book. Choosing an entry navigates.
 On large displays the chapter arrows sit beside the reading column.
-On narrow screens they move into the chapter bar.
+On narrow screens they move into the chapter bar. When **Return to narration**
+appears there, the position shortens to a format like **6/35 · 42%**.
+The chapter stays visible while VoxLeaf checks the percentage. Screen readers
+keep the full description, including in focus mode.
 Use the **Settings** gear to change the [book font](#book-font), text size,
 spacing, width or theme.
 
@@ -210,6 +213,8 @@ Georgia is the default and uses the fonts on your device. VoxLeaf includes
 **Literata**, **EB Garamond**, **Source Sans 3** and **Atkinson Hyperlegible Next**
 for offline reading. Changing the font preserves your place and keeps
 narration playing or paused. Controls and code samples keep their own fonts.
+Book headings scale with **Text size**. Even the smallest heading is at
+least as large as the body text.
 
 If a font fails to load or takes too long, the book uses Georgia or a
 system fallback. A note under **Font** explains why. Your choice stays
