@@ -82,6 +82,7 @@ flowchart TB
     BRIDGE -->|"Segment boundaries"| SAVE
     READER -->|"Visible passage"| SAVE
     SAVE -->|"Position"| STORE
+    READER -->|"Library identity, title and authors"| STORE
     SETTINGS -->|"Appearance and interface language"| STORE
     VOICE -->|"Narration language"| STORE
     COORD -->|"Playback speed"| STORE
@@ -183,7 +184,7 @@ selects the bundled voice. See the Windows guide for
 | Boundary | What must hold |
 | --- | --- |
 | Device | EPUB bytes, narration text and inference stay local. WebView2 setup may need the network. |
-| Storage | Keep validated logical positions and bounded preferences. Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
+| Storage | Keep validated positions and bounded preferences. The separate [library](decisions/ADR-0092-local-book-library.md) holds book identifiers, titles and authors. Installed speech assets have a separate lifetime. Keep generated narration in memory and book content out of logs. |
 | Process | The supervisor owns startup, cancellation, deadlines and child cleanup. The child retains ordinary user privileges. Process supervision provides no OS sandbox. |
 | Profile checks | Before startup, cancel the obsolete [profile check](decisions/ADR-0083-cancellable-profile-checks.md) by its ticket. A stopped service alone cannot confirm release of the installation lock. |
 | Work identity | Invalidate obsolete work before cancellation. After dispatch, use the start request or service identity. Reject late audio. Once playback and the service are contained, a new book can open while a cancelled check finishes. |

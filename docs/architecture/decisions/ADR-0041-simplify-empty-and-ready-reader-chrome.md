@@ -4,6 +4,9 @@
 
 Accepted on 2026-07-31.
 
+[ADR-0092](ADR-0092-local-book-library.md) adds a library at startup and
+a way to return to it while keeping the file picker mounted.
+
 ## Context
 
 The M010.2 reader-first shell retained too much development and lifecycle

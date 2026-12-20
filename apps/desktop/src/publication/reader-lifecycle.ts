@@ -14,7 +14,11 @@ export interface ReaderPublicationSummary {
 }
 
 export type ReaderFailureReason =
-  LocalPublicationOpenFailureReason | "rendering-failed" | "open-interrupted";
+  | LocalPublicationOpenFailureReason
+  | "rendering-failed"
+  | "open-interrupted"
+  | "library-file-unreadable"
+  | "book-mismatch";
 
 export interface IdleReaderState {
   readonly status: "idle";
@@ -54,7 +58,8 @@ export interface ReaderLifecycleOptions {
 export interface ReaderLifecycle {
   readonly state: ReaderLifecycleState;
   subscribe(listener: () => void): () => void;
-  open(file: File): Promise<void>;
+  open(file: File, expectedId?: string): Promise<void>;
+  closeBook(): Promise<void>;
   failRendering(): void;
   cleanup(): Promise<void>;
 }
@@ -140,9 +145,10 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
     };
   }
 
-  public async open(file: File): Promise<void> {
+  public async open(file: File, expectedId?: string): Promise<void> {
     const intentVersion = ++this.#intentVersion;
     this.setState(OPENING_STATE);
+    if (intentVersion !== this.#intentVersion) return;
 
     let result: LocalPublicationOpenResult;
     try {
@@ -158,14 +164,29 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
       return;
     }
 
+    if (
+      expectedId !== undefined &&
+      result.status === "rejected" &&
+      result.reason === "file-read-failed"
+    ) {
+      this.setState(failed("library-file-unreadable"));
+      return;
+    }
     if (result.status === "ready") {
-      if (result.publication.defaultStartLocator === undefined) {
+      const mismatch =
+        expectedId !== undefined &&
+        result.publication.book.identity.value !== expectedId;
+      if (mismatch || result.publication.defaultStartLocator === undefined) {
         // This attempt still owns the flow. Detach its rejected handle before
         // awaiting cleanup; a later open must keep its own state and ownership.
         const closed = await closeSafely(this.#openFlow);
         if (intentVersion === this.#intentVersion) {
           this.setState(
-            closed.status === "closed" ? EMPTY_STATE : failed("close-failed"),
+            closed.status !== "closed"
+              ? failed("close-failed")
+              : mismatch
+                ? failed("book-mismatch")
+                : EMPTY_STATE,
           );
         }
         return;
@@ -175,21 +196,26 @@ class DesktopReaderLifecycle implements ReaderLifecycle {
     this.setState(stateForOpenResult(result, this.#publicationSequence));
   }
 
-  public failRendering(): void {
-    if (this.#state.status !== "ready") {
-      return;
-    }
+  public closeBook(): Promise<void> {
+    return this.closeTo(IDLE_STATE);
+  }
 
+  public failRendering(): void {
+    if (this.#state.status === "ready") {
+      void this.closeTo(failed("rendering-failed"));
+    }
+  }
+
+  private async closeTo(
+    state: IdleReaderState | FailedReaderState,
+  ): Promise<void> {
     const intentVersion = ++this.#intentVersion;
-    this.setState(failed("rendering-failed"));
-    void closeSafely(this.#openFlow).then((result) => {
-      if (
-        result.status === "rejected" &&
-        intentVersion === this.#intentVersion
-      ) {
-        this.setState(failed("close-failed"));
-      }
-    });
+    const closing = closeSafely(this.#openFlow);
+    this.setState(state);
+    const result = await closing;
+    if (intentVersion === this.#intentVersion && result.status === "rejected") {
+      this.setState(failed("close-failed"));
+    }
   }
 
   public async cleanup(): Promise<void> {

@@ -4,6 +4,34 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Close Settings": "Cerrar ajustes",
   "Reader preferences": "Preferencias de lectura",
   "Open a book": "Abrir un libro",
+  Library: "Biblioteca",
+  Entry: "Entrada",
+  "Your library is full. Remove an entry and open the new book again to add it.":
+    "La biblioteca está llena. Quita una entrada y vuelve a abrir el nuevo libro para añadirlo.",
+  book: "libro",
+  books: "libros",
+  "Library pages": "Páginas de la biblioteca",
+  "Previous page": "Página anterior",
+  "Next page": "Página siguiente",
+  Page: "Página",
+  of: "de",
+  "VoxLeaf remembers titles and authors. To read a book again, locate its original EPUB.":
+    "VoxLeaf recuerda títulos y autores. Para volver a leer un libro, localiza el EPUB original.",
+  "Locate EPUB": "Localizar EPUB",
+  "Remove from library": "Quitar de la biblioteca",
+  "Couldn’t remove the book from the library. Try again.":
+    "No se pudo quitar el libro de la biblioteca. Vuelve a intentarlo.",
+  "Removed for this session only. The book may reappear when you restart VoxLeaf.":
+    "Solo se quitó durante esta sesión. El libro podría volver a aparecer al reiniciar VoxLeaf.",
+  "Remove from the library? Your EPUB and reading progress will be kept.":
+    "¿Quitar de la biblioteca? El EPUB y tu progreso de lectura se conservarán.",
+  Remove: "Quitar",
+  "Some books may be missing from the library or saved only for this session. You can still open a book.":
+    "Es posible que falten libros en la biblioteca o que solo se guarden durante esta sesión. Puedes seguir abriendo libros.",
+  "That file doesn’t match the selected book. Locate the original EPUB or use Open a book to read this file separately.":
+    "El archivo no coincide con el libro elegido. Localiza el EPUB original o usa «Abrir un libro» para leer este archivo por separado.",
+  "VoxLeaf couldn’t read this file. Your entry and any saved position are unchanged. Choose Locate EPUB to try again.":
+    "No se pudo leer el archivo. Se conservan la entrada y la posición que tengas guardada. Elige «Localizar EPUB» para volver a intentarlo.",
   "Open another book": "Abrir otro libro",
   Reading: "Lectura",
   Appearance: "Apariencia",

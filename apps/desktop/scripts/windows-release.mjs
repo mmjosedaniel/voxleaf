@@ -25,8 +25,8 @@ const LIFECYCLE_CHECKS = Object.freeze({
 const LIFECYCLE_MATRIX = Object.freeze([
   ["default-preserve", false],
   ["legacy-optional", false],
-  ["preferences-only", true],
-  ["preferences-with-legacy", true],
+  ["preferences-and-library", true],
+  ["preferences-and-library-with-legacy", true],
   ["legacy-app-data", false],
   ["invalid-values-preserve", false],
 ]);
@@ -106,6 +106,9 @@ const UNINSTALL_FLAGS = Object.freeze([
   "/REMOVE_PREFERENCES_AND_RECOVERY=1",
   "/REMOVE_APP_DATA=1",
 ]);
+const LIBRARY_DIRECTORY =
+  "EBWebView\\Default\\IndexedDB\\http_tauri.localhost_0.indexeddb.leveldb";
+
 export function validateUninstallAuthority({
   nsisHooks,
   lifecycleScript,
@@ -118,6 +121,9 @@ export function validateUninstallAuthority({
     'DeleteAppDataCheckboxState "0"',
     "/REMOVE_PREFERENCES_AND_RECOVERY=",
     "EBWebView\\Default\\Local Storage",
+    LIBRARY_DIRECTORY,
+    'StrCmp $PassiveMode "1" suppress_tauri_broad_cleanup',
+    "CheckPreferencesAbsent",
     "GetFileAttributesW(w R0)",
     ".R1",
     "0x400",
@@ -125,15 +131,23 @@ export function validateUninstallAuthority({
     if (!normalizedHooks.includes(value)) fail("uninstall-authority");
   }
   const recursive = normalizedHooks.match(/^\s*RMDir\s+\/r\b.*$/gim) ?? [];
+  const allowed = ["EBWebView\\Default\\Local Storage", LIBRARY_DIRECTORY];
   if (
-    recursive.length !== 1 ||
-    recursive[0].trim() !==
-      `RMDir /r "$LOCALAPPDATA\\${identity}\\EBWebView\\Default\\Local Storage"` ||
+    recursive.length !== allowed.length ||
+    !allowed.every((relative) =>
+      recursive.some(
+        (command) =>
+          command.trim() ===
+          `RMDir /r "$LOCALAPPDATA\\${identity}\\${relative}"`,
+      ),
+    ) ||
     /\/REMOVE_(CHATTERBOX|APP)_DATA=|\\tts\\/i.test(normalizedHooks) ||
     !normalizedHooks.includes('StrCpy $DeleteAppDataCheckboxState "0"')
   ) {
     fail("uninstall-scope");
   }
+  if (!lifecycleScript.includes(LIBRARY_DIRECTORY))
+    fail("lifecycle-matrix-coverage");
   for (const flag of UNINSTALL_FLAGS) {
     if (!lifecycleScript.includes(flag)) fail("lifecycle-flag-coverage");
   }

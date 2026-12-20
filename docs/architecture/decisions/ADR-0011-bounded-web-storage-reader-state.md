@@ -4,6 +4,10 @@
 
 Accepted.
 
+The [local library](ADR-0092-local-book-library.md) keeps catalog metadata
+in a separate IndexedDB store. The position and preference records below
+are unchanged.
+
 The two keys cover only the `voxleaf.reader.` namespace. Speech profile,
 language, startup and speed preferences have separate [persistence owners](../../../apps/desktop/src/persistence/).
 See [saved checkpoints](ADR-0071-reader-checkpoint-and-image-lifetime.md#saved-checkpoints) for the interaction

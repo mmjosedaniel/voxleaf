@@ -65,6 +65,13 @@ for what has been verified on an installer.
 
 ### Opening and replacing a book
 
+The [library](decisions/ADR-0092-local-book-library.md) loads catalog
+metadata for the current profile at startup. Selecting a row routes the
+original file through the existing picker. The publication lifecycle
+checks the expected identity before making the book available. Returning
+to the library closes the session and waits for pending position writes
+before allowing a new selection.
+
 [App.tsx](../../apps/desktop/src/App.tsx) applies a [restoration result](../../apps/desktop/src/app-reader-restoration.ts)
 only when the publication object and opening sequence both match. This
 keeps an earlier result from replacing the current one when the user

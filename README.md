@@ -21,6 +21,8 @@ audio stays in memory.
 
 ## Features
 
+- Return to your [library](docs/product/reader-settings-and-playback-controls.md#library)
+  to find books by title. Select the original EPUB to resume reading.
 - [Choose a book font](docs/product/reader-settings-and-playback-controls.md#book-font),
   adjust the text size and switch themes. Reopen the same EPUB to pick up
   where you left off.

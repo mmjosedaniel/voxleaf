@@ -64,6 +64,14 @@ before running setup.
 
 ### Find your way around the book
 
+In builds with **Library**, use it to stop narration, close the book and
+return to the alphabetical list. VoxLeaf remembers titles and authors
+in this profile. Select **Locate EPUB** and choose the original file to
+resume, even if you moved or renamed it. If the file is missing, cancel
+and try again later. Removing an entry keeps your file and saved reading
+position. See [Library](../product/reader-settings-and-playback-controls.md#library)
+for changed files and storage problems.
+
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
 The folder opens a different book. Use **Settings → Reading** for font, text size,
@@ -115,7 +123,7 @@ record (`provenance.json`) and each family's license (`OFL.txt`).
 | Move while paused | Change chapters or use the passage buttons beside **Resume**. Press **Resume** to hear the new passage. |
 | Stop and choose another passage | **Stop** cancels a pending restart even if the page is still moving. Scroll to the passage you want and press **Play**. |
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |
-| Return after closing VoxLeaf | Choose **Open a book** and select the same EPUB again. |
+| Return after closing VoxLeaf | Choose **Locate EPUB** in Library or **Open a book** and select the same EPUB again. |
 
 **How soon will I hear the voice?** VoxLeaf starts when it has 3 seconds
 of speech ready. Loading the voice and preparing the first passage can
@@ -167,8 +175,8 @@ Data** folder (`%LOCALAPPDATA%`).
 ## Repair or replace a version
 
 - **Repair.** Close VoxLeaf and run the same installer again. Choose
-  **Add/Reinstall components**. Repair keeps your preferences, reading
-  positions and recovery state.
+  **Add/Reinstall components**. Repair keeps the library list, preferences,
+  reading positions and recovery state.
 - **Replace an older build.** Updates are manual. Only repair with the
   same build has been verified for this Alpha. An installer with the
   same version number can contain a different build. Downgrades are blocked.
@@ -181,14 +189,32 @@ Data** folder (`%LOCALAPPDATA%`).
 1. Close VoxLeaf. In Windows **Settings → Apps → Installed apps**, find
    **VoxLeaf** and choose **Uninstall**.
 2. Leave the removal checkbox clear to keep your preferences, reading
-   positions and recovery state. Select it to delete all three.
+   positions, recovery data and library list. In builds with **Library**,
+   select **Remove library list, settings, reading progress and recovery
+   data** to delete those records from the Windows app profile. If you see
+   the confirmation page, the final checkbox selection takes precedence
+   over a removal switch.
 
 Uninstalling removes the bundled Piper voices. It leaves your EPUBs and
 any voice packages downloaded separately by older versions on disk.
+The browser preview has its own storage.
+
+If removal is incomplete, some records may already be gone. Close VoxLeaf,
+check for locked files, access restrictions or unexpected links, then
+reinstall the same build and choose data removal again. Avoid deleting
+the whole WebView2 profile.
 
 ### Silent uninstall
 
 Silent removal preserves your data by default. Only
-`/REMOVE_PREFERENCES_AND_RECOVERY=1` requests removal of preferences,
-reading positions and recovery state. The old `/REMOVE_APP_DATA=1` and
-`/REMOVE_CHATTERBOX_DATA=1` switches are ignored.
+`/REMOVE_PREFERENCES_AND_RECOVERY=1` requests removal of the library list,
+preferences, reading positions and recovery data. The old
+`/REMOVE_APP_DATA=1` and `/REMOVE_CHATTERBOX_DATA=1` switches are ignored.
+An update preserves this data even if the removal switch is present.
+
+The process performing the uninstall sets exit code 1 for incomplete
+cleanup. The NSIS launcher can return 0 before that process finishes.
+For automation, [observe the uninstaller process](../../scripts/test-windows-package-lifecycle.ps1)
+and verify that [both storage directories](../architecture/decisions/ADR-0092-local-book-library.md#windows-retention)
+are absent before reopening VoxLeaf. If cleanup failed, follow the
+retry steps above.

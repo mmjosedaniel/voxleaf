@@ -7,6 +7,7 @@ you can read and navigate. The narration bar appears in the
 
 | I want to… | Where to go |
 | --- | --- |
+| Find a book I have already opened | [Library and Locate EPUB](#library) |
 | Change the book font, text size, width or theme | [Settings → Reading or Appearance](#settings) |
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
@@ -23,15 +24,15 @@ accessibility when changing the reader.
 Choose **Interface language** on the welcome screen to use English or
 Spanish before opening a book. Settings shows the same saved choice.
 
-Choose **Open a book** to open or replace an EPUB. To close the current
-book, exit VoxLeaf. There are no separate Replace or Close buttons.
+Choose **Open a book** to open or replace an EPUB. Choose **Library** in
+the reader to close the current book and return to the list.
 An unreadable replacement releases the previous book. You can choose
 another file. If VoxLeaf cannot finish closing the previous EPUB, it
 disables **Open a book**. Restart VoxLeaf before opening another book.
 If an import is interrupted, use the retry action when offered.
 
 Once the book is ready, the [application bar](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
-shows the title, author, **Contents**, a folder for **Open a book**,
+shows the title, author, **Contents**, **Library**, a folder for **Open a book**,
 **Focus mode** and **Settings**. The bottom player reserves its own space.
 **Contents** opens a panel over the book. Choosing an entry navigates.
 On large displays the chapter arrows sit beside the reading column.
@@ -50,6 +51,41 @@ and profile changes must stay with the session that requested them.
 Keep the file picker mounted to preserve keyboard focus, hide the native
 filename placeholder and show local processing and opening status even
 when the reader is empty.
+
+### Library
+
+After you open a readable EPUB, VoxLeaf remembers its title and authors
+in the current profile. Next time you start VoxLeaf, the library shows
+these books in alphabetical order. Use the page arrows when there are
+more than eight books. A new profile starts with the original welcome
+screen. Open books from earlier versions once to add them.
+
+Choose **Library** (**Biblioteca**) to stop narration and return to the
+list. In focus mode, first exit focus mode. Choose **Locate EPUB**
+(**Localizar EPUB**) on a row and select the original file wherever it
+is now. Moving or renaming the same EPUB keeps one entry and restores
+any saved passage. VoxLeaf checks the file contents each time.
+
+If you cannot find the EPUB, cancel the picker. Cancelling or choosing
+an unreadable file keeps the entry and your progress. You can try
+**Locate EPUB** again later. VoxLeaf does not scan your disk or know
+whether a missing file was deleted. If the contents changed, use
+**Open a book** to read that edition with its own position.
+
+**Remove from library** asks for confirmation and keeps your file and
+saved position. Entries can remain after their saved positions expire.
+If the library reaches 4,096 entries, remove a title and reopen the new
+book to add it. If the library is unavailable, you can still read a book
+and use the list during the session. If a removal applies only to the
+current session, VoxLeaf tells you the book could reappear after restart.
+After a storage problem, reopen a temporary book to save it. VoxLeaf
+checks the list again after a successful save or removal. The storage
+warning can remain while other books are still temporary.
+
+Anyone using this profile can see the list. The [local catalog](../architecture/decisions/ADR-0092-local-book-library.md)
+stores no EPUB copies, paths or permissions. The browser preview and
+Windows app have separate libraries. See [Windows uninstall options](../user/windows-release.md#uninstall)
+to remove the entire Windows list along with your reader settings.
 
 ### Reading position and paragraph actions
 

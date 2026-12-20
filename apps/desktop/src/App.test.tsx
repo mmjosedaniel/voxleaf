@@ -3277,6 +3277,64 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.queryByText(notice)).toBeNull();
   });
 
+  it("returns to the library with the last heard checkpoint before allowing a reopen", async () => {
+    const flow = createTestFlow(async () => ({
+      status: "ready",
+      publication: createTestPublication("The northern wind"),
+    }));
+    const saved = deferred<{ status: "saved" }>();
+    const repository = createTestReaderPositionRepository();
+    const write = vi
+      .mocked(repository.writePosition)
+      .mockReturnValueOnce(saved.promise);
+    const voice = new ControlledNarrationCoordinator();
+    const close = vi.spyOn(voice, "close");
+    const nextVoice = new ControlledNarrationCoordinator();
+    const makeVoice = vi
+      .fn()
+      .mockReturnValueOnce(voice)
+      .mockReturnValue(nextVoice);
+    let props: ReadyPublicationContentProps | undefined;
+    const renderReader = (current: ReadyPublicationContentProps) => {
+      props = current;
+      return <div>Sample book</div>;
+    };
+    render(
+      <App
+        openFlow={flow}
+        readerPositionRepository={repository}
+        createNarrationCoordinator={makeVoice}
+        ReadyPublicationContent={renderReader}
+      />,
+    );
+    const picker = screen.getByLabelText("Open a book");
+    selectEpub();
+    await waitFor(() => expect(voice.audibleListenerCount).toBe(1));
+    act(() => voice.start());
+    act(() => voice.publishAudible("segment-started"));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    act(() => props?.onActiveLocatorChange?.(testLocatorAt(80)));
+    fireEvent.click(screen.getByRole("button", { name: "Library" }));
+    expect(flow.close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalled();
+    expect(picker).toBeDisabled();
+    expect(screen.queryByText("Sample book")).toBeNull();
+    selectEpub();
+    expect(flow.open).toHaveBeenCalledTimes(1);
+    vi.mocked(repository.readPosition).mockResolvedValue({
+      status: "ready",
+      state: write.mock.calls[0]![0],
+    });
+    await act(async () => saved.resolve({ status: "saved" }));
+    expect(screen.getByLabelText("Open a book")).toBe(picker);
+    expect(picker).toBeEnabled();
+    expect(write).toHaveBeenCalledTimes(1);
+    selectEpub();
+    await waitFor(() => expect(nextVoice.audibleListenerCount).toBe(1));
+    expect(props?.initialLocator?.textOffsetCodePoints).toBe(10);
+    expect(voice.audibleListenerCount).toBe(0);
+  });
+
   it("flushes validated position state before replacement", async () => {
     const first = createTestPublication("First position book");
     const second = createTestPublication("Second position book");

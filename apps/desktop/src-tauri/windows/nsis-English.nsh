@@ -24,4 +24,5 @@ LangString webview2DownloadSuccess ${LANG_ENGLISH} "WebView2 bootstrapper downlo
 LangString webview2Downloading ${LANG_ENGLISH} "Downloading WebView2 bootstrapper..."
 LangString webview2InstallError ${LANG_ENGLISH} "Error: Installing WebView2 failed with exit code $1"
 LangString webview2InstallSuccess ${LANG_ENGLISH} "WebView2 installed successfully"
-LangString deleteAppData ${LANG_ENGLISH} "Remove VoxLeaf preferences, reading positions, and recovery state (kept by default)"
+LangString deleteAppData ${LANG_ENGLISH} "Remove library list, settings, reading progress and recovery data"
+LangString voxleafCleanupIncomplete ${LANG_ENGLISH} "Some VoxLeaf data may remain. Close VoxLeaf and resolve any locked files, access restrictions or unsafe links. Reinstall VoxLeaf and select data removal again to retry."

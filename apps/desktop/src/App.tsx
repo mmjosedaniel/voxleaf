@@ -40,6 +40,7 @@ import {
   type ReaderLifecycleState,
 } from "./publication/reader-lifecycle";
 
+import { useBookLibrary } from "./persistence/use-book-library";
 import { ReaderAppearanceWriter } from "./persistence/reader-appearance-writer";
 import {
   createWebStorageReaderPositionRepository,
@@ -531,21 +532,14 @@ export function App({
     settingsButtonRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const handleSelection = (event: ChangeEvent<HTMLInputElement>): void => {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    input.value = "";
+  const [returning, setReturning] = useState(false);
+  const closingBook = useRef(false);
+  const library = useBookLibrary(
+    readerLifecycle,
+    ready && readyRestorationResult ? viewState : undefined,
+  );
 
-    // Browser picker cancellation is not an error and does not replace the
-    // current publication or its visible state.
-    if (
-      file === undefined ||
-      hasBlockingCloseFailure(readerLifecycle.state) ||
-      pendingNarrationReset.current !== undefined
-    ) {
-      return;
-    }
-
+  const leaveReader = () => {
     setSettingsOpen(false);
     setFocusMode(false);
     setLanguageFailed(false);
@@ -553,7 +547,50 @@ export function App({
     closeActivePositionSaveCoordinator();
     readerPositionRestoreCoordinator.cancel();
     containNarrationForReplacement();
-    void readerLifecycle.open(file);
+  };
+
+  const returnToLibrary = (): void => {
+    if (
+      readerLifecycle.state !== viewState ||
+      !ready ||
+      closingBook.current ||
+      pendingNarrationReset.current !== undefined
+    )
+      return;
+    closingBook.current = true;
+    setReturning(true);
+    leaveReader();
+    // After close, flush joins the existing drain. Do not allow an immediate
+    // reopen to restore an older checkpoint while that write is outstanding.
+    void Promise.all([
+      readerLifecycle.closeBook(),
+      positionSaveCoordinator?.flush(),
+    ]).then(() => {
+      closingBook.current = false;
+      setReturning(false);
+    });
+  };
+
+  const handleSelection = (
+    event: ChangeEvent<HTMLInputElement>,
+    expectedId?: string,
+  ): void => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+
+    // Cancelling the picker leaves the current book and narration intact.
+    if (
+      file === undefined ||
+      closingBook.current ||
+      hasBlockingCloseFailure(readerLifecycle.state) ||
+      pendingNarrationReset.current !== undefined
+    ) {
+      return;
+    }
+
+    leaveReader();
+    void readerLifecycle.open(file, expectedId);
   };
 
   const handleRenderingFailure = useCallback((): void => {
@@ -710,9 +747,10 @@ export function App({
     ready &&
     (readyRestoration === undefined ||
       readyRestoration.settlement === "pending");
-  const isBusy = viewState.status === "opening" || isRestoringReader;
+  const isBusy =
+    returning || viewState.status === "opening" || isRestoringReader;
   const openDisabled =
-    hasBlockingCloseFailure(viewState) || narrationResetPending;
+    returning || hasBlockingCloseFailure(viewState) || narrationResetPending;
   const lifecyclePresentation: LifecyclePresentation =
     viewState.status === "failure"
       ? { status: "failure", reason: viewState.reason }
@@ -774,6 +812,7 @@ export function App({
             restoration={restorationPresentation}
             openDisabled={openDisabled}
             onSelection={handleSelection}
+            library={{ ...library, returning, onReturn: returnToLibrary }}
             settingsOpen={settingsOpen}
             contentsHost={setContentsHost}
             summary={ready ? viewState.summary : undefined}

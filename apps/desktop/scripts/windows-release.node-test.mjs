@@ -730,7 +730,11 @@ function Start-Process {
       Remove-Item -LiteralPath $rootToRemove -Recurse -Force
     }
     if ($ArgumentList -contains '/REMOVE_PREFERENCES_AND_RECOVERY=1') {
-      if (Test-Path -LiteralPath $preferenceRoot) { Remove-Item -LiteralPath $preferenceRoot -Recurse -Force }
+      foreach ($store in @($preferenceRoot, $libraryRoot)) {
+        Assert-ExactChildPath $fixtureDataRoot $store 'synthetic-store-invalid'
+        Assert-NoReparsePoints $store 'synthetic-store-reparse'
+        if (Test-Path -LiteralPath $store) { Remove-Item -LiteralPath $store -Recurse -Force }
+      }
     }
     if ($fixtureMode -eq 'installer-drift' -and @($fixtureEvents | Where-Object { $_ -eq 'uninstall' }).Count -eq 7) {
       [IO.File]::AppendAllText($fixtureInstaller, 'changed installer')
@@ -1192,7 +1196,7 @@ try {
 }
 
 test(
-  "Compiled NSIS preserves legacy data and restricts preference cleanup",
+  "Compiled NSIS preserves other data and restricts preference and library cleanup",
   {
     skip: process.platform !== "win32",
   },
@@ -1206,25 +1210,63 @@ test(
       const hooks = nsisHooks
         .trim()
         .replaceAll("$LOCALAPPDATA\\com.voxleaf.desktop", "$EXEDIR\\owned");
+      assert.doesNotMatch(hooks, /\$(?:LOCAL)?APPDATA/iu);
+      const languages = await Promise.all(
+        ["English", "Spanish"].map(async (language) => {
+          const source = await readFile(
+            path.join(
+              repositoryRoot(),
+              "apps/desktop/src-tauri/windows",
+              `nsis-${language}.nsh`,
+            ),
+            "utf8",
+          );
+          const strings = source.match(
+            /^LangString (?:deleteAppData|voxleafCleanupIncomplete) .*$/gm,
+          );
+          assert.equal(strings?.length, 2);
+          return strings.join("\n");
+        }),
+      );
       const fixture = `Unicode true
+!include MUI2.nsh
 Var DeleteAppDataCheckboxState
+Var PassiveMode
 RequestExecutionLevel user
 SilentInstall silent
 SilentUnInstall silent
 OutFile "${root}\\fixture.exe"
 ${hooks}
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Spanish"
+${languages.join("\n")}
 Section
   WriteUninstaller "$EXEDIR\\uninstall.exe"
 SectionEnd
 Section "Uninstall"
   StrCpy $DeleteAppDataCheckboxState "1"
+  ; Exercise the confirmation branch without opening a real installer UI.
+  \${GetParameters} $0
+  \${GetOptions} $0 "/TEST_CHECKED" $1
+  IfErrors +2
+    SetSilent normal
+  \${GetOptions} $0 "/TEST_UNCHECKED" $1
+  IfErrors +3
+    StrCpy $DeleteAppDataCheckboxState "0"
+    SetSilent normal
+  \${GetOptions} $0 "/TEST_PASSIVE" $1
+  IfErrors +3
+    StrCpy $PassiveMode "1"
+    SetSilent normal
   !insertmacro NSIS_HOOK_PREUNINSTALL
+  SetSilent silent
   StrCmp $DeleteAppDataCheckboxState "0" +2
     SetErrorLevel 2
   !insertmacro NSIS_HOOK_POSTUNINSTALL
 SectionEnd
 `;
-      await writeFile(path.join(root, "fixture.nsi"), fixture);
+      await writeFile(path.join(root, "fixture.nsi"), "\uFEFF" + fixture);
       const compiler = path.join(
         process.env.LOCALAPPDATA,
         "tauri",
@@ -1246,7 +1288,29 @@ SectionEnd
         "Local Storage",
       );
       const outside = path.join(root, "outside");
-      for (const directory of [backup, preferences, outside]) {
+      const indexedDB = path.join(
+        ownedRoot,
+        "EBWebView",
+        "Default",
+        "IndexedDB",
+      );
+      const library = path.join(
+        indexedDB,
+        "http_tauri.localhost_0.indexeddb.leveldb",
+      );
+      const otherOrigin = path.join(
+        indexedDB,
+        "https_fixture.invalid_0.indexeddb.leveldb",
+      );
+      const otherProfile = path.join(
+        ownedRoot,
+        "EBWebView",
+        "Profile 1",
+        "IndexedDB",
+        path.basename(library),
+      );
+      const preserved = [backup, outside, otherOrigin, otherProfile];
+      for (const directory of [...preserved, preferences, library]) {
         await mkdir(directory, { recursive: true });
         await writeFile(path.join(directory, "keep.bin"), "synthetic");
       }
@@ -1256,29 +1320,47 @@ SectionEnd
           ...flags,
           `_?=${root}`,
         ]).status;
-      for (const flag of [
-        "/REMOVE_CHATTERBOX_DATA=1",
-        "/REMOVE_APP_DATA=1",
-        "/REMOVE_PREFERENCES_AND_RECOVERY=0",
+      const removalFlag = "/REMOVE_PREFERENCES_AND_RECOVERY=1";
+      for (const flags of [
+        [],
+        ["/REMOVE_CHATTERBOX_DATA=1"],
+        ["/REMOVE_APP_DATA=1"],
+        ["/REMOVE_PREFERENCES_AND_RECOVERY=0"],
+        ["/DELETEAPPDATA"],
+        ["/TEST_UNCHECKED"],
+        ["/TEST_UNCHECKED", removalFlag],
+        ["/TEST_PASSIVE", "/DELETEAPPDATA"],
+        ["/UPDATE", removalFlag],
+        ["/UPDATE", "/TEST_CHECKED"],
       ]) {
-        assert.equal(uninstall(flag), 0);
-        for (const directory of [backup, preferences, outside])
+        assert.equal(uninstall(...flags), 0);
+        for (const directory of [...preserved, preferences, library])
           assert.equal(
             await readFile(path.join(directory, "keep.bin"), "utf8"),
             "synthetic",
           );
       }
-      const removalFlag = "/REMOVE_PREFERENCES_AND_RECOVERY=1";
-      const junction = path.join(preferences, "external");
-      await symlink(outside, junction, "junction");
-      try {
-        assert.equal(uninstall(removalFlag), 1);
-        assert.equal(
-          await readFile(path.join(outside, "keep.bin"), "utf8"),
-          "synthetic",
-        );
-      } finally {
-        await rm(junction);
+      for (const flags of [["/TEST_CHECKED"], ["/TEST_PASSIVE", removalFlag]]) {
+        assert.equal(uninstall(...flags), 0);
+        for (const directory of [preferences, library]) {
+          await assert.rejects(stat(directory), { code: "ENOENT" });
+          await mkdir(directory, { recursive: true });
+          await writeFile(path.join(directory, "keep.bin"), "synthetic");
+        }
+      }
+      for (const directory of [preferences, library]) {
+        await mkdir(directory, { recursive: true });
+        const junction = path.join(directory, "external");
+        await symlink(outside, junction, "junction");
+        try {
+          assert.equal(uninstall(removalFlag), 1);
+          assert.equal(
+            await readFile(path.join(outside, "keep.bin"), "utf8"),
+            "synthetic",
+          );
+        } finally {
+          await rm(junction);
+        }
       }
       const quote = (value) => `'${value.replaceAll("'", "''")}'`;
       const runPowerShell = (script) => {
@@ -1301,8 +1383,8 @@ SectionEnd
         assert.equal(result.error, undefined);
         return result;
       };
-      for (const relative of ["EBWebView\\Default\\Local Storage"]) {
-        const directory = path.join(ownedRoot, relative);
+      for (const directory of [preferences, library]) {
+        const relative = path.relative(ownedRoot, directory);
         await mkdir(directory, { recursive: true });
         const sentinel = path.join(directory, "locked.bin");
         await writeFile(sentinel, "synthetic");
@@ -1372,6 +1454,7 @@ public static class LcfAttributes {
           "Local Storage",
           "/REMOVE_PREFERENCES_AND_RECOVERY=1",
         ],
+        ["EBWebView\\Default\\IndexedDB", path.basename(library), removalFlag],
       ]) {
         const deniedParent = path.join(ownedRoot, parent);
         await mkdir(path.join(deniedParent, child), { recursive: true });
@@ -1393,14 +1476,12 @@ public static class LcfAttributes {
       await assert.rejects(readFile(path.join(preferences, "keep.bin")), {
         code: "ENOENT",
       });
-      assert.equal(
-        await readFile(path.join(outside, "keep.bin"), "utf8"),
-        "synthetic",
-      );
-      assert.equal(
-        await readFile(path.join(backup, "keep.bin"), "utf8"),
-        "synthetic",
-      );
+      for (const directory of preserved) {
+        assert.equal(
+          await readFile(path.join(directory, "keep.bin"), "utf8"),
+          "synthetic",
+        );
+      }
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -1559,6 +1640,16 @@ test("the release authority rejects broad uninstall roots and incomplete lifecyc
   const source = await loadReleaseDocuments(repositoryRoot());
   for (const mutate of [
     (value) =>
+      (value.nsisHooks = value.nsisHooks.replaceAll(
+        "\\http_tauri.localhost_0.indexeddb.leveldb",
+        "",
+      )),
+    (value) =>
+      (value.lifecycleScript = value.lifecycleScript.replace(
+        "http_tauri.localhost_0.indexeddb.leveldb",
+        "unrelated",
+      )),
+    (value) =>
       (value.nsisHooks += '\nRMDir /r "$LOCALAPPDATA\\com.voxleaf.desktop"'),
     (value) =>
       (value.nsisHooks +=
@@ -1578,7 +1669,7 @@ test("the release authority rejects broad uninstall roots and incomplete lifecyc
     mutate(value);
     assert.throws(
       () => validateClosedReleaseValues(value),
-      /windows-release:(uninstall-authority|uninstall-scope|lifecycle-flag-coverage|lifecycle-not-exercised|lifecycle-product-identity)/,
+      /windows-release:(uninstall-authority|uninstall-scope|lifecycle-flag-coverage|lifecycle-matrix-coverage|lifecycle-not-exercised|lifecycle-product-identity)/,
     );
   }
 });
@@ -1775,8 +1866,8 @@ test("DCR-05 and five-pass 4.4 keep release evidence strict and independent of o
     uninstallOptionMatrix: [
       ["default-preserve", false],
       ["legacy-optional", false],
-      ["preferences-only", true],
-      ["preferences-with-legacy", true],
+      ["preferences-and-library", true],
+      ["preferences-and-library-with-legacy", true],
       ["legacy-app-data", false],
       ["invalid-values-preserve", false],
     ].map(([scenario, preferencesAndRecoveryRemoved]) => ({
