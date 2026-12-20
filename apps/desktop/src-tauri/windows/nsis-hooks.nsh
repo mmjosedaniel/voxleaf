@@ -2,7 +2,7 @@
 !include "LogicLib.nsh"
 
 ; The generated Tauri confirmation checkbox is deliberately repurposed to the
-; bounded preferences/recovery class. Never allow its broad template cleanup.
+; bounded preferences, recovery and library data. Never allow its broad template cleanup.
 Var RemovePreferencesAndRecovery
 
 ; $R0 is a literal directory. A missing path and every reparse point fail
@@ -82,15 +82,13 @@ FunctionEnd
     Goto suppress_tauri_broad_cleanup
   uninstall_data_mode_selected:
 
-  ; Silent uninstall preserves data unless preferences were explicitly selected.
-  ; The template checkbox state is never an authority in silent mode.
+  ; Only the explicit option applies when no confirmation page was shown.
   IfSilent suppress_tauri_broad_cleanup
+  StrCmp $PassiveMode "1" suppress_tauri_broad_cleanup
 
-  ; The explicit flag and interactive choice both apply to preferences.
-  ; The Tauri checkbox is unchecked by default.
-  StrCmp $RemovePreferencesAndRecovery "1" interactive_preferences_done
+  ; On the confirmation page the reader's final choice always takes
+  ; precedence, including when they leave the checkbox unchecked.
   StrCpy $RemovePreferencesAndRecovery $DeleteAppDataCheckboxState
-  interactive_preferences_done:
 
   suppress_tauri_broad_cleanup:
   StrCpy $DeleteAppDataCheckboxState "0"
@@ -110,7 +108,7 @@ FunctionEnd
   ${LABEL}_checked:
 !macroend
 
-!macro CheckPreferencesAncestor PATH LABEL
+!macro CheckPreferencesAncestor PATH LABEL MISSING
   System::Call 'kernel32::GetFileAttributesW(w "${PATH}") i .R1 ?e'
   Pop $R2
   StrCmp $R1 -1 ${LABEL}_missing
@@ -119,40 +117,44 @@ FunctionEnd
   IntOp $R2 $R1 & 0x10
   StrCmp $R2 0 preferences_cleanup_failed ${LABEL}_checked
   ${LABEL}_missing:
-    StrCmp $R2 2 preferences_cleanup_checked
-    StrCmp $R2 3 preferences_cleanup_checked preferences_cleanup_failed
+    StrCmp $R2 2 ${MISSING}
+    StrCmp $R2 3 ${MISSING} preferences_cleanup_failed
   ${LABEL}_checked:
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  StrCmp $RemovePreferencesAndRecovery "1" 0 preferences_data_done
-  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop"
-  Call un.IsSafeOwnedDirectory
-  StrCmp $R0 "1" 0 preferences_data_done
-  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView"
-  Call un.IsSafeOwnedDirectory
-  StrCmp $R0 "1" 0 preferences_data_done
-  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default"
-  Call un.IsSafeOwnedDirectory
-  StrCmp $R0 "1" 0 preferences_data_done
+  StrCmp $RemovePreferencesAndRecovery "1" 0 preferences_cleanup_checked
+  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop" preferences_product preferences_cleanup_checked
+  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView" preferences_webview preferences_cleanup_checked
+  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default" preferences_default preferences_cleanup_checked
+
+  ; Verify both targets independently. A missing or locked Local Storage
+  ; directory must not skip cleanup of the packaged origin's library.
+  StrCpy $R3 "0"
   StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default\Local Storage"
   Call un.IsSafeOwnedTree
-  StrCmp $R0 "1" 0 preferences_data_done
+  StrCmp $R0 "1" 0 preferences_verify_storage
   RMDir /r "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default\Local Storage"
-  RMDir "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default"
-  RMDir "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView"
-  preferences_data_done:
-  StrCmp $RemovePreferencesAndRecovery "1" 0 preferences_cleanup_checked
-  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop" preferences_product
-  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView" preferences_webview
-  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default" preferences_default
-  StrCpy $R3 "0"
+  preferences_verify_storage:
   !insertmacro CheckPreferencesAbsent "EBWebView\Default\Local Storage" preferences_storage
+
+  ; The packaged origin is http://tauri.localhost. Never remove IndexedDB
+  ; itself, other origins, or a different WebView2 profile.
+  !insertmacro CheckPreferencesAncestor "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default\IndexedDB" library_parent preferences_verify
+  StrCpy $R0 "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default\IndexedDB\http_tauri.localhost_0.indexeddb.leveldb"
+  Call un.IsSafeOwnedTree
+  StrCmp $R0 "1" 0 preferences_verify_library
+  RMDir /r "$LOCALAPPDATA\com.voxleaf.desktop\EBWebView\Default\IndexedDB\http_tauri.localhost_0.indexeddb.leveldb"
+  preferences_verify_library:
+  !insertmacro CheckPreferencesAbsent "EBWebView\Default\IndexedDB\http_tauri.localhost_0.indexeddb.leveldb" preferences_library
+
+  preferences_verify:
   StrCmp $R3 "0" preferences_cleanup_checked
   preferences_cleanup_failed:
     SetErrorLevel 1
-    DetailPrint "Some preferences and recovery data was retained because safe cleanup could not complete."
+    DetailPrint "$(voxleafCleanupIncomplete)"
     IfSilent preferences_cleanup_checked
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Some preferences and recovery data could not be removed safely. Reinstall VoxLeaf to retry after resolving the file lock, access restriction or unsafe directory."
+    StrCmp $PassiveMode "1" preferences_cleanup_checked
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(voxleafCleanupIncomplete)"
   preferences_cleanup_checked:
 !macroend

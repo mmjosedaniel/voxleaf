@@ -21,6 +21,9 @@ audio stays in memory.
 
 ## Features
 
+- Return to your [library](docs/product/reader-settings-and-playback-controls.md#library)
+  to find books by title. On Windows, click a linked book to resume.
+  In the browser preview, select the original EPUB again.
 - [Choose a book font](docs/product/reader-settings-and-playback-controls.md#book-font),
   adjust the text size and switch themes. Reopen the same EPUB to pick up
   where you left off.

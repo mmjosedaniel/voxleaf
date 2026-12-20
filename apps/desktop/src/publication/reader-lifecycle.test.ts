@@ -95,6 +95,74 @@ function controlled<T>(): {
 }
 
 describe("reader lifecycle", () => {
+  it("keeps a library mismatch inactive until confirmation and rejects stale confirmations", async () => {
+    const bytes = await buildMinimalEpubFixture();
+    const flow = createLocalPublicationOpenFlow({
+      readFile: async () => ({ status: "ready", bytes }),
+    });
+    const lifecycle = createReaderLifecycle({ openFlow: flow });
+    const states: string[] = [];
+    lifecycle.subscribe(() => states.push(lifecycle.state.status));
+    const file = new File([], "synthetic.epub");
+    await lifecycle.open(file, "0".repeat(64));
+    expect(states).toEqual(["opening", "failure"]);
+    const mismatch = lifecycle.state;
+    expect(mismatch).toMatchObject({
+      status: "failure",
+      reason: "book-mismatch",
+      candidate: { title: "Synthetic minimal publication" },
+    });
+    if (mismatch.status !== "failure") throw new Error("Expected mismatch");
+    const first = flow.publication!;
+    const id = first.book.identity.value;
+    await lifecycle.closeBook();
+    expect(first.closed).toBe(true);
+    expect(states.at(-1)).toBe("idle");
+
+    await lifecycle.open(file, "0".repeat(64));
+    const next = lifecycle.state;
+    if (next.status !== "failure") throw new Error("Expected second mismatch");
+    const candidate = flow.publication;
+    lifecycle.acceptCandidate(mismatch);
+    expect(lifecycle.state).toBe(next);
+    lifecycle.acceptCandidate(next);
+    expect(lifecycle.state).toMatchObject({
+      status: "ready",
+      publicationSequence: 1,
+    });
+    expect(flow.publication).toBe(candidate);
+    expect(states.filter((state) => state === "ready")).toHaveLength(1);
+    await lifecycle.open(file, id);
+    expect(candidate?.closed).toBe(true);
+    expect(lifecycle.state).toMatchObject({
+      status: "ready",
+      publicationSequence: 2,
+    });
+    await lifecycle.cleanup();
+  });
+
+  it("blocks reopening after a failed library close", async () => {
+    const publication = createTestPublication("Synthetic title");
+    vi.mocked(publication.close).mockRejectedValue(new Error("private"));
+    const openPublication = vi.fn(async () => ({
+      ok: true as const,
+      publication,
+    }));
+    const flow = createLocalPublicationOpenFlow({
+      readFile: async () => ({ status: "ready", bytes: new Uint8Array([1]) }),
+      session: createPublicationSession({ openPublication }),
+    });
+    const lifecycle = createReaderLifecycle({ openFlow: flow });
+    const file = new File([], "synthetic.epub");
+    await lifecycle.open(file);
+    await lifecycle.closeBook();
+    const failure = { status: "failure", reason: "close-failed" };
+    expect(lifecycle.state).toEqual(failure);
+    await lifecycle.open(file);
+    expect(lifecycle.state).toEqual(failure);
+    expect(openPublication).toHaveBeenCalledTimes(1);
+  });
+
   it("RAF-07 releases a public auxiliary-only readable publication rejected as empty", async () => {
     const bytes = await buildMinimalEpubFixture({
       packageDocument: minimalPackageDocument()

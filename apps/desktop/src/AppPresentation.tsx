@@ -6,7 +6,18 @@ import {
 import { InterfaceLanguageControl } from "./UiProvider";
 import { isTauri } from "@tauri-apps/api/core";
 import { BookMark, ReaderIcon } from "./ReaderIcon";
-import type { ChangeEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ChangeEvent,
+  type MouseEventHandler,
+  type RefObject,
+} from "react";
+import {
+  BookLibrary,
+  FILE_SELECTION_FAILED,
+  type LibraryPresentation,
+} from "./BookLibrary";
 
 import type { ReaderPreferencesReadResult } from "./persistence/reader-position-repository";
 import type { ReaderBookStartReason } from "./persistence/reader-position-restore-coordinator";
@@ -36,6 +47,8 @@ export type RestorationPresentation =
 
 const FAILURE_MESSAGE: Readonly<Record<ReaderFailureReason, string>> =
   Object.freeze({
+    "book-mismatch": "This EPUB doesn’t match the selected book.",
+    "library-file-unreadable": "VoxLeaf couldn’t read this file.",
     "close-failed":
       "VoxLeaf could not finish closing the EPUB. Restart VoxLeaf before opening another EPUB.",
     "file-read-failed": "VoxLeaf could not read that local file.",
@@ -129,10 +142,14 @@ function restorationNotice(
 }
 
 interface ApplicationBarProps {
+  readonly library: LibraryPresentation;
   readonly lifecycle: LifecyclePresentation;
   readonly restoration: RestorationPresentation | undefined;
   readonly openDisabled: boolean;
-  readonly onSelection: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onSelection: (
+    event: ChangeEvent<HTMLInputElement>,
+    expectedId?: string,
+  ) => void;
   readonly summary: ReaderPublicationSummary | undefined;
   readonly settingsOpen: boolean;
   readonly onOpenSettings: (trigger: HTMLButtonElement) => void;
@@ -142,6 +159,7 @@ interface ApplicationBarProps {
 }
 
 export function ApplicationBar({
+  library,
   lifecycle,
   restoration,
   openDisabled,
@@ -155,63 +173,137 @@ export function ApplicationBar({
 }: ApplicationBarProps) {
   const { t } = useUi();
   const ready = lifecycle.status === "ready";
+  const home = !ready && lifecycle.status !== "opening";
+  const showBooks = home && library.books.length > 0;
+  const picker = useRef<HTMLInputElement>(null);
+  const pendingBook = useRef<{ id: string; trigger: HTMLButtonElement } | null>(
+    null,
+  );
+  const activatingRow = useRef(false);
+  const disabled = openDisabled || library.returning;
+
+  // The native picker can close without a change event. Its next ordinary
+  // activation must also be independent of any previous library request.
+  useLayoutEffect(() => {
+    const input = picker.current;
+    const cancel = () => {
+      pendingBook.current?.trigger.focus();
+      pendingBook.current = null;
+    };
+    input?.addEventListener("cancel", cancel);
+    return () => input?.removeEventListener("cancel", cancel);
+  }, []);
+
+  function locateBook(id: string, trigger: HTMLButtonElement) {
+    if (disabled || !picker.current) return;
+    if (library.onChooseFile) {
+      library.onChooseFile(id);
+      return;
+    }
+    pendingBook.current = { id, trigger };
+    activatingRow.current = true;
+    try {
+      // Retry from a modal while the mounted file input is outside it.
+      if (library.recovery && picker.current.showPicker)
+        picker.current.showPicker();
+      else picker.current.click();
+    } finally {
+      activatingRow.current = false;
+    }
+  }
+
   const focusLabel = t(focusMode ? "Exit focus mode" : "Focus mode");
   return (
-    <header
-      className={`shell-header application-bar ${ready ? "application-bar-reader" : "application-bar-empty"}`}
-    >
-      <h1 className="shell-brand" id="shell-title" aria-label="VoxLeaf">
-        <BookMark />
-        <span>VoxLeaf</span>
-      </h1>
-      {ready ? (
-        <div className="contents-host" ref={contentsHost} />
-      ) : (
-        <ShellWelcome />
-      )}
-      {summary ? <PublicationHeading summary={summary} /> : null}
-      <OpenBookControl
-        lifecycle={lifecycle}
-        restoration={restoration}
-        disabled={openDisabled}
-        onSelection={onSelection}
-      />
-      {ready ? (
-        <>
-          <button
-            type="button"
-            className="reader-focus-mode"
-            aria-label={focusLabel}
-            title={focusLabel}
-            aria-pressed={focusMode}
-            onClick={onToggleFocus}
-          >
-            <ReaderIcon name={focusMode ? "exit" : "focus"} />
-            {focusMode ? <span>{focusLabel}</span> : null}
-          </button>
-          <div className="application-bar-actions">
+    <>
+      <header
+        className={`shell-header application-bar ${ready ? "application-bar-reader" : showBooks ? "application-bar-library" : "application-bar-empty"}`}
+      >
+        <h1 className="shell-brand" id="shell-title" aria-label="VoxLeaf">
+          <BookMark />
+          <span>VoxLeaf</span>
+        </h1>
+        {ready ? (
+          <div className="contents-host" ref={contentsHost} />
+        ) : showBooks ? null : (
+          <ShellWelcome rememberLocation={!!library.onChooseFile} />
+        )}
+        {summary ? <PublicationHeading summary={summary} /> : null}
+        <OpenBookControl
+          lifecycle={lifecycle}
+          restoration={restoration}
+          disabled={disabled}
+          picker={picker}
+          recovering={!!library.recovery}
+          onReturn={library.onReturn}
+          onActivate={(event) => {
+            if (!activatingRow.current) pendingBook.current = null;
+            if (library.onChooseFile) {
+              event.preventDefault();
+              library.onChooseFile();
+            }
+          }}
+          onSelection={(event) => {
+            const expectedId = pendingBook.current?.id;
+            pendingBook.current = null;
+            // The selected row is about to unmount. Keep keyboard focus
+            // on the same file input that remains available in the reader.
+            if (expectedId && event.currentTarget.files?.length)
+              event.currentTarget.focus({ preventScroll: true });
+            onSelection(event, expectedId);
+          }}
+        />
+        {ready ? (
+          <>
             <button
               type="button"
-              title={t("Settings")}
-              aria-haspopup="dialog"
-              aria-expanded={settingsOpen}
-              onClick={(event) => onOpenSettings(event.currentTarget)}
+              className="reader-focus-mode"
+              aria-label={focusLabel}
+              title={focusLabel}
+              aria-pressed={focusMode}
+              onClick={onToggleFocus}
             >
-              <ReaderIcon name="settings" />
-              <span className="visually-hidden">{t("Settings")}</span>
+              <ReaderIcon name={focusMode ? "exit" : "focus"} />
+              {focusMode ? <span>{focusLabel}</span> : null}
             </button>
+            <div className="application-bar-actions">
+              <button
+                type="button"
+                title={t("Settings")}
+                aria-haspopup="dialog"
+                aria-expanded={settingsOpen}
+                onClick={(event) => onOpenSettings(event.currentTarget)}
+              >
+                <ReaderIcon name="settings" />
+                <span className="visually-hidden">{t("Settings")}</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="welcome-language">
+            <InterfaceLanguageControl />
           </div>
-        </>
-      ) : (
-        <div className="welcome-language">
-          <InterfaceLanguageControl />
-        </div>
+        )}
+      </header>
+      {library.selectionFailed && !library.recovery && (
+        <p className="library-warning" role="alert">
+          {t(FILE_SELECTION_FAILED)}
+        </p>
       )}
-    </header>
+      <BookLibrary
+        library={library}
+        home={home}
+        picker={picker}
+        disabled={disabled}
+        onLocate={locateBook}
+        failureMessage={
+          library.recovery && FAILURE_MESSAGE[library.recovery.reason]
+        }
+      />
+    </>
   );
 }
 
-function ShellWelcome() {
+function ShellWelcome({ rememberLocation }: { rememberLocation: boolean }) {
   const { t } = useUi();
   return (
     <div className="shell-welcome">
@@ -223,7 +315,11 @@ function ShellWelcome() {
         )}
       </p>
       <p className="shell-description">
-        {t("Your book stays on this device.")}
+        {t(
+          rememberLocation
+            ? "VoxLeaf remembers book locations on this computer."
+            : "Your book stays on this device.",
+        )}
       </p>
     </div>
   );
@@ -275,12 +371,20 @@ function OpenBookControl({
   lifecycle,
   restoration,
   disabled,
+  picker,
+  recovering,
+  onReturn,
+  onActivate,
   onSelection,
 }: {
   readonly lifecycle: LifecyclePresentation;
   readonly restoration: RestorationPresentation | undefined;
   readonly disabled: boolean;
-  readonly onSelection: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly picker: RefObject<HTMLInputElement | null>;
+  readonly recovering: boolean;
+  readonly onReturn: () => void;
+  readonly onActivate: MouseEventHandler<HTMLInputElement>;
+  readonly onSelection: ApplicationBarProps["onSelection"];
 }) {
   const { t } = useUi();
   const statusClassName =
@@ -288,9 +392,22 @@ function OpenBookControl({
       ? "open-status open-status-error"
       : "open-status";
   const showOpenStatus =
-    lifecycle.status !== "idle" && lifecycle.status !== "ready";
+    !recovering && lifecycle.status !== "idle" && lifecycle.status !== "ready";
   return (
     <div className="shell-open-controls">
+      {lifecycle.status === "ready" ? (
+        <button
+          type="button"
+          className="reader-library"
+          title={t("Library")}
+          aria-label={t("Library")}
+          disabled={disabled}
+          onClick={onReturn}
+        >
+          <ReaderIcon name="library" />
+          <span>{t("Library")}</span>
+        </button>
+      ) : null}
       <label
         className="file-picker file-picker-button"
         title={t("Open a book")}
@@ -298,11 +415,13 @@ function OpenBookControl({
         <ReaderIcon name="folder" />
         <span>{t("Open a book")}</span>
         <input
+          ref={picker}
           type="file"
           accept=".epub,application/epub+zip"
           aria-label={t("Open a book")}
           aria-describedby="open-status"
           disabled={disabled}
+          onClick={onActivate}
           onChange={onSelection}
         />
       </label>
@@ -312,9 +431,11 @@ function OpenBookControl({
         role="status"
         aria-live="polite"
       >
-        {lifecycle.status === "ready"
-          ? t(readyStatusMessage(restoration))
-          : t(statusMessage(lifecycle))}
+        {recovering
+          ? null
+          : lifecycle.status === "ready"
+            ? t(readyStatusMessage(restoration))
+            : t(statusMessage(lifecycle))}
       </p>
     </div>
   );

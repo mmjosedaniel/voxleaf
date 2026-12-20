@@ -2,6 +2,10 @@ import type { OpenedPublication } from "@voxleaf/epub";
 import type { OperationalErrorCodeV1 } from "@voxleaf/shared";
 
 import {
+  readLibraryFile,
+  type LocalEpubSource,
+} from "../file-ingress/windows-library-file";
+import {
   readLocalEpubFile,
   type LocalEpubFileReadFailureReason,
   type LocalEpubFileReadResult,
@@ -59,12 +63,12 @@ export interface LocalPublicationOpenFlowOptions {
 }
 
 /**
- * Connects the capability-free browser file boundary to one publication
- * session without retaining a File, filename, source bytes, or raw failure.
+ * Connects bounded file reads to one publication session. Neither the
+ * browser File nor the Windows reference enters the EPUB parser.
  */
 export interface LocalPublicationOpenFlow {
   readonly publication: OpenedPublication | undefined;
-  open(file: File): Promise<LocalPublicationOpenResult>;
+  open(file: LocalEpubSource): Promise<LocalPublicationOpenResult>;
   close(): Promise<LocalPublicationCloseResult>;
 }
 
@@ -139,11 +143,13 @@ function mapSessionOpen(
 
 async function readFileSafely(
   readFile: typeof readLocalEpubFile,
-  file: File,
+  file: LocalEpubSource,
   signal: AbortSignal,
 ): Promise<LocalEpubFileReadResult | undefined> {
   try {
-    return await readFile(file, { signal });
+    return typeof file === "string"
+      ? await readLibraryFile(file, signal)
+      : await readFile(file, { signal });
   } catch {
     return undefined;
   }
@@ -178,7 +184,9 @@ class DesktopLocalPublicationOpenFlow implements LocalPublicationOpenFlow {
     return this.#session.publication;
   }
 
-  public async open(file: File): Promise<LocalPublicationOpenResult> {
+  public async open(
+    file: LocalEpubSource,
+  ): Promise<LocalPublicationOpenResult> {
     const intentVersion = ++this.#intentVersion;
     this.cancelActiveRead();
 

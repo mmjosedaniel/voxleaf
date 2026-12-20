@@ -7,6 +7,7 @@ you can read and navigate. The narration bar appears in the
 
 | I want to… | Where to go |
 | --- | --- |
+| Find a book I have already opened | [Open a book from the library](#library) |
 | Change the book font, text size, width or theme | [Settings → Reading or Appearance](#settings) |
 | Hear a passage in English or Spanish | [Settings → Narration](#language-and-profile-selection) |
 | Replay a paragraph | [Leaf beside the paragraph](#reading-position-and-paragraph-actions) |
@@ -23,15 +24,15 @@ accessibility when changing the reader.
 Choose **Interface language** on the welcome screen to use English or
 Spanish before opening a book. Settings shows the same saved choice.
 
-Choose **Open a book** to open or replace an EPUB. To close the current
-book, exit VoxLeaf. There are no separate Replace or Close buttons.
+Choose **Open a book** to open or replace an EPUB. Choose **Library** in
+the reader to close the current book and return to the list.
 An unreadable replacement releases the previous book. You can choose
 another file. If VoxLeaf cannot finish closing the previous EPUB, it
 disables **Open a book**. Restart VoxLeaf before opening another book.
 If an import is interrupted, use the retry action when offered.
 
 Once the book is ready, the [application bar](../architecture/decisions/ADR-0041-simplify-empty-and-ready-reader-chrome.md)
-shows the title, author, **Contents**, a folder for **Open a book**,
+shows the title, author, **Contents**, **Library**, a folder for **Open a book**,
 **Focus mode** and **Settings**. The bottom player reserves its own space.
 **Contents** opens a panel over the book. Choosing an entry navigates.
 On large displays the chapter arrows sit beside the reading column.
@@ -50,6 +51,51 @@ and profile changes must stay with the session that requested them.
 Keep the file picker mounted to preserve keyboard focus, hide the native
 filename placeholder and show local processing and opening status even
 when the reader is empty.
+
+### Library
+
+After you open a readable EPUB, VoxLeaf remembers its title and authors
+in the current profile. Next time you start VoxLeaf, the library shows
+these books in alphabetical order. Use the page arrows when there are
+more than eight books. A new profile starts with the original welcome
+screen. Open books from earlier versions once to add them.
+
+Choose **Library** (**Biblioteca**) to stop narration and return to the
+list. In focus mode, first exit focus mode. On Windows, click a linked
+book or press Enter to open it at your last saved place. If the row
+says **Locate EPUB**, choose the original file once to link it. The
+browser preview asks for the file each time.
+
+If the book cannot open, choose **Locate file** (**Localizar archivo**)
+and select the same EPUB in its new location. VoxLeaf checks the contents
+before updating the link. Moving or renaming a book keeps one entry.
+If the file is missing or inaccessible, cancel to keep the entry and
+try again later. VoxLeaf does not scan your disk or assume deletion.
+
+If you choose a different EPUB, or the file at the saved location has
+changed, compare the titles and authors in the dialog. **Try again**
+(**Buscar de nuevo**) lets you select another file. **Open as another
+book** opens the displayed edition with its own progress and reuses
+its entry if you already opened it. **Cancel** returns to the library.
+All three choices keep the original book and its saved place.
+
+**Remove from library** asks for confirmation and keeps your file and
+saved position. Entries can remain after their saved positions expire.
+If the library reaches 4,096 entries, remove a title and reopen the new
+book to add it. If the library is unavailable, you can still read a book
+and use the list during the session. If a removal applies only to the
+current session, VoxLeaf tells you the book could reappear after restart.
+After a storage problem, reopen a temporary book to save it. VoxLeaf
+checks the list again after a successful save or removal. The storage
+warning can remain while other books are still temporary.
+
+Anyone using this profile can see the list. On Windows the
+[local catalog](../architecture/decisions/ADR-0092-local-book-library.md)
+also remembers each selected file's location, protected for your Windows
+user. Removing a saved entry forgets its location. VoxLeaf keeps no EPUB
+copies. The browser preview has a separate library without locations.
+See [Windows uninstall options](../user/windows-release.md#uninstall)
+to remove the Windows list and links along with your reader settings.
 
 ### Reading position and paragraph actions
 

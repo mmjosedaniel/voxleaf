@@ -4,6 +4,53 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Close Settings": "Cerrar ajustes",
   "Reader preferences": "Preferencias de lectura",
   "Open a book": "Abrir un libro",
+  Library: "Biblioteca",
+  Entry: "Entrada",
+  "Your library is full. Remove an entry and open the new book again to add it.":
+    "La biblioteca está llena. Quita una entrada y vuelve a abrir el nuevo libro para añadirlo.",
+  book: "libro",
+  books: "libros",
+  "Library pages": "Páginas de la biblioteca",
+  "Previous page": "Página anterior",
+  "Next page": "Página siguiente",
+  Page: "Página",
+  of: "de",
+  "VoxLeaf remembers titles and authors. To read a book again, locate its original EPUB.":
+    "VoxLeaf recuerda títulos y autores. Para volver a leer un libro, localiza el EPUB original.",
+  "VoxLeaf remembers book locations on this computer. Select a book to open it.":
+    "VoxLeaf recuerda la ubicación de tus libros en este equipo. Elige un libro para abrirlo.",
+  "Open book": "Abrir libro",
+  "Locate EPUB": "Localizar EPUB",
+  "Remove from library": "Quitar de la biblioteca",
+  "Couldn’t remove the book from the library. Try again.":
+    "No se pudo quitar el libro de la biblioteca. Vuelve a intentarlo.",
+  "Removed for this session only. The book may reappear when you restart VoxLeaf.":
+    "Solo se quitó durante esta sesión. El libro podría volver a aparecer al reiniciar VoxLeaf.",
+  "Remove from the library? Your EPUB and reading progress will be kept.":
+    "¿Quitar de la biblioteca? El EPUB y tu progreso de lectura se conservarán.",
+  Remove: "Quitar",
+  "Some books may be missing from the library or saved only for this session. You can still open a book.":
+    "Es posible que falten libros en la biblioteca o que solo se guarden durante esta sesión. Puedes seguir abriendo libros.",
+  "Couldn’t select that file. Choose an EPUB stored on this computer.":
+    "No se pudo seleccionar el archivo. Elige un EPUB guardado en este equipo.",
+  "Couldn’t save this location. You may need to locate the EPUB again.":
+    "No se pudo guardar esta ubicación. Es posible que tengas que volver a localizar el EPUB.",
+  "Couldn’t open the book": "No se pudo abrir el libro",
+  "VoxLeaf couldn’t read this file.": "No se pudo leer el archivo.",
+  "The file may have moved, been renamed or been deleted. You may also need permission to read it.":
+    "Es posible que el archivo se haya movido, renombrado o eliminado, o que necesites permiso para leerlo.",
+  "This EPUB doesn’t match the selected book.":
+    "El EPUB no coincide con el libro elegido.",
+  "Opening this EPUB separately keeps the original book and its progress.":
+    "Si abres este EPUB por separado, conservarás el libro original y su progreso.",
+  "In your library": "En tu biblioteca",
+  "Selected EPUB": "EPUB elegido",
+  "Locate file": "Localizar archivo",
+  "Try again": "Buscar de nuevo",
+  "Open as another book": "Abrir como otro libro",
+  "Remove from library?": "¿Quitar de la biblioteca?",
+  "Your EPUB and reading progress will be kept.":
+    "Se conservarán el EPUB y tu progreso de lectura.",
   "Open another book": "Abrir otro libro",
   Reading: "Lectura",
   Appearance: "Apariencia",
@@ -310,6 +357,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Read your EPUBs. Listen in the Windows app.":
     "Lee tus EPUB aquí. Escúchalos en la aplicación de Windows.",
   "Your book stays on this device.": "Tu libro se queda en este dispositivo.",
+  "VoxLeaf remembers book locations on this computer.":
+    "VoxLeaf recuerda la ubicación de tus libros en este equipo.",
   By: "Por",
   "The voice could not be changed. Check Settings and try again.":
     "No se pudo cambiar la voz. Revisa los ajustes e inténtalo de nuevo.",

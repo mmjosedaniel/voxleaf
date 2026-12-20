@@ -309,7 +309,11 @@ and no existing VoxLeaf installation for the test user.
    Keep the build output, checksum and `.build-authority.json` file together.
 2. Run `pnpm.cmd package:windows:lifecycle`. It installs the app, checks
    startup, runs the same installer for repair and exercises uninstall
-   options. It writes `tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json`.
+   options. It checks markers for both reader preferences and the
+   [library store](../architecture/decisions/ADR-0092-local-book-library.md#windows-retention)
+   and preserves another IndexedDB origin. Receipts from before the library
+   checks lack the required scenarios. It writes
+   `tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json`.
 3. Run `pnpm.cmd package:windows:evidence` in the original build checkout
    with that receipt at the path above. Review the generated
    [Windows record](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)

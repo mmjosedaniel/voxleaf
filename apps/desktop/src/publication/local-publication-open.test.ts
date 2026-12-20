@@ -79,6 +79,51 @@ function pendingRead(): {
 }
 
 describe("local publication open flow", () => {
+  it("drains a cancelled Windows library read before accepting the next file", async () => {
+    let finish!: (bytes: ArrayBuffer) => void;
+    const first = new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve;
+    });
+    const next = new Uint8Array([2, 3]);
+    const invoke = vi.fn(
+      async (command: string, args: { requestId: number; token?: string }) => {
+        if (command === "cancel_library_epub_read") return;
+        if (command !== "read_library_epub")
+          throw new Error("Unexpected command");
+        return args.token === "v1:ab" ? first : next.buffer;
+      },
+    );
+    const agent = vi
+      .spyOn(navigator, "userAgent", "get")
+      .mockReturnValue("Windows");
+    vi.stubGlobal("isTauri", true);
+    vi.stubGlobal("__TAURI_INTERNALS__", { invoke });
+    try {
+      const session = createTestSession({
+        status: "ready",
+        publication: createTestPublication(),
+      });
+      const flow = createLocalPublicationOpenFlow({ session });
+      const stale = flow.open("v1:ab");
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+      const latest = flow.open("v1:cd");
+      expect(invoke.mock.calls.at(-1)?.slice(0, 2)).toEqual([
+        "cancel_library_epub_read",
+        { requestId: invoke.mock.calls[0]![1].requestId },
+      ]);
+      await Promise.resolve();
+      expect(invoke).toHaveBeenCalledTimes(2);
+      finish(new Uint8Array([1]).buffer);
+      await expect(stale).resolves.toEqual({ status: "cancelled" });
+      await expect(latest).resolves.toMatchObject({ status: "ready" });
+      expect(session.open).toHaveBeenCalledExactlyOnceWith(next);
+      await flow.close();
+    } finally {
+      agent.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("connects the default browser read to the real EPUB package boundary", async () => {
     const flow = createLocalPublicationOpenFlow();
 

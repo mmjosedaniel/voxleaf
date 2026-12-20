@@ -2,7 +2,7 @@ import {
   jpegDensityExifSegment,
   syntheticJpegBytes,
 } from "../fixtures/jpeg-fixture";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { closeSettings, openSettings } from "./settings-helpers";
 
@@ -283,6 +283,291 @@ test(
     expect(unexpectedRequestCount).toBe(0);
   },
 );
+
+test("remembers a library by content across restarts, pages by title and verifies the chosen file", async ({
+  page,
+}) => {
+  const { buildMinimalEpubFixture, minimalPackageDocument } =
+    await import("@voxleaf/epub/testing");
+  const fixture = async (title: string, author: string) => ({
+    name: "private-name.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(
+      await buildMinimalEpubFixture({
+        packageDocument: minimalPackageDocument()
+          .replace("Synthetic minimal publication", title)
+          .replace(
+            "</dc:title>",
+            `</dc:title><dc:creator>${author}</dc:creator>`,
+          ),
+      }),
+    ),
+  });
+  const books = await Promise.all(
+    [
+      "Zorro",
+      "Libro 10",
+      "Libro&#x85;2",
+      "Faro",
+      "Brisa",
+      "Cobre",
+      "Duna",
+      "Estrella",
+      "Álamo",
+    ].map((title) => fixture(title, "Eva&#x85;Ríos")),
+  );
+  const input = page.getByLabel("Open a book");
+  const libraryButton = page.getByRole("button", {
+    name: "Library",
+    exact: true,
+  });
+  const rows = page.locator(".library-locate");
+  const article = page.locator(".semantic-document");
+  await page.goto("/");
+  for (const file of books) {
+    await input.setInputFiles(file);
+    await expect(article).toBeVisible();
+    await libraryButton.click();
+    await expect(input).toBeEnabled();
+  }
+  // The picker waits for position writes. Catalog commits finish separately.
+  const counter = page.locator(".library-heading");
+  await expect(counter).toContainText("9 books");
+  await page.reload();
+  await expect(counter).toContainText("9 books");
+  await expect(rows).toHaveCount(8);
+  await expect(rows.first()).toContainText("Álamo");
+  await expect(rows.nth(6)).toContainText("Libro 2");
+  await expect(rows.nth(6)).toContainText("Eva Ríos");
+  await expect(rows.last()).toContainText("Libro 10");
+  await expect(page.locator("body")).not.toContainText("private-name");
+  const next = page.getByRole("button", { name: "Next page", exact: true });
+  await next.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Zorro");
+
+  const cancelled = page.waitForEvent("filechooser");
+  await rows.first().press("Enter");
+  await (await cancelled).setFiles([]);
+  await input.dispatchEvent("cancel");
+  await expect(rows.first()).toBeFocused();
+  await input.setInputFiles(books[1]!);
+  await expect(page.locator("#publication-title")).toHaveText("Libro 10");
+  await libraryButton.click();
+  await expect(rows.first()).toContainText("Zorro");
+
+  const locate = async (file: (typeof books)[number]) => {
+    const chooser = page.waitForEvent("filechooser");
+    await rows.first().press("Enter");
+    await (await chooser).setFiles(file);
+  };
+  await page.evaluate(() => {
+    const read = FileReader.prototype.readAsArrayBuffer;
+    FileReader.prototype.readAsArrayBuffer = function () {
+      FileReader.prototype.readAsArrayBuffer = read;
+      throw new DOMException("Unavailable", "NotReadableError");
+    };
+  });
+  await locate(books[0]!);
+  const dialog = page.getByRole("dialog");
+  const retry = async (name: string, file: (typeof books)[number]) => {
+    const chooser = page.waitForEvent("filechooser");
+    await dialog.getByRole("button", { name, exact: true }).click();
+    await (await chooser).setFiles(file);
+  };
+  await expect(dialog).toContainText("Zorro");
+  await retry("Locate file", books[1]!);
+  await expect(dialog).toContainText("Zorro");
+  await expect(dialog).toContainText("Libro 10");
+  await expect(article).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(rows.first()).toBeFocused();
+  await locate(books[1]!);
+  await dialog.getByRole("button", { name: "Open as another book" }).click();
+  await expect(page.locator("#publication-title")).toHaveText("Libro 10");
+  await libraryButton.click();
+  await expect(counter).toContainText("9 books");
+  await expect(rows.first()).toContainText("Zorro");
+  await locate(books[1]!);
+  await retry("Try again", { ...books[0]!, name: "renamed.epub" });
+  await expect(article).toBeVisible();
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Focus mode" })).toBeFocused();
+  await libraryButton.click();
+  await expect(rows).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.locator('select[name="interfaceLanguage"]').selectOption("es");
+  await expect(page.getByRole("heading", { name: "Biblioteca" })).toBeVisible();
+  await expect(rows.first()).toContainText("Zorro");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.locator(".library-remove").first().click();
+  await page.getByRole("button", { name: "Quitar", exact: true }).click();
+  await expect(rows).toHaveCount(8);
+  await expect(
+    page.getByRole("button", { name: "Página siguiente" }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(rows).toHaveCount(8);
+  await expect(page.getByText("Zorro", { exact: true })).toHaveCount(0);
+});
+
+async function allowLibraryFailure(page: Page) {
+  await page.addInitScript(() => {
+    const database = window.indexedDB;
+    Object.defineProperty(window, "indexedDB", {
+      get: () => {
+        if (sessionStorage.getItem("deny-library"))
+          throw new DOMException("Denied", "SecurityError");
+        return database;
+      },
+    });
+  });
+}
+
+test("removing a temporary library entry after storage recovers also forgets its saved copy", async ({
+  page,
+}) => {
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
+  const file = {
+    name: "example.epub",
+    mimeType: "application/epub+zip",
+    buffer: Buffer.from(await buildMinimalEpubFixture()),
+  };
+  const enterLibrary = async () => {
+    await page.getByLabel("Open a book").setInputFiles(file);
+    await expect(page.locator(".semantic-document")).toBeVisible();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await expect(page.locator(".library-locate")).toHaveCount(1);
+  };
+  await page.goto("/");
+  await enterLibrary();
+  // Reopen a saved book while both loading and updating its row fail.
+  await allowLibraryFailure(page);
+  await page.evaluate(() => sessionStorage.setItem("deny-library", "1"));
+  await page.reload();
+  await expect(page.locator(".library-warning")).toBeVisible();
+  await enterLibrary();
+  await page.evaluate(() => sessionStorage.removeItem("deny-library"));
+  await page.getByRole("button", { name: "Remove from library" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.locator(".library-locate")).toHaveCount(0);
+  await expect(page.locator(".library-warning")).toHaveCount(0);
+  // Check the committed deletion independently of the current React view.
+  const count = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("voxleaf.library");
+        open.onerror = () => reject(new Error("Could not open the catalog"));
+        open.onsuccess = () => {
+          const db = open.result;
+          const query = db.transaction("books").objectStore("books").count();
+          query.onsuccess = () => resolve(query.result);
+          query.onerror = () => reject(new Error("Could not count books"));
+          db.close();
+        };
+      }),
+  );
+  expect(count).toBe(0);
+});
+
+test("library recovery restores missing rows and warns until the last temporary book is saved", async ({
+  page,
+}) => {
+  const { buildMinimalEpubFixture, minimalPackageDocument } =
+    await import("@voxleaf/epub/testing");
+  const open = async (title: string) => {
+    await page.getByLabel("Open a book").setInputFiles({
+      name: "example.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from(
+        await buildMinimalEpubFixture({
+          packageDocument: minimalPackageDocument().replace(
+            "Synthetic minimal publication",
+            title,
+          ),
+        }),
+      ),
+    });
+    await expect(page.locator(".semantic-document")).toBeVisible();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
+    await expect(
+      page.locator(".library-locate").filter({ hasText: title }),
+    ).toBeVisible();
+  };
+  await allowLibraryFailure(page);
+  const rows = page.locator(".library-locate");
+  const warning = page.locator(".library-warning");
+  await page.goto("/");
+  await open("Aster");
+  await open("Birch");
+  await page.evaluate(() => sessionStorage.setItem("deny-library", "1"));
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await open("Birch");
+  await page.getByRole("button", { name: "Remove from library" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(warning).toContainText("this session only");
+  await open("Cedar");
+  await open("Dahlia");
+  await page.evaluate(() => sessionStorage.removeItem("deny-library"));
+  await open("Cedar");
+  await expect(rows).toContainText(["Aster", "Cedar", "Dahlia"]);
+  await expect(rows).toHaveCount(3);
+  await expect(warning).toContainText("still open a book");
+  await open("Dahlia");
+  await expect(warning).toHaveCount(0);
+  await expect(rows).toHaveCount(3);
+  await page.reload();
+  await expect(rows).toContainText(["Aster", "Birch", "Cedar", "Dahlia"]);
+});
+
+test("a library without storage distinguishes matching titles and can forget session entries", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      get: () => {
+        throw new DOMException("Denied", "SecurityError");
+      },
+    });
+  });
+  const { buildMinimalEpubFixture } = await import("@voxleaf/epub/testing");
+  await page.goto("/");
+  for (const title of ["First", "Second"]) {
+    await page.getByLabel("Open a book").setInputFiles({
+      name: "synthetic.epub",
+      mimeType: "application/epub+zip",
+      buffer: Buffer.from(
+        await buildMinimalEpubFixture({
+          chapterDocument: `<html xmlns="http://www.w3.org/1999/xhtml"><body><h1 id="chapter-one">${title}</h1></body></html>`,
+        }),
+      ),
+    });
+    await expect(page.locator(".semantic-document")).toBeVisible();
+    await page.getByRole("button", { name: "Library", exact: true }).click();
+  }
+  await expect(page.getByRole("alert")).toContainText("still open a book");
+  await expect(
+    page.getByRole("button", { name: /Locate EPUB.*Entry 1/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Locate EPUB.*Entry 2/ }),
+  ).toBeVisible();
+  const remove = page.getByRole("button", { name: "Remove from library" });
+  await remove.last().click();
+  await expect(page.locator(".library-confirm")).toContainText("Entry 2");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(remove).toHaveCount(1);
+  await remove.click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByLabel("Open a book")).toBeFocused();
+  await expect(page.locator(".book-library")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("this session only");
+});
 
 test("controls the browser boundary and exposes the local EPUB open shell", async ({
   context,

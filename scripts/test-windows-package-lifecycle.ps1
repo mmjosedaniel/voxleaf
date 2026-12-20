@@ -96,9 +96,11 @@ $optionalRoots = @(
   (Join-Path $dataRoot "tts\cb\9")
 )
 $preferenceRoot = Join-Path $dataRoot "EBWebView\Default\Local Storage"
+$libraryRoot = Join-Path $dataRoot "EBWebView\Default\IndexedDB\http_tauri.localhost_0.indexeddb.leveldb"
 $unrelatedRoots = @(
   (Join-Path $dataRoot "tts\unrelated-profile"),
   (Join-Path $dataRoot "EBWebView\Default\Cache"),
+  (Join-Path $dataRoot "EBWebView\Default\IndexedDB\https_fixture.invalid_0.indexeddb.leveldb"),
   (Join-Path $dataRoot "unrelated-owned-entry")
 )
 $optionalMarkers = @(
@@ -107,13 +109,14 @@ $optionalMarkers = @(
   }
 )
 $preferenceMarker = Join-Path $preferenceRoot "preferences.marker"
+$libraryMarker = Join-Path $libraryRoot "library.marker"
 $unrelatedMarkers = @(
-  (Join-Path $unrelatedRoots[0] "unrelated-0.marker"),
-  (Join-Path $unrelatedRoots[1] "unrelated-1.marker"),
-  (Join-Path $unrelatedRoots[2] "unrelated-2.marker")
+  for ($index = 0; $index -lt $unrelatedRoots.Count; $index++) {
+    Join-Path $unrelatedRoots[$index] "unrelated-$index.marker"
+  }
 )
 
-foreach ($path in @($optionalRoots + $preferenceRoot + $unrelatedRoots)) {
+foreach ($path in @($optionalRoots + $preferenceRoot + $libraryRoot + $unrelatedRoots)) {
   Assert-ExactChildPath $dataRoot $path "windows-release-lifecycle-fixture-root-invalid"
 }
 
@@ -262,6 +265,8 @@ function Initialize-DataFixtures {
   }
   New-Item -ItemType Directory -Path $preferenceRoot -Force | Out-Null
   Write-FixtureMarker $preferenceMarker "synthetic preference fixture"
+  New-Item -ItemType Directory -Path $libraryRoot -Force | Out-Null
+  Write-FixtureMarker $libraryMarker "synthetic library fixture"
   foreach ($index in 0..($unrelatedRoots.Count - 1)) {
     $root = $unrelatedRoots[$index]
     New-Item -ItemType Directory -Path $root -Force | Out-Null
@@ -282,8 +287,12 @@ function Assert-ScenarioResult {
     if (Test-Path -LiteralPath $preferenceRoot) {
       throw "windows-release-lifecycle-$Name-preference-scope"
     }
+    if (Test-Path -LiteralPath $libraryRoot) {
+      throw "windows-release-lifecycle-$Name-library-scope"
+    }
   } else {
     Assert-FixturePreserved $preferenceMarker "windows-release-lifecycle-$Name-preference-scope"
+    Assert-FixturePreserved $libraryMarker "windows-release-lifecycle-$Name-library-scope"
   }
   foreach ($marker in $unrelatedMarkers) {
     Assert-FixturePreserved $marker "windows-release-lifecycle-$Name-unrelated-data-removed"
@@ -364,8 +373,8 @@ try {
 
   Invoke-SilentScenario "default-preserve" @("/S") $false
   Invoke-SilentScenario "legacy-optional" @("/S", "/REMOVE_CHATTERBOX_DATA=1") $false
-  Invoke-SilentScenario "preferences-only" @("/S", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
-  Invoke-SilentScenario "preferences-with-legacy" @("/S", "/REMOVE_CHATTERBOX_DATA=1", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
+  Invoke-SilentScenario "preferences-and-library" @("/S", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
+  Invoke-SilentScenario "preferences-and-library-with-legacy" @("/S", "/REMOVE_CHATTERBOX_DATA=1", "/REMOVE_PREFERENCES_AND_RECOVERY=1") $true
   Invoke-SilentScenario "legacy-app-data" @("/S", "/REMOVE_APP_DATA=1") $false
   Invoke-SilentScenario "invalid-values-preserve" @("/S", "/REMOVE_CHATTERBOX_DATA=true", "/REMOVE_PREFERENCES_AND_RECOVERY=0", "/REMOVE_APP_DATA=yes") $false
 

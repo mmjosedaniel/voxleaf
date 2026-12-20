@@ -24,4 +24,5 @@ LangString webview2DownloadSuccess ${LANG_SPANISH} "El bootstrapper de WebView2 
 LangString webview2Downloading ${LANG_SPANISH} "Descargando el bootstrapper de WebView2..."
 LangString webview2InstallError ${LANG_SPANISH} "La instalación de WebView2 falló con el código $1."
 LangString webview2InstallSuccess ${LANG_SPANISH} "WebView2 se instaló con éxito"
-LangString deleteAppData ${LANG_SPANISH} "Quitar preferencias, posiciones de lectura y estado de recuperación de VoxLeaf (se conservan de forma predeterminada)"
+LangString deleteAppData ${LANG_SPANISH} "Borrar lista de libros, ajustes, progreso y datos de recuperación"
+LangString voxleafCleanupIncomplete ${LANG_SPANISH} "Pueden quedar datos de VoxLeaf. Cierra la aplicación y revisa si hay archivos bloqueados, restricciones de acceso o enlaces no seguros. Para reintentar, reinstala VoxLeaf y vuelve a elegir borrar los datos al desinstalar."

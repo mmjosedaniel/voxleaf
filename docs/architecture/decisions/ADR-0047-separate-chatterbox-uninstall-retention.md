@@ -6,7 +6,8 @@ Accepted on 2026-08-03. [ADR-0061](ADR-0061-owned-promotion-backup.md) includes 
 in optional cleanup. [ADR-0050](ADR-0050-promote-ordinary-chatterbox-acquisition-and-retire-validation-overlay.md) retired the separate validation build.
 Under [ADR-0087](ADR-0087-prioritize-piper-for-the-first-stable-release.md),
 the [current uninstaller](../../user/windows-release.md#uninstall) preserves
-older voice data and offers only the preference and recovery choice.
+older voice data. [ADR-0092](ADR-0092-local-book-library.md#windows-retention)
+includes the library list in the preference and recovery choice.
 
 ## Context
 

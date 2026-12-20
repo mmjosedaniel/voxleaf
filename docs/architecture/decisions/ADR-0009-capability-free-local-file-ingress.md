@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted and implemented. The WebView reads the selected file with
+Accepted for the WebView file input. [ADR-0093](ADR-0093-windows-library-file-access.md)
+adds a Windows picker for reopening saved books. The WebView input reads the selected file with
 [FileReader](../../../apps/desktop/src/file-ingress/local-epub-file.ts).
 The reader transfers bounded bytes into the publication session without
 giving the renderer filesystem permissions or host paths. The
@@ -55,12 +56,12 @@ WebView2. See [testing](../../development/testing.md) for current commands.
 
 ## Consequences
 
-- Local selection remains inside the packaged WebView and does not widen the native IPC or filesystem permission surface.
+- The WebView input alone requires no native IPC or filesystem permission.
 - Browser file bytes are transient and bounded to one 100-MiB read owned by the open flow. After handoff, the UI and coordinator retain no separate byte reference; the opened publication owns only the package state required for its explicit lifecycle.
 - The desktop repeats ADR-0007's compressed-input ceiling as an early resource guard; `@voxleaf/epub` remains the security authority and validates the bytes again during every open.
 - Filename extension and MIME type remain untrusted. A renamed or malformed file reaches EPUB validation only after the size gate.
 - An automatically updated WebView2 runtime remains part of the platform matrix. The native selection probe must be repeated after material WebView/Tauri changes or if file selection regresses.
-- A future requirement such as retained file handles, automatic reopening, or a demonstrated WebView limitation would require a new decision before adding native file capabilities.
+- [ADR-0093](ADR-0093-windows-library-file-access.md) records the later one-click reopening requirement and its narrow native boundary.
 
 ## Alternatives considered
 
