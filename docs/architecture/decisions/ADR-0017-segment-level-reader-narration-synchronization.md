@@ -78,8 +78,8 @@ production dependencies unchanged.
 - Coarse segments can produce coarse visual movement and partial replay.
 - Passive scrolling may temporarily separate the inspected viewport from the
   active narration. The exact highlight and active narration locator retain
-  narration authority while the contextual leaf may preview the inspected
-  paragraph.
+  narration authority while the reader inspects other
+  [paragraph actions](ADR-0018-reader-experience-stabilization.md#visible-paragraph-actions-exp-0034).
 - Progress observations and metadata can remain desktop-local and bounded to
   existing work identities.
 - A later timestamp-capable engine requires a new authority before word-level
@@ -120,6 +120,6 @@ from the visible passage.
 
 ### Require an explicit action to replace narration
 
-Selected by the amendment. The contextual paragraph leaf avoids accidental
+Selected by the amendment. Explicit paragraph actions avoid accidental
 text activation, while the existing visible-passage, previous/next, and chapter
 controls keep intentional navigation available.

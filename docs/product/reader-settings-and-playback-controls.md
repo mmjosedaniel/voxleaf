@@ -115,19 +115,21 @@ location across indexed reading blocks, rounded down. A reading line on
 the last page can still precede the final character. See the
 [position definition](../architecture/decisions/ADR-0088-reader-and-narration-controls.md#book-position).
 
-Hover over the leaf or focus it with the keyboard to see its action.
-Select the leaf beside a paragraph or heading to start narration from its
-beginning. This works even while paused. Once VoxLeaf reaches the target,
-playback starts without pressing **Resume**. Clicking ordinary text leaves
-narration unchanged.
+With narration available, leaves appear in the margin beside paragraphs and
+headings. Select a leaf to start at the beginning of that block, even when
+paused. Choosing the current leaf restarts its block. Clicking or selecting
+text leaves playback unchanged.
 
-- With the keyboard or touch, use the control beside the block at the
-  reading line. With a pointer, hover over another paragraph to preview
-  it, then move to the leaf. Leaving the reader restores the default target.
-- Keep one accessible control clear of the text. Its name identifies the
-  action and whether the target is being prepared, audible or saved. Show a
-  preview for other targets. Only the confirmed audible segment receives
-  the [synchronized highlight](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md).
+- **Pointer and touch.** Closely spaced lines share a leaf. Point to the
+  paragraph or tap its text to choose it, then activate the leaf. You can
+  still scroll, follow links and copy text. In focus mode only the selected
+  or active leaf remains.
+- **Keyboard.** Tab enters the leaves once. Up and Down move the selection.
+  Enter or Space starts the chosen passage. Tab moves on to the next control.
+- **Help.** Hover briefly or focus a leaf to see its action. Press Escape
+  to dismiss the help. A dashed ring indicates preparation, an outline
+  marks a saved location and a filled leaf marks the current spoken block.
+  Only the confirmed range gets the [synchronized highlight](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md).
 
 ### Placement and restoration
 

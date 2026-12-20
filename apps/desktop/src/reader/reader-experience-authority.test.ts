@@ -42,7 +42,11 @@ describe("reader experience authority v1", () => {
         nestedReaderScrollOwners: "prohibited",
       },
       leaf: {
-        presentation: "single-retargeted-contextual-control",
+        presentation: "viewport-and-nearby-blocks",
+        denseGroups: "one-contextual-target",
+        focusMode: "selected-or-active-only",
+        tabStops: 1,
+        targetSizePx: 44,
         target: "canonical-addressable-block-start",
         ordinaryParagraphActivation: "none",
         activation: "explicit-replace-and-start",

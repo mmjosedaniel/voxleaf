@@ -1795,7 +1795,7 @@ describe("navigable publication reader", () => {
       );
       fireEvent.click(
         screen.getByRole("button", {
-          name: "Start narration at this paragraph",
+          name: "Start narration here, heading 451",
         }),
       );
       expect(source.startLocators).toEqual([expected]);
@@ -2808,7 +2808,7 @@ describe("navigable publication reader", () => {
     expect(storageWrite).not.toHaveBeenCalled();
   });
 
-  it("uses one explicit canonical leaf action while ordinary publication clicks remain inert", () => {
+  it("uses an explicit canonical leaf action while ordinary publication clicks remain inert", () => {
     const narrationSource = new ManualReaderNarrationSource();
     const { container, unmount } = render(
       <ReaderPublicationContent
@@ -2818,37 +2818,43 @@ describe("navigable publication reader", () => {
     );
 
     const preview = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, heading 1",
     });
-    expect(container.querySelectorAll(".paragraph-leaf")).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.paragraph-leaf[tabindex="0"]'),
+    ).toHaveLength(1);
     fireEvent.click(screen.getByRole("heading", { name: "Opening" }));
     expect(narrationSource.startLocators).toEqual([]);
 
-    preview.focus();
+    act(() => preview.focus());
+    const help = () => container.querySelector(".paragraph-leaf-help");
+    expect(help()).toHaveTextContent("Start narration here");
     fireEvent.click(preview);
 
     expect(narrationSource.startLocators).toEqual([
       OPENING_LOCATED_BLOCK.startLocator,
     ]);
     const preparing = screen.getByRole("button", {
-      name: "Preparing narration at this paragraph",
+      name: "Restart heading 1, preparing",
     });
-    expect(preparing.querySelector(".paragraph-leaf-help")?.textContent).toBe(
-      preparing.getAttribute("aria-label"),
-    );
+    act(() => preparing.blur());
+    act(() => preparing.focus());
+    expect(help()).toHaveTextContent("Preparing…");
     expect(preparing.querySelector(".paragraph-leaf-state")).toBeNull();
-    expect(container.querySelectorAll(".paragraph-leaf")).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.paragraph-leaf[tabindex="0"]'),
+    ).toHaveLength(1);
 
     act(() => {
       narrationSource.start(entireLocatedBlockRange(OPENING_LOCATED_BLOCK), 0);
     });
     const audible = screen.getByRole("button", {
-      name: "Narrating this paragraph",
+      name: "Restart heading 1, narrating",
     });
     expect(audible).toHaveAttribute("aria-current", "true");
-    expect(audible.querySelector(".paragraph-leaf-help")?.textContent).toBe(
-      audible.getAttribute("aria-label"),
-    );
+    act(() => audible.blur());
+    act(() => audible.focus());
+    expect(help()).toHaveTextContent("Narrating");
     expect(audible.querySelector(".paragraph-leaf-state")).toBeNull();
 
     act(() => narrationSource.setAvailability("check-failed"));
@@ -2875,19 +2881,21 @@ describe("navigable publication reader", () => {
       );
     });
     expect(
-      screen.getByRole("button", { name: "Narrating this paragraph" }),
+      screen.getByRole("button", { name: "Restart heading 1, narrating" }),
     ).toHaveAttribute("aria-current", "true");
 
     act(() => narrationSource.stop());
     const checkpoint = screen.getByRole("button", {
-      name: "Start narration at the beginning of the saved paragraph",
+      name: "Restart heading 1, saved",
     });
     expect(checkpoint).not.toHaveAttribute("aria-current");
-    expect(checkpoint.querySelector(".paragraph-leaf-help")?.textContent).toBe(
-      checkpoint.getAttribute("aria-label"),
-    );
+    act(() => checkpoint.blur());
+    act(() => checkpoint.focus());
+    expect(help()).toHaveTextContent("Restart paragraph");
     expect(checkpoint.querySelector(".paragraph-leaf-state")).toBeNull();
-    expect(container.querySelectorAll(".paragraph-leaf")).toHaveLength(1);
+    expect(
+      container.querySelectorAll('.paragraph-leaf[tabindex="0"]'),
+    ).toHaveLength(1);
 
     expect(narrationSource.stateListenerCount).toBe(2);
     expect(narrationSource.progressListenerCount).toBe(2);
@@ -2912,7 +2920,7 @@ describe("navigable publication reader", () => {
       />,
     );
     const leaf = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, heading 1",
     });
     fireEvent.click(
       within(openTableOfContents()).getByRole("button", {
@@ -2930,7 +2938,7 @@ describe("navigable publication reader", () => {
 
     await act(async () => releaseNavigation());
     const placedLeaf = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, heading 1",
     });
     expect(placedLeaf).not.toHaveAttribute("aria-disabled");
     expect(placedLeaf).not.toHaveAttribute("data-placement-pending");
@@ -2968,7 +2976,7 @@ describe("navigable publication reader", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Start narration at this paragraph",
+        name: "Start narration here, heading 1",
       }),
     );
     act(() => {
@@ -2998,7 +3006,7 @@ describe("navigable publication reader", () => {
 
     expect(narrationSource.startLocators).toHaveLength(1);
     const retargetedLeaf = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, paragraph 2",
     });
     fireEvent.click(retargetedLeaf);
 
@@ -3019,7 +3027,7 @@ describe("navigable publication reader", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Start narration at this paragraph",
+        name: "Start narration here, heading 1",
       }),
     );
     act(() => {
@@ -3038,20 +3046,20 @@ describe("navigable publication reader", () => {
     ]);
     expect(
       screen.getByRole("button", {
-        name: "Start narration at this paragraph",
+        name: "Start narration here, paragraph 2",
       }),
     ).toHaveAttribute("data-leaf-state", "preview");
 
     fireEvent.pointerLeave(readerContent);
     expect(
       screen.getByRole("button", {
-        name: "Narrating this paragraph",
+        name: "Restart heading 1, narrating",
       }),
     ).toHaveAttribute("aria-current", "true");
 
     fireEvent.pointerOver(paragraph);
     const previewLeaf = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, paragraph 2",
     });
     fireEvent.pointerOver(readerContent);
     expect(previewLeaf).toHaveAttribute("data-leaf-state", "preview");
@@ -3075,7 +3083,7 @@ describe("navigable publication reader", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Start narration at the beginning of the saved paragraph",
+        name: "Restart heading 1, saved",
       }),
     ).toHaveAttribute("data-leaf-state", "checkpoint");
   });
@@ -3118,7 +3126,7 @@ describe("navigable publication reader", () => {
       const placePreview = () => {
         fireEvent.pointerOver(paragraph);
         const leaf = screen.getByRole("button", {
-          name: "Start narration at this paragraph",
+          name: "Start narration here, paragraph 2",
         });
         if (owner === "focus") {
           act(() => leaf.focus());
@@ -3158,13 +3166,13 @@ describe("navigable publication reader", () => {
     );
     fireEvent.pointerOver(container.querySelector(".semantic-document p")!);
     const leaf = screen.getByRole("button", {
-      name: "Start narration at this paragraph",
+      name: "Start narration here, paragraph 2",
     });
     act(() => leaf.focus());
     expect(leaf).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Next chapter" }));
     fireEvent.click(
-      screen.getByRole("button", { name: "Start narration at this paragraph" }),
+      screen.getByRole("button", { name: "Start narration here, heading 1" }),
     );
     expect(narration.startLocators).toEqual([
       CONTINUATION_LOCATED_BLOCK.startLocator,
@@ -3181,7 +3189,7 @@ describe("navigable publication reader", () => {
       />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Start narration at this paragraph" }),
+      screen.getByRole("button", { name: "Start narration here, heading 1" }),
     );
     expect(reopened.startLocators).toEqual([
       OPENING_LOCATED_BLOCK.startLocator,
@@ -3199,7 +3207,7 @@ describe("navigable publication reader", () => {
         />,
       );
       const leaf = screen.getByRole("button", {
-        name: "Start narration at this paragraph",
+        name: "Start narration here, heading 1",
       });
 
       if (input === "keyboard") {
@@ -3230,7 +3238,7 @@ describe("navigable publication reader", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Start narration at this paragraph",
+        name: "Start narration here, heading 1",
       }),
     ).toBeInTheDocument();
   });

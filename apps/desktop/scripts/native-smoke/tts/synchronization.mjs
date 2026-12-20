@@ -126,7 +126,12 @@ export function createSynchronizationProbes({
      const compact = document.querySelector(".product-narration-compact");
      const status = compact?.querySelector('.product-narration-phase[aria-live="polite"]');
      const leaves = Array.from(document.querySelectorAll(".paragraph-leaf"));
-     const leaf = leaves[0];
+     const selected = leaves.filter(button => button.tabIndex === 0);
+     const current = leaves.filter(button => button.getAttribute("aria-current") === "true");
+     const leaf = current[0] ?? leaves.find(button => button.dataset.leafState === "checkpoint") ?? selected[0];
+     const anchors = leaves.map(button => Number(button.dataset.leafAnchor));
+     const bounds = viewport?.getBoundingClientRect();
+     const rects = leaves.map(button => button.getBoundingClientRect()).sort((a, b) => a.top - b.top);
      return {
        compactVisible:
          compact instanceof HTMLElement &&
@@ -136,7 +141,16 @@ export function createSynchronizationProbes({
          status.getClientRects().length > 0 &&
          status.textContent.trim().length > 0,
        leafAriaCurrent: leaf?.getAttribute("aria-current") === "true",
-       leafCount: leaves.length,
+       leafAnchor: leaf ? Number(leaf.dataset.leafAnchor) : null,
+       leafWindowValid: viewport instanceof HTMLElement &&
+         selected.length === 1 && current.length <= 1 &&
+         leaves.length <= Math.ceil(viewport.clientHeight / 44) + 1 &&
+         anchors.every(Number.isSafeInteger) && new Set(anchors).size === leaves.length &&
+         leaves.every(button => (button.dataset.leafState === "audible") === (button.getAttribute("aria-current") === "true")) &&
+         rects.every((rect, index) => rect.width >= 44 && rect.height >= 44 &&
+           rect.top >= bounds.top && rect.bottom <= bounds.bottom &&
+           rect.left >= bounds.left && rect.right <= bounds.right &&
+           (!index || rect.top >= rects[index - 1].bottom)),
        leafState:
          leaf instanceof HTMLElement
            ? leaf.getAttribute("data-leaf-state")
@@ -156,29 +170,29 @@ export function createSynchronizationProbes({
     );
   }
 
-  async function prepareParagraphLeafForInteraction(driver) {
+  async function prepareParagraphLeafForInteraction(driver, selector) {
     await waitForCondition(
       driver,
-      `const leaf = document.querySelector(".paragraph-leaf");
+      `const leaf = document.querySelector(${JSON.stringify(selector)});
      const host = leaf?.closest(".paragraph-leaf-host");
      const rect = leaf?.getBoundingClientRect();
      return leaf instanceof HTMLButtonElement &&
        host instanceof HTMLElement &&
        host.hidden === false &&
-       leaf.disabled === false &&
+       leaf.disabled === false && leaf.getAttribute("aria-disabled") !== "true" &&
        rect !== undefined && rect.width > 0 && rect.height > 0;`,
     );
     const focused = await driver.execute(
-      `const leaf = document.querySelector(".paragraph-leaf");
+      `const leaf = document.querySelector(${JSON.stringify(selector)});
      if (!(leaf instanceof HTMLButtonElement)) return false;
-     leaf.scrollIntoView({ block: "center", inline: "nearest" });
+     leaf.scrollIntoView({ block: "nearest", inline: "nearest" });
      leaf.focus({ preventScroll: true });
      return document.activeElement === leaf;`,
     );
     assert(focused === true, "Native synchronized narration proof failed.");
     await waitForCondition(
       driver,
-      `const leaf = document.querySelector(".paragraph-leaf");
+      `const leaf = document.querySelector(${JSON.stringify(selector)});
      const host = leaf?.closest(".paragraph-leaf-host");
      const owner = document.querySelector('[data-reader-scroll-owner="true"]');
      if (!(leaf instanceof HTMLButtonElement) ||
@@ -187,20 +201,20 @@ export function createSynchronizationProbes({
      const leafRect = leaf.getBoundingClientRect();
      const ownerRect = owner.getBoundingClientRect();
      return host.hidden === false &&
-       leaf.disabled === false &&
+       leaf.disabled === false && leaf.getAttribute("aria-disabled") !== "true" &&
        document.activeElement === leaf &&
        leafRect.width > 0 && leafRect.height > 0 &&
        leafRect.bottom > ownerRect.top && leafRect.top < ownerRect.bottom &&
        leafRect.right > ownerRect.left && leafRect.left < ownerRect.right;`,
     );
-    return await driver.findElement(".paragraph-leaf");
+    return await driver.findElement(selector);
   }
 
-  async function paragraphLeafActivationDelivered(driver) {
+  async function paragraphLeafActivationDelivered(driver, selector) {
     try {
       await waitForCondition(
         driver,
-        `return document.querySelector(".paragraph-leaf")
+        `return document.querySelector(${JSON.stringify(selector)})
          ?.getAttribute("data-leaf-state") === "preparing";`,
         5_000,
       );

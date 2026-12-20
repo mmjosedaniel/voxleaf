@@ -485,17 +485,62 @@ describe("semantic DOM range mapping", () => {
     const mapper = new SemanticDomRangeMapper();
 
     const unregisterFirst = mapper.registerBlock(first, located);
+    const observe = vi.fn();
+    const unsubscribe = mapper.observeTextBlocks(observe);
     const unregisterSecond = mapper.registerBlock(second, located);
     expect(mapper.registrationCount).toBe(1);
     expect(mapper.rangeFor(located, 7)?.startContainer).toBe(second.firstChild);
 
     unregisterFirst();
     expect(mapper.registrationCount).toBe(1);
+    expect(mapper.leafElementFor(located)).toBe(second);
     unregisterSecond();
     expect(mapper.registrationCount).toBe(0);
+    expect(mapper.leafElementFor(located)).toBeUndefined();
+    expect(observe.mock.calls).toEqual([
+      [first, true],
+      [first, false],
+      [second, true],
+      [second, false],
+    ]);
+    unsubscribe();
 
     first.remove();
     second.remove();
+  });
+
+  it("keeps scene dividers and image-only paragraphs addressable without leaf actions", () => {
+    const id = "document:leaf-targets" as ContentDocumentId;
+    const blocks = [
+      { kind: "paragraph", children: [text("* * *")] },
+      { kind: "paragraph", children: [text("⁂")] },
+      {
+        kind: "paragraph",
+        children: [
+          {
+            kind: "raster-image",
+            resourceId: "raster:mapper" as RasterImageResourceId,
+            alternativeText: publicationText("Island"),
+          },
+        ],
+      },
+      { kind: "paragraph", children: [text("A")] },
+    ] satisfies SemanticBlock[];
+    const positions = blocks.map((block, i) =>
+      locatedBlock(id, block, i === 0 ? 5 : 1),
+    );
+    const mapper = new SemanticDomRangeMapper();
+    render(
+      <SemanticDocumentContent
+        document={documentWith(id, blocks)}
+        domRangeMapper={mapper}
+        locatedBlocks={positions}
+      />,
+    );
+    expect(mapper.registrationCount).toBe(4);
+    expect(positions.filter((block) => mapper.leafElementFor(block))).toEqual([
+      positions[3],
+    ]);
   });
 
   it("notifies bounded projection owners when rendered registrations change", () => {

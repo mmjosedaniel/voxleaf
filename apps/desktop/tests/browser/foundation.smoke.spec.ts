@@ -890,7 +890,7 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
       leaf.dataset.browserLeafProbe = "true";
       leaf.dataset.leafState = "audible";
       leaf.type = "button";
-      leaf.setAttribute("aria-label", "Narrating this paragraph");
+      leaf.setAttribute("aria-label", "Restart paragraph 1, narrating");
       leaf.setAttribute("aria-current", "true");
       host.append(leaf);
       root.prepend(host);

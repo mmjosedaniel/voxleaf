@@ -9,26 +9,34 @@ import type {
 import type { AdaptivePreparationUiPhase } from "../tts/adaptive-preparation";
 import type { ReaderExperienceLeafState } from "./reader-experience-authority";
 
-export interface ParagraphLeafSnapshot {
+interface LeafMarkers {
+  readonly preparing: PublicationLocatedBlock | undefined;
+  readonly audible: PublicationLocatedBlock | undefined;
+  readonly checkpoint: PublicationLocatedBlock | undefined;
+}
+
+export interface ParagraphLeafSnapshot extends LeafMarkers {
   readonly locatedBlock: PublicationLocatedBlock | undefined;
-  readonly state: ReaderExperienceLeafState | undefined;
   readonly disabled: boolean;
 }
 
-function sameBlock(
-  left: PublicationLocatedBlock | undefined,
-  right: PublicationLocatedBlock | undefined,
-): boolean {
-  return left === right;
+export function leafStateFor(
+  markers: LeafMarkers,
+  block: PublicationLocatedBlock,
+): ReaderExperienceLeafState {
+  if (block === markers.preparing) return "preparing";
+  if (block === markers.audible) return "audible";
+  if (block === markers.checkpoint) return "checkpoint";
+  return "preview";
 }
 
-function frozenSnapshot(
-  locatedBlock: PublicationLocatedBlock | undefined,
-  state: ReaderExperienceLeafState | undefined,
-  disabled = false,
-): ParagraphLeafSnapshot {
-  return Object.freeze({ locatedBlock, state, disabled });
-}
+const EMPTY_SNAPSHOT: ParagraphLeafSnapshot = Object.freeze({
+  locatedBlock: undefined,
+  disabled: false,
+  preparing: undefined,
+  audible: undefined,
+  checkpoint: undefined,
+});
 
 function segmentKey(
   observation: Pick<
@@ -55,7 +63,7 @@ export class ParagraphLeafController {
   #checkpoint: PublicationLocatedBlock | undefined;
   #phase: AdaptivePreparationUiPhase | "inactive" = "inactive";
   #activeSegmentKey: string | undefined;
-  #snapshot: ParagraphLeafSnapshot = frozenSnapshot(undefined, undefined);
+  #snapshot: ParagraphLeafSnapshot = EMPTY_SNAPSHOT;
   #closed = false;
 
   public constructor(
@@ -86,7 +94,7 @@ export class ParagraphLeafController {
       return;
     }
     const preview = this.#canonicalBlock(locator);
-    if (sameBlock(preview, this.#preview)) {
+    if (preview === this.#preview) {
       return;
     }
     this.#preview = preview;
@@ -192,7 +200,7 @@ export class ParagraphLeafController {
     this.#audible = undefined;
     this.#checkpoint = undefined;
     this.#activeSegmentKey = undefined;
-    this.#snapshot = frozenSnapshot(undefined, undefined);
+    this.#snapshot = EMPTY_SNAPSHOT;
     this.#listeners.clear();
   }
 
@@ -212,44 +220,30 @@ export class ParagraphLeafController {
   }
 
   #project(): void {
-    let state: ReaderExperienceLeafState | undefined;
-    let locatedBlock: PublicationLocatedBlock | undefined;
-    if ((!this.#available && !this.#disabled) || this.#preview === undefined) {
-      state = undefined;
-      locatedBlock = undefined;
-    } else if (
-      this.#phase === "preparing" &&
-      this.#preparing !== undefined &&
-      sameBlock(this.#preparing, this.#preview)
-    ) {
-      state = "preparing";
-      locatedBlock = this.#preparing;
-    } else if (
-      (this.#phase === "playing" || this.#phase === "intentional-wait") &&
-      this.#audible !== undefined &&
-      sameBlock(this.#audible, this.#preview)
-    ) {
-      state = "audible";
-      locatedBlock = this.#audible;
-    } else if (
-      this.#checkpoint !== undefined &&
-      sameBlock(this.#checkpoint, this.#preview)
-    ) {
-      state = "checkpoint";
-      locatedBlock = this.#checkpoint;
-    } else {
-      state = "preview";
-      locatedBlock = this.#preview;
-    }
-
+    const locatedBlock =
+      this.#available || this.#disabled ? this.#preview : undefined;
+    const markers = {
+      preparing: this.#phase === "preparing" ? this.#preparing : undefined,
+      audible:
+        this.#phase === "playing" || this.#phase === "intentional-wait"
+          ? this.#audible
+          : undefined,
+      checkpoint: this.#checkpoint,
+    };
+    const previous = this.#snapshot;
     if (
-      this.#snapshot.state === state &&
-      this.#snapshot.disabled === this.#disabled &&
-      sameBlock(this.#snapshot.locatedBlock, locatedBlock)
-    ) {
+      previous.locatedBlock === locatedBlock &&
+      previous.disabled === this.#disabled &&
+      previous.preparing === markers.preparing &&
+      previous.audible === markers.audible &&
+      previous.checkpoint === markers.checkpoint
+    )
       return;
-    }
-    this.#snapshot = frozenSnapshot(locatedBlock, state, this.#disabled);
+    this.#snapshot = Object.freeze({
+      ...markers,
+      locatedBlock,
+      disabled: this.#disabled,
+    });
     for (const listener of this.#listeners) {
       listener();
     }

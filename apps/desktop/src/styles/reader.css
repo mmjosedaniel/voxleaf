@@ -332,19 +332,22 @@
   z-index: 2;
   inset-block-start: var(--paragraph-leaf-top);
   inset-inline-start: -0.95rem;
-  transform: translateY(-0.35rem);
 }
 .app-shell .paragraph-leaf:not(.semantic-internal-link) {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   color: var(--reader-link);
   border-radius: 50%;
   touch-action: manipulation;
 }
 .paragraph-leaf-icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 24px;
+  height: 24px;
   box-sizing: content-box;
-  padding: 0.34rem;
+  padding: 4px;
   fill: currentColor;
   border-radius: 50%;
   border: 2px solid transparent;
@@ -371,23 +374,22 @@
   opacity: 0.52;
 }
 .paragraph-leaf-help {
-  position: absolute;
-  inset-inline-start: 100%;
-  top: 0;
-  display: none;
-  width: max-content;
-  max-width: min(16rem, calc(100vw - 7rem));
-  padding: 0.5rem 0.7rem;
-  background: var(--reader-accent);
-  color: var(--reader-on-accent);
-  font:
-    500 0.875rem/1.4 "Segoe UI",
-    sans-serif;
-  border-radius: 0.4rem;
+  width: 8.25rem;
+  color: var(--reader-link);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: normal;
   pointer-events: none;
 }
-.paragraph-leaf:is(:hover, :focus-visible, :active) .paragraph-leaf-help {
-  display: block;
+.paragraph-leaf-help[data-margin] {
+  position: fixed;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--reader-accent);
+  color: var(--reader-on-accent);
+  border-radius: 0.4rem;
 }
 .reader-rendering-status {
   margin: 0 0 0.75rem;

@@ -357,6 +357,10 @@ export function createNativeTtsScenarios({
     );
 
     setStage("adaptive exact-host collapsed reader experience");
+    await waitForCondition(
+      driver,
+      `return !!document.querySelector('.paragraph-leaf[tabindex="0"]');`,
+    );
     const initialReaderExperience =
       await adaptiveReaderExperienceObservation(driver);
     if (
@@ -365,7 +369,7 @@ export function createNativeTtsScenarios({
       initialReaderExperience.compactVisible !== true ||
       initialReaderExperience.statusVisible !== true ||
       initialReaderExperience.progressBarCount !== 0 ||
-      initialReaderExperience.leafCount !== 1 ||
+      initialReaderExperience.leafWindowValid !== true ||
       initialReaderExperience.leafVisible !== true ||
       initialReaderExperience.leafState !== "checkpoint" ||
       initialReaderExperience.leafAriaCurrent !== false
@@ -380,7 +384,7 @@ export function createNativeTtsScenarios({
         initialReaderExperience.compactVisible === true &&
         initialReaderExperience.statusVisible === true &&
         initialReaderExperience.progressBarCount === 0 &&
-        initialReaderExperience.leafCount === 1 &&
+        initialReaderExperience.leafWindowValid === true &&
         initialReaderExperience.leafVisible === true &&
         initialReaderExperience.leafState === "checkpoint" &&
         initialReaderExperience.leafAriaCurrent === false,
@@ -398,7 +402,8 @@ export function createNativeTtsScenarios({
              '[data-reader-action="' + action + '"]',
            ).length === 1,
        ) &&
-       document.querySelectorAll(".paragraph-leaf").length === 1;`,
+       document.querySelectorAll('.paragraph-leaf[tabindex="0"]').length === 1 &&
+       !document.querySelector('.paragraph-leaf[aria-current="true"]');`,
     );
     assertNativeSmokeInvariant(actionContractValid === true, "action-contract");
 
@@ -470,15 +475,33 @@ export function createNativeTtsScenarios({
     return { accessibilityObservation, initialReaderExperience };
   }
 
+  // Keep retries and delivery checks on the same canonical target.
+  async function paragraphLeafTarget(driver, expectedState) {
+    const experience = await adaptiveReaderExperienceObservation(driver);
+    assert(
+      experience?.leafWindowValid === true &&
+        Number.isSafeInteger(experience.leafAnchor) &&
+        experience.leafAnchor >= 0 &&
+        (!expectedState || experience.leafState === expectedState),
+      "Native paragraph action target unavailable.",
+    );
+    return `.paragraph-leaf[data-leaf-anchor="${experience.leafAnchor}"]`;
+  }
+
   async function exerciseAutomaticStart(driver, setStage) {
     setStage("adaptive exact-host keyboard leaf automatic start");
+    const selector = await paragraphLeafTarget(driver, "checkpoint");
     const commandAtMs = now();
     await runWebDriverElementInteractionWithRetry({
       action: async () => {
-        const startButton = await prepareParagraphLeafForInteraction(driver);
+        const startButton = await prepareParagraphLeafForInteraction(
+          driver,
+          selector,
+        );
         await driver.sendKeys(startButton, WEBDRIVER_SPACE);
       },
-      accepted: async () => await paragraphLeafActivationDelivered(driver),
+      accepted: async () =>
+        await paragraphLeafActivationDelivered(driver, selector),
       onAttempt: async (attempt, maximumAttempts) => {
         setStage(
           `adaptive exact-host keyboard leaf automatic start (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
@@ -488,9 +511,9 @@ export function createNativeTtsScenarios({
     });
     await waitForCondition(
       driver,
-      `return document.querySelector(".paragraph-leaf")
+      `return document.querySelector(${JSON.stringify(selector)})
          ?.getAttribute("data-leaf-state") === "preparing" &&
-       document.querySelector(".paragraph-leaf")
+       document.querySelector(${JSON.stringify(selector)})
          ?.getAttribute("aria-current") !== "true";`,
     );
     await driver.execute(
@@ -543,7 +566,7 @@ export function createNativeTtsScenarios({
         synchronizationObservation.rangeValid === true &&
         synchronizationObservation.focusPreserved === true &&
         synchronizationObservation.followLatenciesMs.length >= 1 &&
-        firstAudibleLeaf?.leafCount === 1 &&
+        firstAudibleLeaf?.leafWindowValid === true &&
         firstAudibleLeaf.leafState === "audible" &&
         firstAudibleLeaf.leafAriaCurrent === true &&
         firstAudibleLeaf.statusVisible === true &&
@@ -563,13 +586,18 @@ export function createNativeTtsScenarios({
         Number.isSafeInteger(leafReplacementMarker.transitionCount),
       "Native synchronized narration proof failed.",
     );
+    const selector = await paragraphLeafTarget(driver, "audible");
     const leafReplacementStartedAtMs = now();
     await runWebDriverElementInteractionWithRetry({
       action: async () => {
-        const activeLeaf = await prepareParagraphLeafForInteraction(driver);
+        const activeLeaf = await prepareParagraphLeafForInteraction(
+          driver,
+          selector,
+        );
         await driver.sendKeys(activeLeaf, WEBDRIVER_SPACE);
       },
-      accepted: async () => await paragraphLeafActivationDelivered(driver),
+      accepted: async () =>
+        await paragraphLeafActivationDelivered(driver, selector),
       onAttempt: async (attempt, maximumAttempts) => {
         setStage(
           `adaptive exact-host active leaf replacement (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
@@ -579,7 +607,7 @@ export function createNativeTtsScenarios({
     });
     await waitForCondition(
       driver,
-      `return document.querySelector(".paragraph-leaf")
+      `return document.querySelector(${JSON.stringify(selector)})
          ?.getAttribute("data-leaf-state") === "preparing";`,
     );
     await waitForCondition(
@@ -599,16 +627,16 @@ export function createNativeTtsScenarios({
          return owner?.getAttribute("data-narration-phase") === "playing" &&
            state?.transitionCount >
              ${String(leafReplacementMarker.transitionCount)} &&
-           document.querySelector(".paragraph-leaf")
+           document.querySelector(${JSON.stringify(selector)})
              ?.getAttribute("data-leaf-state") === "audible" &&
-           document.querySelector(".paragraph-leaf")
+           document.querySelector(${JSON.stringify(selector)})
              ?.getAttribute("aria-current") === "true";`,
         EXERCISE_PLAYBACK_SPEEDS ? STARTUP_TIMEOUT_MS : 4 * STARTUP_TIMEOUT_MS,
       );
     } catch (error) {
       const observation = await driver.execute(
         `const owner = document.querySelector(".product-narration");
-         const leaf = document.querySelector(".paragraph-leaf");
+         const leaf = document.querySelector(${JSON.stringify(selector)});
          const state =
            globalThis.__voxleafAdaptiveSynchronizationInstrumentation;
          return {
@@ -712,6 +740,7 @@ export function createNativeTtsScenarios({
         activeExperience?.compactVisible === true &&
         activeExperience.statusVisible === true &&
         activeExperience.readerScrollOwnerCount === 1 &&
+        activeExperience.leafWindowValid === true &&
         activeExperience.leafState === "audible" &&
         activeExperience.leafAriaCurrent === true &&
         activeExperience.progressBarCount === 0,
@@ -833,7 +862,8 @@ export function createNativeTtsScenarios({
         afterSeek.passageContinuous === true &&
         afterSeek.stalePlaybackObserved === false &&
         afterSeek.rangeValid === true &&
-        nextAudibleLeaf?.leafState === "audible" &&
+        nextAudibleLeaf?.leafWindowValid === true &&
+        nextAudibleLeaf.leafState === "audible" &&
         nextAudibleLeaf.leafAriaCurrent === true &&
         nextAudibleLeaf.statusVisible === true,
       "Native synchronized narration proof failed.",
@@ -1094,7 +1124,7 @@ export function createNativeTtsScenarios({
       })}`,
     );
     assert(
-      checkpointObservation?.leafCount === 1 &&
+      checkpointObservation?.leafWindowValid === true &&
         // A fast engine may make the requested passage audible before stop,
         // while a slower engine can still be holding it as a non-audible
         // preview. Both states prove that preparing/audible authority was
@@ -1111,13 +1141,18 @@ export function createNativeTtsScenarios({
 
   async function exerciseCheckpointRestart(driver, setStage, rootProcessId) {
     setStage("adaptive exact-host checkpoint leaf restart");
+    const selector = await paragraphLeafTarget(driver);
     // Complement keyboard activation with a native click on the visible leaf.
     await runWebDriverElementInteractionWithRetry({
       action: async () => {
-        const restartButton = await prepareParagraphLeafForInteraction(driver);
+        const restartButton = await prepareParagraphLeafForInteraction(
+          driver,
+          selector,
+        );
         await driver.click(restartButton);
       },
-      accepted: async () => await paragraphLeafActivationDelivered(driver),
+      accepted: async () =>
+        await paragraphLeafActivationDelivered(driver, selector),
       onAttempt: async (attempt, maximumAttempts) => {
         setStage(
           `adaptive exact-host checkpoint leaf restart (attempt ${String(attempt)} of ${String(maximumAttempts)})`,
@@ -1127,7 +1162,7 @@ export function createNativeTtsScenarios({
     });
     await waitForCondition(
       driver,
-      `return document.querySelector(".paragraph-leaf")
+      `return document.querySelector(${JSON.stringify(selector)})
          ?.getAttribute("data-leaf-state") === "preparing";`,
     );
     setStage("adaptive exact-host checkpoint confirmed rendering");
@@ -1159,7 +1194,7 @@ export function createNativeTtsScenarios({
     const leafStartObservation =
       await adaptiveReaderExperienceObservation(driver);
     assert(
-      leafStartObservation?.leafCount === 1 &&
+      leafStartObservation?.leafWindowValid === true &&
         leafStartObservation.leafState === "audible" &&
         leafStartObservation.leafAriaCurrent === true &&
         leafStartObservation.compactVisible === true &&
@@ -1188,7 +1223,7 @@ export function createNativeTtsScenarios({
     const finalStopReaderExperience =
       await adaptiveReaderExperienceObservation(driver);
     assert(
-      finalStopReaderExperience?.leafCount === 1 &&
+      finalStopReaderExperience?.leafWindowValid === true &&
         ["checkpoint", "preview"].includes(
           finalStopReaderExperience.leafState,
         ) &&
@@ -1261,7 +1296,12 @@ export function createNativeTtsScenarios({
       `return document.querySelector('.product-narration')?.getAttribute('data-narration-phase') === 'idle';`,
       STARTUP_TIMEOUT_MS,
     );
-    await driver.click(await prepareParagraphLeafForInteraction(driver));
+    await driver.click(
+      await prepareParagraphLeafForInteraction(
+        driver,
+        await paragraphLeafTarget(driver),
+      ),
+    );
     await waitForCondition(
       driver,
       `const owner = document.querySelector('.product-narration'); return owner?.getAttribute('data-narration-phase') === 'playing' && owner.getAttribute('data-narration-active-rate-percent') === '75';`,
@@ -1322,7 +1362,7 @@ export function createNativeTtsScenarios({
       ],
       [
         "cleanup-leaf-bounded",
-        cleanupReaderExperience?.leafCount === 1 &&
+        cleanupReaderExperience?.leafWindowValid === true &&
           ["checkpoint", "preview"].includes(
             cleanupReaderExperience?.leafState,
           ),
