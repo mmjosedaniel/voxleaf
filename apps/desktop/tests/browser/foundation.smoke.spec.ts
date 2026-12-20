@@ -960,6 +960,13 @@ test("controls the browser boundary and exposes the local EPUB open shell", asyn
     await page.keyboard.press("Enter");
     await expect(toc).toBeFocused();
     await expect(toc).not.toHaveCSS("outline-style", "none");
+    const backdrop = page.locator(".reader-toc-backdrop");
+    const canvas = await toc.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    await expect(backdrop).toHaveCSS("background-color", canvas);
+    await backdrop.hover();
+    await expect(backdrop).toHaveCSS("background-color", canvas);
     await page.keyboard.press("Tab");
     const closeContents = toc.getByRole("button", { name: "Close contents" });
     await expect(closeContents).toBeFocused();

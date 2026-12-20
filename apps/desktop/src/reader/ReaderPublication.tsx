@@ -1635,8 +1635,8 @@ export function ReaderPublicationContent({
             segmentHighlightController.updateReturnTarget();
           }}
         >
-          <div className="reader-layout">
-            <div className="reader-reading-pane">
+          <div>
+            <div>
               <div
                 ref={setReaderContentRef}
                 id={contentId}

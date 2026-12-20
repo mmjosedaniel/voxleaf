@@ -1,7 +1,3 @@
-.application-bar-reader .reader-library {
-  font-size: 0.875rem;
-  font-weight: 500;
-}
 @media (max-width: 52rem) {
   .reader-library span {
     display: none;
@@ -33,13 +29,7 @@
 }
 .application-bar-library .file-picker-button {
   padding-inline: 1rem;
-  background: var(--reader-accent);
-  color: var(--reader-on-accent);
   font-size: 0.9rem;
-  font-weight: 600;
-}
-.application-bar-library .file-picker-button:hover {
-  filter: brightness(1.12);
 }
 .application-bar-library .welcome-language {
   max-width: 17rem;
@@ -56,7 +46,6 @@
   color: var(--reader-text-muted);
 }
 .library-heading,
-.library-heading > div,
 .library-heading nav,
 .library-action {
   display: flex;
@@ -68,6 +57,7 @@
   margin-bottom: 0.35rem;
 }
 .library-heading > div {
+  display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.15rem 0.85rem;

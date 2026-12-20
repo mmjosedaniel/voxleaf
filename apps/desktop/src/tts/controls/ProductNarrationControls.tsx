@@ -497,7 +497,7 @@ export function ProductNarrationControls({
           ) : null}
         </div>
         <div className="product-narration-tools">
-          <label className="product-narration-speed">
+          <label>
             <span className="visually-hidden">{t("Playback speed")}</span>
             <select
               value={snapshot.playbackRatePercent}
@@ -589,7 +589,7 @@ export function ProductNarrationControls({
           {state?.hasUnfinishedAudioSection === true &&
           state.pendingPlaybackRatePercent !== null &&
           state.activePlaybackRatePercent !== null ? (
-            <p className="product-narration-rate-pending" role="status">
+            <p role="status">
               {rateText(state.selectedPlaybackRatePercent, language)}
               {language === "es"
                 ? " se aplicará después de este tramo de audio."

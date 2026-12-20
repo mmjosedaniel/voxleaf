@@ -216,7 +216,7 @@ export function ApplicationBar({
   return (
     <>
       <header
-        className={`shell-header application-bar ${ready ? "application-bar-reader" : showBooks ? "application-bar-library" : "application-bar-empty"}`}
+        className={`application-bar ${ready ? "application-bar-reader" : showBooks ? "application-bar-library" : "application-bar-empty"}`}
       >
         <h1 className="shell-brand" id="shell-title" aria-label="VoxLeaf">
           <BookMark />
@@ -306,7 +306,7 @@ export function ApplicationBar({
 function ShellWelcome({ rememberLocation }: { rememberLocation: boolean }) {
   const { t } = useUi();
   return (
-    <div className="shell-welcome">
+    <div>
       <p className="shell-label">
         {t(
           isTauri()
@@ -408,10 +408,7 @@ function OpenBookControl({
           <span>{t("Library")}</span>
         </button>
       ) : null}
-      <label
-        className="file-picker file-picker-button"
-        title={t("Open a book")}
-      >
+      <label className="file-picker-button" title={t("Open a book")}>
         <ReaderIcon name="folder" />
         <span>{t("Open a book")}</span>
         <input

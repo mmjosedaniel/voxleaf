@@ -45,7 +45,6 @@
   color: var(--reader-text-muted);
 }
 .product-narration select {
-  cursor: pointer;
   color: var(--reader-text);
   border-color: transparent;
   font-size: 0.92rem;

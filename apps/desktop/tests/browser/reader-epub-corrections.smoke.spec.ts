@@ -20,6 +20,7 @@ test("an internal link preserves the visible, selectable separator without addin
       <h1 id="chapter-one">Opening</h1>
       <p>See the
         <a href="#map"><em>handwritten map</em></a>,<a href="#map">again</a>!</p>
+      <p><a href="../nav.xhtml">Index file</a></p>
       <h2 id="map">Destination</h2>
     </body></html>`,
   );
@@ -27,6 +28,14 @@ test("an internal link preserves the visible, selectable separator without addin
   const link = paragraph.getByRole("button", { name: "handwritten map" });
   await expect(link).toBeVisible();
   expect(await paragraph.textContent()).toBe("See the handwritten map,again!");
+  const textColor = await paragraph.evaluate(
+    (el) => getComputedStyle(el).color,
+  );
+  await expect(link).not.toHaveCSS("color", textColor);
+  const unavailable = page.getByRole("link", { name: /Index file/ });
+  await expect(unavailable).toHaveAttribute("aria-disabled", "true");
+  await expect(unavailable).toHaveCSS("color", textColor);
+  await expect(unavailable).toHaveCSS("text-decoration-style", "dotted");
   const separator = await paragraph.evaluate((element) => {
     const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let offset = "See the".length;
