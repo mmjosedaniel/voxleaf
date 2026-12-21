@@ -25,6 +25,11 @@ The [release assessment](../development/release-security-and-distribution.md#cur
 describes what has been verified for specific artifacts. The acceptance
 criteria below describe required behavior.
 
+The current reader accepts two [EPUB 2 navigation variations](../architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md#ncx-compatibility-amendment-exp-0035).
+The first contents entry can start at zero, and page statistics can be
+empty when there is no page list. Both EPUB versions still require a
+usable table of contents. See [opening help](../user/windows-release.md#if-a-book-will-not-open).
+
 ## Reading and listening
 
 1. Choose **Open a book**. A new book opens at its first addressable primary

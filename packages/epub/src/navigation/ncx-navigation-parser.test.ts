@@ -153,6 +153,43 @@ describe("bounded NCX navigation parsing", () => {
     );
   });
 
+  it.each(["dtb:totalPageCount", "dtb:maxPageNumber"])(
+    "accepts an empty %s only without a pageList",
+    async (name) => {
+      const metadata = `<meta name="${name}" content=""/>`;
+      await withNcxArchive(
+        ncxDocument(validNavPoint(), { metadata }),
+        {},
+        async (archive) => {
+          await expect(
+            parseNavigationDocument(archive, createPackageDocument()),
+          ).resolves.toMatchObject({ roots: [{ label: "One" }] });
+        },
+      );
+      await expectNcxError(
+        ncxDocument(validNavPoint(), {
+          metadata,
+          afterNavMap: pageList("2"),
+        }),
+        {},
+        "malformed-package",
+      );
+    },
+  );
+
+  it.each([
+    '<meta name="dtb:totalPageCount"/>',
+    '<meta name="dtb:maxPageNumber" content=" "/>',
+    '<meta name="dtb:totalPageCount" content="" scheme=""/>',
+    '<meta name="dtb:depth" content=""/>',
+  ])("rejects malformed NCX metadata: %s", async (metadata) => {
+    await expectNcxError(
+      ncxDocument(validNavPoint(), { metadata }),
+      {},
+      "malformed-package",
+    );
+  });
+
   it("permits the exact NCX navigation depth and rejects max plus one", async () => {
     const ncx = ncxDocument(
       '<navPoint><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/><navPoint><navLabel><text>Two</text></navLabel><content src="text/chapter.xhtml#two"/></navPoint></navPoint>',
@@ -241,11 +278,23 @@ describe("bounded NCX navigation parsing", () => {
         '<navPoint id="same"><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/></navPoint><navPoint id="same"><navLabel><text>Two</text></navLabel><content src="text/chapter.xhtml#two"/></navPoint>',
       ),
     ],
+    ["negative playOrder", ncxDocument(navPointWithOrder("-1"))],
+    ["padded zero", ncxDocument(navPointWithOrder("00"))],
+    ["later zero", ncxDocument(validNavPoint() + navPointWithOrder("0"))],
     [
-      "invalid playOrder",
-      ncxDocument(
-        '<navPoint playOrder="0"><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/></navPoint>',
-      ),
+      "nested zero",
+      ncxDocument(navPointWithOrder("1", navPointWithOrder("0"))),
+    ],
+    [
+      "zero pageTarget",
+      ncxDocument(validNavPoint(), { afterNavMap: pageList("0") }),
+    ],
+    [
+      "zero navTarget",
+      ncxDocument(validNavPoint(), {
+        afterNavMap:
+          '<navList><navLabel><text>Notes</text></navLabel><navTarget playOrder="0"><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/></navTarget></navList>',
+      }),
     ],
     [
       "empty page list",
@@ -381,14 +430,23 @@ function validNavPoint(): string {
   return '<navPoint><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/></navPoint>';
 }
 
+function navPointWithOrder(order: string, children = ""): string {
+  return `<navPoint playOrder="${order}"><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/>${children}</navPoint>`;
+}
+
+function pageList(order: string): string {
+  return `<pageList><pageTarget type="normal" playOrder="${order}"><navLabel><text>One</text></navLabel><content src="text/chapter.xhtml"/></pageTarget></pageList>`;
+}
+
 function ncxDocument(
   navigation: string,
   options: {
+    readonly metadata?: string;
     readonly beforeNavMap?: string;
     readonly afterNavMap?: string;
   } = {},
 ): string {
-  return `<ncx xmlns="${NCX_NAMESPACE}" version="2005-1"><head><meta name="dtb:uid" content="urn:synthetic:ncx"/></head><docTitle><text>Synthetic NCX</text></docTitle>${options.beforeNavMap ?? ""}<navMap>${navigation}</navMap>${options.afterNavMap ?? ""}</ncx>`;
+  return `<ncx xmlns="${NCX_NAMESPACE}" version="2005-1"><head><meta name="dtb:uid" content="urn:synthetic:ncx"/>${options.metadata ?? ""}</head><docTitle><text>Synthetic NCX</text></docTitle>${options.beforeNavMap ?? ""}<navMap>${navigation}</navMap>${options.afterNavMap ?? ""}</ncx>`;
 }
 
 async function createArchive(ncx: string): Promise<Uint8Array> {

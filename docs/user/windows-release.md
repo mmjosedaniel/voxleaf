@@ -169,10 +169,12 @@ Data** folder (`%LOCALAPPDATA%`).
 2. Try another book. VoxLeaf supports reflowable EPUB 2 and EPUB 3 books
    without DRM. The text in these books adjusts to the window. Fixed
    layouts and books that depend on scripts or online content are unsupported.
-3. If only one book fails, try a fresh copy from its source. A missing or
-   damaged table of contents can prevent VoxLeaf from opening a book that
-   another reader accepts. A different edition can work, but VoxLeaf will
-   treat changed file contents as a new book with its own reading position.
+3. If only one book fails, try a fresh copy from its source. VoxLeaf needs
+   a table of contents with links to chapters inside the book. Older Alpha
+   builds may reject some EPUB 2 books whose contents numbering starts at
+   zero or whose page statistics are empty even though they have no page list.
+4. Keep the original file if you try another edition. VoxLeaf treats
+   changed file contents as a new book with its own reading position.
 
 ## Troubleshooting
 

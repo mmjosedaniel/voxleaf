@@ -41,11 +41,13 @@
 ## Execution plans
 
 The [Windows Alpha](development/release-security-and-distribution.md#current-assessment)
-uses a manual installer. The following plans describe proposed work.
+uses a manual installer. [EXP-0035 · EPUB compatibility](plans/completed/EXP-0035-epub-compatibility.md)
+was completed in the reader source. It covers two EPUB 2 navigation
+variations and verifies reading and narration preparation across EPUB 2
+and EPUB 3. The three plans below remain open.
 
 | Plan | Outcome to verify |
 | --- | --- |
-| [EXP-0035 · EPUB compatibility](plans/EXP-0035-epub-compatibility.md) | Open more reflowable EPUB 2 and EPUB 3 books safely and preserve reading and narration. |
 | [EXP-0036 · Windows packaging](plans/EXP-0036-windows-versioning-and-msix.md) | Version the app consistently, measure package size and verify a local MSIX upgrade. |
 | [EXP-0037 · Store listing](plans/EXP-0037-store-privacy-and-listing.md) | Verify privacy disclosures, licenses, publisher identity and listing materials. |
 | [EXP-0038 · Private beta](plans/EXP-0038-private-store-beta-and-updates.md) | Verify certification, Store delivery, automatic updates and recovery with a private audience. |
