@@ -9,6 +9,7 @@ import {
   decodeBookV1,
   decodeOperationalErrorV1,
   decodeReadingLocatorV1,
+  type ReadingLocatorV1,
 } from "@voxleaf/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,10 +17,13 @@ import {
   applyEpubFixtureMutations,
   buildComprehensiveEpubFixture,
   buildEpubVersionEquivalenceFixture,
+  buildMinimalEpub2Fixture,
   buildMinimalEpubFixture,
+  EPUB2_CANONICAL_NCX_DOCTYPE,
   EPUB_VERSION_EQUIVALENCE_FIXTURE_PROVENANCE,
   minimalChapterDocument,
   minimalContainerDocument,
+  minimalEpub2PackageDocument,
   minimalNavigationDocument,
   minimalPackageDocument,
   syntheticStaticPngBytes,
@@ -530,6 +534,79 @@ describe("public EPUB ingestion matrix", () => {
       expect(fetch).not.toHaveBeenCalled();
     } finally {
       await Promise.all([first.close(), second.close()]);
+    }
+  });
+
+  it("opens a zero-based NCX with empty page statistics and resumes narration at the selected chapter", async () => {
+    const { worker, fetch } = prohibitExternalCapabilities();
+    const bytes = await buildMinimalEpub2Fixture({
+      ncxDoctype: EPUB2_CANONICAL_NCX_DOCTYPE,
+      ncxDocument: `<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+        <head>
+          <meta name="dtb:uid" content="urn:synthetic:minimal-epub2"/>
+          <meta name="dtb:totalPageCount" content=""/>
+          <meta name="dtb:maxPageNumber" content=""/>
+        </head>
+        <docTitle><text>Contents</text></docTitle>
+        <navMap>
+          <navPoint id="next" playOrder="0"><navLabel><text>Next</text></navLabel><content src="text/next.xhtml#next"/></navPoint>
+          <navPoint id="opening" playOrder="7"><navLabel><text>Opening</text></navLabel><content src="text/chapter.xhtml#chapter-one"/></navPoint>
+        </navMap>
+      </ncx>`,
+      packageDocument: addManifestItem(
+        minimalEpub2PackageDocument(),
+        '<item id="next" href="text/next.xhtml" media-type="application/xhtml+xml"/>',
+      ).replace("</spine>", '<itemref idref="next"/></spine>'),
+      additionalEntries: [
+        {
+          name: "EPUB/text/next.xhtml",
+          content:
+            '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Next</title></head><body><p>Before the target.</p><h1 id="next">Second chapter</h1><p>After the target.</p></body></html>',
+        },
+      ],
+    });
+
+    let saved: ReadingLocatorV1;
+    const first = await requirePublication(bytes);
+    try {
+      expect(first.defaultStartLocator?.spineItemIndex).toBe(0);
+      expect(first.navigation.map((node) => node.label)).toEqual([
+        "Next",
+        "Opening",
+      ]);
+      const next = required(first.navigation[0]);
+      if (next.kind !== "link") throw new Error("expected a chapter link");
+      const target = first.resolveTarget(next.target);
+      if (target.status !== "exact")
+        throw new Error("expected the exact target");
+      expect(target.reason).toBe("fragment");
+      expect(target.locator).toMatchObject({
+        spineItemIndex: 1,
+        anchor: { value: "next" },
+      });
+      saved = target.locator;
+    } finally {
+      await first.close();
+    }
+
+    const reopened = await requirePublication(bytes.slice());
+    try {
+      const restored = reopened.resolveLocator(saved);
+      expect(restored).toMatchObject({ status: "exact", locator: saved });
+      await expect(
+        reopened.prepareNarration({
+          startLocator: restored.locator,
+          profile: "narration-piper-v2",
+          defaultLanguage: "en",
+          maximumSegments: 1,
+        }),
+      ).resolves.toMatchObject({
+        segments: [{ text: "Second chapter", sourceRange: { start: saved } }],
+      });
+      expect(worker).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      await reopened.close();
     }
   });
 

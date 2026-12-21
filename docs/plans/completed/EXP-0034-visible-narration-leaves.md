@@ -3,7 +3,9 @@
 **Completed.** Branch `codex/exp-0034-visible-narration-leaves` from
 `main` at `ee0b3f6` (PR #60). Plan committed as `5755d92`. The initial
 implementation was published as [`27cf1da`](https://github.com/mmjosedaniel/voxleaf/commit/27cf1dad87151b99247976ac5895515f8fc39e54)
-in [PR #61](https://github.com/mmjosedaniel/voxleaf/pull/61).
+in [PR #61](https://github.com/mmjosedaniel/voxleaf/pull/61). The PR included
+the [follow-up](https://github.com/mmjosedaniel/voxleaf/commit/9f6cf339f8e87d0a10441167ce4af2897eaf4cd3)
+and merged into `main` as [`682a8bc`](https://github.com/mmjosedaniel/voxleaf/commit/682a8bc0cda9e61ee5be8276eb3c1a2a03c427b9).
 
 Readers should see where they can start listening before moving the pointer.
 Keep the text unobscured, selectable and stable. Only an explicit activation

@@ -18,7 +18,7 @@ The same reader and narration pipeline can consume a limited EPUB 2
 projection. Full EPUB 2 conformance would exceed that semantic model.
 
 The historical
-[Open Packaging Format 2.0.1](https://idpf.org/epub/20/spec/OPF_2.0.1_draft.htm)
+[Open Packaging Format 2.0.1](https://idpf.org/epub/20/spec/OPF_2.0_latest.htm)
 uses `version="2.0"`, requires title, language, and a package identifier, and
 identifies the NCX through `spine@toc`. The NCX is a manifest resource with
 media type `application/x-dtbncx+xml`; its `navMap` carries the hierarchical
@@ -95,9 +95,8 @@ For an accepted EPUB 2 package:
 - each projected `navPoint` contains one bounded nonempty
   `navLabel/text`, one local `content@src`, and optional nested `navPoint`
   children;
-- document order, not `playOrder`, is navigation order. Optional `id`,
-  `class`, and `playOrder` values are bounded and validated but are not
-  exposed or used to reorder nodes;
+- document order determines navigation order. VoxLeaf validates optional
+  `id`, `class` and `playOrder` values and discards them;
 - `head`, `docTitle`, and `docAuthor` are bounded and structurally validated
   but do not replace OPF metadata or enter the public model; and
 - optional `pageList` and `navList` are bounded, their content targets must
@@ -132,6 +131,28 @@ entity table, or performs network/filesystem access. Internal subsets,
 alternate external identifiers, and custom entity declarations/references
 remain invalid. Presence of the inert declaration does not make VoxLeaf a DTD
 validator and does not change the source-order policy above.
+
+### NCX compatibility amendment (EXP-0035)
+
+Some exporters leave page statistics empty or start numbering at zero.
+Neither value determines a reading position. The
+[NCX parser](../../../packages/epub/src/navigation/ncx-navigation-parser.ts)
+accepts these two exceptions independently or together.
+
+- A present `content=""` is allowed for `dtb:totalPageCount` and
+  `dtb:maxPageNumber` only if the NCX has no `pageList`. The parser remembers
+  the empty statistic and rejects a later `pageList`. Missing attributes,
+  whitespace-only values and empty content on other metadata still fail.
+- Only the first `navPoint` in document order may use the literal
+  `playOrder="0"`. Every other supplied order, including those on
+  `pageTarget` and `navTarget`, must remain a positive decimal integer
+  without leading zeros. Orders need not be consecutive.
+
+These are reader tolerances. OPF 2.0.1 distinguishes NCX files with a
+canonical DTD declaration from those without one when requiring
+`playOrder`. VoxLeaf keeps its inert declaration policy in both cases.
+It neither sorts nor renumbers the contents. The OPF spine still determines
+reading order. EPUB 3 continues to use XHTML navigation.
 
 ### XHTML and guide compatibility
 

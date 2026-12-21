@@ -111,6 +111,7 @@ export class NcxNavigationParser {
   #roots: readonly ParsedNavigationNode[] | undefined;
   #sawRoot = false;
   #completedRoot = false;
+  #hasEmptyPageStatistic = false;
   #navigationNodeCount = 0;
 
   public constructor(
@@ -267,7 +268,9 @@ export class NcxNavigationParser {
         parent.stage = 3;
         return { kind: "navMap", stage: 0, count: 0, nodes: [] };
       case "pageList":
-        if (parent.stage !== 3) return fail("malformed-package");
+        if (parent.stage !== 3 || this.#hasEmptyPageStatistic) {
+          return fail("malformed-package");
+        }
         this.readOptionalIdAndClass(event);
         parent.stage = 4;
         return { kind: "pageList", stage: 0, count: 0 };
@@ -295,8 +298,18 @@ export class NcxNavigationParser {
       "name",
       "scheme",
     ]);
-    this.validateNonemptyValue(this.requireAttribute(attributes, "name"));
-    this.validateNonemptyValue(this.requireAttribute(attributes, "content"));
+    const name = this.requireAttribute(attributes, "name");
+    this.validateNonemptyValue(name);
+    const content = this.requireAttribute(attributes, "content");
+    if (
+      content === "" &&
+      (name === "dtb:totalPageCount" || name === "dtb:maxPageNumber")
+    ) {
+      // The optional pageList comes after navMap, so defer this check.
+      this.#hasEmptyPageStatistic = true;
+    } else {
+      this.validateNonemptyValue(content);
+    }
     const scheme = attributes.get("scheme");
     if (scheme !== undefined) this.validateNonemptyValue(scheme);
     parent.count += 1;
@@ -554,7 +567,15 @@ export class NcxNavigationParser {
     const className = attributes.get("class");
     if (className !== undefined) this.validateNonemptyValue(className);
     const playOrder = attributes.get("playOrder");
-    if (playOrder !== undefined && !POSITIVE_INTEGER.test(playOrder)) {
+    const initialZero =
+      event.name.localName === "navPoint" &&
+      this.#navigationNodeCount === 1 &&
+      playOrder === "0";
+    if (
+      playOrder !== undefined &&
+      !initialZero &&
+      !POSITIVE_INTEGER.test(playOrder)
+    ) {
       return fail("malformed-package");
     }
     return attributes;

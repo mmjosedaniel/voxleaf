@@ -54,9 +54,9 @@ new files and deletions. Recheck inputs on resumption.
 
 ## Stage 1 — Retire unused playback controls
 
-[ProductNarrationControls](../../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
+[ProductNarrationControls at the baseline](https://github.com/mmjosedaniel/voxleaf/blob/3506473fecc73682769304f5bafabfc9c6f879bd/apps/desktop/src/tts/ProductNarrationControls.tsx)
 turns off all three optional control groups in
-[AdaptivePreparationControls](../../../apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx).
+[AdaptivePreparationControls](https://github.com/mmjosedaniel/voxleaf/blob/3506473fecc73682769304f5bafabfc9c6f879bd/apps/desktop/src/tts/AdaptivePreparationControls.tsx).
 Recheck consumers. Reduce the latter to the information it displays from
 `state` and `startHint`. Remove the old single-speed selector, hidden
 control groups, unused handlers, props and exclusive styles. Keep the active
