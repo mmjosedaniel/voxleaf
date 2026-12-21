@@ -124,7 +124,7 @@ record (`provenance.json`) and each family's license (`OFL.txt`).
 | Start at a paragraph | Select the leaf beside it. Narration starts there even if you paused. Clicking the text leaves playback unchanged. |
 | Take a break | Press **Pause**, then **Resume** to continue listening where you paused. |
 | Cancel before the voice starts | Press **Cancel start** while VoxLeaf prepares audio. |
-| Start where you scrolled during playback or pause | Select **Read from here**. This replaces your listening target. |
+| Start where you scrolled during playback or pause | Select **Read from view**. This replaces your listening target. |
 | Move while paused | Change chapters or use the passage buttons beside **Resume**. Press **Resume** to hear the new passage. |
 | Stop and choose another passage | **Stop** cancels a pending restart even if the page is still moving. Scroll to the passage you want and press **Play**. |
 | Slow the voice down | Change **Playback speed** in the narration bar. The new speed applies from the next audio segment. |

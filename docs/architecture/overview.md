@@ -267,8 +267,8 @@ Invalidate the old identity before cancellation. A playback-only pause may
 continue bounded production for that identity. Completion during Pause
 releases the finished unit without starting its successor. While paused,
 moving to a [neighboring passage](decisions/ADR-0073-passage-continuity-and-placement-outcomes.md)
-or another chapter changes the target for Resume. Selecting the leaf beside
-a paragraph or **Read from here** requests playback immediately.
+or another chapter changes the target for Resume. Selecting a leaf starts
+at its paragraph or heading. **Read from view** starts at the visible passage.
 [Return to narration](decisions/ADR-0090-simplified-reader-interface.md)
 only moves the viewport to the spoken range.
 

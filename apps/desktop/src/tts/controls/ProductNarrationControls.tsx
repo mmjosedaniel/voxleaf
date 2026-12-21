@@ -219,7 +219,7 @@ export function ProductNarrationControls({
   const focusedControl = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     // A transition can replace or disable the focused action without a click
-    // (for example, completion while Read from here has focus).
+    // (for example, completion while Read from view has focus).
     const previous = focusedControl.current;
     if (!previous || (previous.isConnected && !previous.matches(":disabled")))
       return;
@@ -482,7 +482,7 @@ export function ProductNarrationControls({
               disabled={restartDisabled}
               onClick={() => coordinator.startAtVisibleLocator()}
             >
-              {t("Read from here")}
+              {t("Read from view")}
             </button>
           ) : null}
           {canRestart ? (

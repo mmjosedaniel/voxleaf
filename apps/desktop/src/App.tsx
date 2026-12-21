@@ -801,6 +801,7 @@ export function App({
     ready && readyRestorationResult !== undefined ? (
       <ReadyPublicationContent
         contentsHost={contentsHost}
+        focusMode={focusMode}
         publication={viewState.publication}
         initialPreferences={readyRestorationResult.preferences}
         preferences={appearance.preferences}

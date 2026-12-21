@@ -2032,28 +2032,11 @@ test("VUC-01 Resume follow then Stop and fresh Play uses the visible heard passa
     await settleFrames();
     await expect(page.locator(".semantic-document p").nth(25)).toBeInViewport();
     // The preview leaf follows the sampled locator, not merely scroll geometry.
-    await expect(page.locator(".paragraph-leaf")).toHaveAttribute(
+    await expectAuditLeafAt(page, 25);
+    await expect(paragraphLeaf(page, 25)).toHaveAttribute(
       "data-leaf-state",
       "preview",
     );
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const host = document.querySelector<HTMLElement>(
-            ".paragraph-leaf-host",
-          )!;
-          const root = host.parentElement!;
-          const target = document.querySelectorAll(".semantic-document p")[25]!;
-          return Math.abs(
-            Number.parseFloat(
-              host.style.getPropertyValue("--paragraph-leaf-top"),
-            ) -
-              (target.getBoundingClientRect().top -
-                root.getBoundingClientRect().top),
-          );
-        }),
-      )
-      .toBeLessThan(1);
     await page.locator('[data-narration-action="resume"]').click();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");
     await settleFrames();
@@ -2182,26 +2165,11 @@ for (const action of ["stop", "manual-motion", "synthetic-scroll"] as const) {
           root.getBoundingClientRect().top + root.clientTop + 24;
         root.scrollTop += target.getBoundingClientRect().top - readingLine;
       });
-      await expect(page.locator(".paragraph-leaf")).toHaveAttribute(
+      await expectAuditLeafAt(page, 25);
+      await expect(paragraphLeaf(page, 25)).toHaveAttribute(
         "data-leaf-state",
         "preview",
       );
-      await expect
-        .poll(() =>
-          passages.nth(25).evaluate((target) => {
-            const host = target
-              .closest(".reader-content")!
-              .querySelector<HTMLElement>(".paragraph-leaf-host")!;
-            return Math.abs(
-              Number.parseFloat(
-                host.style.getPropertyValue("--paragraph-leaf-top"),
-              ) -
-                (target.getBoundingClientRect().top -
-                  host.parentElement!.getBoundingClientRect().top),
-            );
-          }),
-        )
-        .toBeLessThan(1);
 
       await viewport.evaluate((root, action) => {
         const view = root.ownerDocument.defaultView!;
@@ -2771,7 +2739,7 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
     );
   const heardCheckpoint = await savedCheckpoint();
   const resume = page.locator('[data-narration-action="resume"]');
-  const leaf = page.locator(".paragraph-leaf");
+  const leaf = paragraphLeaf(page, 0);
   const visible = page.locator('[data-narration-action="visible-passage"]');
   const checkCompatibility = async (busy: boolean) => {
     await page.evaluate((busy) => {
@@ -2785,8 +2753,8 @@ test("RAF-04 VCA-06/09 paused navigation survives a Busy check, passive scroll a
   };
   await expect(visible).toHaveCount(0);
   const reader = page.locator(".reader-viewport");
-  // Focusing the leaf after scrolling would bring this long paragraph's
-  // first line back into view and end the inspection.
+  // A paragraph spanning the viewport retains its contextual action
+  // through passive inspection and the compatibility check.
   await leaf.focus();
   await reader.hover();
   await page.mouse.wheel(0, 460);
@@ -4010,7 +3978,7 @@ test(
         await page.locator('[data-narration-action="play"]').click();
       } else {
         await page.locator(".semantic-document p").nth(target).hover();
-        await page.locator(".paragraph-leaf").click();
+        await paragraphLeaf(page, target).click();
       }
       await expect
         .poll(async () => (await observation()).service)
@@ -4836,22 +4804,86 @@ async function sampleAuditPassage(page: Page, index: number) {
   await expectAuditLeafAt(page, index);
 }
 
+function paragraphLeaf(page: Page, index: number) {
+  return page.locator(`.paragraph-leaf[data-leaf-anchor="${index}"]`);
+}
+
+test("compact paragraphs share one leaf and keep keyboard focus across a scroll", async ({
+  page,
+}) => {
+  await installSyntheticService(page, true);
+  await page.setViewportSize({ width: 1200, height: 540 });
+  await page.goto("/");
+  await openAuditPassages(page, 30);
+  const viewport = page.locator(".reader-viewport");
+  await page.mouse.move(0, 0);
+  await expect(paragraphLeaf(page, 1)).toBeVisible();
+  await viewport.focus();
+  await page.keyboard.press("Tab");
+  await expect(paragraphLeaf(page, 0)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.locator(".semantic-document p").nth(1).hover();
+  await page.keyboard.press("ArrowDown");
+  await expect(paragraphLeaf(page, 1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(paragraphLeaf(page, 0)).toBeFocused();
+
+  const settings = await openSettings(page);
+  await settings.locator('select[name="textScale"]').selectOption("small");
+  await settings.locator('select[name="lineSpacing"]').selectOption("compact");
+  await closeSettings(page, settings);
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".paragraph-leaf")).toHaveCount(1);
+  await viewport.focus();
+  await page.keyboard.press("Tab");
+  await expect(paragraphLeaf(page, 0)).toBeFocused();
+  await page.locator(".semantic-document p").nth(2).hover();
+  await expect(paragraphLeaf(page, 0)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(paragraphLeaf(page, 1)).toBeFocused();
+  await page.locator(".semantic-document p").nth(2).click();
+  await expect(paragraphLeaf(page, 2)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await viewport.focus();
+  await page.keyboard.press("Tab");
+  await expect(paragraphLeaf(page, 0)).toBeFocused();
+  for (let index = 1; index <= 13; index++) {
+    await page.keyboard.press("ArrowDown");
+    await expect(paragraphLeaf(page, index)).toBeFocused();
+  }
+  await expect(
+    page.locator(".semantic-document p").first(),
+  ).not.toBeInViewport();
+  await page.keyboard.press("ArrowUp");
+  await expect(paragraphLeaf(page, 12)).toBeFocused();
+  await expect(page.locator(".paragraph-leaf-help")).toHaveText(
+    "Start narration here",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".paragraph-leaf-help")).toHaveCount(0);
+  await expect(page.locator(".product-narration")).toHaveAttribute(
+    "data-narration-phase",
+    "idle",
+  );
+});
+
+// These fixtures contain only top-level paragraphs in anchor order.
 async function expectAuditLeafAt(page: Page, index: number) {
+  const leaf = paragraphLeaf(page, index);
+  await expect(leaf).toHaveAttribute("tabindex", "0");
+  await expect(page.locator('.paragraph-leaf[tabindex="0"]')).toHaveCount(1);
   await expect
     .poll(() =>
-      page.evaluate((targetIndex) => {
-        const host = document.querySelector<HTMLElement>(
-          ".paragraph-leaf-host",
-        )!;
+      leaf.evaluate((button, targetIndex) => {
         const target = document.querySelectorAll(".semantic-document p")[
           targetIndex
         ]!;
+        const rect = button.getBoundingClientRect();
+        const line = Number.parseFloat(getComputedStyle(target).lineHeight);
         return Math.abs(
-          Number.parseFloat(
-            host.style.getPropertyValue("--paragraph-leaf-top"),
-          ) -
-            (target.getBoundingClientRect().top -
-              host.parentElement!.getBoundingClientRect().top),
+          rect.top +
+            rect.height / 2 -
+            (target.getBoundingClientRect().top + line / 2),
         );
       }, index),
     )
@@ -5311,7 +5343,7 @@ for (const intent of ["playing boundary", "paused leaf"] as const) {
           "paused",
         );
         await page.locator(".semantic-document p").nth(1).hover();
-        await page.locator(".paragraph-leaf").click();
+        await paragraphLeaf(page, 1).click();
       } else
         await page.locator('[data-narration-action="next-passage"]').click();
       await expect
@@ -5795,7 +5827,7 @@ for (const owner of ["pointer", "focus"] as const) {
     const narration = page.locator(".product-narration");
     const viewport = page.locator(".reader-viewport");
     const passageB = page.locator(".semantic-document p").nth(1);
-    const leaf = page.locator(".paragraph-leaf");
+    const leaf = paragraphLeaf(page, 1);
     const highlightOffset = () =>
       page.evaluate(
         () =>
@@ -5818,6 +5850,14 @@ for (const owner of ["pointer", "focus"] as const) {
       const scroll = await viewport.evaluate((element) => element.scrollTop);
       await passageB.hover();
       await expectAuditLeafAt(page, 1);
+      await expect(
+        page.locator('.paragraph-leaf[aria-current="true"]'),
+      ).toHaveCount(1);
+      await expect(paragraphLeaf(page, 0)).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      await expect(leaf).toHaveAttribute("data-leaf-state", "preview");
       if (owner === "focus") {
         await leaf.focus();
         await page.mouse.move(0, 0);

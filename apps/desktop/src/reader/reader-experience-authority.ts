@@ -31,10 +31,15 @@ export const READER_EXPERIENCE_AUTHORITY_V1 = Object.freeze({
     nestedReaderScrollOwners: "prohibited" as const,
   }),
   leaf: Object.freeze({
-    presentation: "single-retargeted-contextual-control" as const,
+    presentation: "viewport-and-nearby-blocks" as const,
+    denseGroups: "one-contextual-target" as const,
+    focusMode: "selected-or-active-only" as const,
+    tabStops: 1,
+    targetSizePx: 44,
     target: "canonical-addressable-block-start" as const,
     ordinaryParagraphActivation: "none" as const,
     activation: "explicit-replace-and-start" as const,
+    // Multiple available icons share one contextual selection.
     maximumRetainedPerState: Object.freeze({
       preview: 1,
       preparing: 1,

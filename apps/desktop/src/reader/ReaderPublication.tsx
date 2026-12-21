@@ -20,7 +20,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import type {
-  FocusEvent as ReactFocusEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   ReactElement,
@@ -160,6 +159,7 @@ function NavigationNodeElement({
 
 export interface ReadyPublicationContentProps {
   readonly contentsHost?: HTMLDivElement | null;
+  readonly focusMode?: boolean;
   readonly onNavigationSettlement?: (
     settlement: ReaderNavigationSettlement,
     reason: ReaderLocatorSettlementReason,
@@ -237,6 +237,7 @@ function resumeAfterPlacement(
 
 export function ReaderPublicationContent({
   contentsHost,
+  focusMode = false,
   publication,
   initialPreferences = DEFAULT_READER_PREFERENCES,
   preferences,
@@ -563,10 +564,18 @@ export function ReaderPublicationContent({
   const activeLocatedBlocks = useMemo(
     () =>
       publication.locators.filter(
-        (locatedBlock) => locatedBlock.documentId === state.activeDocument.id,
+        (locatedBlock) =>
+          locatedBlock.documentId === state.activeDocument.id &&
+          locatedBlock.startLocator.spineItemIndex ===
+            state.activeLocator.spineItemIndex,
       ),
-    [publication.locators, state.activeDocument.id],
+    [
+      publication.locators,
+      state.activeDocument.id,
+      state.activeLocator.spineItemIndex,
+    ],
   );
+  const [leafHelpHost, setLeafHelpHost] = useState<HTMLDivElement | null>(null);
   const readerDocumentRef = useRef<HTMLElement | null>(null);
   const [readerContentRoot, setReaderContentRoot] =
     useState<HTMLDivElement | null>(null);
@@ -1167,9 +1176,15 @@ export function ReaderPublicationContent({
   );
   const activateParagraphLeaf = useCallback(
     (locatedBlock: PublicationLocatedBlock): void => {
+      const current = coordinator.state;
       if (
         pendingPlacement.current !== undefined ||
-        initialRestoration.current !== "done"
+        initialRestoration.current !== "done" ||
+        current.contentStatus !== "render" ||
+        current.activeDocument.id !== locatedBlock.documentId ||
+        current.activeLocator.spineItemIndex !==
+          locatedBlock.startLocator.spineItemIndex ||
+        !activeDomRangeMapper.leafElementFor(locatedBlock)
       )
         return;
       const target = locatedBlock.startLocator;
@@ -1177,7 +1192,12 @@ export function ReaderPublicationContent({
         paragraphLeafController.beginPreparation(target);
       }
     },
-    [narrationSource, paragraphLeafController],
+    [
+      activeDomRangeMapper,
+      coordinator,
+      narrationSource,
+      paragraphLeafController,
+    ],
   );
   const projectParagraphLeafPreview = useCallback((): void => {
     const current = coordinator.state;
@@ -1195,7 +1215,7 @@ export function ReaderPublicationContent({
     if (!ownsCurrentOccurrence(placement.focused))
       placement.focused = undefined;
     paragraphLeafController.setPreviewLocator(
-      (placement.focused ?? placement.hovered)?.startLocator ??
+      (placement.hovered ?? placement.focused)?.startLocator ??
         current.activeLocator,
     );
   }, [coordinator, paragraphLeafController]);
@@ -1204,15 +1224,12 @@ export function ReaderPublicationContent({
     projectParagraphLeafPreview();
   }, [projectParagraphLeafPreview]);
   const updateParagraphLeafFocus = useCallback(
-    (event: ReactFocusEvent<HTMLDivElement>): void => {
-      if (!event.target.classList.contains("paragraph-leaf")) return;
-      paragraphLeafPlacement.current.focused =
-        event.type === "focus"
-          ? paragraphLeafController.getSnapshot().locatedBlock
-          : undefined;
+    (block: PublicationLocatedBlock | undefined): void => {
+      paragraphLeafPlacement.current.focused = block;
+      if (block) paragraphLeafPlacement.current.hovered = undefined;
       projectParagraphLeafPreview();
     },
-    [paragraphLeafController, projectParagraphLeafPreview],
+    [projectParagraphLeafPreview],
   );
   const previewParagraphLeafAtPointer = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -1228,11 +1245,28 @@ export function ReaderPublicationContent({
       ) {
         return;
       }
-      const locatedBlock = activeDomRangeMapper.locatedBlockForNode(target);
+      const touch = event.pointerType === "touch";
+      if (touch && event.type !== "pointerup") return;
+      // The pointer can already be over a line when keyboard focus leaves
+      // its shared leaf. A deliberate click or tap reselects that line.
       if (
-        locatedBlock?.block.kind === "heading" ||
-        locatedBlock?.block.kind === "paragraph"
-      ) {
+        event.type === "pointerup" &&
+        (event.button !== 0 ||
+          !event.isPrimary ||
+          targetElement?.closest("button, a") ||
+          target.ownerDocument?.getSelection()?.isCollapsed === false)
+      )
+        return;
+      // A tap in the margin may select a dense line. Only a leaf click starts audio.
+      const bounds = touch
+        ? readerDocumentRef.current?.getBoundingClientRect()
+        : undefined;
+      const hit =
+        touch && bounds && event.clientX < bounds.left
+          ? document.elementFromPoint(bounds.left + 1, event.clientY)
+          : target;
+      const locatedBlock = hit && activeDomRangeMapper.locatedBlockForNode(hit);
+      if (locatedBlock && activeDomRangeMapper.leafElementFor(locatedBlock)) {
         paragraphLeafPlacement.current.hovered = locatedBlock;
         projectParagraphLeafPreview();
       }
@@ -1491,7 +1525,7 @@ export function ReaderPublicationContent({
       </a>
       <div className="reader-toolbar">
         {contentsHost ? createPortal(trigger, contentsHost) : trigger}
-        <div className="reader-progress">
+        <div className="reader-progress" ref={setLeafHelpHost}>
           <div className="reader-progress-full">
             <span>
               {language === "es"
@@ -1655,22 +1689,28 @@ export function ReaderPublicationContent({
                 id={contentId}
                 className="reader-content"
                 onPointerOver={previewParagraphLeafAtPointer}
-                onPointerLeave={releaseParagraphLeafHover}
+                onPointerUp={previewParagraphLeafAtPointer}
+                onPointerLeave={(event) => {
+                  if (event.pointerType !== "touch")
+                    releaseParagraphLeafHover();
+                }}
                 onPointerCancel={releaseParagraphLeafHover}
-                onFocus={updateParagraphLeafFocus}
-                onBlur={updateParagraphLeafFocus}
               >
                 <ParagraphLeaf
+                  key={`leaves-${state.activeLocator.spineItemIndex}`}
                   contentRoot={readerContentRoot}
                   domRangeMapper={activeDomRangeMapper}
-                  locatedBlock={leafSnapshot.locatedBlock}
-                  state={leafSnapshot.state}
-                  disabled={leafSnapshot.disabled}
+                  blocks={activeLocatedBlocks}
+                  snapshot={leafSnapshot}
+                  focusMode={focusMode}
+                  helpHost={leafHelpHost}
+                  onFocusTarget={updateParagraphLeafFocus}
                   placementPending={
                     paragraphPlacementPending || initialRestorationPending
                   }
                   layoutRevision={[
                     state.activeDocument.id,
+                    state.activeLocator.spineItemIndex,
                     state.preferences.fontFamily,
                     state.preferences.textScale,
                     state.preferences.lineSpacing,

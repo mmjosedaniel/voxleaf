@@ -53,6 +53,7 @@ interface ContainerBoundaries {
 interface RegisteredBlock {
   readonly element: HTMLElement;
   readonly locatedBlock: PublicationLocatedBlock;
+  readonly hasText: boolean;
   readonly segments: readonly DomSegment[];
   readonly containerBoundaries: readonly ContainerBoundaries[];
   active: boolean;
@@ -291,6 +292,36 @@ function visitContainer(container: Node, build: MutableMappingBuild): boolean {
   return true;
 }
 
+/** Author text only. Raster alternatives and accessibility hints are not speech. */
+function hasLeafText(
+  element: HTMLElement,
+  segments: readonly DomSegment[],
+): boolean {
+  // Plain paragraphs consisting of *** or ⁂ delimit scenes. Inspect at most
+  // three non-spacing marks before ruling out an ornament.
+  let marks = "";
+  let hasRaster = false;
+  for (const segment of segments) {
+    if (segment.kind === "atomic") {
+      if (isRasterReplacement(segment.node)) hasRaster = true;
+      continue;
+    }
+    for (const point of segment.node.data) {
+      if (/[\s\u00ad\u200b\u2060]/u.test(point)) continue;
+      if ((point !== "*" && point !== "⁂") || marks.length === 3) return true;
+      marks += point;
+    }
+  }
+  if (!marks) return false;
+  return (
+    (marks !== "***" && marks !== "⁂") ||
+    hasRaster ||
+    element.tagName !== "P" ||
+    !!element.closest("li, blockquote") ||
+    !!element.querySelector("code")
+  );
+}
+
 function buildRegistration(
   element: HTMLElement,
   locatedBlock: PublicationLocatedBlock,
@@ -341,6 +372,7 @@ function buildRegistration(
   return {
     element,
     locatedBlock,
+    hasText: hasLeafText(element, build.segments),
     segments: build.segments,
     containerBoundaries: build.containerBoundaries,
     active: true,
@@ -581,6 +613,9 @@ function offsetForRange(
  */
 export class SemanticDomRangeMapper {
   readonly #listeners = new Set<() => void>();
+  readonly #textListeners = new Set<
+    (element: HTMLElement, added: boolean) => void
+  >();
   #registrations = new Set<RegisteredBlock>();
   #registrationsByBlock = new WeakMap<
     PublicationLocatedBlock,
@@ -603,6 +638,28 @@ export class SemanticDomRangeMapper {
     return () => {
       this.#listeners.delete(listener);
     };
+  }
+
+  /** Seed once, then forward only changes to registered text blocks. */
+  public observeTextBlocks(
+    listener: (element: HTMLElement, added: boolean) => void,
+  ): () => void {
+    if (this.#closed) return NOOP;
+    for (const { hasText, element } of this.#registrations) {
+      if (hasText) listener(element, true);
+    }
+    this.#textListeners.add(listener);
+    return () => {
+      this.#textListeners.delete(listener);
+    };
+  }
+
+  public leafElementFor(
+    block: PublicationLocatedBlock,
+  ): HTMLElement | undefined {
+    return this.#registrationsByBlock.get(block)?.hasText
+      ? this.elementFor(block)
+      : undefined;
   }
 
   public registerBlock(
@@ -638,6 +695,9 @@ export class SemanticDomRangeMapper {
     for (const boundaries of registration.containerBoundaries) {
       boundaries.registration = registration;
       this.#containerBoundariesByNode.set(boundaries.node, boundaries);
+    }
+    if (registration.hasText) {
+      for (const listener of this.#textListeners) listener(element, true);
     }
     this.#emit();
 
@@ -730,6 +790,7 @@ export class SemanticDomRangeMapper {
     const hadRegistrations = this.#registrations.size > 0;
     for (const registration of this.#registrations) {
       registration.active = false;
+      this.#unobserveTextBlock(registration);
     }
     this.#registrations.clear();
     this.#registrationsByBlock = new WeakMap();
@@ -748,6 +809,13 @@ export class SemanticDomRangeMapper {
     this.#closed = true;
     this.clear();
     this.#listeners.clear();
+    this.#textListeners.clear();
+  }
+
+  #unobserveTextBlock(registration: RegisteredBlock): void {
+    if (!registration.hasText) return;
+    for (const listener of this.#textListeners)
+      listener(registration.element, false);
   }
 
   #remove(registration: RegisteredBlock): void {
@@ -755,6 +823,7 @@ export class SemanticDomRangeMapper {
       return;
     }
     registration.active = false;
+    this.#unobserveTextBlock(registration);
     this.#registrations.delete(registration);
     if (
       this.#registrationsByBlock.get(registration.locatedBlock) === registration

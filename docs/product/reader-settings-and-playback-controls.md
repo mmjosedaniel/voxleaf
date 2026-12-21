@@ -115,19 +115,23 @@ location across indexed reading blocks, rounded down. A reading line on
 the last page can still precede the final character. See the
 [position definition](../architecture/decisions/ADR-0088-reader-and-narration-controls.md#book-position).
 
-Hover over the leaf or focus it with the keyboard to see its action.
-Select the leaf beside a paragraph or heading to start narration from its
-beginning. This works even while paused. Once VoxLeaf reaches the target,
-playback starts without pressing **Resume**. Clicking ordinary text leaves
-narration unchanged.
+With narration available, choose **Read from view** in the player to listen
+from the passage in view after scrolling. To start at the beginning of a
+specific paragraph or heading, select its margin leaf. Selecting the current
+leaf restarts its block. Both actions work while paused. Clicking or selecting
+text leaves playback unchanged.
 
-- With the keyboard or touch, use the control beside the block at the
-  reading line. With a pointer, hover over another paragraph to preview
-  it, then move to the leaf. Leaving the reader restores the default target.
-- Keep one accessible control clear of the text. Its name identifies the
-  action and whether the target is being prepared, audible or saved. Show a
-  preview for other targets. Only the confirmed audible segment receives
-  the [synchronized highlight](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md).
+- **Pointer and touch.** Closely spaced lines share a leaf. Point to the
+  paragraph or tap its text to choose it, then activate the leaf. You can
+  still scroll, follow links and copy text. In focus mode only the selected
+  or active leaf remains.
+- **Keyboard.** Tab enters the leaves once. Up and Down move the selection.
+  Enter or Space starts the chosen passage. Tab moves on to the next control.
+- **Help.** Hover briefly or focus a leaf to see **Start narration here**.
+  At a saved position the outlined leaf offers **Restart heading** or
+  **Restart paragraph**. A dashed ring indicates preparation and a filled
+  leaf marks the current spoken block. Press Escape to dismiss the help.
+  Only the confirmed range gets the [synchronized highlight](../architecture/decisions/ADR-0017-segment-level-reader-narration-synchronization.md).
 
 ### Placement and restoration
 
@@ -320,7 +324,7 @@ explains which controls stay available in focus mode.
 | **Stop** | Keeps your last heard position and clears the Resume target. A pending passage change cannot restart speech. The next **Play** starts at the visible passage. |
 | **Play available audio** | Starts with the audio already prepared when the buffer is full and the target cannot be reached. |
 | **Restart local narration** | When offered after a recoverable failure, retries once from the last heard checkpoint. If audio never started, it uses the original starting point even if you scrolled away. |
-| **Read from here** | Starts at the settled visible passage, replacing the playing or paused target. For a particular paragraph, select the leaf beside it. |
+| **Read from view** | Starts at the settled visible passage, replacing the playing or paused target. For a particular paragraph or heading, select the leaf beside it. |
 | **Return to narration** | Brings the confirmed highlight back into view. Playback continues or stays paused. |
 | **Previous narration passage** and **Next narration passage** | Move one passage within the prepared sequence. An unavailable neighbor does not necessarily mean the book has ended. |
 

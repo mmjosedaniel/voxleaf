@@ -54,6 +54,19 @@
   .reader-progress-full {
     gap: 0.25rem 0.5rem;
   }
+  .reader-progress:has(.paragraph-leaf-help:not([data-margin]))
+    .reader-progress-full {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .reader-progress:has(.paragraph-leaf-help:not([data-margin]))
+    .reader-progress-compact {
+    display: block;
+  }
   .reader-chapter-controls {
     position: static;
     transform: none;

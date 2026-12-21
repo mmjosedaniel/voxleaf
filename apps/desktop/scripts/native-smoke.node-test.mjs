@@ -1370,6 +1370,7 @@ test("VF-0169 speed timing distinguishes output delays from unchanged sentence p
 });
 
 test("leaf polling contains only classified timeouts", async () => {
+  const selector = '.paragraph-leaf[data-leaf-anchor="3"]';
   for (const code of [
     "webdriver-condition-timeout",
     "webdriver-request-failed",
@@ -1381,7 +1382,7 @@ test("leaf polling contains only classified timeouts", async () => {
         throw error;
       },
     });
-    const result = subject.paragraphLeafActivationDelivered({});
+    const result = subject.paragraphLeafActivationDelivered({}, selector);
     if (code === "webdriver-condition-timeout")
       assert.equal(await result, false);
     else await assert.rejects(result, (failure) => failure === error);

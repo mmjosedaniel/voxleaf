@@ -8,6 +8,10 @@ packaged-WebView2 evidence pass against repository-authored synthetic content.
 Milestones 2 through 6 remain responsible for changing and validating the
 product UI.
 
+[EXP-0034](../plans/completed/EXP-0034-visible-narration-leaves.md) amends the
+paragraph controls below. The original highlight evidence and playback
+boundaries remain unchanged.
+
 ## Purpose
 
 This authority resolves an ambiguity exposed after M009: a browser may accept
@@ -108,22 +112,16 @@ available.
 
 ## Bounded paragraph leaf
 
-The selected presentation is one retargeted contextual application-owned
-control, not one permanent keyboard tab stop per paragraph. It targets a
-canonical addressable block-start locator. Ordinary paragraph activation
-remains inert.
+The [viewport policy](decisions/ADR-0018-reader-experience-stabilization.md#visible-paragraph-actions-exp-0034)
+shows available actions by registered block in the current spine occurrence.
+Only the viewport and a small nearby range need controls. A dense group
+shares a 44 px target. Focus mode retains one selected or active leaf.
+The controls share one Tab stop and support arrow navigation. Crossing
+the gutter preserves a chosen block. Hover, focus, text selection and
+passive inspection leave speech and the heard checkpoint alone.
 
-The control defaults to the canonical block at the reader's active visual
-line. Pointer hover over an eligible registered heading or paragraph
-temporarily retargets that same control beside the exact block; moving onto the
-leaf across the reader gutter preserves the preview, and leaving the reader
-content restores the visual line target. Non-block space inside the reader
-cannot replace the preview. Preparing, audible, or checkpoint treatment
-appears only when that retained state belongs to the projected block. Hover
-and passive inspection never change narration; the exact highlight and
-narration locator remain authoritative until the user activates the preview.
-
-At most one state of each kind may be retained:
+Multiple available icons share one contextual selection. Each retained
+preparation, audible or checkpoint marker belongs to one canonical block.
 
 | State | Visual treatment | Required non-colour cue |
 | --- | --- | --- |
@@ -136,10 +134,8 @@ Focus remains independently visible, and keyboard, pointer, and touch users
 receive the same action. Leaf activation explicitly replaces obsolete work and
 starts at the canonical target through the existing M009 invalidation order.
 The leaf supplements, but never replaces, the exact segment highlight.
-Visible state words are omitted so the fixed gutter control cannot expand over
-publication text. State-specific opacity, fill, and border treatment remain
-visual reinforcement; the complete action/state wording remains available to
-assistive technology through the button's accessible name.
+Short help uses available space outside the book. The accessible name
+identifies the action, state and block without including any EPUB text.
 
 ## Preserved boundaries
 

@@ -93,7 +93,7 @@ try the passages for the [voices you prepared](../development/setup.md#piper-on-
 3. Close Settings. When the player says **Ready**, press **Play**. Follow the
    highlighted passage as you listen. Press **Pause**, scroll away and
    select **Return to narration**. The voice stays paused until you
-   press **Resume**. To start at a new location, scroll and select **Read from here**.
+   press **Resume**. To start at a new location, scroll and select **Read from view**.
 4. Press **Stop**. For the sample, choose **Contents** →
    **Una mañana tranquila**. Select Spanish in the bottom player and
    press **Play** to listen to the Spanish passage.

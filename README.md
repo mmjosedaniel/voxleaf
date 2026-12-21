@@ -83,7 +83,7 @@ pnpm.cmd dev:desktop
 3. Choose the passage language in the bottom player or **Settings → Narration**.
    Piper uses **joe** for English and **davefx** for Spanish.
 4. Press **Play**. The underlined highlight follows the voice. If you scroll
-   away, choose **Return to narration** to find it again or **Read from here**
+   away, choose **Return to narration** to find it again or **Read from view**
    to start at the passage in view. Changing the voice stops playback.
    Press **Play** when ready.
 
