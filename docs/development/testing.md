@@ -84,7 +84,7 @@ pnpm.cmd --filter @voxleaf/desktop exec vitest run src/tts/narration-playback-ra
 | Browser rendering | Install Chromium once with `pnpm.cmd test:browser:install`. Leave port 4173 free for Playwright. | `pnpm.cmd test:browser` builds the packages and starts its own preview. |
 | Windows startup and rendering | [Check the drivers](setup.md#native-smoke-prerequisites) and run `pnpm.cmd build:packages`. | `pnpm.cmd test:native-startup` builds the Tauri executable and opens it in WebView2. |
 | Installer and installed app | Use the [Windows build guide](setup.md#build-the-windows-package) and an authorized, isolated host for lifecycle tests. | [Verify the installer](../user/windows-release.md#verify-a-release-artifact) and check the [installer lifecycle](setup.md#check-the-installer-lifecycle) separately. |
-| Local MSIX | Run `python -B scripts/test_windows_msix.py` with Python 3.12, then [build and verify](setup.md#build-the-local-msix) the unsigned x64 packages. | Check signature, offline use, persistence and recovery in a [disposable Windows guest](setup.md#test-a-local-msix-upgrade). |
+| Local MSIX | Run `python -B scripts/test_windows_msix.py` with Python 3.12, then [build and verify](setup.md#build-the-local-msix) the unsigned x64 packages. | [EXP-0038](../plans/EXP-0038-private-store-beta-and-updates.md) covers the signed Store installation, offline playback and saved state after an automatic update. |
 
 A browser pass establishes browser behavior. The WebView2 check runs the
 executable from the build directory. Check installation and

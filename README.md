@@ -112,7 +112,8 @@ before running it.
 
 For the separate, unsigned x64 test package, see
 [Build the local MSIX](docs/development/setup.md#build-the-local-msix).
-Installation and replacement require an authorized disposable Windows guest.
+Installation and automatic updates through Microsoft Store are
+[planned for a private beta](docs/development/release-security-and-distribution.md#planned-microsoft-store-distribution).
 
 ## Current limitations
 

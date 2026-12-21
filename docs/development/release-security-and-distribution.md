@@ -45,8 +45,9 @@ both run SHAs to the source used for the package.
    pins, audit scope and advisory exceptions. Run [the production audit](testing.md#focused-test-commands)
    with `pnpm.cmd audit:release` on the exact dependency graphs.
 3. [Check browser and Windows behavior](testing.md#browser-and-windows-desktop).
-   On the intended host, verify bounded playback, cancellation, privacy and
-   offline use. Verify repair, cleanup and user-data retention separately.
+   On the intended host, verify bounded playback, cancellation, privacy,
+   offline use and user-data retention. Check the standalone installer's
+   custom repair and cleanup paths when distributing NSIS.
 4. Match the installer, hashes, lifecycle results and offline playback
    evidence to the actual artifacts. Preserve recovery journals and backups
    on containment failures. Keep credentials, books, paths, generated audio
@@ -56,19 +57,16 @@ both run SHAs to the source used for the package.
 
 The [local x64 MSIX](setup.md#build-the-local-msix) uses a test identity,
 an isolated Tauri identifier and a separate output tree. The
-[packaging record](../plans/EXP-0036-windows-versioning-and-msix.md#execution-record)
-distinguishes validation of the unsigned packages from the outstanding
-guest checks. Keep the unsigned hashes and signed hashes separate.
-The [execution plans](../README.md#execution-plans) defer the production
-identity, privacy and licensing review and private Store beta.
-The proposal assigns updates to Microsoft Store. VoxLeaf would keep reading
-and narration local, without a second updater polling GitHub. The current
-Alpha has no Store package or automatic update mechanism.
+[packaging record](../plans/completed/EXP-0036-windows-versioning-and-msix.md#scope-decision-and-closure)
+covers versioning, compression and verified unsigned builds. Keep unsigned
+and signed artifact hashes separate.
 
-A local MSIX upgrade can verify that reading positions survive replacement.
-Store certification, delivery and automatic updating each require separate
-evidence from the private channel. The NSIS checks below apply to a
-standalone installer.
+[EXP-0037](../plans/EXP-0037-store-privacy-and-listing.md) covers publisher
+identity, privacy, licensing and listing materials. The
+[private beta](../plans/EXP-0038-private-store-beta-and-updates.md) must
+demonstrate Store certification, installation, offline narration and an
+automatic update that preserves library access and progress. These results
+remain pending. The current Alpha has no Store release or automatic updater.
 
 ## Public Windows installer
 

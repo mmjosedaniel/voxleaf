@@ -341,8 +341,14 @@ Neither the unsigned artifact nor a test signature is a public release.
 
 ### Test a local MSIX upgrade
 
-Use only an authorized disposable Windows x64 guest with recovery snapshots,
-a standard test user and synthetic EPUBs. Do not change a daily-use machine.
+This optional procedure is for investigating a local test package.
+[EXP-0036](../plans/completed/EXP-0036-windows-versioning-and-msix.md#scope-decision-and-closure)
+ends at unsigned package verification. [EXP-0038](../plans/EXP-0038-private-store-beta-and-updates.md)
+uses a private Store installation for update and retention evidence.
+
+For local test signing only, use an authorized disposable Windows x64
+environment, a standard test user and synthetic EPUBs. Keep certificates
+and trust changes off daily-use machines.
 Keep the same test identity and signing key for both builds. Have the guest
 administrator provision WebView2 Evergreen, SDK SignTool and trust for the
 public test certificate in the guest only. Use a test-only code signing
@@ -376,19 +382,10 @@ personal store. Keep its private key there. Follow Microsoft's
    LocalCache as well as Local App Data. NSIS uses `com.voxleaf.desktop`.
    Use distinct markers in both profiles and retain separate visual and
    audible positions. Never import or delete the other channel's data.
-4. From a snapshot of N, try a damaged copy of signed N+1. Require a
-   deployment failure, then reopen N and confirm reading and narration
-   still work with the saved state. Stop and close. Install the intact
-   N+1 with `Add-AppxPackage -Path $signedNext` without forcing shutdown.
-   Check the new version, stable identity and profile, library, settings,
-   both positions, one-click reopening and resumed speech. Verify relocation
-   on a moved synthetic file. Check Repair where available, Reset and removal
-   on separate snapshots. Confirm the original books and NSIS profile survive.
-5. In a separate guest snapshot exercise [NSIS retention](#check-the-installer-lifecycle)
-   and an actual NSIS version increase with both profiles populated. Do not
-   infer replacement from repair. Record times and on-disk sizes, failures,
-   recovery and cleanup for the actual signed artifacts in
-   [EXP-0036](../plans/EXP-0036-windows-versioning-and-msix.md#execution-record).
+4. Close VoxLeaf and install N+1 with `Add-AppxPackage -Path $signedNext`
+   without forcing shutdown. Check the new version, stable identity and
+   profile, library, settings, both positions, one-click reopening and
+   resumed speech. Record this as a manual local update only.
 
 ### Check the installer lifecycle
 

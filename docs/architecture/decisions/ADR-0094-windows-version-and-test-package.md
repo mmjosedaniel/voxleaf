@@ -2,8 +2,11 @@
 
 ## Status
 
-Proposed in [EXP-0036](../../plans/EXP-0036-windows-versioning-and-msix.md).
-Acceptance requires the local upgrade and recovery checks.
+Accepted for versioning and local package generation in
+[EXP-0036](../../plans/completed/EXP-0036-windows-versioning-and-msix.md#scope-decision-and-closure).
+The Store identity belongs to [EXP-0037](../../plans/EXP-0037-store-privacy-and-listing.md).
+[EXP-0038](../../plans/EXP-0038-private-store-beta-and-updates.md) verifies
+installed behavior and data retention across an automatic update.
 
 ## Decision
 

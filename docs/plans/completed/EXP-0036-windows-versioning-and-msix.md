@@ -1,44 +1,45 @@
 # ExecPlan EXP-0036 — Version and package VoxLeaf for Windows
 
-**Open. Guest verification blocked.** Follows EXP-0035 in the [release sequence](../README.md#execution-plans).
-Use the accepted reader revision. Keep NSIS available for local evaluation.
+**Completed on 2026-12-21 for versioning and packaging.**
+[PR #67](https://github.com/mmjosedaniel/voxleaf/pull/67) implements this
+scope in [`c2d54ec`](https://github.com/mmjosedaniel/voxleaf/commit/c2d54ec899d027c102e96d7b731747b4bf1540ed).
 
-Build an x64 MSIX that opens a book and speaks both languages offline.
-Prove a local update between two versions. Leave Store submission and
-delivery to EXP-0038. Use an authorized disposable Windows environment
-for installation, certificate trust and user-data checks.
+The accepted outputs are two unsigned x64 MSIX packages and the corresponding
+NSIS builds. The [revised scope](#scope-decision-and-closure) assigns installed
+behavior and real updates to the [private Store beta](../EXP-0038-private-store-beta-and-updates.md).
+Product version `0.1.0` remains the Alpha. Version `0.1.1` was a temporary build.
 
 ## 1. Define version and identity ownership
 
-- [x] Record the base, review the plan and capture regression baselines for
-  the [current build](../development/setup.md#build-the-windows-package),
-  installed resources and user state. Keep historical `0.1.0` receipts intact.
+- [x] Record the base, review the plan and trace the [build](../../development/setup.md#build-the-windows-package),
+  resource layout and user state in source. Keep historical `0.1.0` receipts intact.
 - [x] Choose one product version source. Derive or check the root and desktop
   manifests, Cargo package and lock, Tauri config, About, artifact names,
-  checksums, guide examples and [release validator](../../apps/desktop/scripts/windows-release.mjs).
-  Remove duplicated live version literals in the [builder](../../scripts/build-windows-release.ps1)
-  and [lifecycle checks](../../scripts/test-windows-package-lifecycle.ps1).
+  checksums, guide examples and [release validator](../../../apps/desktop/scripts/windows-release.mjs).
+  Remove duplicated live version literals in the [builder](../../../scripts/build-windows-release.ps1)
+  and [lifecycle checks](../../../scripts/test-windows-package-lifecycle.ps1).
 - [x] Define a monotonic mapping from product versions to
   [Store versions](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/package-version-numbering)
   with a positive first field and zero fourth field on submission. Check
   ranges, ordering, collisions and prereleases. Keep Alpha status independent
-  of the numeric mapping. Pin Name, Publisher and application ID across upgrades.
+  of the numeric mapping. Keep Name, Publisher and application ID stable
+  in both manifests.
   Use an isolated test identity if approved Partner Center values are unavailable.
 
-## 2. Measure size and optimize the payload
+## 2. Compare size and compression
 
-- [ ] Measure the same build inputs before and after each candidate change.
-  Report compressed bytes, installed bytes, build and install duration and
-  first playback separately. The [v4 receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+- [x] Compare compression with fixed inputs. Record artifact bytes, payload
+  bytes and build duration. Report time to first PCM separately from audible
+  playback. The [v4 receipt](../../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
   is historical. Inspect generated NSIS settings first. Tauri already defaults
   to [LZMA](https://v2.tauri.app/reference/config/#nsiscompression).
-- [x] Rank the largest files in the [Piper manifest](../../services/tts/release/core/runtime-manifest-v1.json).
+- [x] Rank the largest files in the [Piper manifest](../../../services/tts/release/core/runtime-manifest-v1.json).
   Check runtime use of each proposed exclusion, including `ru_dict` and
   `tashkeel/model.onnx`. Retain uncertain dependencies, voice quality,
   source materials, notices, fonts and offline operation. Reject optimizations
   without measurable benefit or with a playback or install regression.
-- [x] If inputs change, regenerate via the [core builder](../../services/tts/src/voxleaf_tts/release_core.py)
-  and reconcile the [native verifier](../../apps/desktop/src-tauri/src/tts_release_core.rs),
+- [x] If inputs change, regenerate via the [core builder](../../../services/tts/src/voxleaf_tts/release_core.py)
+  and reconcile the [native verifier](../../../apps/desktop/src-tauri/src/tts_release_core.rs),
   inventory and hashes. Preserve frozen identities. Keep stable file paths
   for [differential MSIX updates](https://learn.microsoft.com/en-us/windows/msix/app-package-updates).
   Avoid nesting the installer or compressing the whole runtime into one blob.
@@ -47,43 +48,32 @@ for installation, certificate trust and user-data checks.
 
 - [x] Add a repeatable Windows SDK packaging path from the release-locked
   binary and validated resources. Keep the existing NSIS target and its
-  [release configuration](../../apps/desktop/src-tauri/tauri.release.conf.json)
+  [release configuration](../../../apps/desktop/src-tauri/tauri.release.conf.json)
   checks intact, with updater artifacts disabled. Keep a single copy of
   `resources/tts/voxleaf-piper-core-v1/` with both voices.
-- [ ] Validate [manifest requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements),
-  x64, OS floor, visual assets, entry point and minimal capabilities.
-  Document the need for `runFullTrust`. Check WebView2 availability and a
-  missing-runtime recovery path. Keep writes outside the installed package.
-- [ ] Verify package contents, signature and build provenance. Separate local
-  test signing from Store signing. Keep certificates, private keys and large
-  artifacts out of Git. Leave host trust unchanged outside the test environment.
+- [x] Inspect the manifest, architecture, OS floor, assets, entry point and
+  `runFullTrust` requirement. Check WebView2 detection and document the
+  prerequisite for offline use.
+- [x] Validate unsigned package contents, block hashes, checksums and build
+  records. Keep signing credentials, certificates and packages out of Git.
 
-## 4. Exercise installation and replacement
+## 4. Verify both versions before installation
 
-- [ ] On a clean standard-user profile, install test version N. With WebView2
-  present, disconnect before first launch. Open a synthetic EPUB, navigate,
-  listen in English and Spanish, stop and close. Confirm the bundled Python
-  child starts from the read-only installation and exits cleanly.
-- [ ] Install N+1 with the same identity. Verify Settings, [reading and listening
-  positions](../architecture/decisions/ADR-0011-bounded-web-storage-reader-state.md),
-  library entries and [protected reopening](../architecture/decisions/ADR-0093-windows-library-file-access.md).
-  Inspect the actual WebView2 origin and profile, local storage and IndexedDB.
-  Reopen the book and resume playback. Verify failed replacement preserves
-  a usable install and data. Avoid forced closure during narration.
-- [ ] Distinguish MSIX repair, reset and uninstall from the NSIS retention
-  controls. Check isolation from any NSIS profile, document migration limits
-  and preserve original EPUBs. Verify the affected NSIS build and lifecycle
-  paths, including a real version increase when supported.
+- [x] Compare the two package manifests and verify the same test identity
+  with increasing versions. Check the inputs against both SDK extractions.
+  Repeat packaging with the same executable, resources and SDK.
+- [x] Match both NSIS executables and installers to their checksums and
+  records. Preserve the original v4 receipt. Identify the limits of simulated
+  lifecycle checks and speech generated with the extracted core.
 
 ## 5. Record the packaging decision
 
-- [x] Document commands, the version mapping, size results and tradeoffs,
-  recovery, data locations and the identity used for local validation.
-  Update the setup and user guides by channel. Verify the same regression
-  baseline, independent patch and integrated reviews against the final build.
-- [ ] [Close](../../.agents/PLANS.md) only with reproducible artifacts and
-  local upgrade evidence. Hand production identity and asset checks to
-  EXP-0037. Leave actual Store certification and updates unclaimed.
+- [x] Document the version mapping, compression comparison, package identity,
+  reproducibility limits and independent reviews. Verify the PR checks on
+  the implementation commit.
+- [x] Hand off identity, disclosures and listing assets to
+  [EXP-0037](../EXP-0037-store-privacy-and-listing.md). Assign the installed
+  journey to [EXP-0038](../EXP-0038-private-store-beta-and-updates.md).
 
 ## Execution record
 
@@ -94,9 +84,9 @@ Started on `codex/exp-0036-windows-versioning-and-msix` at
 diffs. Plan review **APPROVE**. Before edits the regression controller
 traced About, both installer scripts, Piper verification and shutdown,
 NSIS retention, library access and the next action after replacement.
-The [v4 receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+The [v4 receipt](../../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
 is historical. New evidence stays beside each installer. The test package
-uses [ADR-0094](../architecture/decisions/ADR-0094-windows-version-and-test-package.md).
+uses [ADR-0094](../../architecture/decisions/ADR-0094-windows-version-and-test-package.md).
 
 Windows x64 build 26300, SDK 10.0.26100.0, Node 24.18.0, pnpm 11.15.1,
 Python 3.12.10 and the repository Rust toolchain. The NSIS checkout path
@@ -243,16 +233,28 @@ the same 29 changed files before and after both reviews. Only this record
 changed afterward. Retained the reference builds and receipts separately
 from the final pair. Removed the short build copy and redundant extractions.
 
-The coordinator leaves EXP-0036 open and ADR-0094 proposed. Package checks
-establish the contents of the unsigned builds. Acceptance requires the
-installed upgrade and recovery evidence below.
+### Scope decision and closure
 
-### Remaining evidence
+The first review kept the plan open because no authorized disposable
+Windows guest was available for the proposed local upgrade. The owner
+subsequently narrowed acceptance to versioning, compression, package
+creation and verification. The original review result above still describes
+the original scope.
 
-The host exposed neither Windows Sandbox nor Hyper-V and no authorized
-disposable guest was supplied. Follow the [local upgrade procedure](../development/setup.md#test-a-local-msix-upgrade).
-Test signing and trust, actual installation sizes and duration, disconnected
-startup, WebView2 recovery, both audible voices, Stop, Python lifetime,
-profile separation, library and protected reopen, reading and listening
-positions, failed replacement, repair, reset, removal and the real NSIS
-lifecycle and upgrade are open. No installed N → N+1 result. No Store work.
+All five checks passed on `c2d54ec`. [Foundation checks](https://github.com/mmjosedaniel/voxleaf/actions/runs/50900303531)
+covered Windows native, Windows frontend, Ubuntu portable and Ubuntu Rust.
+The [release dependency audit](https://github.com/mmjosedaniel/voxleaf/actions/runs/50900303669)
+passed for the production graphs. This completes the revised packaging
+scope and the local build decision in [ADR-0094](../../architecture/decisions/ADR-0094-windows-version-and-test-package.md).
+
+**Still unverified.** No MSIX was signed, installed or updated here. There
+are no measurements of installed size, installation time or audible startup.
+[EXP-0038](../EXP-0038-private-store-beta-and-updates.md) owns Store signing
+and delivery checks, first offline launch, both voices, Stop and shutdown,
+and preservation of library access, settings and separate reading and
+listening positions through an automatic update.
+
+The revised scope drops deliberate package damage, simulated update
+failures, Windows repair and reset exercises and a repeat of the full NSIS
+lifecycle. The NSIS upgrade remains unverified. Standalone distribution
+retains its own [release checks](../../development/release-security-and-distribution.md#public-windows-installer).
