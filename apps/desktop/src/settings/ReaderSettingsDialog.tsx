@@ -300,7 +300,7 @@ export function ReaderSettingsDialog({
             {desktop && (
               <p>
                 {t(
-                  "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.",
+                  "To uninstall VoxLeaf, open Installed apps in Windows Settings. Only the standalone installer lets you choose whether to remove preferences and reading positions.",
                 )}
               </p>
             )}

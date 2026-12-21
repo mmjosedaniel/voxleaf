@@ -78,8 +78,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   "Interface language": "Idioma de la interfaz",
   "EPUB processing and speech generation run locally. Generated narration is kept in bounded memory and is not saved by default.":
     "El procesamiento del EPUB y la narración se realizan en tu equipo. El audio se mantiene temporalmente en memoria y no se guarda por defecto.",
-  "To uninstall VoxLeaf, open Installed apps in Windows Settings. You can choose whether to remove preferences and reading positions.":
-    "Para desinstalar VoxLeaf, abre Aplicaciones instaladas en la configuración de Windows. Puedes elegir si quieres eliminar tus preferencias y posiciones de lectura.",
+  "To uninstall VoxLeaf, open Installed apps in Windows Settings. Only the standalone installer lets you choose whether to remove preferences and reading positions.":
+    "Para desinstalar VoxLeaf, abre Aplicaciones instaladas en la configuración de Windows. Solo el instalador independiente te permite elegir si quieres eliminar tus preferencias y posiciones de lectura.",
   "Appearance settings could not be saved or read. Your current appearance applies to this session.":
     "No se pudieron leer o guardar los ajustes de apariencia. Los cambios se mantienen durante esta sesión.",
   "Appearance settings were saved by a newer version and cannot be overwritten.":

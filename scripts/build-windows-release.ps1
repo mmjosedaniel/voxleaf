@@ -1,5 +1,7 @@
 [CmdletBinding()]
 param(
+  [switch]$Msix,
+  [switch]$VerifyMsix,
   [switch]$Sign,
   [switch]$ScanWithDefender,
   [string]$LifecycleReceipt,
@@ -137,7 +139,7 @@ function Invoke-PrivateWindowsTauriBuild {
 
   try {
     $env:CARGO_ENCODED_RUSTFLAGS = $flags -join $separator
-    Invoke-CheckedCommand pnpm.cmd "--filter" "@voxleaf/desktop" "tauri" "build" @BuildArguments
+    Invoke-CheckedCommand pnpm.cmd "--filter" "@voxleaf/desktop" "tauri" "build" "--features" "release-locked-runtime" @BuildArguments
   } finally {
     [Environment]::SetEnvironmentVariable("CARGO_ENCODED_RUSTFLAGS", $previousFlags)
   }
@@ -264,6 +266,33 @@ try {
   if ($LifecycleReceipt -and $Sign) {
     throw 'windows-release-attach-arguments'
   }
+  $version = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'package.json') -Raw | ConvertFrom-Json).version
+  if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "windows-release-version" }
+  $installer = Join-Path $srcTauri "target\release\bundle\nsis\VoxLeaf_${version}_x64-setup.exe"
+  if ($Msix -or $VerifyMsix) {
+    if (($Msix -and $VerifyMsix) -or $Sign -or $ScanWithDefender -or $LifecycleReceipt) {
+      throw 'windows-release-msix-arguments'
+    }
+    Assert-CanonicalCargoLayout
+    $msixVersion = & node apps/desktop/scripts/windows-release.mjs msix-version
+    if ($LASTEXITCODE -ne 0 -or !$msixVersion) { throw 'windows-release-msix-version' }
+    $target = 'x86_64-pc-windows-msvc'
+    $binary = Join-Path $srcTauri "target\$target\release\voxleaf-desktop.exe"
+    if ($Msix) {
+      # Keep NSIS outputs intact. A distinct Tauri identifier isolates the WebView profile.
+      Invoke-PrivateWindowsTauriBuild @(
+        "--config", "src-tauri/tauri.release.conf.json", "--config", "src-tauri/tauri.msix.conf.json",
+        "--target", $target, "--no-bundle", "--", "--locked"
+      )
+    }
+    $binaryHash = Get-LockedReleaseHash $binary
+    if ([Diagnostics.FileVersionInfo]::GetVersionInfo($binary).ProductVersion -cne $version) {
+      throw 'windows-release-msix-binary-version'
+    }
+    $operation = if ($Msix) { 'build' } else { 'verify' }
+    & (Join-Path $PSScriptRoot 'windows-msix.ps1') -Operation $operation -Version $msixVersion -BinaryHash $binaryHash
+    return
+  }
 
   # pnpm can pass PowerShell 7 module paths to Windows PowerShell 5.1.
   # Exercise this host's cmdlet before building or observing release artifacts.
@@ -273,7 +302,6 @@ try {
 
   if ($LifecycleReceipt) {
     $binary = Join-Path $srcTauri "target\release\voxleaf-desktop.exe"
-    $installer = Join-Path $srcTauri "target\release\bundle\nsis\VoxLeaf_0.1.0_x64-setup.exe"
     $binaryHash = Get-LockedReleaseHash $binary
     $installerHash = Get-LockedReleaseHash $installer
     $buildAuthorityPath = "$installer.build-authority.json"
@@ -346,13 +374,9 @@ try {
     $configArgument = "src-tauri/$temporaryName"
   }
 
-  Invoke-PrivateWindowsTauriBuild @(
-    "--config", $configArgument,
-    "--features", "release-locked-runtime"
-  )
+  Invoke-PrivateWindowsTauriBuild @("--config", $configArgument)
 
   $binary = Join-Path $srcTauri "target\release\voxleaf-desktop.exe"
-  $installer = Join-Path $srcTauri "target\release\bundle\nsis\VoxLeaf_0.1.0_x64-setup.exe"
   if (-not (Test-Path -LiteralPath $binary -PathType Leaf) -or -not (Test-Path -LiteralPath $installer -PathType Leaf)) {
     throw "windows-release-artifact-missing"
   }

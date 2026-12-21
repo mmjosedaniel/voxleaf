@@ -48,7 +48,7 @@ and EPUB 3. The three plans below remain open.
 
 | Plan | Outcome to verify |
 | --- | --- |
-| [EXP-0036 · Windows packaging](plans/EXP-0036-windows-versioning-and-msix.md) | Version the app consistently, measure package size and verify a local MSIX upgrade. |
+| [EXP-0036 · Windows packaging](plans/EXP-0036-windows-versioning-and-msix.md) | [Build the local MSIX](development/setup.md#build-the-local-msix). Signing, installation and a real upgrade still require a disposable Windows guest. |
 | [EXP-0037 · Store listing](plans/EXP-0037-store-privacy-and-listing.md) | Verify privacy disclosures, licenses, publisher identity and listing materials. |
 | [EXP-0038 · Private beta](plans/EXP-0038-private-store-beta-and-updates.md) | Verify certification, Store delivery, automatic updates and recovery with a private audience. |
 

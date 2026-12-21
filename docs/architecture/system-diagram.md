@@ -150,10 +150,13 @@ for recovery after a failed move.
 
 ## Installation
 
-The installer includes both Piper voices, four [book font families](decisions/ADR-0091-offline-reader-fonts.md)
+The standalone NSIS installer includes both Piper voices, four [book font families](decisions/ADR-0091-offline-reader-fonts.md)
 and a small Microsoft setup program for WebView2. Georgia uses the system
 fonts. If the PC already has the WebView2 Runtime, Tauri uses that copy.
 Otherwise, setup downloads the runtime from Microsoft.
+The separate [local MSIX](decisions/ADR-0094-windows-version-and-test-package.md)
+requires WebView2 on the guest and uses a separate Tauri identifier. The
+diagram below describes NSIS.
 
 ```mermaid
 flowchart TB

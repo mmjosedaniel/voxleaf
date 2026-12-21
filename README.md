@@ -110,6 +110,10 @@ The build saves the installer and its matching `.sha256` file in
 [Verify the installer](docs/user/windows-release.md#verify-a-release-artifact)
 before running it.
 
+For the separate, unsigned x64 test package, see
+[Build the local MSIX](docs/development/setup.md#build-the-local-msix).
+Installation and replacement require an authorized disposable Windows guest.
+
 ## Current limitations
 
 - VoxLeaf opens a [subset of reflowable EPUB 2 and EPUB 3 books](docs/product/mvp.md#implementation-status)

@@ -67,6 +67,7 @@ release approvals and experiments apply to the versions they describe.
 
 ### Packaging and distribution
 
+- [0094 · Windows versions and local MSIX identity](ADR-0094-windows-version-and-test-package.md)
 - [0042 · Piper core packaging](ADR-0042-freeze-mvp-release-authority.md) — [0087 retired the optional package](ADR-0087-prioritize-piper-for-the-first-stable-release.md#decision)
 - [0049 · Representative host evidence and release claims](ADR-0049-use-representative-compatible-host-evidence.md)
 - [0054 · Piper engine and phonemizer](ADR-0054-refresh-piper-engine-and-phonemizer.md)

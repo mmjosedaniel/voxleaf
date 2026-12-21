@@ -8,6 +8,7 @@ secrets.json
 *.key
 *.p12
 *.pfx
+*.cer
 id_rsa
 
 # Node.js and frontend
@@ -42,6 +43,8 @@ target/
 src-tauri/target/
 **/src-tauri/gen/
 apps/desktop/src-tauri/tauri.release.signed.*.conf.json
+*.msix
+*.msixbundle
 
 # Models and machine-learning artifacts
 models/

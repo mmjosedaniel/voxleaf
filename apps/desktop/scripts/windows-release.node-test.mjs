@@ -24,13 +24,108 @@ import {
   APP_VERSION,
   createPackageEvidence,
   loadReleaseDocuments,
+  msixVersion,
   releaseResourceSources,
+  requireNewerVersion,
   repositoryRoot,
   validateNsisSourcePaths,
   writePackageEvidence,
   validateClosedReleaseValues,
   validateReleaseConfiguration,
 } from "./windows-release.mjs";
+
+test("MSIX versions preserve numeric order and reject ambiguous releases", () => {
+  assert.equal(msixVersion("0.0.0"), "1.0.0.0");
+  assert.equal(msixVersion("65534.65535.65535"), "65535.65535.65535.0");
+  for (const value of [
+    "0.1.0-alpha",
+    "1.0.1+test",
+    "1.0",
+    "01.2.3",
+    "1.0.0.0",
+    "65535.0.0",
+    "0.65536.0",
+    "0.0.65536",
+    "1.2.3\n",
+  ]) {
+    assert.throws(() => msixVersion(value), /version-(format|range)/u);
+  }
+  for (const [before, after] of [
+    ["0.1.9", "0.1.10"],
+    ["0.9.65535", "0.10.0"],
+    ["9.65535.65535", "10.0.0"],
+  ]) {
+    requireNewerVersion(before, after);
+    assert.throws(
+      () => requireNewerVersion(after, before),
+      /version-not-increasing/u,
+    );
+    assert.throws(
+      () => requireNewerVersion(before, before),
+      /version-not-increasing/u,
+    );
+  }
+});
+
+test("the product version binds About, the desktop package and both Cargo records", async () => {
+  const source = await loadReleaseDocuments(repositoryRoot());
+  const other = APP_VERSION === "2.0.0" ? "2.0.1" : "2.0.0";
+  for (const key of [
+    "rootPackage",
+    "desktopPackage",
+    "baseConfig",
+    "cargoToml",
+    "cargoLock",
+  ]) {
+    const candidate = JSON.parse(JSON.stringify(source));
+    if (typeof candidate[key] === "string") {
+      candidate[key] = candidate[key].replace(
+        /(name = "voxleaf-desktop"\r?\nversion = ")[^"]+"/u,
+        `$1${other}"`,
+      );
+    } else candidate[key].version = other;
+    assert.throws(
+      () => validateClosedReleaseValues(candidate),
+      /version-mismatch/u,
+    );
+  }
+});
+
+test(
+  "MSIX checks the machine and user WebView2 runtime without provisioning it",
+  { skip: process.platform !== "win32" },
+  () => {
+    const result = spawnSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        String.raw`
+$ErrorActionPreference = 'Stop'
+function Get-ItemPropertyValue {
+  param($LiteralPath, $Name, $ErrorAction)
+  if ($Name -ne 'pv') { throw 'unexpected property' }
+  if ($LiteralPath.StartsWith('HKCU:')) { return $fixtureVersion }
+  return '0.0.0.0'
+}
+$probe = Join-Path (Get-Location) 'scripts/test-windows-msix.ps1'
+foreach ($fixtureVersion in @($null, 'invalid', '0.0.0.0')) {
+  try { & $probe -CheckRuntime; throw 'accepted missing runtime' }
+  catch { if ($_.Exception.Message -notlike 'windows-msix:webview2-missing*') { throw } }
+}
+$fixtureVersion = '131.0.0.0'
+& $probe -CheckRuntime
+`,
+      ],
+      { cwd: repositoryRoot(), encoding: "utf8", windowsHide: true },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /windows-msix:webview2-present/u);
+  },
+);
 
 test("FSF-VF-0079 language records ignore member order but retain exact membership", async () => {
   const documents = await loadReleaseDocuments(repositoryRoot());
@@ -120,7 +215,7 @@ for (const scenario of [
         const binary = path.join(release, "voxleaf-desktop.exe");
         const installer = path.join(
           release,
-          "bundle/nsis/VoxLeaf_0.1.0_x64-setup.exe",
+          `bundle/nsis/VoxLeaf_${APP_VERSION}_x64-setup.exe`,
         );
         const checksum = `${installer}.sha256`;
         const cargoHome = path.join(fixture, "cargo-home");
@@ -134,6 +229,10 @@ for (const scenario of [
         await copyFile(
           path.join(repositoryRoot(), "scripts/build-windows-release.ps1"),
           script,
+        );
+        await writeFile(
+          path.join(fixture, "package.json"),
+          JSON.stringify({ version: APP_VERSION }),
         );
         await writeFile(
           path.join(srcTauri, "Cargo.toml"),
@@ -432,12 +531,12 @@ function pnpm.cmd {
 
 $env:CARGO_ENCODED_RUSTFLAGS = $encoded
 $exitCode = 0
-Invoke-PrivateWindowsTauriBuild @('--debug', '--no-bundle')
+Invoke-PrivateWindowsTauriBuild @('--config', 'src-tauri/tauri.msix.conf.json', '--no-bundle', '--', '--locked')
 if ($env:CARGO_ENCODED_RUSTFLAGS -cne $encoded) { throw 'encoded-flags-not-restored' }
 if (($seenFlags[0..1] -join $separator) -cne $encoded -or $seenFlags -contains '--cfg=plain_fixture') {
   throw 'encoded-flags-not-preserved'
 }
-if (($seenArguments -join ' ') -cne '--filter @voxleaf/desktop tauri build --debug --no-bundle') {
+if (($seenArguments -join ' ') -cne '--filter @voxleaf/desktop tauri build --features release-locked-runtime --config src-tauri/tauri.msix.conf.json --no-bundle -- --locked') {
   throw 'candidate-build-arguments-changed'
 }
 $profileRemap = "--remap-path-prefix=$env:USERPROFILE=profile"
@@ -456,7 +555,7 @@ if (($seenFlags[-2..-1] -join ' ') -cne '-Cdebuginfo=0 -Clink-arg=/PDBALTPATH:%_
 
 $exitCode = 12
 try {
-  Invoke-PrivateWindowsTauriBuild @('--features', 'release-locked-runtime')
+  Invoke-PrivateWindowsTauriBuild @('--config', 'src-tauri/tauri.release.conf.json')
   throw 'builder-failure-not-raised'
 } catch {
   if ($_.Exception.Message -cne 'windows-release-command-failed') { throw }
@@ -465,7 +564,10 @@ if ($env:CARGO_ENCODED_RUSTFLAGS -cne $encoded) { throw 'encoded-flags-not-resto
 
 $env:CARGO_ENCODED_RUSTFLAGS = $null
 $exitCode = 0
-Invoke-PrivateWindowsTauriBuild @('--features', 'release-locked-runtime')
+Invoke-PrivateWindowsTauriBuild @('--config', 'src-tauri/tauri.release.conf.json')
+if (($seenArguments -join ' ') -cne '--filter @voxleaf/desktop tauri build --features release-locked-runtime --config src-tauri/tauri.release.conf.json') {
+  throw 'nsis-build-arguments-changed'
+}
 if ($null -ne [Environment]::GetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS') -or $script:builds -ne 3) {
   throw 'absent-encoded-flags-not-restored'
 }
@@ -530,7 +632,7 @@ function pnpm.cmd {
   finally { Pop-Location }
 }
 function Assert-Witness([string]$Expected, [string]$Failure) {
-  Invoke-PrivateWindowsTauriBuild @('--features', 'release-locked-runtime')
+  Invoke-PrivateWindowsTauriBuild @('--config', 'src-tauri/tauri.release.conf.json')
   $exe = Join-Path $repositoryRoot 'target/debug/privacy-flags-witness.exe'
   $result = & $exe
   if ($LASTEXITCODE -ne 0 -or $result.Replace([char]92, [char]47) -cne $Expected) { throw $Failure }
@@ -659,6 +761,15 @@ function Invoke-LifecycleInstallerJob {
 }
 `,
         );
+        const installerFolder = path.join(
+          root,
+          "apps/desktop/src-tauri/target/release/bundle/nsis",
+        );
+        await mkdir(installerFolder, { recursive: true });
+        await writeFile(
+          path.join(root, "package.json"),
+          JSON.stringify({ version: APP_VERSION }),
+        );
         const source = String.raw`
 $ErrorActionPreference = 'Stop'
 $fixtureRoot = ${quote(root)}
@@ -671,7 +782,7 @@ $fixtureInstallRoot = Join-Path $env:LOCALAPPDATA 'VoxLeaf'
 $fixtureDataRoot = Join-Path $env:LOCALAPPDATA 'com.voxleaf.desktop'
 New-Item -ItemType Directory -Path $fixtureDataRoot | Out-Null
 [IO.File]::WriteAllText((Join-Path $fixtureDataRoot 'original.marker'), 'original')
-$fixtureInstaller = Join-Path $fixtureRoot 'VoxLeaf_0.1.0_x64-setup.exe'
+$fixtureInstaller = Join-Path ${quote(installerFolder)} 'VoxLeaf_${APP_VERSION}_x64-setup.exe'
 [IO.File]::WriteAllText($fixtureInstaller, 'not executable')
 $fixtureWriteUtc = [DateTime]::UtcNow.AddSeconds(-2)
 $fixtureWriteUtc = $fixtureWriteUtc.AddTicks(7500 - ($fixtureWriteUtc.Ticks % 10000))
@@ -755,7 +866,7 @@ function Start-Process {
   throw 'synthetic-unexpected-process'
 }
 $fixtureFailure = $null
-try { & ${quote(lifecycle)} -Installer $fixtureInstaller -LifecycleReceipt $fixtureReceipt | Out-Null } catch { $fixtureFailure=$_.Exception.Message } finally { if ($null -ne $fixtureSourceLock) { $fixtureSourceLock.Dispose() } }
+try { & ${quote(lifecycle)} -LifecycleReceipt $fixtureReceipt | Out-Null } catch { $fixtureFailure=$_.Exception.Message } finally { if ($null -ne $fixtureSourceLock) { $fixtureSourceLock.Dispose() } }
 $blockedCleanup = $fixtureMode -in @('missing-uninstaller','failed-uninstaller','hanging-uninstaller')
 if ($fixtureMode -eq 'remembered-install') {
   if ($fixtureFailure -ne 'windows-release-lifecycle-preexisting-registration' -or $fixtureEvents.Count -ne 0) { throw 'synthetic-remembered-install-not-refused' }
@@ -791,7 +902,7 @@ if ($fixtureJournalSeen.Count -eq 0 -or $fixtureJournalSeen.Contains($false)) { 
 if ($fixtureMode -eq 'success') {
   $record = Get-Content -Raw -LiteralPath $fixtureReceipt | ConvertFrom-Json
   if ($record.schemaVersion -ne 2 -or $record.status -ne 'passed' -or -not $record.checks.cleanupVerified -or
-      $record.installer.fileName -ne 'VoxLeaf_0.1.0_x64-setup.exe' -or $record.installer.sizeBytes -ne (Get-Item -LiteralPath $fixtureInstaller).Length -or
+      $record.installer.fileName -ne 'VoxLeaf_${APP_VERSION}_x64-setup.exe' -or $record.installer.sizeBytes -ne (Get-Item -LiteralPath $fixtureInstaller).Length -or
       $record.installer.sha256 -ne (Get-FileHash -LiteralPath $fixtureInstaller -Algorithm SHA256).Hash.ToLowerInvariant() -or
       $record.uninstallOptionMatrix.Count -ne 6) { throw 'synthetic-lifecycle-receipt-invalid' }
 } elseif (Test-Path -LiteralPath $fixtureReceipt) { throw 'synthetic-unsafe-lifecycle-receipt' }
@@ -821,7 +932,7 @@ Write-Output 'ownership-cleanup-order-and-recovery-verified'
         );
         if (mode === "success") {
           const installer = path.join(
-            root,
+            installerFolder,
             `VoxLeaf_${APP_VERSION}_x64-setup.exe`,
           );
           const binary = path.join(root, "voxleaf-desktop.exe");
@@ -1005,7 +1116,7 @@ $fixtureData = Join-Path $env:LOCALAPPDATA 'com.voxleaf.desktop'
 $fixtureInstall = Join-Path $env:LOCALAPPDATA 'VoxLeaf'
 New-Item -ItemType Directory -Path $fixtureData | Out-Null
 [IO.File]::WriteAllText((Join-Path $fixtureData 'original.marker'), 'original')
-$fixtureInstaller = Join-Path $fixtureRoot 'VoxLeaf_0.1.0_x64-setup.exe'
+$fixtureInstaller = Join-Path $fixtureRoot 'VoxLeaf_${APP_VERSION}_x64-setup.exe'
 $fixtureReceipt = Join-Path $fixtureRoot 'windows-lifecycle-receipt-v2.json'
 [IO.File]::WriteAllText($fixtureReceipt, 'stale prior receipt')
 $fixtureCode = @'
@@ -1588,6 +1699,16 @@ test("the release authority rejects broader targets, elevation, and optional pay
 
 test("the Piper release requires a locked runtime and bound lifecycle evidence", async () => {
   const source = await loadReleaseDocuments(repositoryRoot());
+  for (const channel of [
+    '"--config", $configArgument',
+    '"src-tauri/tauri.msix.conf.json"',
+  ]) {
+    const buildScript = source.buildScript.replace(channel, '"other"');
+    assert.throws(
+      () => validateClosedReleaseValues({ ...source, buildScript }),
+      /release-runtime-boundary/u,
+    );
+  }
   for (const [mutate, code] of [
     [
       (value) =>

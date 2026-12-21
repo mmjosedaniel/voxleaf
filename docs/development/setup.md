@@ -9,7 +9,8 @@
 
 ## Build the Windows package
 
-Build `VoxLeaf_0.1.0_x64-setup.exe` with English and Spanish Piper voices.
+Build `VoxLeaf_<version>_x64-setup.exe` with English and Spanish Piper voices.
+For local MSIX testing, use the [separate build](#build-the-local-msix).
 The installer is unsigned and intended for controlled local evaluation.
 See [what the installer includes](../architecture/system-diagram.md#installation).
 
@@ -114,8 +115,9 @@ models/tts/
 
    Wait for `windows-release:built`. The lines starting with `installer=`
    and `checksum=` show where the build saved your files. The build also
-   writes `apps/desktop/src-tauri/release/windows-package-evidence-v4.json`.
-   Preserve older receipts as historical evidence.
+   writes `.build-authority.json` and `.evidence.json` beside the installer.
+   Preserve the [v4 receipt](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
+   and earlier records as historical evidence.
 
 2. Check the Windows package configuration and the bundled Piper manifest.
 
@@ -128,7 +130,7 @@ models/tts/
    or another packaged resource, rebuild the installer to include the edit.
 
 3. Open `apps/desktop/src-tauri/target/release/bundle/nsis/`. Keep
-   `VoxLeaf_0.1.0_x64-setup.exe` and `VoxLeaf_0.1.0_x64-setup.exe.sha256`
+   `VoxLeaf_<version>_x64-setup.exe` and `VoxLeaf_<version>_x64-setup.exe.sha256`
    together. In that folder, [verify the checksum](../user/windows-release.md#verify-a-release-artifact).
    If it matches, [install VoxLeaf](../user/windows-release.md#install)
    and [try both voices](../portfolio/try-voxleaf.md#desktop-narration-walkthrough).
@@ -300,6 +302,94 @@ $env:VOXLEAF_TTS_PIPER_EN_MODEL_ROOT = (Resolve-Path "models/tts/piper-1.4.2-en_
 
 ## Packaging for maintainers
 
+### Change the product version
+
+Edit only `version` in the [root package](../../package.json). Use a higher
+three-part version within the [Windows ranges](../architecture/decisions/ADR-0094-windows-version-and-test-package.md).
+Keep Alpha as the channel. Run `pnpm.cmd version:sync` from the root. It
+updates the desktop and Tauri manifests, the version shown in About and the
+Cargo package. Cargo refreshes its lock offline and the inventory builder
+regenerates the release inventory. Review those diffs. If interrupted,
+resolve the cause and repeat the command. The Windows validator rejects
+mixed versions. Preserve previous binaries, hashes and receipts separately
+before building a new version.
+
+### Build the local MSIX
+
+Use an x64 Windows build host with the [pinned tools](#prerequisite-version-matrix)
+and the x64 Windows SDK 10.0.26100.0. [Prepare the workspace](#prepare-the-workspace)
+and [build both voices](#build-the-piper-core-payload) first. Use the
+following commands for each version, keeping the build inputs for each.
+
+```powershell
+pnpm.cmd package:msix
+pnpm.cmd package:msix:check
+```
+
+Find the unsigned package, SHA-256 checksum and build record under
+`apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msix/`.
+The command prints a subdirectory keyed by version and build inputs.
+Each verified set appears together. Earlier sets stay separate. If the
+check detects a mismatch, preserve the suspect set for diagnosis and
+rebuild from verified inputs in a fresh output directory.
+The check requires the corresponding build tree. It verifies the x64
+executable, identity, assets, release resources, block map and record.
+The [packager](../../scripts/windows_msix.py) includes one expanded Piper
+core and the same notices as NSIS. The executable embeds the book fonts.
+Keep all outputs outside Git. A checksum needs an independent trusted copy.
+Neither the unsigned artifact nor a test signature is a public release.
+
+### Test a local MSIX upgrade
+
+Use only an authorized disposable Windows x64 guest with recovery snapshots,
+a standard test user and synthetic EPUBs. Do not change a daily-use machine.
+Keep the same test identity and signing key for both builds. Have the guest
+administrator provision WebView2 Evergreen, SDK SignTool and trust for the
+public test certificate in the guest only. Use a test-only code signing
+certificate with subject `CN=VoxLeaf Local Test` in the signing user's
+personal store. Keep its private key there. Follow Microsoft's
+[test signing guidance](https://learn.microsoft.com/en-us/windows/msix/package/sign-msix-package-guide).
+
+1. Transfer each verified unsigned package and the
+   [test helper](../../scripts/test-windows-msix.ps1) to the isolated signing
+   environment. Set `$package` to its path, `$expected` to the independently
+   retained unsigned SHA-256 and `$thumbprint` to the designated test signer.
+   Run the following for N and N+1. The helper signs a new copy, verifies
+   trust and signer, then returns its signed SHA-256. Stop on any failure.
+
+   ```powershell
+   .\test-windows-msix.ps1 -UnsignedPackage $package -ExpectedSha256 $expected -TestThumbprint $thumbprint
+   ```
+
+2. As the standard guest user run `.\test-windows-msix.ps1 -CheckRuntime`.
+   If missing, provision the [offline runtime](#prerequisite-version-matrix)
+   in the guest and retry. Verify the signed file hashes before installation.
+   Use `Add-AppxPackage -Path $signedN` for N. Disconnect the guest before
+   first launch. Open **VoxLeaf Alpha Test**, check About, navigate a synthetic
+   book, change settings and listen to both languages. Inspect the Python
+   image path under the read-only package, measure time to heard audio,
+   press Stop and close. Confirm the child exits. Keep the EPUB outside
+   the package.
+3. Record the actual WebView2 user data directory, origin, local storage,
+   IndexedDB and package family privately. Expect separate data under the
+   Tauri identifier `com.voxleaf.desktop.msixtest`. Inspect the package's
+   LocalCache as well as Local App Data. NSIS uses `com.voxleaf.desktop`.
+   Use distinct markers in both profiles and retain separate visual and
+   audible positions. Never import or delete the other channel's data.
+4. From a snapshot of N, try a damaged copy of signed N+1. Require a
+   deployment failure, then reopen N and confirm reading and narration
+   still work with the saved state. Stop and close. Install the intact
+   N+1 with `Add-AppxPackage -Path $signedNext` without forcing shutdown.
+   Check the new version, stable identity and profile, library, settings,
+   both positions, one-click reopening and resumed speech. Verify relocation
+   on a moved synthetic file. Check Repair where available, Reset and removal
+   on separate snapshots. Confirm the original books and NSIS profile survive.
+5. In a separate guest snapshot exercise [NSIS retention](#check-the-installer-lifecycle)
+   and an actual NSIS version increase with both profiles populated. Do not
+   infer replacement from repair. Record times and on-disk sizes, failures,
+   recovery and cleanup for the actual signed artifacts in
+   [EXP-0036](../plans/EXP-0036-windows-versioning-and-msix.md#execution-record).
+
 ### Check the installer lifecycle
 
 Use an authorized, isolated Windows environment with recovery available
@@ -315,9 +405,8 @@ and no existing VoxLeaf installation for the test user.
    checks lack the required scenarios. It writes
    `tmp/evidence/windows-release/windows-lifecycle-receipt-v2.json`.
 3. Run `pnpm.cmd package:windows:evidence` in the original build checkout
-   with that receipt at the path above. Review the generated
-   [Windows record](../../apps/desktop/src-tauri/release/windows-package-evidence-v4.json)
-   separately from source edits.
+   with that receipt at the path above. Review the installer's updated
+   `.evidence.json` beside its checksum separately from source edits.
 
 Running the same installer again only tests repair. Record listening
 checks and upgrades separately. See [what the Alpha verified](../plans/completed/EXP-0024-piper-only-narration.md#approved-alpha-scope)

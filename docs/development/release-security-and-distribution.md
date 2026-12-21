@@ -54,8 +54,13 @@ both run SHAs to the source used for the package.
 
 ## Planned Microsoft Store distribution
 
-The [execution plans](../README.md#execution-plans) cover an MSIX package
-for Windows x64, privacy and licensing review, then a private Store beta.
+The [local x64 MSIX](setup.md#build-the-local-msix) uses a test identity,
+an isolated Tauri identifier and a separate output tree. The
+[packaging record](../plans/EXP-0036-windows-versioning-and-msix.md#execution-record)
+distinguishes validation of the unsigned packages from the outstanding
+guest checks. Keep the unsigned hashes and signed hashes separate.
+The [execution plans](../README.md#execution-plans) defer the production
+identity, privacy and licensing review and private Store beta.
 The proposal assigns updates to Microsoft Store. VoxLeaf would keep reading
 and narration local, without a second updater polling GitHub. The current
 Alpha has no Store package or automatic update mechanism.
