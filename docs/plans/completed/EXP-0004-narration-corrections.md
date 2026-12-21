@@ -146,8 +146,9 @@ after each failure, retry, reset and reopen. Verify no implicit restart.
 
 ## Stage 5 — F04 and integration
 
-Inspect [the narration bar](../../../apps/desktop/src/tts/controls/ProductNarrationControls.tsx)
-and [expanded details](../../../apps/desktop/src/tts/controls/AdaptivePreparationControls.tsx).
+Inspect [the narration bar](https://github.com/mmjosedaniel/voxleaf/blob/ff9808591dd151ca7d5ba2a9ae9a18f254a2f8fc/apps/desktop/src/tts/ProductNarrationControls.tsx)
+and [expanded details](https://github.com/mmjosedaniel/voxleaf/blob/ff9808591dd151ca7d5ba2a9ae9a18f254a2f8fc/apps/desktop/src/tts/AdaptivePreparationControls.tsx)
+at the EXP-0003 merge.
 EXP-0003 observed two regions named “Local narration”. Inspect the browser
 accessibility tree with details closed and open. Assess landmark navigation
 with assistive technology where available. An ambiguous test selector alone

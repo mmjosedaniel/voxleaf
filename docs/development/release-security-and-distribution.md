@@ -5,7 +5,8 @@
 The current Alpha packages only Piper. Both languages use local CPU
 inference. The [implementation record](../plans/completed/EXP-0024-piper-only-narration.md)
 separates local Alpha checks in temporary standard user profiles from
-public distribution requirements. No public installer is approved.
+public distribution requirements. The unsigned NSIS installer requires
+manual replacement. No public installer is approved.
 
 Windows package records v1–v3 and the [17-step journey](../../apps/desktop/src-tauri/release/ordinary-chatterbox-journey-evidence-v2.json)
 belong to earlier builds. Preserve the [published v9 runtime and recovery tags](../archive/multi-engine-narration.md)
@@ -50,6 +51,19 @@ both run SHAs to the source used for the package.
    evidence to the actual artifacts. Preserve recovery journals and backups
    on containment failures. Keep credentials, books, paths, generated audio
    and model weights out of Git.
+
+## Planned Microsoft Store distribution
+
+The [execution plans](../README.md#execution-plans) cover an MSIX package
+for Windows x64, privacy and licensing review, then a private Store beta.
+The proposal assigns updates to Microsoft Store. VoxLeaf would keep reading
+and narration local, without a second updater polling GitHub. The current
+Alpha has no Store package or automatic update mechanism.
+
+A local MSIX upgrade can verify that reading positions survive replacement.
+Store certification, delivery and automatic updating each require separate
+evidence from the private channel. The NSIS checks below apply to a
+standalone installer.
 
 ## Public Windows installer
 

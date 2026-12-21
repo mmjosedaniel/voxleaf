@@ -11,6 +11,7 @@
 | Try the reader without installing VoxLeaf | [Run the browser preview](portfolio/try-voxleaf.md#run-the-reader-locally-and-generate-the-sample). You can read and navigate. Speech requires the Windows app. |
 | Get the Windows app | [Build the installer](development/setup.md#build-the-windows-package) or [verify and install an existing package](user/windows-release.md#install). [Identify the right download](portfolio/try-voxleaf.md#which-downloads-are-the-application). |
 | Find a book I opened earlier | [Reopen a book or locate a moved EPUB](product/reader-settings-and-playback-controls.md#library). |
+| Open a book that another reader accepts | [Check the file and edition](user/windows-release.md#if-a-book-will-not-open) and [see which EPUBs VoxLeaf supports](product/mvp.md#implementation-status). |
 | Change the book font | [Choose a font in Settings](product/reader-settings-and-playback-controls.md#book-font) or [find the bundled licenses on Windows](user/windows-release.md#choose-a-book-font). |
 | Hear my first passage | [Choose the narration language](user/windows-release.md#listen-with-piper) and [try the bilingual sample](portfolio/try-voxleaf.md#desktop-narration-walkthrough). |
 | Understand automatic narration startup and buffering | [Startup and buffering](product/reader-settings-and-playback-controls.md#startup-and-buffering) explains when playback starts, how VoxLeaf prepares speech ahead of you and how it resumes if the audio runs out. |
@@ -36,6 +37,18 @@
 | Check a past speech experiment | [Find the result](../benchmarks/tts/README.md#find-an-experiment) | [Verify the archive](../benchmarks/tts/README.md#verify-the-archive), [interpret a failure](../benchmarks/tts/README.md#understand-a-failed-check), [recover an interrupted session](development/benchmark-safety-v1.md) |
 | Review a release | [Release status and requirements](development/release-security-and-distribution.md#current-assessment) | [Windows installer record](../apps/desktop/src-tauri/release/windows-package-evidence-v4.json), [dependencies](development/dependencies.md), [security](../SECURITY.md) |
 | Recover the multi-engine source | [Archived source and verification records](archive/multi-engine-narration.md) | [Decision to focus on Piper](architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md) |
+
+## Execution plans
+
+The [Windows Alpha](development/release-security-and-distribution.md#current-assessment)
+uses a manual installer. The following plans describe proposed work.
+
+| Plan | Outcome to verify |
+| --- | --- |
+| [EXP-0035 · EPUB compatibility](plans/EXP-0035-epub-compatibility.md) | Open more reflowable EPUB 2 and EPUB 3 books safely and preserve reading and narration. |
+| [EXP-0036 · Windows packaging](plans/EXP-0036-windows-versioning-and-msix.md) | Version the app consistently, measure package size and verify a local MSIX upgrade. |
+| [EXP-0037 · Store listing](plans/EXP-0037-store-privacy-and-listing.md) | Verify privacy disclosures, licenses, publisher identity and listing materials. |
+| [EXP-0038 · Private beta](plans/EXP-0038-private-store-beta-and-updates.md) | Verify certification, Store delivery, automatic updates and recovery with a private audience. |
 
 ## Contributor workflow
 

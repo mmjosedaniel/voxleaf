@@ -19,7 +19,7 @@ VoxLeaf is in **Alpha** for Windows x64.
 | --- | --- | --- |
 | Reading | Reflowable EPUB 3 with XHTML navigation and a [bounded EPUB 2 profile](../architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md) with OPF 2.0 and NCX | No general EPUB conformance, DRM or fixed-layout support |
 | Windows narration | Bundled Piper CPU voices, joe for English and davefx for Spanish | [Piper only](../architecture/decisions/ADR-0087-prioritize-piper-for-the-first-stable-release.md) in development and packaged builds |
-| Distribution | Unsigned installer for controlled local evaluation | Public Windows distribution requires signing and approval. |
+| Distribution | Unsigned NSIS installer for controlled local evaluation. Updates are manual. | [Microsoft Store delivery](../development/release-security-and-distribution.md#planned-microsoft-store-distribution) is planned. Public distribution requires signing and approval. |
 
 The [release assessment](../development/release-security-and-distribution.md#current-assessment)
 describes what has been verified for specific artifacts. The acceptance
@@ -189,6 +189,6 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
 - DRM circumvention, fixed layouts, universal ebook support and mobile apps.
 - Automatic voice casting, personal voice cloning, automatic engine failover
   and guaranteed real-time playback on constrained hardware.
-- Plugins, automatic updates, non-Windows installers, enterprise process
+- Plugins, automatic updates in the standalone Alpha, non-Windows installers, enterprise process
   sandboxing, external penetration certification and formal reproducible-build
   guarantees.

@@ -7,7 +7,8 @@ separate graphics card.
 
 [Verify the installer](#verify-a-release-artifact) · [Install](#install) ·
 [Listen with Piper](#listen-with-piper) ·
-[Fix a problem](#troubleshooting) · [Repair](#repair-or-replace-a-version) ·
+[Book will not open](#if-a-book-will-not-open) · [Fix a problem](#troubleshooting) ·
+[Repair](#repair-or-replace-a-version) ·
 [Uninstall](#uninstall)
 
 VoxLeaf is in Alpha. Its unsigned installer is for controlled local
@@ -74,8 +75,8 @@ network share or behind a link, select a local copy instead.
 If you moved or renamed the file, choose **Locate file** and select it
 again. If the contents differ, choose **Try again**, **Open as another
 book** or **Cancel**. Removing an entry forgets the location and keeps
-the EPUB and saved position. See [Library](../product/reader-settings-and-playback-controls.md#library)
-for missing files and storage problems.
+the EPUB and saved position. If the drive is disconnected, reconnect it
+before trying again.
 
 In the redesigned reader, choose **Interface language** on the welcome
 screen before opening your first book. **Contents** opens the chapter list.
@@ -161,11 +162,24 @@ Data** folder (`%LOCALAPPDATA%`).
 | English (joe) | 4 | 8,192 MiB | 2,460 MiB | 2,215 MiB |
 | Spanish (davefx) | 1 | 6,537 MiB | 2,441 MiB | 2,214 MiB |
 
+## If a book will not open
+
+1. Check that the file is a local `.epub` of at most 100 MiB. If a Library
+   entry points to the wrong place, [locate the original file](#find-your-way-around-the-book).
+2. Try another book. VoxLeaf supports reflowable EPUB 2 and EPUB 3 books
+   without DRM. The text in these books adjusts to the window. Fixed
+   layouts and books that depend on scripts or online content are unsupported.
+3. If only one book fails, try a fresh copy from its source. A missing or
+   damaged table of contents can prevent VoxLeaf from opening a book that
+   another reader accepts. A different edition can work, but VoxLeaf will
+   treat changed file contents as a new book with its own reading position.
+
 ## Troubleshooting
 
 | Symptom | Next step |
 | --- | --- |
 | Setup cannot install WebView2 | Check your Internet connection and run setup again. If the PC must stay offline, run Microsoft's WebView2 Evergreen Standalone Installer for x64 first. |
+| An EPUB will not open | [Check the file, its location and the edition](#if-a-book-will-not-open). |
 | **Settings** is missing | Open a supported EPUB and wait for the book to appear. |
 | **Play** is unavailable | Wait for the passage to appear. If the section cannot be displayed, choose another chapter. Check **Settings → Narration** for a warning. Compare your PC with the [voice requirements](#piper-requirements). After freeing memory or disk space, select **Retry** if offered. |
 | Voice not configured | Select another voice. If the problem persists in the installed app, [repair or replace the installation](#repair-or-replace-a-version). |
@@ -220,7 +234,8 @@ An update preserves this data even if the removal switch is present.
 
 The process performing the uninstall sets exit code 1 for incomplete
 cleanup. The NSIS launcher can return 0 before that process finishes.
-For automation, [observe the uninstaller process](../../scripts/test-windows-package-lifecycle.ps1)
-and verify that [both storage directories](../architecture/decisions/ADR-0092-local-book-library.md#windows-retention)
-are absent before reopening VoxLeaf. If cleanup failed, follow the
-retry steps above.
+For automated removal, wait for the uninstaller itself to finish. Before
+reopening VoxLeaf, verify that both `Local Storage` and
+`IndexedDB\http_tauri.localhost_0.indexeddb.leveldb` are absent under
+the app's `EBWebView\Default` profile. If cleanup failed, follow the
+[retry steps](#uninstall).

@@ -11,6 +11,7 @@ and keep [diagnostics free of private content](#safe-diagnostic-boundaries).
 | Installation or build failed | [Build messages](setup.md#if-the-build-stops), [installer verification](../user/windows-release.md#verify-a-release-artifact) or [WebView2 setup](../user/windows-release.md#install) |
 | Vite reports a port conflict | [Choose a free port for the browser or desktop app](#port-5173-is-already-in-use) |
 | The desktop window closes or the book never opens | [Development startup](#native-development-loop) |
+| VoxLeaf rejects a particular EPUB | [Check the file](../user/windows-release.md#if-a-book-will-not-open) and [trace the rejection](#one-epub-is-rejected) |
 | Play is disabled or the wrong voice is selected | [Check the launch mode, profile and device](#narration-controls-are-unavailable) |
 | A voice check times out or a warning persists after Stop | [Distinguish a pending check from a failed stop](#a-narration-check-is-still-pending-after-stop) |
 | Audio takes too long or stops | [Check preparation and playback](#playback-and-reader-position) |
@@ -82,6 +83,17 @@ pnpm.cmd dev:desktop
 
 Check that the window stays open and a frontend edit reloads the reader.
 Leave the native target directory intact while a process owns it.
+
+### One EPUB is rejected
+
+First separate a missing or inaccessible file from an ingestion error.
+Reproduce the structure with a [synthetic EPUB](testing.md#synthetic-epubs-and-package-boundaries).
+Trace the [public result](../../packages/epub/src/public/epub-result.ts) to the
+[desktop message](../../apps/desktop/src/publication/local-publication-open.ts).
+For example, a malformed NCX can yield `invalid-input` even when another
+reader opens the book. An unsupported layout yields `unsupported-input`.
+Check the [EPUB 2 navigation rules](../architecture/decisions/ADR-0048-admit-bounded-epub2-and-ncx-compatibility.md)
+before changing the parser. Keep private books and their metadata out of reports.
 
 ### Opening a book stalls at “Preparing the saved reader state”
 

@@ -112,8 +112,9 @@ before running it.
 
 ## Current limitations
 
-- Use a reflowable EPUB without DRM. Fixed layouts, scripts and remote
-  content are unsupported. See [supported EPUB formats](docs/product/mvp.md#implementation-status).
+- VoxLeaf opens a [subset of reflowable EPUB 2 and EPUB 3 books](docs/product/mvp.md#implementation-status)
+  without DRM. Fixed layouts, scripts and remote content are unsupported.
+  See [what to try if a book will not open](docs/user/windows-release.md#if-a-book-will-not-open).
 - Piper is the only speech engine. See [earlier integrations](docs/archive/multi-engine-narration.md) for archived work.
 
 ## Repository map
