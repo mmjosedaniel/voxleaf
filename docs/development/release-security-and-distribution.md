@@ -61,8 +61,11 @@ an isolated Tauri identifier and a separate output tree. The
 covers versioning, compression and verified unsigned builds. Keep unsigned
 and signed artifact hashes separate.
 
-[EXP-0037](../plans/EXP-0037-store-privacy-and-listing.md) covers publisher
-identity, privacy, licensing and listing materials. The
+[EXP-0037](../plans/EXP-0037-store-privacy-and-listing.md) has prepared
+[local Store materials](../store/README.md) for a free private beta.
+Confirm the production identity, public policy and reporting route,
+[redistribution rights and source access](../store/redistribution.md)
+and approved metadata before submission. The
 [private beta](../plans/EXP-0038-private-store-beta-and-updates.md) must
 demonstrate Store certification, installation, offline narration and an
 automatic update that preserves library access and progress. These results

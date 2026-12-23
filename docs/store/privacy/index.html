@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>VoxLeaf · Privacy policy / Política de privacidad</title>
+    <style>
+      :root { color-scheme: light dark; font: 100%/1.65 system-ui, sans-serif; }
+      body { max-width: 42rem; padding: 1rem clamp(1rem, 4vw, 3rem) 3rem; margin: auto; }
+      nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+      a { color: light-dark(#145941, #a8dabb); padding: .6rem 0; }
+      a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+      h1, h2 { font-family: Georgia, serif; line-height: 1.2; }
+      h2 { font-size: 1.8rem; }
+      h3 { margin: 1.5rem 0 .25rem; }
+      p { margin: .4rem 0 1rem; }
+      article { border-block-start: 1px solid currentColor; margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>VoxLeaf</h1>
+      <nav aria-label="Language / Idioma">
+        <a href="#en" lang="en">English</a>
+        <a href="#es" lang="es">Español</a>
+      </nav>
+    </header>
+    <main>
+      <article lang="en" id="en" tabindex="-1">
+        <h2>Privacy policy</h2>
+        <p>VoxLeaf Alpha for Windows · December 23, 2026</p>
+        <p>You choose which EPUBs to open. VoxLeaf reads them on your device. It has no reader account, advertising, analytics service or cloud library.</p>
+        <h3>Opening a book</h3>
+        <p>VoxLeaf uses the selected file’s location to read the book, validates it and processes the text, images and contents in memory. It uses a fingerprint of the file to recognize the same edition. It does not scan your folders or keep a second copy of the book.</p>
+        <h3>What this profile remembers</h3>
+        <p>Library can save up to 4,096 entries with title, authors and fingerprint in the local WebView2 database. Windows can protect a reference to the file location for your Windows user so you can reopen the book. VoxLeaf does not put the plain path in the library. This protection does not cover the whole library. Anyone using the same profile may see your reading history and reopen linked books.</p>
+        <p>Local storage keeps display, interface and narration preferences and up to 128 recent book positions. A saved position uses a book fingerprint and a location within the book, without copying the passage. Reading and listening can update that position. Older positions can expire sooner if storage fills up. The browser preview keeps separate site data, asks you to select the file again and has no narration.</p>
+        <h3>Listening and errors</h3>
+        <p>The Windows app checks device resources such as available memory and disk space for speech. A local Python process uses the Piper voice you select to turn passages into synthetic speech. VoxLeaf holds a limited amount of audio in memory for playback and does not save recordings. Stop ends narration. Closing the book releases the reading session.</p>
+        <p>VoxLeaf uses local status and error codes for recovery. It does not put book text, file locations or audio in its diagnostic messages or send automatic crash reports to the developer.</p>
+        <h3>Who receives data</h3>
+        <p>VoxLeaf does not send your books, reading history, narration or device reports to the developer or a speech service. Windows, WebView2 and Microsoft Store may handle diagnostics, crashes, installation, updates or backups under their own settings and policies. A file provider you use may sync the original EPUB independently.</p>
+        <h3>Reviewing and removing data</h3>
+        <p>Review saved titles in Library and change preferences in Settings. Choose Remove from library and confirm to forget the entry and its saved location. Your EPUB, saved position and preferences remain. If a removal only lasts for this session, retry after reopening the app. Opening a book again can add it back.</p>
+        <p>To clear more data, use the standalone installer’s removal option when uninstalling, or clear site data in the browser preview. For a Store installation, check Windows Settings under Installed apps for Reset or Uninstall. These actions may erase app data. The exact effect on this test version has not been verified. Keep your original EPUBs.</p>
+        <h3>Questions or unexpected speech</h3>
+        <p>Contact the person who provided this test build privately. Give the app version and describe the issue with an invented example. Do not send a book, a passage, a recording, a file path or a raw log.</p>
+      </article>
+      <article lang="es" id="es" tabindex="-1">
+        <h2>Política de privacidad</h2>
+        <p>VoxLeaf Alpha para Windows · 23 de diciembre de 2026</p>
+        <p>Tú eliges qué EPUB abrir. VoxLeaf los lee en tu dispositivo. No requiere una cuenta de lector ni incluye publicidad, un servicio de analítica o una biblioteca en la nube.</p>
+        <h3>Al abrir un libro</h3>
+        <p>VoxLeaf usa la ubicación del archivo que eliges para leerlo, valida el libro y procesa el texto, las imágenes y el índice en memoria. Usa una huella del archivo para reconocer la misma edición. No explora tus carpetas ni guarda otra copia del libro.</p>
+        <h3>Qué recuerda este perfil</h3>
+        <p>La biblioteca puede guardar hasta 4.096 entradas con título, autores y huella en la base de datos local de WebView2. Windows puede proteger una referencia a la ubicación del archivo para tu usuario de Windows y así permitirte reabrir el libro. VoxLeaf no guarda la ruta en texto plano en la biblioteca. Esta protección no cubre toda la biblioteca. Quien use el mismo perfil puede ver tu historial de lectura y reabrir los libros vinculados.</p>
+        <p>El almacenamiento local conserva las preferencias de lectura, interfaz y narración y hasta 128 posiciones recientes. Cada posición usa la huella del libro y una ubicación dentro de él, sin copiar el pasaje. Tanto la lectura como la escucha pueden actualizar esa posición. Si se llena el espacio, pueden descartarse antes las posiciones más antiguas. La vista previa del navegador guarda sus propios datos del sitio, vuelve a pedirte el archivo y no ofrece narración.</p>
+        <h3>Escucha y errores</h3>
+        <p>La aplicación de Windows comprueba recursos del equipo como la memoria disponible y el espacio en disco para la narración. Un proceso local de Python usa la voz de Piper que eliges para convertir los pasajes en voz sintética. VoxLeaf mantiene una cantidad limitada de audio en memoria para reproducirlo y no guarda grabaciones. Detener finaliza la narración. Al cerrar el libro se libera la sesión de lectura.</p>
+        <p>VoxLeaf usa estados y códigos de error locales para recuperarse de fallos. No incluye texto del libro, ubicaciones de archivos ni audio en sus mensajes de diagnóstico ni envía informes automáticos de fallos al desarrollador.</p>
+        <h3>Quién recibe datos</h3>
+        <p>VoxLeaf no envía tus libros, historial de lectura, narración ni informes del equipo al desarrollador ni a un servicio de voz. Windows, WebView2 y Microsoft Store pueden gestionar diagnósticos, fallos, instalaciones, actualizaciones o copias de seguridad según sus propios ajustes y políticas. Tu proveedor de archivos podría sincronizar el EPUB original por su cuenta.</p>
+        <h3>Cómo consultar y eliminar datos</h3>
+        <p>Consulta los títulos guardados en Biblioteca y cambia tus preferencias en Ajustes. Elige Quitar de la biblioteca y confirma para olvidar la entrada y su ubicación guardada. Se conservan tu EPUB, la posición guardada y las preferencias. Si la eliminación solo dura esta sesión, vuelve a abrir la aplicación e inténtalo de nuevo. Abrir un libro otra vez puede volver a añadirlo.</p>
+        <p>Para borrar más datos, usa la opción de eliminación del instalador independiente al desinstalar o borra los datos del sitio en la vista previa del navegador. Para una instalación de la Store, busca Restablecer o Desinstalar en Aplicaciones instaladas en la configuración de Windows. Estas acciones pueden borrar datos de la aplicación. Aún no se ha verificado su efecto exacto en esta versión de prueba. Conserva los EPUB originales.</p>
+        <h3>Consultas o narración inesperada</h3>
+        <p>Contacta en privado a quien te entregó esta versión de prueba. Indica la versión de la aplicación y describe el problema con un ejemplo inventado. No envíes libros, pasajes, grabaciones, rutas de archivos ni registros sin revisar.</p>
+      </article>
+    </main>
+  </body>
+</html>

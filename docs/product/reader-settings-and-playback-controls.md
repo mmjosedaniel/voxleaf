@@ -169,7 +169,7 @@ below 800 CSS pixels at the default text size. Keep one reading column on
 narrow screens and let playback actions wrap without horizontal scrolling.
 
 - Use a titled dialog with a visible **Close Settings** action. Contain focus,
-  include **About** in keyboard navigation and support Escape. Return focus
+  include **Privacy policy** and **About** in keyboard navigation and support Escape. Return focus
   to the **Settings** gear.
   A delayed chapter change cannot pull focus out of the dialog.
 - Avoid nested focus traps. **Back to table of contents** focuses the panel
@@ -200,7 +200,14 @@ change playback, preferences or reading position.
 | Reading | Font, text size, line spacing and content width |
 | Appearance | Interface language and the System, Light or Dark theme |
 | Narration | Voice, reset and help with voice problems |
+| Privacy policy | Expand the offline policy in the current interface language |
 | About | Expand for the application version, local processing, privacy and Windows uninstall information |
+
+Before opening a book or from Library, **Privacy policy** (**Política de
+privacidad**) opens the [same text](../store/privacy/index.html) in a
+dialog. Tab to the reading area to scroll it with the keyboard. Close or
+Escape returns focus to the policy button. In Settings, expand it inline
+so the existing dialog keeps control of keyboard focus.
 
 In the [browser preview](../portfolio/try-voxleaf.md#browser-preview),
 a brief note below the book explains where to listen. The preview leaves

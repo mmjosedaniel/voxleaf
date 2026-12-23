@@ -94,6 +94,11 @@ and the [system diagram](../architecture/system-diagram.md) for ownership.
   generated speech and raw device reports out of persistent reader data.
 - Keep book text, derived narration text and audio out of logs, diagnostics,
   analytics, snapshots and benchmark reports.
+- Make the [English and Spanish policy](../store/privacy/index.html)
+  available offline before opening a book, in Library and in Settings.
+  Removing a saved entry forgets its reference and keeps the original EPUB,
+  preferences and bounded position history. Distinguish local app behavior
+  from [platform diagnostics and Store retention](../store/README.md#what-the-windows-reader-does).
 
 ### Playback
 

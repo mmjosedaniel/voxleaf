@@ -1,4 +1,5 @@
 import { InterfaceLanguageControl } from "../UiProvider";
+import { PrivacyPolicy } from "../PrivacyPolicy";
 import { useUi } from "../ui-language";
 import { ReaderIcon } from "../ReaderIcon";
 import { version as applicationVersion } from "../../src-tauri/tauri.conf.json";
@@ -287,6 +288,7 @@ export function ReaderSettingsDialog({
               <p>{t("Open the Windows app to listen.")}</p>
             )}
           </section>
+          <PrivacyPolicy />
           <details>
             <summary>{t("About")}</summary>
             {desktop && <p>VoxLeaf {applicationVersion}</p>}

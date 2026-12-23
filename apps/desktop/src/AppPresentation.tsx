@@ -4,6 +4,7 @@ import {
   type NarrationHandoff,
 } from "./tts/controls/product-narration-presentation";
 import { InterfaceLanguageControl } from "./UiProvider";
+import { PrivacyPolicy } from "./PrivacyPolicy";
 import { isTauri } from "@tauri-apps/api/core";
 import { BookMark, ReaderIcon } from "./ReaderIcon";
 import {
@@ -281,6 +282,7 @@ export function ApplicationBar({
         ) : (
           <div className="welcome-language">
             <InterfaceLanguageControl />
+            {home && <PrivacyPolicy home />}
           </div>
         )}
       </header>

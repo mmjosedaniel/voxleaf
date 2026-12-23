@@ -210,6 +210,61 @@ input[value="dark"] + .theme-swatch {
 .reader-settings-content details[open] summary::after {
   transform: rotate(45deg);
 }
+.welcome-language button.privacy-open {
+  color: var(--reader-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.application-bar-library .welcome-language {
+  text-align: end;
+}
+.privacy-dialog {
+  width: min(42rem, 94vw);
+  padding: 0;
+  border: 1px solid var(--reader-border);
+  border-radius: 1rem;
+  background: var(--reader-surface);
+  color: var(--reader-text);
+  text-align: start;
+  font-size: 1rem;
+}
+.privacy-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+.privacy-dialog::backdrop {
+  background: #111c1466;
+}
+.privacy-dialog header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--reader-border);
+}
+.privacy-dialog h2 {
+  font:
+    1.5rem Georgia,
+    serif;
+}
+.privacy-dialog [role="region"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem 1.25rem 1.5rem;
+  outline-offset: -3px;
+}
+.privacy-copy {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.privacy-copy h3 {
+  font-size: 1rem;
+  margin: 1.2rem 0 0.4rem;
+  color: var(--reader-link);
+}
 .reader-settings-content .hardware-compatibility button {
   border: 1px solid var(--reader-control);
   color: var(--reader-link);

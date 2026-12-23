@@ -2648,9 +2648,15 @@ describe("desktop reader lifecycle surface", () => {
     );
     render(<App openFlow={flow} />);
     const picker = screen.getByLabelText("Open a book");
+    expect(
+      screen.getByRole("button", { name: "Privacy policy" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.change(screen.getByLabelText("Interface language"), {
       target: { value: "es" },
     });
+    expect(
+      screen.getByRole("button", { name: "Política de privacidad" }),
+    ).toBeVisible();
     expect(screen.getByLabelText("Abrir un libro")).toBe(picker);
     expect(window.localStorage.getItem("voxleaf.interface-language.v1")).toBe(
       "es",
@@ -2665,7 +2671,14 @@ describe("desktop reader lifecycle surface", () => {
     expect(screen.getByLabelText("Abrir un libro")).toBe(picker);
     fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
     expect(screen.getByLabelText("Idioma de la interfaz")).toHaveValue("es");
+    fireEvent.click(screen.getByText("Política de privacidad"));
+    expect(await screen.findByText(/Se conservan tu EPUB/)).toBeVisible();
     expect(screen.getByRole("radio", { name: "Inglés · Joe" })).toBeChecked();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Ajustes" })).toHaveFocus();
+    expect(screen.getByRole("article", { name: "Sección actual" })).toBe(
+      article,
+    );
   });
 
   it("switches and restores the interface language without replacing the book or the voice", async () => {
