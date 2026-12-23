@@ -20,6 +20,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { firewallBlockExists } from "./bilingual-portfolio-host.mjs";
 import { effectiveFirewallBlockScript } from "./effective-firewall-block.mjs";
+import { APP_VERSION, createPackageEvidence } from "./windows-release.mjs";
 import {
   AuditReader,
   assertAudio,
@@ -27,6 +28,7 @@ import {
   assertNoNetwork,
   assertWorkIdentity,
   childEnvironment,
+  desktopEvidence,
   encodeControl,
   FrameReader,
   parseArguments,
@@ -480,6 +482,67 @@ test("admits only the three modes with absolute contained artifact and receipt p
     );
   }
   assert.throws(() => parseArguments([], {}), /local-app-data/u);
+});
+test("desktop layout binds the new NSIS receipt and retains the exact historical binary", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "voxleaf-receipt-"));
+  try {
+    const native = path.join(root, "apps/desktop/src-tauri");
+    const release = path.join(native, "target/release");
+    const core = path.join(root, "services/tts/release/core");
+    for (const directory of [
+      path.join(native, "release"),
+      path.join(release, "bundle/nsis"),
+      core,
+    ]) {
+      await mkdir(directory, { recursive: true });
+    }
+    const binary = path.join(release, "voxleaf-desktop.exe");
+    const installer = path.join(
+      release,
+      `bundle/nsis/VoxLeaf_${APP_VERSION}_x64-setup.exe`,
+    );
+    const historic = { sha256: "prior", sizeBytes: 4 };
+    await writeFile(
+      path.join(native, "release/windows-package-evidence-v4.json"),
+      JSON.stringify({ package: { applicationBinary: historic } }),
+    );
+    await writeFile(path.join(native, "tauri.release.conf.json"), "{}");
+    await writeFile(path.join(core, "runtime-manifest-v1.json"), "{}");
+    await writeFile(binary, "synthetic binary");
+    await writeFile(installer, "synthetic installer");
+    const record = await createPackageEvidence({
+      root,
+      installer,
+      binary,
+      signatureStatus: "unsigned-local",
+      antivirusStatus: "not-run",
+    });
+    const current = record.package.applicationBinary;
+    const build = {
+      schemaVersion: 1,
+      authority: record.authority,
+      binarySha256: current.sha256,
+      installerSha256: record.package.installer.sha256,
+    };
+    await writeFile(`${installer}.evidence.json`, JSON.stringify(record));
+    await writeFile(`${installer}.build-authority.json`, JSON.stringify(build));
+    assert.deepEqual(await desktopEvidence(current, root), record);
+    await assert.rejects(
+      desktopEvidence({ ...current, sha256: "other" }, root),
+      /desktop-binary-identity/u,
+    );
+    await writeFile(installer, "different installer");
+    await assert.rejects(
+      desktopEvidence(current, root),
+      /desktop-binary-identity/u,
+    );
+    assert.deepEqual(
+      (await desktopEvidence(historic, root)).package.applicationBinary,
+      historic,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 test("adapter layout arm selection uses exact ordered pairs with one match each", () => {
   const expectedPairs = [

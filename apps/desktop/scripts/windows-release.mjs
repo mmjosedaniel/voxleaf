@@ -1,11 +1,83 @@
 import { Buffer } from "node:buffer";
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import product from "../../../package.json" with { type: "json" };
 
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = product.version;
+
+// Alpha is a channel. Dropping SemVer suffixes would alias distinct builds.
+export function msixVersion(version) {
+  if (
+    typeof version !== "string" ||
+    !/^(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}$/u.test(version)
+  )
+    fail("version-format");
+  const [major, minor, patch] = version.split(".").map(Number);
+  if (major >= 65535 || minor > 65535 || patch > 65535) fail("version-range");
+  return `${major + 1}.${minor}.${patch}.0`;
+}
+
+export function requireNewerVersion(previous, next) {
+  const before = msixVersion(previous).split(".").map(Number);
+  const after = msixVersion(next).split(".").map(Number);
+  const index = after.findIndex((part, i) => part !== before[i]);
+  if (index < 0 || after[index] < before[index]) fail("version-not-increasing");
+}
+
+const cargoProduct =
+  /^\[package\]\r?\nname = "voxleaf-desktop"\r?\nversion = "([^"]+)"$/mu;
+
+async function syncVersion(root) {
+  const { desktopPackage, baseConfig, cargoToml } =
+    await loadReleaseDocuments(root);
+  const src = path.join(root, "apps/desktop/src-tauri");
+  const previous = cargoProduct.exec(cargoToml)?.[1];
+  for (const version of [
+    previous,
+    desktopPackage.version,
+    baseConfig.version,
+  ]) {
+    if (version !== APP_VERSION) requireNewerVersion(version, APP_VERSION);
+  }
+  msixVersion(APP_VERSION);
+  for (const file of ["../package.json", "tauri.conf.json"]) {
+    const target = path.join(src, file);
+    const source = await readFile(target, "utf8");
+    const updated = source.replace(
+      /^ {2}"version": "[^"]+",$/mu,
+      `  "version": "${APP_VERSION}",`,
+    );
+    if (JSON.parse(updated).version !== APP_VERSION) fail("version-mismatch");
+    await writeFile(target, updated);
+  }
+  await writeFile(
+    path.join(src, "Cargo.toml"),
+    cargoToml.replace(cargoProduct, (match) =>
+      match.replace(previous, APP_VERSION),
+    ),
+  );
+  // Let Cargo refresh the local package entry. Keep dependency updates separate.
+  execFileSync(
+    "cargo",
+    [
+      "metadata",
+      "--offline",
+      "--format-version",
+      "1",
+      "--filter-platform",
+      "x86_64-pc-windows-msvc",
+    ],
+    {
+      cwd: src,
+      stdio: ["ignore", "ignore", "inherit"],
+      windowsHide: true,
+    },
+  );
+}
 export const SIGNATURE_STATUSES = new Set(["unsigned-local", "signed-valid"]);
 export const ANTIVIRUS_STATUSES = new Set([
   "not-run",
@@ -82,6 +154,7 @@ export async function loadReleaseDocuments(root) {
       path.join(root, "apps/desktop/package.json"),
     ),
     cargoToml: await readFile(path.join(srcTauri, "Cargo.toml"), "utf8"),
+    cargoLock: await readFile(path.join(srcTauri, "Cargo.lock"), "utf8"),
     baseConfig: await readJson(path.join(srcTauri, "tauri.conf.json")),
     releaseConfig: await readJson(
       path.join(srcTauri, "tauri.release.conf.json"),
@@ -167,19 +240,23 @@ export function validateClosedReleaseValues(documents) {
     rootPackage,
     desktopPackage,
     cargoToml,
+    cargoLock,
     baseConfig,
     releaseConfig,
     buildScript,
     nsisHooks,
     lifecycleScript,
   } = documents;
+  msixVersion(APP_VERSION);
+  const locked = cargoLock
+    .split(/^\[\[package\]\]\r?\n/mu)
+    .filter((entry) => /^name = "voxleaf-desktop"$/mu.test(entry));
   if (
     rootPackage.version !== APP_VERSION ||
     desktopPackage.version !== APP_VERSION ||
-    !new RegExp(
-      `^version = "${APP_VERSION.replaceAll(".", "\\.")}"$`,
-      "m",
-    ).test(cargoToml) ||
+    cargoProduct.exec(cargoToml)?.[1] !== APP_VERSION ||
+    locked.length !== 1 ||
+    /^version = "([^"]+)"$/mu.exec(locked[0])?.[1] !== APP_VERSION ||
     baseConfig.version !== APP_VERSION
   ) {
     fail("version-mismatch");
@@ -188,14 +265,22 @@ export function validateClosedReleaseValues(documents) {
     baseConfig.productName !== "VoxLeaf" ||
     baseConfig.identifier !== "com.voxleaf.desktop" ||
     baseConfig.app?.windows?.[0]?.title !== "VoxLeaf" ||
-    baseConfig.bundle?.active !== false
+    baseConfig.bundle?.active !== false ||
+    !hasFields(releaseConfig, ["bundle"])
   ) {
     fail("application-identity");
   }
   if (
     !/^release-locked-runtime = \[\]$/m.test(cargoToml) ||
-    !buildScript.includes('"--features"') ||
-    !buildScript.includes('"release-locked-runtime"') ||
+    !buildScript.includes(
+      '"tauri" "build" "--features" "release-locked-runtime" @BuildArguments',
+    ) ||
+    !buildScript.includes(
+      'Invoke-PrivateWindowsTauriBuild @("--config", $configArgument)',
+    ) ||
+    !/Invoke-PrivateWindowsTauriBuild @\([^)]*"src-tauri\/tauri\.msix\.conf\.json"[^)]*"--no-bundle"/u.test(
+      buildScript,
+    ) ||
     /chatterbox|qwen/i.test(
       cargoToml +
         buildScript +
@@ -510,6 +595,22 @@ export async function createPackageEvidence({
 async function main(arguments_) {
   const [command, ...rest] = arguments_;
   const root = repositoryRoot();
+  if (command === "sync-version") {
+    await syncVersion(root);
+    return;
+  }
+  if (command === "msix-version") {
+    await validateReleaseConfiguration(root, true);
+    const override = await readJson(
+      path.join(root, "apps/desktop/src-tauri/tauri.msix.conf.json"),
+    );
+    if (
+      !matchesRecord(override, { identifier: "com.voxleaf.desktop.msixtest" })
+    )
+      fail("msix-identity");
+    process.stdout.write(msixVersion(APP_VERSION));
+    return;
+  }
   if (command === "check") {
     await validateReleaseConfiguration(root, rest.includes("--require-core"), {
       forInstaller: rest.includes("--for-installer"),
@@ -522,10 +623,7 @@ async function main(arguments_) {
     const lifecyclePath = option(rest, "--lifecycle-receipt");
     const installer = option(rest, "--installer");
     const binary = option(rest, "--binary");
-    const evidencePath = path.join(
-      root,
-      "apps/desktop/src-tauri/release/windows-package-evidence-v4.json",
-    );
+    const evidencePath = `${installer}.evidence.json`;
     let lifecycleReceipt;
     if (lifecyclePath !== undefined) {
       try {

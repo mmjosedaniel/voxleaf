@@ -188,7 +188,11 @@ for the held read, the next Play and the late cancellation.
 Check that the package came from the
 [Windows release procedure](setup.md#build-the-windows-package).
 The [layout harness](../../apps/desktop/scripts/tts-adapter-layout-host.mjs)
-checks private interpreter paths for a verified local build.
+checks private interpreter paths for a verified local NSIS build. Keep the
+matching installer, `.evidence.json` and `.build-authority.json` in the
+build's NSIS output directory. The historical v4 record applies only to
+its original binary. On `desktop-binary-identity`, check the executable,
+installer and core against the same build before retrying.
 
 Missing or invalid package data must prevent that runtime from starting.
 Treat a fallback to system Python or a development environment as a

@@ -24,6 +24,7 @@ import {
   nativeRunnerArguments,
 } from "./bilingual-portfolio-host.mjs";
 import { effectiveFirewallBlockScript } from "./effective-firewall-block.mjs";
+import { APP_VERSION } from "./windows-release.mjs";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -1145,19 +1146,52 @@ export function selectAdapterLayoutArms(portfolio) {
     return matches[0];
   });
 }
-async function desktop(options) {
-  const expected = await readJson(
-    path.join(
-      repositoryRoot,
-      "apps/desktop/src-tauri/release/windows-package-evidence-v4.json",
-    ),
+export async function desktopEvidence(binary, root = repositoryRoot) {
+  const native = path.join(root, "apps/desktop/src-tauri");
+  const historical = await readJson(
+    path.join(native, "release/windows-package-evidence-v4.json"),
   );
-  const binary = await fileIdentity(options.executable);
-  if (
-    binary.sha256 !== expected.package.applicationBinary.sha256 ||
-    binary.sizeBytes !== expected.package.applicationBinary.sizeBytes
-  )
+  const matches = (record) =>
+    record?.package?.applicationBinary?.sha256 === binary.sha256 &&
+    record.package.applicationBinary.sizeBytes === binary.sizeBytes;
+  if (matches(historical)) return historical;
+
+  const name = `VoxLeaf_${APP_VERSION}_x64-setup.exe`;
+  const installer = path.join(native, "target/release/bundle/nsis", name);
+  try {
+    const record = await readJson(`${installer}.evidence.json`);
+    const build = await readJson(`${installer}.build-authority.json`);
+    if (
+      matches(record) &&
+      record.application.version === APP_VERSION &&
+      record.application.identifier === "com.voxleaf.desktop" &&
+      record.package.target === "nsis" &&
+      record.package.installer.fileName === name &&
+      record.payload.releaseLockedRuntime === true &&
+      build.schemaVersion === 1 &&
+      build.binarySha256 === binary.sha256 &&
+      build.installerSha256 === record.package.installer.sha256 &&
+      build.authority.releaseConfigSha256 ===
+        record.authority.releaseConfigSha256 &&
+      build.authority.piperRuntimeManifestSha256 ===
+        record.authority.piperRuntimeManifestSha256 &&
+      build.authority.releaseConfigSha256 ===
+        (await hashFile(path.join(native, "tauri.release.conf.json"))) &&
+      build.authority.piperRuntimeManifestSha256 ===
+        (await hashFile(
+          path.join(root, "services/tts/release/core/runtime-manifest-v1.json"),
+        )) &&
+      build.installerSha256 === (await hashFile(installer))
+    )
+      return record;
+  } catch {
     fail("desktop-binary-identity");
+  }
+  fail("desktop-binary-identity");
+}
+async function desktop(options) {
+  const binary = await fileIdentity(options.executable);
+  const expected = await desktopEvidence(binary);
   const desktopRoot = path.dirname(options.executable);
   const observedRoots = [desktopRoot, options.applicationDataRoot];
   const audioBefore = await audioFileSnapshot(observedRoots);

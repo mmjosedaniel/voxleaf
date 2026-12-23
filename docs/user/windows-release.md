@@ -1,6 +1,6 @@
 # VoxLeaf for Windows
 
-VoxLeaf 0.1.0 reads local EPUB books aloud on 64-bit Windows. **Both
+VoxLeaf reads local EPUB books aloud on 64-bit Windows. **Both
 Piper voices are included.** Once installed, VoxLeaf reads the book
 and generates speech on your PC. You can use it offline without a
 separate graphics card.
@@ -11,24 +11,45 @@ separate graphics card.
 [Repair](#repair-or-replace-a-version) ·
 [Uninstall](#uninstall)
 
-VoxLeaf is in Alpha. Its unsigned installer is for controlled local
-evaluation. There is no trusted public installer. Use an authorized copy
-of the Windows setup file.
+VoxLeaf is in Alpha. The standalone installer (NSIS) is for controlled
+local evaluation. The separate [MSIX test package](#msix-test-package)
+is restricted to disposable Windows profiles. There is no trusted public
+installer or automatic updater. The setup, repair and uninstall instructions
+below apply to the standalone installer.
+
+## MSIX test package
+
+Use **VoxLeaf Alpha Test** only on the authorized test machine with the
+WebView2 Evergreen Runtime already installed. If it is missing, have the
+test administrator provision Microsoft's x64 Evergreen Standalone Installer
+before the offline test. This package has no WebView2 bootstrapper.
+
+Keep the original EPUBs. The test build requests a separate profile and
+offers no migration from the standalone installer. Profile isolation and
+data retention across updates still need verification.
+
+Stop narration and close the app before replacement. If an update fails,
+reopen the previous version and check the library, settings and saved
+positions before retrying. If Windows offers **Repair**, try it before
+**Reset**. Reset and uninstall can erase package data without the
+standalone installer's retention prompt.
 
 ## Verify a release artifact
 
-Keep these two files from the same build in one folder. Different Alpha
-builds can share the version number `0.1.0`. Use the checksum supplied
-with your specific build.
+Keep one installer and its checksum from the same build in a folder.
+Substitute the version from the filename for `<version>`. Different Alpha
+builds can share a version number.
 
-- `VoxLeaf_0.1.0_x64-setup.exe`
-- `VoxLeaf_0.1.0_x64-setup.exe.sha256`
+- `VoxLeaf_<version>_x64-setup.exe`
+- `VoxLeaf_<version>_x64-setup.exe.sha256`
 
 Open PowerShell in that folder and run the following block.
 
 ```powershell
 & {
-    $installer = ".\VoxLeaf_0.1.0_x64-setup.exe"
+    $files = @(Get-ChildItem -File -Filter 'VoxLeaf_*_x64-setup.exe')
+    if ($files.Count -ne 1) { throw "Expected exactly one installer." }
+    $installer = $files[0].FullName
     $checksum = Get-Content -LiteralPath "$installer.sha256" -Raw -ErrorAction Stop
     $expected = ($checksum.Trim() -split "\s+")[0]
     $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -41,7 +62,7 @@ Continue to [installation](#install) only if you see **Installer checksum matche
 Stop on any error, missing file or mismatch. This check detects changes to
 the file. It cannot identify the publisher.
 For a public installer, also run
-`Get-AuthenticodeSignature .\VoxLeaf_0.1.0_x64-setup.exe` in the same
+`Get-AuthenticodeSignature .\VoxLeaf_*_x64-setup.exe` in the same
 folder. Require `Valid` and verify the expected publisher.
 
 ## Install
@@ -56,7 +77,7 @@ before running setup.
 
 1. [Verify your installer](#verify-a-release-artifact) and keep Windows
    security warnings enabled.
-2. Run `VoxLeaf_0.1.0_x64-setup.exe` and follow the prompts. VoxLeaf installs
+2. Run the verified `VoxLeaf_<version>_x64-setup.exe` and follow the prompts. VoxLeaf installs
    for your Windows account under Local App Data. You can leave your firewall
    and `PATH` unchanged. You need neither administrator access nor developer tools.
 3. Launch VoxLeaf. Choose **Open a book** and select a local, reflowable EPUB

@@ -474,7 +474,7 @@ describe("reader Settings dialog", () => {
     expect(
       within(dialog).getByText(/open Installed apps in Windows Settings/),
     ).toHaveTextContent(
-      /choose whether to remove preferences and reading positions/,
+      /Only the standalone installer lets you choose whether to remove preferences and reading positions/,
     );
   });
 

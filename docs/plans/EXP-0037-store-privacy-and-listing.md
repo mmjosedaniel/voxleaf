@@ -1,9 +1,8 @@
 # ExecPlan EXP-0037 — Prepare privacy disclosures and the Microsoft Store listing
 
-**Open.** Use the MSIX and lifecycle findings from EXP-0036 in the
-[release sequence](../README.md#execution-plans). Prepare reviewable materials
-for a private Windows beta. Account changes, publication and submissions
-require separate authorization.
+**Open.** Use the [unsigned packaging results](completed/EXP-0036-windows-versioning-and-msix.md#scope-decision-and-closure)
+to prepare materials for a private Windows beta. Account changes,
+publication and submissions require separate authorization.
 
 ## 1. Confirm product and publisher identity
 
@@ -12,17 +11,19 @@ require separate authorization.
   Partner Center values for product name, package identity and publisher.
   Record whether name reservation and publisher verification are complete.
   Keep account details and private verification documents outside Git.
-- [ ] Resolve any test identity from EXP-0036 through the packaging owner.
-  If the package changes, recheck affected installation and upgrade behavior
-  with the intended identity. Keep unresolved ownership or access visible.
+- [ ] Confirm the intended Store identity with the packaging owner and
+  validate the candidate manifest against it. Keep unresolved ownership or
+  access visible. [EXP-0038](EXP-0038-private-store-beta-and-updates.md)
+  verifies the installed identity and update behavior.
 
 ## 2. Trace data and write the privacy policy
 
 - [ ] Compare actual file access, [local library](../architecture/decisions/ADR-0092-local-book-library.md),
   protected file references, [saved progress](../architecture/decisions/ADR-0011-bounded-web-storage-reader-state.md),
   preferences, temporary speech buffers, logs and crash reporting with the
-  [privacy promises](../product/mvp.md#privacy). Check retention after removing
-  a book, resetting, repairing and uninstalling each supported package.
+  [privacy promises](../product/mvp.md#privacy). Explain what removing a book
+  retains. Distinguish documented Windows behavior from observations about
+  VoxLeaf. Flag any retention claim that needs verification in the private beta.
 - [ ] Draft a plain-language policy in English and Spanish covering what the
   app accesses, why, where it is stored, who receives it, how users can
   remove it and how to contact support. Distinguish VoxLeaf operations from

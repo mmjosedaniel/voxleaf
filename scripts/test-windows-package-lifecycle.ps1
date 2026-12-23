@@ -10,9 +10,11 @@ $profileId = "chatterbox-multilingual-v3-cuda-bf16-default-v4"
 
 $productName = "VoxLeaf"
 $dataIdentifier = "com.voxleaf.desktop"
-$defaultInstallerName = "VoxLeaf_0.1.0_x64-setup.exe"
 
 if (-not $Installer) {
+  $version = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'package.json') -Raw | ConvertFrom-Json).version
+  if ($version -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "windows-release-version" }
+  $defaultInstallerName = "VoxLeaf_${version}_x64-setup.exe"
   $Installer = Join-Path $repositoryRoot "apps\desktop\src-tauri\target\release\bundle\nsis\$defaultInstallerName"
 }
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
