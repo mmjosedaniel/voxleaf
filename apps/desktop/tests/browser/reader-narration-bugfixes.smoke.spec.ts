@@ -3101,8 +3101,11 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     await recheck.click();
     await expect(recheck).toBeDisabled();
     const theme = settings.locator('input[name="theme"]:checked');
+    const privacy = settings.getByText("Privacy policy", { exact: true });
     const about = settings.getByText("About", { exact: true });
     await theme.focus();
+    await page.keyboard.press("Tab");
+    await expect(privacy).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(about).toBeFocused();
     await page.keyboard.press("Tab");
@@ -3111,6 +3114,8 @@ test("VAF device recheck reconciles the loaded profile and traps keyboard focus 
     ).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(about).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(privacy).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(theme).toBeFocused();
     await expect(narration).toHaveAttribute("data-narration-phase", "playing");

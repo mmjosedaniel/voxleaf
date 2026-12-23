@@ -48,7 +48,7 @@ The two Store plans remain open.
 
 | Plan | Outcome to verify |
 | --- | --- |
-| [EXP-0037 · Store listing](plans/EXP-0037-store-privacy-and-listing.md) | Verify privacy disclosures, licenses, publisher identity and listing materials. |
+| [EXP-0037 · Store listing](plans/EXP-0037-store-privacy-and-listing.md) | Review the [bilingual materials and outstanding decisions](store/README.md). Confirm publisher identity, public policy, rights and listing approval. |
 | [EXP-0038 · Private beta](plans/EXP-0038-private-store-beta-and-updates.md) | Verify certification, installation, offline playback and saved progress across an automatic Store update. |
 
 ## Contributor workflow
